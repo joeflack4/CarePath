@@ -3,17 +3,20 @@
 export default function TabNav({ tabs, activeTab, onTabChange }) {
   return (
     <div className="border-b border-gray-200">
-      <nav className="-mb-px flex space-x-8 overflow-x-auto">
+      <nav aria-label="Pages" className="-mb-px flex gap-x-8 overflow-x-auto">
         {tabs.map((tab) => (
           <button
             key={tab.id}
+            type="button"
+            aria-current={activeTab === tab.id ? 'page' : undefined}
             onClick={() => onTabChange(tab.id)}
             className={`
-              py-4 px-1 border-b-2 whitespace-nowrap font-medium text-sm transition-colors
+              rounded-t px-1 py-4 border-b-2 whitespace-nowrap font-medium text-sm transition-colors
+              focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-blue-300
               ${
                 activeTab === tab.id
-                  ? 'border-blue-500 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  ? 'border-blue-600 text-blue-700'
+                  : 'border-transparent text-gray-600 hover:text-gray-800 hover:border-gray-300'
               }
             `}
           >

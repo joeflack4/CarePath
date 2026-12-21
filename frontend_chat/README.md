@@ -1,5 +1,7 @@
 # CarePath frontend
 
+Visitors see it as "AI Powered Health Record App" (`src/brand.js` and `index.html`).
+
 React and Vite. The API addresses are set when it's built:
 
 | | `VITE_CHAT_API_URL` | `VITE_DB_API_URL` |

@@ -1,163 +1,88 @@
-// Chat History Component
-import { useState, useEffect } from 'react';
+// Past conversations, newest first. The server limits a patient to their own.
+import { useEffect, useState } from 'react';
 import { fetchChatLogs } from '../services/api';
 
-export default function ChatHistory() {
-  const [chatLogs, setChatLogs] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [pagination, setPagination] = useState({ skip: 0, limit: 10, total: 0 });
+const PAGE_SIZE = 10;
+const pageButton = 'px-3 py-1 text-sm border border-gray-300 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed';
+
+const content = (log, role) => log.messages?.find((m) => m.role === role)?.content || '';
+
+// Drop Markdown symbols so the shortened answer reads as plain text
+function toPlainText(text) {
+  return text
+    .replace(/```/g, '')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s{0,3}(#{1,6}|[-*+]|>|\d+\.)\s+/gm, '')
+    .replace(/(\*\*|__|\*|`)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function truncate(text, maxLength = 90) {
+  return text.length <= maxLength ? text : `${text.substring(0, maxLength)}...`;
+}
+
+/**
+ * @param {string|null} patientMrn - Whose conversations, or null for everyone's
+ * @param {number} version - Changes when there is something new to load
+ * @param {Function|null} nameOf - Says who a conversation is about, when the list mixes patients
+ */
+export default function ChatHistory({ patientMrn, version, nameOf, openId, onOpen }) {
+  const [paging, setPaging] = useState({ patientMrn, skip: 0 });
+  const [round, setRound] = useState(0);
+  const [result, setResult] = useState({ patientMrn: undefined, data: null, error: null });
+  const skip = paging.patientMrn === patientMrn ? paging.skip : 0;
 
   useEffect(() => {
-    loadChatLogs();
-  }, [pagination.skip]);
+    let current = true; // A late answer to an earlier request is ignored
+    fetchChatLogs({ patientMrn, skip, limit: PAGE_SIZE })
+      .then((data) => current && setResult({ patientMrn, skip, data, error: null }))
+      .catch((error) => current && setResult({ patientMrn, skip, data: null, error: error.message }));
+    return () => { current = false; };
+  }, [patientMrn, skip, version, round]);
 
-  async function loadChatLogs() {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const data = await fetchChatLogs({ skip: pagination.skip, limit: pagination.limit });
-      setChatLogs(data.items);
-      setPagination(prev => ({ ...prev, total: data.total }));
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  function formatDate(dateString) {
-    return new Date(dateString).toLocaleString();
-  }
-
-  function getFirstMessage(messages) {
-    const userMessage = messages?.find(m => m.role === 'user');
-    return userMessage?.content || 'No message';
-  }
-
-  function getResponse(messages) {
-    const assistantMessage = messages?.find(m => m.role === 'assistant');
-    return assistantMessage?.content || 'No response';
-  }
-
-  // Drop Markdown symbols so the shortened answer reads as plain text
-  function toPlainText(text) {
-    return (text || '')
-      .replace(/```/g, '')
-      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .replace(/^\s{0,3}(#{1,6}|[-*+]|>|\d+\.)\s+/gm, '')
-      .replace(/(\*\*|__|\*|`)/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  function truncate(text, maxLength = 100) {
-    if (!text || text.length <= maxLength) return text;
-    return text.substring(0, maxLength) + '...';
-  }
-
-  const totalPages = Math.ceil(pagination.total / pagination.limit);
-  const currentPage = Math.floor(pagination.skip / pagination.limit) + 1;
-
-  if (isLoading) {
-    return (
-      <div className="flex justify-center items-center py-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-        <span className="ml-3 text-gray-600">Loading chat history...</span>
-      </div>
-    );
-  }
+  // Never show one patient's list under another
+  const { data, error } = result.patientMrn === patientMrn && result.skip === skip ? result : {};
 
   if (error) {
     return (
-      <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+      <div role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg break-words">
         <strong>Error:</strong> {error}
-        <button
-          onClick={loadChatLogs}
-          className="ml-4 text-red-600 underline hover:text-red-800"
-        >
-          Retry
-        </button>
+        <button type="button" onClick={() => setRound((n) => n + 1)} className="ml-4 underline">Retry</button>
       </div>
     );
   }
+  if (!data) return <p className="py-6 text-center text-sm text-gray-500">Loading chat history...</p>;
+  if (data.total === 0) return <p className="py-6 text-center text-sm text-gray-500">No conversations yet.</p>;
 
-  if (chatLogs.length === 0) {
-    return (
-      <div className="text-center py-12 text-gray-500">
-        <p>No chat history found.</p>
-        <p className="text-sm mt-2">Start a chat to see conversations here.</p>
-      </div>
-    );
-  }
-
+  const pages = Math.ceil(data.total / PAGE_SIZE);
   return (
     <div>
-      <div className="overflow-x-auto shadow ring-1 ring-black ring-opacity-5 rounded-lg">
-        <table className="min-w-full divide-y divide-gray-300">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Patient MRN
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Date
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Query
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Response
-              </th>
-            </tr>
-          </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
-            {chatLogs.map((log) => (
-              <tr key={log._id || log.conversation_id} className="hover:bg-gray-50">
-                <td className="px-4 py-3 text-sm text-gray-900 font-mono">
-                  {log.patient_mrn}
-                </td>
-                <td className="px-4 py-3 text-sm text-gray-500 whitespace-nowrap">
-                  {formatDate(log.started_at)}
-                </td>
-                <td className="px-4 py-3 text-sm text-gray-900 max-w-xs">
-                  {truncate(getFirstMessage(log.messages))}
-                </td>
-                <td className="px-4 py-3 text-sm text-gray-500 max-w-xs">
-                  {truncate(toPlainText(getResponse(log.messages)))}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between mt-4">
-          <p className="text-sm text-gray-700">
-            Showing {pagination.skip + 1} to {Math.min(pagination.skip + pagination.limit, pagination.total)} of{' '}
-            {pagination.total} results
-          </p>
-          <div className="flex space-x-2">
+      <ul className="divide-y divide-gray-200 border border-gray-200 rounded-lg bg-white overflow-hidden">
+        {data.items.map((log) => (
+          <li key={log.conversation_id}>
             <button
-              onClick={() => setPagination(prev => ({ ...prev, skip: prev.skip - prev.limit }))}
-              disabled={currentPage === 1}
-              className="px-3 py-1 text-sm border rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+              type="button"
+              onClick={() => onOpen(log)}
+              aria-current={log.conversation_id === openId ? 'true' : undefined}
+              className="w-full text-left px-3 py-2 hover:bg-gray-50 aria-[current]:bg-blue-50 break-words"
             >
-              Previous
+              <span className="block text-xs text-gray-500">
+                {new Date(log.started_at).toLocaleString()}{nameOf && ` · ${nameOf(log.patient_mrn)}`}
+              </span>
+              <span className="block text-sm font-medium text-gray-900">{truncate(content(log, 'user'))}</span>
+              <span className="block text-sm text-gray-500">{truncate(toPlainText(content(log, 'assistant')))}</span>
             </button>
-            <span className="px-3 py-1 text-sm text-gray-600">
-              Page {currentPage} of {totalPages}
-            </span>
-            <button
-              onClick={() => setPagination(prev => ({ ...prev, skip: prev.skip + prev.limit }))}
-              disabled={currentPage === totalPages}
-              className="px-3 py-1 text-sm border rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
-            >
-              Next
-            </button>
-          </div>
+          </li>
+        ))}
+      </ul>
+      {pages > 1 && (
+        <div className="flex items-center justify-between mt-3">
+          <button type="button" className={pageButton} disabled={skip === 0}
+            onClick={() => setPaging({ patientMrn, skip: skip - PAGE_SIZE })}>Previous</button>
+          <span className="text-sm text-gray-600">Page {skip / PAGE_SIZE + 1} of {pages}</span>
+          <button type="button" className={pageButton} disabled={skip + PAGE_SIZE >= data.total}
+            onClick={() => setPaging({ patientMrn, skip: skip + PAGE_SIZE })}>Next</button>
         </div>
       )}
     </div>

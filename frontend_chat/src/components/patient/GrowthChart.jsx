@@ -3,27 +3,27 @@ import { formatDay, formatPercentile, formatUnit } from '../../services/format';
 import { path, scale, ticks, usePointer, useWidth } from './chartTools';
 import Tooltip from './Tooltip';
 
-const HEIGHT = 380;
 const MARGIN = { top: 12, right: 40, bottom: 44, left: 48 };
 
-export default function GrowthChart({ measure, ages }) {
+export default function GrowthChart({ measure, ages, large }) {
   const [box, width] = useWidth();
+  const height = large && width > 600 ? 540 : 380;
   const readings = measure.readings.filter((r) => r.percentile !== null);
   const values = [...measure.curves.flatMap((c) => c.points.map((p) => p[1])), ...readings.map((r) => r.value)];
   const [low, high] = [Math.min(...values) * 0.97, Math.max(...values) * 1.02];
   const x = scale(ages, [MARGIN.left, Math.max(width, 200) - MARGIN.right]);
-  const y = scale([low, high], [HEIGHT - MARGIN.bottom, MARGIN.top]);
+  const y = scale([low, high], [height - MARGIN.bottom, MARGIN.top]);
   const positions = readings.map((r) => [x(r.age), y(r.value)]);
   const [active, pointer] = usePointer(positions);
   const unit = formatUnit(measure.unit);
   const years = ticks(ages[0], ages[1], width < 420 ? 5 : 9);
 
   return (
-    <div ref={box} className="relative" style={{ minHeight: HEIGHT }}>
+    <div ref={box} className="relative" style={{ minHeight: height }}>
       {width > 100 && (
         <svg
           width={width}
-          height={HEIGHT}
+          height={height}
           role="img"
           aria-label={`${measure.name} by age, with ${readings.length} measurements over the 3rd to 97th percentile curves. The values are in the table below.`}
           className="block touch-pan-y"
@@ -36,12 +36,12 @@ export default function GrowthChart({ measure, ages }) {
             </g>
           ))}
           {years.map((tick) => (
-            <text key={tick} x={x(tick)} y={HEIGHT - MARGIN.bottom + 18} textAnchor="middle" className="fill-gray-600 text-xs">{tick}</text>
+            <text key={tick} x={x(tick)} y={height - MARGIN.bottom + 18} textAnchor="middle" className="fill-gray-600 text-xs">{tick}</text>
           ))}
-          <text x={(MARGIN.left + width - MARGIN.right) / 2} y={HEIGHT - 6} textAnchor="middle" className="fill-gray-700 text-xs">
+          <text x={(MARGIN.left + width - MARGIN.right) / 2} y={height - 6} textAnchor="middle" className="fill-gray-700 text-xs">
             Age in years
           </text>
-          <text transform={`translate(12 ${HEIGHT / 2}) rotate(-90)`} textAnchor="middle" className="fill-gray-700 text-xs">
+          <text transform={`translate(12 ${height / 2}) rotate(-90)`} textAnchor="middle" className="fill-gray-700 text-xs">
             {measure.name} ({unit})
           </text>
           {measure.curves.map((curve) => {

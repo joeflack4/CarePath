@@ -76,9 +76,10 @@ Signing in needs no password, so anyone can be the admin. Limit what a caller ca
 
 ## 3. Page
 
-Add a component in `frontend_chat/src/components/` and an entry in `frontend_chat/src/pages.jsx`. That creates the tab and the
-address `/#<id>`. Call the API with `fetch(featureUrl('/lab-feed/items'))` from `services/api.js`, which works in both
-deployments.
+Add a component in `frontend_chat/src/components/` and an entry in `frontend_chat/src/pages.jsx`, with its id in
+`services/navigate.js`. That creates the tab and the address `/#<id>`. Call the API with
+`request(featureUrl('/lab-feed/items'))` from `services/api.js`. It sends the session in both deployments, and returns to the
+sign-in page when the session has ended. A page is about one patient: the signed-in one, or the one the admin picked.
 
 ## 4. Tests
 

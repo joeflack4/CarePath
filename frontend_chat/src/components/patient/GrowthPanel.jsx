@@ -1,44 +1,44 @@
-// The growth chart, a SMART app. It shows nothing until the visitor lets it read the record.
+// The growth chart, a SMART app. The server connects it for someone who is signed in and may see the patient.
 import { useEffect, useState } from 'react';
-import { featureUrl, SAME_ADDRESS } from '../../services/api';
+import { featureUrl, request, SAME_ADDRESS } from '../../services/api';
 import { formatDay, formatPercentile, formatUnit } from '../../services/format';
-import { goTo } from '../../services/navigate';
+import { OUTSIDE } from '../../services/navigate';
 import DataTable from './DataTable';
 import GrowthChart from './GrowthChart';
-import Panel, { linkButton, plainButton, primaryButton } from './Panel';
-
-export const OUTSIDE = 'outside';
+import Panel, { plainButton, primaryButton } from './Panel';
 
 // Fixed text for each code the server can send back
 const PROBLEMS = {
   access_denied: ['Access was not allowed', 'You said no, so the growth chart has not read anything.'],
   missing_scope: ['Not enough access', 'The growth chart needs both the patient details and the measurements. At least one was not allowed.'],
-  session_expired: ['The growth chart session expired', 'Access has ended. Open the chart again to keep looking.'],
-  state_mismatch: ['That sign-in could not be matched', 'The answer did not belong to a sign-in started in this browser, so it was ignored. Open the chart again.'],
-  sign_in_failed: ['The sign-in did not finish', 'The record server refused the request. Open the chart again.'],
+  session_expired: ['The growth chart session expired', 'Access has ended. Open the record again to keep looking.'],
+  state_mismatch: ['That sign-in could not be matched', 'The answer did not belong to a sign-in started in this browser, so it was ignored.'],
+  sign_in_failed: ['The sign-in did not finish', 'The record server refused the request.'],
   no_patient: ['No patient was chosen', 'The record server did not say which patient to show.'],
   incomplete_patient: ['This record cannot be charted', 'Growth curves need a birth date, and a sex of male or female.'],
   server_not_allowed: ['That record server is not allowed', 'This demo only opens its own records and the SMART sandbox.'],
   server_unreachable: ['The record server did not answer', 'Check the internet connection, then try again.'],
   server_problem: ['The record server had a problem', 'Its answer could not be used. Try again in a moment.'],
-  not_configured: ['The growth chart is not set up here', 'This copy of CarePath does not know its own address (APP_URL).'],
+  not_configured: ['The growth chart is not set up here', 'This copy of the app does not know its own address (APP_URL).'],
 };
 
-export default function GrowthPanel({ mrn, firstName, adult, result, onAsk }) {
+// Problems that may pass by themselves. After any other, the server waits until the visitor allows access.
+const TRY_AGAIN = new Set(['server_unreachable', 'server_problem']);
+
+/** @param {string} [result] - What came back from the access page, if the visitor was there */
+export default function GrowthPanel({ mrn, firstName, adult, result, onAsk, large = false, heading = 'h2' }) {
   const [chart, setChart] = useState(null);
   const [round, setRound] = useState(0);
 
   useEffect(() => {
-    if (!SAME_ADDRESS) return undefined;
     let active = true;
     let expiry;
-    fetch(featureUrl(`/growth-chart/data?patient=${encodeURIComponent(mrn)}`))
-      .then((response) => response.json())
-      .catch(() => ({ open: false, error: 'server_unreachable' }))
+    request(featureUrl('/growth-chart/data', { patient: mrn }))
+      .catch(({ status }) => ({ open: false, error: status ? 'server_problem' : 'server_unreachable' }))
       .then((data) => {
         if (!active) return;
         setChart(data);
-        // Ask again just after access ends, to show that it has
+        // Ask again just after access ends. The server connects again, unless the visitor chose when it should end
         if (data.open) expiry = setTimeout(() => setRound((n) => n + 1), data.expires_in * 1000 + 600);
       });
     return () => {
@@ -47,61 +47,55 @@ export default function GrowthPanel({ mrn, firstName, adult, result, onAsk }) {
     };
   }, [mrn, round]);
 
-  // On a phone the chart is below the fold, so come back to it after the sign-in
+  // On a phone the chart is below the fold, so come back to it after the access page
   const loaded = chart !== null;
   useEffect(() => {
     if (loaded && result && window.innerWidth < 1024) document.getElementById('growth').scrollIntoView();
   }, [loaded, result]);
 
-  async function signOut() {
-    await fetch(featureUrl('/growth-chart/sign-out'), { method: 'POST' });
-    goTo(mrn === OUTSIDE ? 'patient' : `patient/${mrn}`);
-    setRound((n) => n + 1);
-  }
+  const panel = { id: 'growth', title: 'Growth chart', heading };
+  if (!chart) return <Panel {...panel}><p className="py-24 text-center text-sm text-gray-600">Loading…</p></Panel>;
 
-  if (!SAME_ADDRESS) {
+  const problem = PROBLEMS[chart.error || (result !== 'connected' && result)];
+  const notice = problem && (
+    <div role="alert" className="mb-5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+      <strong className="block">{problem[0]}</strong>
+      {problem[1]}
+      {chart.open && mrn !== OUTSIDE && ' The chart is still here because you are signed in.'}
+    </div>
+  );
+  if (chart.open) {
     return (
-      <Panel id="growth" title="Growth chart">
-        <p className="text-sm text-gray-700">
-          The growth chart keeps its sign-in in a cookie, so it needs the page and the API at one address. Here they are at
-          different ones. The latest measurements are shown above.
-        </p>
+      <Panel {...panel}>
+        {notice}
+        <OpenChart chart={chart} outside={mrn === OUTSIDE} onAsk={onAsk} large={large} />
       </Panel>
     );
   }
-  if (!chart) return <Panel id="growth" title="Growth chart"><p className="py-24 text-center text-sm text-gray-600">Loading…</p></Panel>;
-  if (chart.open) return <OpenChart chart={chart} mrn={mrn} onAsk={onAsk} onSignOut={signOut} />;
-
-  const problem = PROBLEMS[chart.error || (result !== 'connected' && result)];
   return (
-    <Panel id="growth" title="Growth chart">
-      {problem && (
-        <div role="alert" className="mb-5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-          <strong className="block">{problem[0]}</strong>
-          {problem[1]}
-        </div>
-      )}
+    <Panel {...panel}>
+      {notice}
       <div className="rounded-lg bg-gray-50 px-5 py-8 sm:px-8">
         <p className="max-w-prose text-gray-800">
           {mrn === OUTSIDE
             ? 'Open a record from the public SMART sandbox to see it on the growth curves.'
             : adult
               ? `The CDC growth curves cover ages 2 to 20, so ${firstName}'s measurements will show as a table only.`
-              : `See ${firstName}'s height, weight and BMI on the CDC growth curves. The chart is a separate app, so it asks before it reads this record.`}
+              : `See ${firstName}'s height, weight and BMI on the CDC growth curves.`}
         </p>
-        <div className="mt-5 flex flex-wrap gap-3">
-          {mrn !== OUTSIDE && (
-            <a className={primaryButton} href={featureUrl(`/fhir/auth/open?patient=${encodeURIComponent(mrn)}`)}>Open growth chart</a>
-          )}
-          <a className={plainButton} href={featureUrl('/growth-chart/launch')}>Use an outside record</a>
+        <div className="mt-5">
+          {mrn === OUTSIDE
+            ? <a className={primaryButton} href={featureUrl('/growth-chart/launch')}>Open an outside record</a>
+            : SAME_ADDRESS && !TRY_AGAIN.has(chart.error)
+              ? <a className={primaryButton} href={featureUrl('/fhir/auth/open', { patient: mrn })}>Open growth chart</a>
+              : <button type="button" className={primaryButton} onClick={() => setRound((n) => n + 1)}>Try again</button>}
         </div>
-        <p className="mt-3 text-sm text-gray-600">Outside records come from the public SMART sandbox (launch.smarthealthit.org), and need internet.</p>
       </div>
     </Panel>
   );
 }
 
-function OpenChart({ chart, mrn, onAsk, onSignOut }) {
+function OpenChart({ chart, outside, onAsk, large }) {
   const [chosen, setChosen] = useState('height');
   const measure = chart.measures.find((m) => m.id === chosen);
   const plotted = measure.readings.filter((r) => r.percentile !== null);
@@ -119,12 +113,8 @@ function OpenChart({ chart, mrn, onAsk, onSignOut }) {
   }
 
   return (
-    <Panel
-      id="growth"
-      title="Growth chart"
-      action={<button type="button" className={linkButton} onClick={onSignOut}>Sign out of the chart</button>}
-    >
-      {mrn === OUTSIDE && (
+    <>
+      {outside && (
         <p className="mb-4 text-gray-800">
           <strong>{chart.patient.name}</strong>, {chart.patient.age} years old, {chart.patient.sex}. Born {formatDay(chart.patient.birth_date)}.
         </p>
@@ -147,7 +137,7 @@ function OpenChart({ chart, mrn, onAsk, onSignOut }) {
             </button>
           ))}
         </div>
-        {mrn !== OUTSIDE && (
+        {!outside && (
           <button type="button" className={plainButton} onClick={() => onAsk(`How does ${given}'s ${chosen === 'bmi' ? 'BMI' : chosen} compare with other children of the same age?`)}>
             Ask about this
           </button>
@@ -155,7 +145,7 @@ function OpenChart({ chart, mrn, onAsk, onSignOut }) {
       </div>
 
       <div id="growth-measure" role="tabpanel" aria-labelledby={`measure-${chosen}`}>
-        {plotted.length ? <GrowthChart measure={measure} ages={chart.ages} /> : (
+        {plotted.length ? <GrowthChart measure={measure} ages={chart.ages} large={large} /> : (
           <p role="status" className="rounded-lg bg-gray-50 px-4 py-10 text-center text-sm text-gray-700">
             {measure.readings.length
               ? `These curves cover ages 2 to 20, and none of ${given}'s measurements were taken then. They are in the table below.`
@@ -200,6 +190,6 @@ function OpenChart({ chart, mrn, onAsk, onSignOut }) {
         )}
       </div>
       <p className="mt-4 text-xs text-gray-600">Read over FHIR from {chart.server}. Curves: CDC 2000 growth charts, 3rd to 97th percentile.</p>
-    </Panel>
+    </>
   );
 }

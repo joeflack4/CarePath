@@ -4,6 +4,7 @@
 .claude
 docs
 env
+.compare-demos
 infra
 notes
 **/node_modules

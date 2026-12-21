@@ -78,6 +78,18 @@ other servers from the API.
 
 ## Running several copies side by side
 
+To compare the three versions of the growth chart and lab feed
+([#33](https://github.com/joeflack4/CarePath/issues/33)), with no Docker, accounts or keys:
+
+```bash
+make compare-demos         # Gets each pull request, installs it and opens a page linking to all three
+make compare-demos-stop
+make compare-demos-clean   # Also deletes the copies, in .compare-demos/
+```
+
+Run it again to pick up new commits. The versions are listed in `tools/compare_demos/versions.json`.
+
+
 Each checkout can use its own ports:
 
 ```bash

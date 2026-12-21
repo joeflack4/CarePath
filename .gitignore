@@ -91,3 +91,6 @@ tfplan
 
 # Load Testing
 infra/load_tests/results/
+
+# Side-by-side copies (make compare-demos)
+.compare-demos/

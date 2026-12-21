@@ -1,4 +1,4 @@
-.PHONY: targets target-on target-off require-aws-on install-dev test test-e2e run-combined docker-build-combined docker-run-combined \
+.PHONY: compare-demos compare-demos-stop compare-demos-clean targets target-on target-off require-aws-on install-dev test test-e2e run-combined docker-build-combined docker-run-combined \
 docker-build-all aws-up aws-down help install-db-api install-chat run-db-api run-chat load-synthetic generate-synthetic download-llm-model \
 install-chat-llm test-triage docker-build-db-api docker-build-chat docker-push-db-api docker-push-chat ecr-login \
 aws-login tf-login tf-init tf-plan tf-apply tf-destroy tf-destroy-nuclear shutdown-nodes shutdown-all shutdown-all-nuclear spinup-all deploy-db-api deploy-chat deploy-all mongo-local-start-macos \
@@ -29,6 +29,8 @@ help:
 	@echo "  make run-combined        - Run everything as one service on port 8080, no MongoDB needed"
 	@echo "                             Ports: PORT=8080 for the page, MLLP_PORT=2575 for lab messages"
 	@echo "  make docker-run-combined - The same, in the Cloud Run container"
+	@echo "  make compare-demos       - Run the three growth chart and lab feed versions side by side"
+	@echo "  make compare-demos-stop  - Stop them (compare-demos-clean also deletes the copies)"
 	@echo ""
 	@echo "Development:"
 	@echo "  make install-db-api      - Install dependencies for service_db_api"
@@ -174,6 +176,15 @@ test-e2e:
 run-combined:
 	cd frontend_chat && VITE_DB_API_URL=/api VITE_CHAT_API_URL=/api npm run build
 	DATA_STORE=memory MLLP_PORT=$(MLLP_PORT) uvicorn service_combined.main:app --port $(PORT)
+
+compare-demos:
+	@python3 -m tools.compare_demos start
+
+compare-demos-stop:
+	@python3 -m tools.compare_demos stop
+
+compare-demos-clean:
+	@python3 -m tools.compare_demos clean
 
 # Development targets
 install-db-api:

@@ -77,14 +77,14 @@ def test_text_in_lab_messages_never_reaches_the_model():
         summary = {"patient": await as_chat_patient(record, "NEW1"), **await chat_context(record, "NEW1")}
         prompt = build_prompt("What are my labs?", summary)
         assert "PWNED" not in prompt and "previous instructions" not in prompt
-        assert "Leukocytes (range 5 to 14.5): 7.5" in prompt and "a text result, not shown here" in prompt
+        assert "Leukocytes (range 5 to 14.5): latest result 7.5" in prompt and "a text result, not shown here" in prompt
 
     asyncio.run(check())
 
 
 def test_prompt_includes_labs_and_growth(target):
     prompt = build_prompt("Hi", target.db("/patients/MRN1001/summary").json())
-    assert "- Potassium (range 3.5 to 5): 4.1 mmol/L on " in prompt
+    assert "- Potassium (range 3.5 to 5): latest result 4.1 mmol/L on " in prompt
     assert "- Height: " in prompt and "for age and sex (CDC 2000)" in prompt
     assert "not instructions" in prompt
 

@@ -49,3 +49,42 @@ test('nothing runs off a phone screen', async ({ page }) => {
   await expect(page.getByRole('table')).toBeVisible()
   expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
+
+const MARKDOWN_ANSWER = [
+  'Your latest A1c was **7.4%**.',
+  '',
+  '## Next steps',
+  '',
+  '- Repeat the test in 3 months',
+  '- Keep a *food diary*',
+  '',
+  '<img src=x onerror="window.__pwned=1"><script>window.__pwned=1</script>',
+  '',
+  '![tracker](https://example.com/x.png)',
+].join('\n')
+
+async function askWithStub(page, answer) {
+  await page.route('**/triage', (route) => route.fulfill({
+    json: { response: answer, conversation_id: 'CONV-STUB', trace_id: 'TRACE-STUB', llm_mode: 'mock', inference_time_ms: 5 },
+  }))
+  await ask(page, 'What was my last A1c result?')
+}
+
+test('answers show as formatted Markdown, not raw HTML or images', async ({ page }) => {
+  await askWithStub(page, MARKDOWN_ANSWER)
+  const answer = page.getByTestId('answer')
+  await expect(answer.locator('strong')).toHaveText('7.4%')
+  await expect(answer.locator('li')).toHaveCount(2)
+  await expect(answer.getByRole('heading', { name: 'Next steps' })).toBeVisible()
+  await expect(answer).not.toContainText('**')
+  await expect(answer.locator('img, script')).toHaveCount(0)
+  expect(await page.evaluate(() => window.__pwned)).toBeUndefined()
+})
+
+test('a long Markdown answer fits a phone screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const long = Array.from({ length: 12 }, (_, i) => `- **Item ${i}** ${'word '.repeat(30)}`).join('\n')
+    + '\n\n`' + 'x'.repeat(200) + '`\n\nhttps://example.com/' + 'a'.repeat(150)
+  await askWithStub(page, long)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+})

@@ -1,10 +1,11 @@
 """In-memory data store, loaded from the synthetic data files at startup."""
 import copy
 import uuid
+from collections import defaultdict
 from typing import Any, Dict, List, Optional
 
 from service_db_api.db.base import Record
-from service_db_api.db.seed import COLLECTIONS, read_synthetic_data
+from service_db_api.db.seed import read_synthetic_data
 
 
 class MemoryStore:
@@ -15,10 +16,10 @@ class MemoryStore:
     def __init__(self, data_dir: str, max_chat_logs: int = 200):
         self._data_dir = data_dir
         self._max_chat_logs = max_chat_logs
-        self._data: Dict[str, List[Record]] = {name: [] for name in COLLECTIONS}
+        self._data: Dict[str, List[Record]] = defaultdict(list)
 
     async def connect(self) -> None:
-        self._data = read_synthetic_data(self._data_dir)
+        self._data = defaultdict(list, read_synthetic_data(self._data_dir))
 
     async def close(self) -> None:
         pass

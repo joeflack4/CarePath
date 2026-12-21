@@ -1,11 +1,13 @@
 """Builds the CarePath DB API."""
 import logging
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Optional
 
 from fastapi import FastAPI
 
 from carepath_common.web import add_cors
+from features import FEATURES
+from features.base import include_features, start_features
 from service_db_api.config import settings
 from service_db_api.db.base import DataStore
 from service_db_api.db.factory import create_store
@@ -39,14 +41,20 @@ async def store_lifespan(store: DataStore):
 
 
 def create_app(store: Optional[DataStore] = None) -> FastAPI:
-    """Create the DB API. Pass a store only if the caller connects and closes it."""
+    """
+    Create the DB API.
+
+    Pass a store only if the caller connects and closes it. The caller then hosts the features too.
+    """
     owns_store = store is None
     store = store or create_store(settings)
+    features = FEATURES if owns_store else ()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         if owns_store:
-            async with store_lifespan(store):
+            async with store_lifespan(store), AsyncExitStack() as stack:
+                await start_features(app, features, stack)
                 yield
         else:
             yield
@@ -64,6 +72,7 @@ def create_app(store: Optional[DataStore] = None) -> FastAPI:
     for router, tag in READ_ROUTERS:
         app.include_router(router, tags=[tag])
     app.include_router(chat_logs.write_router, tags=["chat-logs"])
+    include_features(app, features)
 
     @app.get("/")
     async def root():

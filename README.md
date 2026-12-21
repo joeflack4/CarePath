@@ -85,6 +85,7 @@ service_chat/          Chat API: /triage, LLM clients, prompt building, limits
 service_db_api/        Data API: patients, encounters, claims, documents, chat logs
   db/                  Data stores: MongoDB and in-memory, behind one interface
 service_combined/      Everything as one service, for Cloud Run
+features/              Self-contained features (see docs/adding-a-feature.md)
 carepath_common/       Web setup shared by the services
 frontend_chat/         React frontend and browser tests
 data/synthetic/        Synthetic data
@@ -115,6 +116,7 @@ See `notes/mvp-ig/` for detailed implementation guides.
 ## Documentation
 
 - **[Design: two deployments](docs/design-dual-deploy.md)** - How one codebase serves Cloud Run and AWS
+- **[Adding a feature](docs/adding-a-feature.md)** - Where a new page, API and storage go
 - **[Cloud Run](docs/deploy-cloudrun.md)** - Deploying, switching on the live model
 - **[AWS Deployment Guide](docs/deploy.md)** - Complete guide to deploying CarePath to AWS EKS
 - **[Infrastructure Operations](docs/infra.md)** - Day-to-day operations for deployed infrastructure (logs, scaling, rollbacks)

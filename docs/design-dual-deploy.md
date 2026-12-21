@@ -81,6 +81,7 @@ This is not access control. See [#13](https://github.com/joeflack4/CarePath/issu
 
 | Adding | Put it in |
 |---|---|
+| A self-contained feature (page, API, storage) | `features/`; see [adding-a-feature.md](adding-a-feature.md) |
 | A chat feature or model | `service_chat/` |
 | A data endpoint | `service_db_api/routers/`; add it to `READ_ROUTERS` in `service_db_api/app.py` and both targets get it |
 | A data store | Implement `DataStore` in `service_db_api/db/base.py`; `tests/test_store.py` runs the same tests on each |

@@ -2,6 +2,7 @@
 *
 !carepath_common
 !data/synthetic
+!features
 !frontend_chat
 !service_chat
 !service_combined

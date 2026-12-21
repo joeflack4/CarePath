@@ -7,6 +7,14 @@ const DB_API_URL = (import.meta.env.VITE_DB_API_URL || 'http://localhost:8001').
 const CHAT_API_URL = (import.meta.env.VITE_CHAT_API_URL || 'http://localhost:8002').replace(/\/+$/, '');
 
 /**
+ * Full address of a feature's API route (see docs/adding-a-feature.md)
+ * @param {string} path - Path starting with the feature's name, such as "/lab-feed/messages"
+ */
+export function featureUrl(path) {
+  return DB_API_URL + path;
+}
+
+/**
  * Fetch all chat logs from db-api
  * @param {Object} options - Query options
  * @param {number} options.skip - Number of items to skip (default: 0)

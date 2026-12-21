@@ -130,6 +130,12 @@ include Makefile.load_tests
 # The live Cloud Run service. For AWS, pass the address from `make k8s-get-urls`.
 DEMO_CHAT_SERVICE_URL ?= https://carepath-358109219573.us-central1.run.app/api
 
+# Local ports. Override them to run several copies side by side, e.g. `make run-combined PORT=8090`
+PORT ?= 8080
+DB_PORT ?= 8001
+CHAT_PORT ?= 8002
+FRONTEND_PORT ?= 5173
+
 # Deployment targets
 TARGETS_FILE := deploy/targets.json
 
@@ -160,11 +166,11 @@ test:
 	python -m pytest
 
 test-e2e:
-	cd frontend_chat && npm run test:e2e
+	cd frontend_chat && BASE_URL=http://localhost:$(PORT) npm run test:e2e
 
 run-combined:
 	cd frontend_chat && VITE_DB_API_URL=/api VITE_CHAT_API_URL=/api npm run build
-	DATA_STORE=memory uvicorn service_combined.main:app --port 8080
+	DATA_STORE=memory uvicorn service_combined.main:app --port $(PORT)
 
 # Development targets
 install-db-api:
@@ -180,12 +186,12 @@ install-chat-llm:
 	pip install -r service_chat/requirements-local-llm.txt
 
 run-db-api:
-	@echo "Starting service_db_api on port 8001..."
-	uvicorn service_db_api.main:app --reload --port 8001
+	@echo "Starting service_db_api on port $(DB_PORT)..."
+	uvicorn service_db_api.main:app --reload --port $(DB_PORT)
 
 run-chat:
-	@echo "Starting service_chat on port 8002..."
-	uvicorn service_chat.main:app --reload --port 8002
+	@echo "Starting service_chat on port $(CHAT_PORT)..."
+	DB_API_BASE_URL=http://localhost:$(DB_PORT) uvicorn service_chat.main:app --reload --port $(CHAT_PORT)
 
 generate-synthetic:
 	@echo "Generating synthetic data files..."
@@ -206,7 +212,7 @@ download-llm-model:
 
 test-triage-local:
 	@echo "Testing /triage endpoint..."
-	@curl -s -X POST http://localhost:8002/triage \
+	@curl -s -X POST http://localhost:$(CHAT_PORT)/triage \
 		-H "Content-Type: application/json" \
 		-d '{"patient_mrn": "P000123", "query": "$(if $(m),$(m),What are my current medications?)"}' | python -m json.tool
 	@echo ""
@@ -251,7 +257,7 @@ docker-build-combined:
 	docker build -t carepath:latest .
 
 docker-run-combined: docker-build-combined
-	docker run --rm -p 8080:8080 --memory 512m carepath:latest
+	docker run --rm -p $(PORT):8080 --memory 512m carepath:latest
 
 docker-build-all: docker-build-db-api docker-build-chat docker-build-combined
 
@@ -799,8 +805,8 @@ frontend-install:
 
 frontend-dev-local:
 	@echo "Starting frontend dev server with LOCAL APIs..."
-	@echo "Make sure db-api (port 8001) and chat-api (port 8002) are running locally"
-	cd $(FRONTEND_DIR) && VITE_DB_API_URL=http://localhost:8001 VITE_CHAT_API_URL=http://localhost:8002 npm run dev
+	@echo "Make sure db-api (port $(DB_PORT)) and chat-api (port $(CHAT_PORT)) are running locally"
+	cd $(FRONTEND_DIR) && VITE_DB_API_URL=http://localhost:$(DB_PORT) VITE_CHAT_API_URL=http://localhost:$(CHAT_PORT) npm run dev -- --port $(FRONTEND_PORT)
 
 frontend-dev-cloud:
 	@[ -n "$(DEMO_DB_API_URL)" ] || { echo "Usage: make frontend-dev-cloud DEMO_DB_API_URL=... DEMO_CHAT_SERVICE_URL=... (AWS addresses, from make k8s-get-urls)"; exit 1; }

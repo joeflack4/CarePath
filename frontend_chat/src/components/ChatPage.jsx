@@ -113,7 +113,7 @@ export default function ChatPage({ role, patient, patients = [], ask, onAskDone 
           <PastConversation log={chat.past} isAdmin={isAdmin}
             who={isAdmin ? nameOf(chat.past.patient_mrn) : null} />
         ) : mrn ? (
-          <Chat chat={chat}
+          <Chat chat={chat} name={isAdmin ? patient?.name || mrn : null}
             onDraft={(draft) => update(mrn, { draft })} onSend={(question, llmMode) => send(mrn, question, llmMode)}
             onRetry={() => newChat(mrn, chat.asked)} isAdmin={isAdmin}
             modes={modes} mode={mode} onModeChange={setMode} />

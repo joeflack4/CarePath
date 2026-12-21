@@ -17,7 +17,7 @@ export const test = base.extend({
 export { expect }
 
 /** Come in without the sign-in page, as "admin" or as the patient with this record number */
-export async function signIn(page, who) {
+export async function signIn(page, who = 'admin') {
   const response = await page.request.post('/api/auth/login', {
     data: who === 'admin' ? { role: 'admin' } : { role: 'patient', mrn: who },
   })

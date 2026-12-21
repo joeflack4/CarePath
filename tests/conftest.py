@@ -20,6 +20,7 @@ os.environ.update(
     APP_URL="",
     SERVICE_TOKEN="test-only-service-token-0123456789",
     LOGIN_MAX_PER_MINUTE="0",
+    PAGE_IS_ELSEWHERE="true",  # As on AWS. service_combined must ignore it
     MLLP_PORT="0",
     SAMPLE_PAUSE_SECONDS="0",
 )

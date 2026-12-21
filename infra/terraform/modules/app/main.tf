@@ -1,5 +1,10 @@
 # App Module - Kubernetes resources for CarePath services
 
+locals {
+  # Empty unless db-api has a load balancer (expose_db_api)
+  db_api_hostname = try(kubernetes_service.db_api.status[0].load_balancer[0].ingress[0].hostname, "")
+}
+
 # Namespace
 resource "kubernetes_namespace" "carepath" {
   metadata {
@@ -128,6 +133,11 @@ resource "kubernetes_deployment" "db_api" {
           }
 
           env {
+            name  = "APPS_URL"
+            value = "http://${kubernetes_service.apps.metadata[0].name}.${var.namespace}.svc.cluster.local:8122"
+          }
+
+          env {
             name = "LOG_LEVEL"
             value_from {
               config_map_key_ref {
@@ -195,6 +205,125 @@ resource "kubernetes_service" "db_api" {
       name        = "http"
       port        = var.expose_db_api ? 80 : 8001
       target_port = 8001
+      protocol    = "TCP"
+    }
+  }
+}
+
+#================================
+# Apps Deployment and Service (growth chart and lab feed)
+#================================
+
+# Reached only through db-api, which passes on requests for /apps/
+resource "kubernetes_deployment" "apps" {
+  metadata {
+    name      = "apps"
+    namespace = kubernetes_namespace.carepath.metadata[0].name
+    labels = {
+      app     = "apps"
+      service = "apps"
+    }
+  }
+
+  spec {
+    # Always one: sign-in sessions and lab messages are in this process's memory
+    replicas = 1
+
+    strategy {
+      type = "Recreate"
+    }
+
+    selector {
+      match_labels = {
+        app = "apps"
+      }
+    }
+
+    template {
+      metadata {
+        labels = {
+          app = "apps"
+        }
+      }
+
+      spec {
+        container {
+          name  = "apps"
+          image = var.apps_image
+
+          port {
+            container_port = 8122
+            name           = "http"
+          }
+
+          # The address visitors use, for the growth chart's sign-in redirect. db-api needs a load balancer for this.
+          env {
+            name  = "APP_URL"
+            value = local.db_api_hostname == "" ? "" : "http://${local.db_api_hostname}"
+          }
+
+          env {
+            name  = "CAREPATH_URL"
+            value = var.frontend_url == "" ? "" : "${trimsuffix(var.frontend_url, "/")}/#apps"
+          }
+
+          resources {
+            requests = {
+              cpu    = "50m"
+              memory = "128Mi"
+            }
+            limits = {
+              cpu    = "500m"
+              memory = "256Mi"
+            }
+          }
+
+          liveness_probe {
+            http_get {
+              path = "/status"
+              port = 8122
+            }
+            initial_delay_seconds = 10
+            period_seconds        = 10
+            timeout_seconds       = 5
+            failure_threshold     = 3
+          }
+
+          readiness_probe {
+            http_get {
+              path = "/status"
+              port = 8122
+            }
+            period_seconds    = 5
+            timeout_seconds   = 3
+            failure_threshold = 3
+          }
+        }
+      }
+    }
+  }
+}
+
+resource "kubernetes_service" "apps" {
+  metadata {
+    name      = "apps-service"
+    namespace = kubernetes_namespace.carepath.metadata[0].name
+    labels = {
+      app = "apps"
+    }
+  }
+
+  spec {
+    type = "ClusterIP"
+
+    selector = {
+      app = "apps"
+    }
+
+    port {
+      name        = "http"
+      port        = 8122
+      target_port = 8122
       protocol    = "TCP"
     }
   }

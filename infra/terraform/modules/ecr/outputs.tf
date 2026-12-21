@@ -19,3 +19,8 @@ output "chat_api_repo_arn" {
   description = "ARN of chat-api ECR repository"
   value       = aws_ecr_repository.chat_api.arn
 }
+
+output "apps_repo_url" {
+  description = "Repository URL for apps container images"
+  value       = aws_ecr_repository.apps.repository_url
+}

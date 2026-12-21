@@ -27,6 +27,11 @@ output "chat_api_repo_url" {
   value       = module.ecr.chat_api_repo_url
 }
 
+output "apps_repo_url" {
+  description = "ECR repository URL for apps"
+  value       = module.ecr.apps_repo_url
+}
+
 # EKS Outputs
 output "eks_cluster_name" {
   description = "Name of the EKS cluster"

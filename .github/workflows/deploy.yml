@@ -12,6 +12,7 @@ on:
       - .gcloudignore
       - .github/workflows/**
       - Dockerfile
+      - apps/**
       - carepath_common/**
       - data/synthetic/**
       - deploy/**

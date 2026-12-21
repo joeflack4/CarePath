@@ -20,9 +20,15 @@ export function Trend({ results, label }: { results: Result[]; label: string }) 
     svg.append("g").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(6));
     svg.append("g").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6));
     svg.append("path").datum(pts).attr("class", "trend-line").attr("d", d3.line<Result>().x(d => x(new Date(d.observed_at))).y(d => y(d.value_num!)) as any);
-    svg.selectAll("circle").data(pts).join("circle").attr("r", 5).attr("cx", d => x(new Date(d.observed_at))).attr("cy", d => y(d.value_num!))
-      .attr("class", d => (d.flag && d.flag !== "N" ? "dot abnormal" : "dot"))
-      .append("title").text(d => `${d.observed_at}: ${d.value_num} ${d.unit} (${d.flag ?? "-"})`);
+    const abnormal = (d: Result) => !!d.flag && d.flag !== "N";
+    const at = (d: Result) => `translate(${x(new Date(d.observed_at))},${y(d.value_num!)})`;
+    // Abnormal results differ by shape and letter as well as colour
+    svg.selectAll(".ring").data(pts.filter(d => d.status === "C")).join("circle").attr("class", "ring").attr("r", 9).attr("transform", at);
+    svg.selectAll(".flag").data(pts.filter(abnormal)).join("text").attr("class", "flag").attr("transform", at).attr("dy", -11).attr("text-anchor", "middle").text(d => d.flag!);
+    svg.selectAll(".dot").data(pts).join("path").attr("transform", at)
+      .attr("d", d => d3.symbol(abnormal(d) ? d3.symbolTriangle : d3.symbolCircle, 80)())
+      .attr("class", d => (abnormal(d) ? "dot abnormal" : "dot"))
+      .append("title").text(d => `${d.observed_at}: ${d.value_num} ${d.unit} (${d.flag ?? "-"})${d.status === "C" ? ", corrected" : ""}`);
   }, [results]);
-  return <svg ref={ref} viewBox="0 0 640 260" role="img" className="chart" aria-label={`${label} trend with reference range shaded; abnormal results are red points. Values also appear in the table below.`} />;
+  return <svg ref={ref} viewBox="0 0 640 260" role="img" className="chart" aria-label={`${label} trend with reference range shaded; abnormal results are triangles labelled with their flag, corrected results have a ring. Values also appear in the table below.`} />;
 }

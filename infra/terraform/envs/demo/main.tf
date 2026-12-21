@@ -70,6 +70,7 @@ module "app" {
   # Docker Images - use ECR repository URLs with :latest tag
   db_api_image   = "${module.ecr.db_api_repo_url}:latest"
   chat_api_image = "${module.ecr.chat_api_repo_url}:latest"
+  apps_image     = "${module.ecr.apps_repo_url}:latest"
 
   # Replica Configuration
   db_api_replicas   = var.db_api_replicas
@@ -93,6 +94,7 @@ module "app" {
 
   # Service Exposure
   expose_db_api = var.expose_db_api
+  frontend_url  = var.expose_frontend ? module.frontend[0].frontend_url : ""
 
   # LLM Model Cache PVC
   enable_model_cache_pvc   = var.enable_model_cache_pvc

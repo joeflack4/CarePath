@@ -15,6 +15,28 @@ export function featureUrl(path) {
 }
 
 /**
+ * Full address of an app's own page (see docs/apps.md). Apps are never under /api.
+ * @param {string} path - Path starting with the app's name, such as "/lab-feed/"
+ */
+export function appUrl(path) {
+  return new URL(`/apps${path}`, new URL(DB_API_URL, window.location.href)).href;
+}
+
+/**
+ * Fetch whether the apps are running, and what the Apps page shows about them
+ * @returns {Promise<{available: boolean, growthChart?: Object, labFeed?: Object}>}
+ */
+export async function fetchAppsStatus() {
+  const response = await fetch(featureUrl('/apps/status'));
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch the apps: ${response.status} ${response.statusText}`);
+  }
+
+  return response.json();
+}
+
+/**
  * Fetch all chat logs from db-api
  * @param {Object} options - Query options
  * @param {number} options.skip - Number of items to skip (default: 0)

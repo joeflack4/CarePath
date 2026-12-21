@@ -17,6 +17,7 @@ os.environ.update(
     TRIAGE_MAX_PER_DAY="0",
     TRUST_X_FORWARDED_FOR="false",
     HF_API_TOKEN="",
+    APPS_ENABLED="false",  # tests/test_apps.py starts Node itself
 )
 
 import pytest  # noqa: E402

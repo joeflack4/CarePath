@@ -38,6 +38,25 @@ resource "aws_ecr_repository" "chat_api" {
   }
 }
 
+resource "aws_ecr_repository" "apps" {
+  name                 = "carepath-apps"
+  image_tag_mutability = "MUTABLE"
+  force_delete         = true # Allow deletion even with images present
+
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+
+  encryption_configuration {
+    encryption_type = "AES256"
+  }
+
+  tags = {
+    Name    = "carepath-apps"
+    Service = "apps"
+  }
+}
+
 # Lifecycle policy to keep only last N images
 resource "aws_ecr_lifecycle_policy" "db_api" {
   repository = aws_ecr_repository.db_api.name
@@ -62,6 +81,27 @@ resource "aws_ecr_lifecycle_policy" "db_api" {
 
 resource "aws_ecr_lifecycle_policy" "chat_api" {
   repository = aws_ecr_repository.chat_api.name
+
+  policy = jsonencode({
+    rules = [
+      {
+        rulePriority = 1
+        description  = "Keep last 10 images"
+        selection = {
+          tagStatus   = "any"
+          countType   = "imageCountMoreThan"
+          countNumber = 10
+        }
+        action = {
+          type = "expire"
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_ecr_lifecycle_policy" "apps" {
+  repository = aws_ecr_repository.apps.name
 
   policy = jsonencode({
     rules = [

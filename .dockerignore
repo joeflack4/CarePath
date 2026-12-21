@@ -1,5 +1,6 @@
 # Send only what the images need
 *
+!apps
 !carepath_common
 !data/synthetic
 !features
@@ -13,6 +14,10 @@
 **/.env
 **/*.local
 service_chat/models
+apps/tests
+apps/*/data
+apps/*/scripts
+apps/*/tests
 frontend_chat/tests
 frontend_chat/test-results
 frontend_chat/playwright-report

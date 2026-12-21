@@ -49,6 +49,29 @@ export function valueFor(loinc: string, r: () => number, abnormalChance = 0.2): 
 
 export interface FeedItem { label: string; message: string }
 
+// One press of the sample button: new results, a wrong value and its correction, a repeat delivery and two bad messages.
+export function generateSamples(now = new Date(), r: () => number = Math.random): FeedItem[] {
+  const batch = now.getTime().toString(36).toUpperCase();
+  let seq = 0;
+  const make = (patient: SynthPatient, panel: "CBC" | "BMP", values: OruOptions["values"], extra: Partial<OruOptions> = {}) =>
+    buildOru({ patient, panel, controlId: `SMP${batch}${++seq}`, filler: `S${batch}${seq}`, observedAt: now, values, ...extra });
+  const panelFor = (patient: SynthPatient, panel: "CBC" | "BMP") =>
+    make(patient, panel, Object.fromEntries(TESTS.filter(t => t.panel === panel).map(t => [t.loinc, valueFor(t.loinc, r)])));
+  const first = Math.floor(r() * PATIENTS.length);
+  const [a, b, c] = [0, 1, 2].map(i => PATIENTS[(first + i) % PATIENTS.length]);
+  const cbc = panelFor(a, "CBC");
+  return [
+    { label: "CBC", message: cbc },
+    { label: "BMP", message: panelFor(b, "BMP") },
+    { label: "potassium typed wrong", message: make(c, "BMP", { "2823-3": 6.8 }, { filler: `S${batch}K` }) },
+    { label: "malformed: non-numeric value", message: make(a, "CBC", { "718-7": 13.1 }).replace("|13.1|", "|abc|") },
+    { label: "corrected potassium (C)", message: make(c, "BMP", { "2823-3": 4.3 }, { filler: `S${batch}K`, status: "C" }) },
+    { label: "duplicate of the first", message: cbc },
+    { label: "malformed: unknown test code", message: make(b, "CBC", { "718-7": 13.1 }).replace("718-7", "99999-9") },
+    { label: "CBC", message: panelFor(c, "CBC") },
+  ];
+}
+
 // A scripted feed: normal results over several days, plus the messy cases a real feed produces.
 export function generateFeed(now = new Date(), seed = 42): FeedItem[] {
   const r = rng(seed);
@@ -67,20 +90,20 @@ export function generateFeed(now = new Date(), seed = 42): FeedItem[] {
       }
     }
   }
-  const p = PATIENTS[0], t = new Date(now.getTime() - 3600000);
+  const p = PATIENTS[0], t = new Date(now.getTime() - 3600000), sentAt = new Date(now.getTime() - 2000);
   // A result that is later corrected
   const filler = "FCORR1";
-  items.push({ label: "original result", message: buildOru({ patient: p, panel: "BMP", controlId: id(), filler, observedAt: t, values: { "2823-3": 6.9, "2951-2": 139 } }) });
-  items.push({ label: "corrected result (C)", message: buildOru({ patient: p, panel: "BMP", controlId: id(), filler, observedAt: t, status: "C", values: { "2823-3": 4.1 } }) });
+  items.push({ label: "original result", message: buildOru({ patient: p, panel: "BMP", controlId: id(), filler, observedAt: t, sentAt, values: { "2823-3": 6.9, "2951-2": 139 } }) });
+  items.push({ label: "corrected result (C)", message: buildOru({ patient: p, panel: "BMP", controlId: id(), filler, observedAt: t, sentAt, status: "C", values: { "2823-3": 4.1 } }) });
   // Exact duplicate delivery
-  const dup = buildOru({ patient: PATIENTS[2], panel: "CBC", controlId: "DUPCTL1", filler: "FDUP1", observedAt: t, values: { "718-7": 12.9 } });
+  const dup = buildOru({ patient: PATIENTS[2], panel: "CBC", controlId: "DUPCTL1", filler: "FDUP1", observedAt: t, sentAt, values: { "718-7": 12.9 } });
   items.push({ label: "message", message: dup }, { label: "duplicate of previous", message: dup });
   // ST value with escapes
-  items.push({ label: "text result with escapes", message: buildOru({ patient: PATIENTS[3], panel: "CBC", controlId: id(), filler: "FESC1", observedAt: t, values: { "6690-2": "Hemolyzed \\ sample | recollect" } }) });
+  items.push({ label: "text result with escapes", message: buildOru({ patient: PATIENTS[3], panel: "CBC", controlId: id(), filler: "FESC1", observedAt: t, sentAt, values: { "6690-2": "Hemolyzed \\ sample | recollect" } }) });
   // Malformed messages
-  const good = buildOru({ patient: p, panel: "CBC", controlId: id(), filler: "FBAD1", observedAt: t, values: { "718-7": 13.1 } });
+  const good = buildOru({ patient: p, panel: "CBC", controlId: id(), filler: "FBAD1", observedAt: t, sentAt, values: { "718-7": 13.1 } });
   items.push({ label: "malformed: non-numeric value", message: good.replace("|13.1|", "|abc|").replace(/MSG\w+/, id()) });
-  items.push({ label: "malformed: unknown test code", message: buildOru({ patient: p, panel: "CBC", controlId: id(), filler: "FBAD2", observedAt: t, values: { "718-7": 13.1 } }).replace("718-7", "99999-9") });
+  items.push({ label: "malformed: unknown test code", message: buildOru({ patient: p, panel: "CBC", controlId: id(), filler: "FBAD2", observedAt: t, sentAt, values: { "718-7": 13.1 } }).replace("718-7", "99999-9") });
   items.push({ label: "malformed: missing PID", message: good.split("\r").filter(l => !l.startsWith("PID")).join("\r").replace(/MSG\w+/, id()) });
   items.push({ label: "malformed: wrong message type", message: good.replace("ORU^R01^ORU_R01", "ADT^A01").replace(/MSG\w+/, id()) });
   items.push({ label: "malformed: not HL7", message: "this is not an HL7 message" });

@@ -5,11 +5,14 @@ import { fileURLToPath } from "node:url";
 import type { DatabaseSync } from "node:sqlite";
 import { toFhirObservation, toFhirPatient, validateObservation, type PatientRow, type ResultRow } from "./fhir.js";
 import { TESTS } from "./catalog.js";
+import { MAX_MESSAGES } from "./db.js";
+import type { SampleSender } from "./samples.js";
 import { errorResponses, publicBasics } from "./security.js";
 
 const outcome = (code: string, text: string) => ({ resourceType: "OperationOutcome", issue: [{ severity: "error", code, diagnostics: text }] });
 
-export function createApi(db: DatabaseSync) {
+/** `sendSamples` starts sending a batch, or says how long to wait. Without it there is no sample button. */
+export function createApi(db: DatabaseSync, sendSamples?: SampleSender) {
   const app = express();
   publicBasics(app);
 
@@ -32,7 +35,7 @@ export function createApi(db: DatabaseSync) {
     if (bad.length) return void res.status(500).type("application/fhir+json").json(outcome("invalid", bad.join("; ")));
     res.type("application/fhir+json").json({
       resourceType: "Bundle", type: "searchset", total: entries.length,
-      entry: entries.map(resource => ({ fullUrl: `${req.protocol}://${req.get("host")}/fhir/Observation/${resource.id}`, resource })),
+      entry: entries.map(resource => ({ fullUrl: `${req.protocol}://${req.get("host")}${req.baseUrl}/fhir/Observation/${resource.id}`, resource })),
     });
   });
 
@@ -68,7 +71,14 @@ export function createApi(db: DatabaseSync) {
       WHERE status = 'error' GROUP BY error, ack_code ORDER BY n DESC, last_seen DESC LIMIT 10`).all();
     const recent = db.prepare(`SELECT id, control_id, message_type, received_at, status, ack_code, error FROM messages ORDER BY id DESC LIMIT 15`).all();
     const t = Object.fromEntries(totals.map(r => [r.status, r.n]));
-    res.json({ totals: { processed: t.processed ?? 0, error: t.error ?? 0, duplicate: t.duplicate ?? 0, all: totals.reduce((a, r) => a + r.n, 0) }, timing, hourly, topErrors, recent });
+    res.json({ totals: { processed: t.processed ?? 0, error: t.error ?? 0, duplicate: t.duplicate ?? 0, all: totals.reduce((a, r) => a + r.n, 0) }, timing, hourly, topErrors, recent, maxMessages: MAX_MESSAGES });
+  });
+
+  // Takes no input: the messages are made here, so visitors can't put their own text in the feed.
+  if (sendSamples) app.post("/api/sample-messages", (_req, res) => {
+    const batch = sendSamples();
+    if ("retryAfterS" in batch) res.status(429).set("Retry-After", String(batch.retryAfterS)).json(batch);
+    else res.status(202).json(batch);
   });
 
   app.get("/api/health", (_req, res) => { db.prepare("SELECT 1").get(); res.json({ ok: true }); });

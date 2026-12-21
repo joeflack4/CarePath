@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Trend, type Result } from "./Trend";
 
 interface Patient { id: number; mrn: string; family_name: string; given_name: string; birth_date: string; sex: string; results: number; abnormal: number }
@@ -8,9 +8,14 @@ interface Report {
   timing: { avg_delay_s: number | null; max_delay_s: number | null; avg_processing_ms: number | null; last_received: string | null };
   hourly: { hour: string; total: number; processed: number; errors: number; duplicates: number }[];
   topErrors: { error: string; ack_code: string; n: number; last_seen: string }[];
-  recent: { id: number; control_id: string; received_at: string; status: string; ack_code: string; error: string | null }[];
+  maxMessages: number;
+  recent: { id: number; control_id: string | null; received_at: string; status: string; ack_code: string; error: string | null }[];
 }
+const STATUS: Record<string, string> = { processed: "Processed", error: "Rejected", duplicate: "Duplicate" };
 const FLAG: Record<string, string> = { N: "Normal", L: "Low", H: "High", LL: "Critical low", HH: "Critical high", A: "Abnormal" };
+
+// On a phone a wide table scrolls by itself, also with the keyboard
+const Scroll = ({ children }: { children: ReactNode }) => <div className="scroll" tabIndex={0}>{children}</div>;
 
 function useJson<T>(url: string | null, every = 3000): T | null {
   const [data, setData] = useState<T | null>(null);
@@ -25,13 +30,28 @@ function useJson<T>(url: string | null, every = 3000): T | null {
 }
 
 export function App() {
-  const report = useJson<Report>("/api/feed-report");
-  const patients = useJson<Patient[]>("/api/patients");
-  const tests = useJson<Test[]>("/api/tests", 60000);
+  const [sending, setSending] = useState(false);
+  const [notice, setNotice] = useState("");
+  const report = useJson<Report>("api/feed-report", sending ? 700 : 3000);
+  const patients = useJson<Patient[]>("api/patients", sending ? 700 : 3000);
+  const tests = useJson<Test[]>("api/tests", 60000);
   const [pid, setPid] = useState<number | null>(null);
   const [loinc, setLoinc] = useState("718-7");
   useEffect(() => { if (pid == null && patients?.length) setPid(patients[0].id); }, [patients, pid]);
-  const results = useJson<Result[]>(pid ? `/api/results?patient=${pid}&loinc=${loinc}` : null);
+  const results = useJson<Result[]>(pid ? `api/results?patient=${pid}&loinc=${loinc}` : null);
+  const sendSamples = async () => {
+    setSending(true); setNotice("");
+    try {
+      const r = await fetch("api/sample-messages", { method: "POST" });
+      const body = await r.json();
+      if (r.ok) {
+        setNotice(`Sending ${body.messages} synthetic messages through the MLLP listener…`);
+        await new Promise(done => setTimeout(done, body.durationMs + 700));
+        setNotice(`Sent ${body.messages} messages. Corrected and rejected ones are included on purpose.`);
+      } else setNotice(r.status === 429 ? `Samples were sent a moment ago. Try again in ${body.retryAfterS} s.` : "The messages could not be sent.");
+    } catch { setNotice("The messages could not be sent."); }
+    setSending(false);
+  };
   const test = tests?.find(t => t.loinc === loinc);
   const stale = report?.timing.last_received ? (Date.now() - Date.parse(report.timing.last_received)) / 60000 : null;
 
@@ -39,12 +59,17 @@ export function App() {
     <>
       <div className="demo-banner" role="note">Demo, synthetic data only. No real patients.</div>
       <header>
+        <a className="home" href="home">← Back to CarePath</a>
         <h1>Lab feed dashboard</h1>
         <p className="tag">HL7 v2 ORU^R01 to FHIR. Synthetic data only. Refreshes every 3 seconds.</p>
       </header>
       <main>
         <section aria-labelledby="feed-h">
           <h2 id="feed-h">Feed health</h2>
+          <div className="controls">
+            <button onClick={sendSamples} disabled={sending}>Send sample messages</button>
+            <p className="small" role="status">{notice}</p>
+          </div>
           {!report ? <p>Loading…</p> : (
             <>
               <dl className="cards">
@@ -58,16 +83,21 @@ export function App() {
               <p className={stale != null && stale > 60 ? "warn" : "small"}>
                 Last message received: {report.timing.last_received ?? "never"}{stale != null && stale > 60 ? " (feed may be stalled)" : ""}
               </p>
+              {report.totals.all >= report.maxMessages && <p className="small">Only the latest {report.maxMessages} messages are kept.</p>}
               {report.topErrors.length > 0 && (
-                <table><caption>Top rejection reasons</caption>
+                <Scroll><table><caption>Top rejection reasons</caption>
                   <thead><tr><th scope="col">Reason</th><th scope="col">ACK</th><th scope="col">Count</th><th scope="col">Last seen</th></tr></thead>
                   <tbody>{report.topErrors.map(e => <tr key={e.error + e.ack_code}><td>{e.error}</td><td>{e.ack_code}</td><td>{e.n}</td><td>{e.last_seen}</td></tr>)}</tbody>
-                </table>
+                </table></Scroll>
               )}
-              <table><caption>Messages per hour (UTC)</caption>
+              <Scroll><table><caption>Messages per hour (UTC)</caption>
                 <thead><tr><th scope="col">Hour</th><th scope="col">Total</th><th scope="col">Processed</th><th scope="col">Errors</th><th scope="col">Duplicates</th></tr></thead>
                 <tbody>{report.hourly.slice(0, 6).map(h => <tr key={h.hour}><td>{h.hour}</td><td>{h.total}</td><td>{h.processed}</td><td>{h.errors}</td><td>{h.duplicates}</td></tr>)}</tbody>
-              </table>
+              </table></Scroll>
+              <Scroll><table><caption>Recent messages (UTC)</caption>
+                <thead><tr><th scope="col">Received</th><th scope="col">Message</th><th scope="col">Status</th><th scope="col">ACK</th><th scope="col">Detail</th></tr></thead>
+                <tbody>{report.recent.slice(0, 10).map(m => <tr key={m.id} className={m.status === "error" ? "abn" : ""}><td>{m.received_at.slice(11, 19)}</td><td>{m.control_id ?? "(no id)"}</td><td>{STATUS[m.status] ?? m.status}</td><td>{m.ack_code}</td><td>{m.error}</td></tr>)}</tbody>
+              </table></Scroll>
             </>
           )}
         </section>
@@ -89,14 +119,15 @@ export function App() {
           {results && results.length > 0 ? (
             <>
               <Trend results={results} label={test?.name ?? loinc} />
-              <table><caption className="sr-only">Results for {test?.name}</caption>
+              <p className="small">Green band: reference range. Circle: normal. Triangle with a letter: abnormal (H high, L low). Ring: corrected.</p>
+              <Scroll><table><caption className="sr-only">Results for {test?.name}</caption>
                 <thead><tr><th scope="col">Observed</th><th scope="col">Value</th><th scope="col">Reference</th><th scope="col">Flag</th><th scope="col">Status</th></tr></thead>
                 <tbody>{[...results].reverse().map(r => (
                   <tr key={r.id} className={r.flag && r.flag !== "N" ? "abn" : ""}>
                     <td>{r.observed_at.replace("T", " ").slice(0, 16)}</td><td>{r.value_num ?? "text"} {r.unit}</td>
                     <td>{r.ref_low}-{r.ref_high}</td><td>{r.flag ? FLAG[r.flag] : "-"}</td><td>{r.status === "C" ? "Corrected" : "Final"}</td>
                   </tr>))}</tbody>
-              </table>
+              </table></Scroll>
             </>
           ) : <p>No results for this patient and test yet.</p>}
         </section>

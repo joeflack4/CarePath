@@ -35,6 +35,17 @@ variable "chat_api_image" {
   type        = string
 }
 
+variable "apps_image" {
+  description = "Docker image for the apps service (growth chart and lab feed)"
+  type        = string
+}
+
+variable "frontend_url" {
+  description = "The frontend's address, for the apps' link back to CarePath"
+  type        = string
+  default     = ""
+}
+
 # Replica Configuration
 variable "db_api_replicas" {
   description = "Number of replicas for db-api deployment"

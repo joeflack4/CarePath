@@ -1,6 +1,6 @@
-.PHONY: compare-demos compare-demos-stop compare-demos-clean targets target-on target-off require-aws-on install-dev test test-e2e run-combined docker-build-combined docker-run-combined \
+.PHONY: compare-demos compare-demos-stop compare-demos-clean targets target-on target-off require-aws-on install-dev install-features test test-apps test-e2e run-combined docker-build-combined docker-run-combined \
 docker-build-all aws-up aws-down help install-db-api install-chat run-db-api run-chat load-synthetic generate-synthetic download-llm-model \
-install-chat-llm test-triage docker-build-db-api docker-build-chat docker-push-db-api docker-push-chat ecr-login \
+install-chat-llm test-triage docker-build-db-api docker-build-chat docker-build-apps docker-push-db-api docker-push-chat docker-push-apps ecr-login \
 aws-login tf-login tf-init tf-plan tf-apply tf-destroy tf-destroy-nuclear shutdown-nodes shutdown-all shutdown-all-nuclear spinup-all deploy-db-api deploy-chat deploy-all mongo-local-start-macos \
 mongo-local-install-macos k8s-config k8s-status k8s-get-urls k8s-logs k8s-logs-chat k8s-logs-db \
 k8s-logs-chat-errors k8s-logs-db-errors k8s-logs-all-errors k8s-pods-list k8s-scale-up k8s-scale-down \
@@ -24,7 +24,9 @@ help:
 	@echo ""
 	@echo "Tests and the single-service app:"
 	@echo "  make install-dev         - Install what the tests need"
+	@echo "  make install-features    - Install and build the apps in apps/ (needs Node 22.13+)"
 	@echo "  make test                - Run the Python tests (both deployment shapes)"
+	@echo "  make test-apps           - Run the apps' own tests"
 	@echo "  make test-e2e            - Run the browser tests against http://localhost:8080"
 	@echo "  make run-combined        - Run everything as one service on port 8080, no MongoDB needed"
 	@echo "  make docker-run-combined - The same, in the Cloud Run container"
@@ -137,6 +139,9 @@ PORT ?= 8080
 DB_PORT ?= 8001
 CHAT_PORT ?= 8002
 FRONTEND_PORT ?= 5173
+# Only reachable from this computer: the lab feed's listener, and the Node process that runs the apps
+MLLP_PORT ?= $(shell expr $(PORT) + 1)
+APPS_PORT ?= $(shell expr $(PORT) + 2)
 
 # Deployment targets
 TARGETS_FILE := deploy/targets.json
@@ -164,15 +169,22 @@ require-aws-on:
 install-dev:
 	pip install -r requirements-dev.txt
 
+install-features:
+	cd apps && npm ci && npm run build
+
 test:
 	python -m pytest
+
+test-apps:
+	cd apps && npm run typecheck && npm test
 
 test-e2e:
 	cd frontend_chat && BASE_URL=http://localhost:$(PORT) npm run test:e2e
 
 run-combined:
 	cd frontend_chat && VITE_DB_API_URL=/api VITE_CHAT_API_URL=/api npm run build
-	DATA_STORE=memory uvicorn service_combined.main:app --port $(PORT)
+	DATA_STORE=memory PORT=$(PORT) MLLP_PORT=$(MLLP_PORT) APPS_PORT=$(APPS_PORT) \
+		uvicorn service_combined.main:app --port $(PORT)
 
 compare-demos:
 	@python3 -m tools.compare_demos start
@@ -198,7 +210,8 @@ install-chat-llm:
 
 run-db-api:
 	@echo "Starting service_db_api on port $(DB_PORT)..."
-	uvicorn service_db_api.main:app --reload --port $(DB_PORT)
+	APP_URL=http://localhost:$(DB_PORT) CAREPATH_URL=http://localhost:$(FRONTEND_PORT)/#apps \
+		uvicorn service_db_api.main:app --reload --port $(DB_PORT)
 
 run-chat:
 	@echo "Starting service_chat on port $(CHAT_PORT)..."
@@ -250,6 +263,7 @@ mongo-local-start-macos:
 # Get ECR URLs from Terraform outputs
 ECR_DB_API_URL = $(shell cd infra/terraform/envs/demo && AWS_PROFILE=$(DEPLOY_AWS_PROFILE) terraform output -raw db_api_repo_url 2>/dev/null || echo "")
 ECR_CHAT_API_URL = $(shell cd infra/terraform/envs/demo && AWS_PROFILE=$(DEPLOY_AWS_PROFILE) terraform output -raw chat_api_repo_url 2>/dev/null || echo "")
+ECR_APPS_URL = $(shell cd infra/terraform/envs/demo && AWS_PROFILE=$(DEPLOY_AWS_PROFILE) terraform output -raw apps_repo_url 2>/dev/null || echo "")
 AWS_ACCOUNT_ID := $(DEPLOY_AWS_ACCOUNT_ID)
 AWS_REGION := $(DEPLOY_AWS_REGION)
 
@@ -264,13 +278,17 @@ docker-build-chat:
 	@echo "Building Docker image for chat-api (linux/amd64)..."
 	docker build --platform linux/amd64 --target chat-api --build-arg LOCAL_LLM=$(LOCAL_LLM) -t carepath-chat-api:latest .
 
+docker-build-apps:
+	@echo "Building Docker image for apps (linux/amd64)..."
+	docker build --platform linux/amd64 --target apps -t carepath-apps:latest .
+
 docker-build-combined:
 	docker build -t carepath:latest .
 
 docker-run-combined: docker-build-combined
-	docker run --rm -p $(PORT):8080 --memory 512m carepath:latest
+	docker run --rm -p $(PORT):8080 --memory 512m -e APP_URL=http://localhost:$(PORT) carepath:latest
 
-docker-build-all: docker-build-db-api docker-build-chat docker-build-combined
+docker-build-all: docker-build-db-api docker-build-chat docker-build-apps docker-build-combined
 
 ecr-login:
 	@echo "Logging into ECR..."
@@ -297,7 +315,17 @@ docker-push-chat: ecr-login
 	docker push $(ECR_CHAT_API_URL):latest
 	@echo "✅ chat-api image pushed to $(ECR_CHAT_API_URL):latest"
 
-docker-push-all: docker-push-db-api docker-push-chat
+docker-push-apps: ecr-login
+	@echo "Tagging and pushing apps image to ECR..."
+	@if [ -z "$(ECR_APPS_URL)" ]; then \
+		echo "Error: ECR URL not found. Run 'make tf-apply' first."; \
+		exit 1; \
+	fi
+	docker tag carepath-apps:latest $(ECR_APPS_URL):latest
+	docker push $(ECR_APPS_URL):latest
+	@echo "✅ apps image pushed to $(ECR_APPS_URL):latest"
+
+docker-push-all: docker-push-db-api docker-push-chat docker-push-apps
 
 # Infrastructure targets (to be implemented)
 # Login
@@ -437,7 +465,7 @@ shutdown-all:
 	@export TF_VAR_hf_api_token="$$(grep '^HF_API_TOKEN=' .env 2>/dev/null | cut -d= -f2 || echo 'dummy')" && \
 	cd infra/terraform/envs/demo && \
 	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-	terraform apply -target=module.ecr.aws_ecr_repository.chat_api -target=module.ecr.aws_ecr_repository.db_api -auto-approve
+	terraform apply -target=module.ecr.aws_ecr_repository.chat_api -target=module.ecr.aws_ecr_repository.db_api -target=module.ecr.aws_ecr_repository.apps -auto-approve
 	@echo ""
 	@echo "Step 3/3: Running terraform destroy..."
 	@export TF_VAR_hf_api_token="$$(grep '^HF_API_TOKEN=' .env 2>/dev/null | cut -d= -f2 || echo 'dummy')" && \
@@ -485,7 +513,7 @@ shutdown-all-nuclear:
 	@export TF_VAR_hf_api_token="$$(grep '^HF_API_TOKEN=' .env 2>/dev/null | cut -d= -f2 || echo 'dummy')" && \
 	cd infra/terraform/envs/demo && \
 	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-	terraform apply -target=module.ecr.aws_ecr_repository.chat_api -target=module.ecr.aws_ecr_repository.db_api -auto-approve
+	terraform apply -target=module.ecr.aws_ecr_repository.chat_api -target=module.ecr.aws_ecr_repository.db_api -target=module.ecr.aws_ecr_repository.apps -auto-approve
 	@echo ""
 	@echo "Step 3/4: Running terraform destroy..."
 	@export TF_VAR_hf_api_token="$$(grep '^HF_API_TOKEN=' .env 2>/dev/null | cut -d= -f2 || echo 'dummy')" && \
@@ -512,7 +540,7 @@ aws-up: require-aws-on
 	cd infra/terraform/envs/demo && \
 	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
 	terraform apply -target=module.ecr
-	@$(MAKE) docker-build-db-api docker-build-chat docker-push-all
+	@$(MAKE) docker-build-db-api docker-build-chat docker-build-apps docker-push-all
 	@echo "Step 2/4: Infrastructure and services..."
 	@$(MAKE) tf-apply
 	@echo "Step 3/4: Frontend..."
@@ -541,7 +569,7 @@ deploy-chat: require-aws-on docker-build-chat docker-push-chat
 	@$(MAKE) frontend-deploy
 	@echo "✅ Frontend updated with latest API endpoints"
 
-deploy-all: require-aws-on docker-build-db-api docker-build-chat docker-push-db-api docker-push-chat
+deploy-all: require-aws-on docker-build-db-api docker-build-chat docker-build-apps docker-push-all
 	@echo "Deploying all services..."
 	@echo "Running full Terraform apply..."
 	cd infra/terraform/envs/demo && \

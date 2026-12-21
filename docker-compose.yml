@@ -14,9 +14,17 @@ services:
     environment:
       MONGODB_URI: mongodb://mongo:27017
       MONGODB_SEED_IF_EMPTY: "true"
+      APPS_URL: http://apps:8122
     ports: ["${DB_PORT:-8001}:8001"]
     depends_on:
       mongo: {condition: service_healthy}
+
+  # The growth chart and lab feed. Visitors reach them through db-api, under /apps/.
+  apps:
+    build: {context: ., target: apps}
+    environment:
+      APP_URL: http://localhost:${DB_PORT:-8001}
+      CAREPATH_URL: http://localhost:${FRONTEND_PORT:-5173}/#apps
 
   chat-api:
     build: {context: ., target: chat-api}

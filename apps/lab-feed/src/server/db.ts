@@ -5,6 +5,21 @@ import { fileURLToPath } from "node:url";
 
 const MIGRATIONS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../migrations");
 
+export const MAX_MESSAGES = 1000;
+
+// Keeps the newest messages. Older ones go, with the orders they opened and any results that depend on either.
+export function prune(db: DatabaseSync, max = MAX_MESSAGES) {
+  const oldest = db.prepare("SELECT id FROM messages ORDER BY id DESC LIMIT 1 OFFSET ?").get(max - 1) as { id: number } | undefined;
+  if (!oldest) return;
+  db.exec("BEGIN");
+  try {
+    db.prepare("DELETE FROM results WHERE message_id < ? OR order_id IN (SELECT id FROM orders WHERE message_id < ?)").run(oldest.id, oldest.id);
+    db.prepare("DELETE FROM orders WHERE message_id < ?").run(oldest.id);
+    db.prepare("DELETE FROM messages WHERE id < ?").run(oldest.id);
+    db.exec("COMMIT");
+  } catch (e) { db.exec("ROLLBACK"); throw e; }
+}
+
 export function openDb(file: string): DatabaseSync {
   if (file !== ":memory:") fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
   const db = new DatabaseSync(file);

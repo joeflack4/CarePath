@@ -11,7 +11,7 @@ import { LOINC_CODES, normalize, type RawObservation } from "../shared/observati
 import type { Sex } from "../shared/growth.js";
 
 export interface AppOptions {
-  /** Public address of this app (browser-facing). Controls the redirect URI, the Secure cookie flag and the mock server's URLs. */
+  /** Public address of this app (browser-facing), with its sub-path if it has one. Controls the redirect URI, the Secure cookie flag and the mock server's URLs. */
   appUrl: string;
   clientId: string;
   allowedIss?: string[];
@@ -24,16 +24,19 @@ interface Session { pending?: Pending; tokens?: Tokens; iss?: string }
 
 export const SESSION_TTL_MS = 60 * 60 * 1000;
 export const MAX_SESSIONS = 1000;
+const FETCH_TIMEOUT_MS = 10_000;
 const LIVE_ISS = "https://launch.smarthealthit.org/";
 const SANDBOX_EMPTY_LAUNCH = "e30";
 
 function cookies(h?: string) {
-  return Object.fromEntries((h ?? "").split(";").map(c => c.trim().split("=")).filter(p => p[0]).map(([k, ...v]) => [k, v.join("=")]));
+  // Browsers send the cookie with the most specific path first. Reversed, so that one wins over a same-named cookie from "/".
+  return Object.fromEntries((h ?? "").split(";").map(c => c.trim().split("=")).filter(p => p[0]).map(([k, ...v]) => [k, v.join("=")]).reverse());
 }
 
 export function createApp(options: AppOptions) {
   const opts = { ...options, appUrl: options.appUrl.replace(/\/+$/, "") };
   const internalUrl = (options.internalUrl ?? opts.appUrl).replace(/\/+$/, "");
+  const basePath = new URL(opts.appUrl).pathname.replace(/\/$/, ""); // "" at the root, else like "/apps/growth-chart"
   const secure = opts.appUrl.startsWith("https://");
   const ttl = opts.sessionTtlMs ?? SESSION_TTL_MS;
   const app = express();
@@ -41,7 +44,7 @@ export function createApp(options: AppOptions) {
   // Old sessions expire; the oldest are dropped first when the cap is reached, so bots cannot fill memory.
   const sessions = new ExpiringMap<Session>(ttl, opts.maxSessions ?? MAX_SESSIONS);
   // Calls to our own mock server go straight to this process, not out through the public proxy.
-  const ownFetch: Fetch = (url, init) => fetch(String(url).startsWith(opts.appUrl + "/mock/") ? internalUrl + String(url).slice(opts.appUrl.length) : url, init);
+  const ownFetch: Fetch = (url, init) => fetch(String(url).startsWith(opts.appUrl + "/mock/") ? internalUrl + String(url).slice(opts.appUrl.length) : url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), ...init });
   const mockIss = `${opts.appUrl}/mock/fhir`;
   const allowed = (iss: string) => iss === mockIss || iss.startsWith(LIVE_ISS) || (opts.allowedIss ?? []).some(a => iss.startsWith(a));
   const redirectUri = `${opts.appUrl}/callback`;
@@ -53,11 +56,12 @@ export function createApp(options: AppOptions) {
       sid = crypto.randomBytes(24).toString("hex");
       sessions.set(sid, {});
       // HttpOnly keeps the session id away from page scripts; tokens never leave the server.
-      res.setHeader("Set-Cookie", `sid=${sid}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${Math.ceil(ttl / 1000)}${secure ? "; Secure" : ""}`);
+      res.setHeader("Set-Cookie", `sid=${sid}; HttpOnly; SameSite=Lax; Path=${basePath}/; Max-Age=${Math.ceil(ttl / 1000)}${secure ? "; Secure" : ""}`);
     }
     return sessions.get(sid);
   }
-  const fail = (res: express.Response, code: string, msg: string) => res.redirect(`/?error=${encodeURIComponent(code)}&message=${encodeURIComponent(msg)}`);
+  // Only a code goes in the address. The page has the wording, so a made-up link can't put its own text on it.
+  const fail = (res: express.Response, code: string) => res.redirect(`${basePath}/?error=${encodeURIComponent(code)}`);
 
   app.use("/mock", mockRouter({ baseUrl: opts.appUrl }));
 
@@ -66,8 +70,8 @@ export function createApp(options: AppOptions) {
   app.get("/launch", async (req, res) => {
     let iss = String(req.query.iss ?? "");
     if (iss === "mock") iss = mockIss;
-    if (!iss) return fail(res, "missing_iss", "No FHIR server (iss) was provided.");
-    if (!allowed(iss)) return fail(res, "iss_not_allowed", "That FHIR server is not on this demo's allow list.");
+    if (!iss) return fail(res, "missing_iss");
+    if (!allowed(iss)) return fail(res, "iss_not_allowed");
     const launch = req.query.launch ? String(req.query.launch) : undefined;
     try {
       const config = await discover(iss, ownFetch);
@@ -78,26 +82,26 @@ export function createApp(options: AppOptions) {
       // its (empty) launch options, base64url of "{}". Without it the sandbox answers "Invalid launch options".
       const authLaunch = launch ?? (iss.startsWith(LIVE_ISS) ? SANDBOX_EMPTY_LAUNCH : undefined);
       res.redirect(authorizeUrl({ ...s.pending, launch: authLaunch }, scopesFor(!!launch)));
-    } catch (e) {
-      fail(res, "discovery_failed", (e as Error).message);
+    } catch {
+      fail(res, "discovery_failed");
     }
   });
 
   app.get("/callback", async (req, res) => {
     const s = session(req, res);
     const p = s?.pending;
-    if (!s || !p) return fail(res, "no_session", "Sign-in session not found. Please launch again.");
-    if (req.query.state !== p.state) return fail(res, "state_mismatch", "The sign-in response did not match this browser session.");
+    if (!s || !p) return fail(res, "no_session");
+    if (req.query.state !== p.state) return fail(res, "state_mismatch");
     s.pending = undefined;
-    if (req.query.error) return fail(res, String(req.query.error), String(req.query.error_description ?? "Access was denied."));
+    if (req.query.error) return fail(res, String(req.query.error));
     try {
       const tokens = await exchangeCode(p, String(req.query.code ?? ""), ownFetch);
-      if (!tokens.scope.includes("Observation.read")) return fail(res, "missing_scope", "Growth data access (Observation.read) was not granted.");
-      if (!tokens.patient) return fail(res, "no_patient", "No patient was selected for this launch.");
+      if (!tokens.scope.includes("Observation.read")) return fail(res, "missing_scope");
+      if (!tokens.patient) return fail(res, "no_patient");
       s.tokens = tokens; s.iss = p.iss;
-      res.redirect("/");
-    } catch (e) {
-      fail(res, "token_failed", (e as Error).message);
+      res.redirect(`${basePath}/`);
+    } catch {
+      fail(res, "token_failed");
     }
   });
 
@@ -109,7 +113,7 @@ export function createApp(options: AppOptions) {
 
   app.post("/api/logout", (req, res) => {
     const sid = cookies(req.headers.cookie).sid; if (sid) sessions.delete(sid);
-    res.setHeader("Set-Cookie", `sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secure ? "; Secure" : ""}`);
+    res.setHeader("Set-Cookie", `sid=; HttpOnly; SameSite=Lax; Path=${basePath}/; Max-Age=0${secure ? "; Secure" : ""}`);
     res.status(204).end();
   });
 

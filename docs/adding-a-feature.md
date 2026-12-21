@@ -35,9 +35,9 @@ feature = Feature("lab-feed", router, lifespan)
 Then list it in `features/__init__.py`:
 
 ```python
-from features.lab_feed import feature as lab_feed
+from features.lab_feed import feature as lab_feed_feature
 
-FEATURES: tuple[Feature, ...] = (lab_feed,)
+FEATURES: tuple[Feature, ...] = (lab_feed_feature,)
 ```
 
 Routes are at `/api/lab-feed/items` on Cloud Run and `/lab-feed/items` on the AWS DB API. Python packages go in

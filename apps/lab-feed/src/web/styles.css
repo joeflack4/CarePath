@@ -4,7 +4,8 @@ body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); backg
 header { padding: 1rem 1.5rem; background: #fff; border-bottom: 1px solid var(--line); }
 header h1 { margin: 0; font-size: 1.35rem; } .tag { margin: 0; color: var(--muted); }
 main { max-width: 62rem; margin: 0 auto; padding: 1rem 1.5rem 3rem; }
-section { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; overflow-x: auto; }
+section { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.scroll { overflow-x: auto; }
 @media (max-width: 40rem) { main { padding: .75rem .5rem 2rem; } section { padding: .75rem; } th, td { padding: .3rem .4rem; } }
 h2 { margin-top: 0; font-size: 1.1rem; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .6rem; margin: 0 0 .75rem; }
@@ -21,3 +22,10 @@ tr.abn td { color: var(--bad); font-weight: 600; }
 .dot { fill: #0b5cad; stroke: #fff; } .dot.abnormal { fill: var(--bad); }
 select:focus-visible { outline: 3px solid #f2a900; }
 .demo-banner { background: #fff4d6; border-bottom: 1px solid #e3c36a; color: #4a3b00; text-align: center; padding: .35rem 1rem; font-size: .9rem; font-weight: 600; }
+.home { flex-basis: 100%; color: var(--accent); font-weight: 600; }
+button { font: inherit; padding: .45rem .9rem; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible, a:focus-visible, .scroll:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
+.controls { align-items: center; } .controls p { margin: 0; }
+.ring { fill: none; stroke: var(--ink); stroke-width: 1.5; } .flag { font-size: 12px; font-weight: 700; fill: var(--bad); }
+@media (max-width: 40rem) { td { white-space: nowrap; } }

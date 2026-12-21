@@ -1,5 +1,5 @@
 {
-  "name": "smart-growth-chart",
+  "name": "growth-chart",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -14,10 +14,7 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "d3": "^7.9.0",
-    "express": "^5.1.0",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "express": "^5.1.0"
   },
   "devDependencies": {
     "@types/d3": "^7.4.3",
@@ -26,12 +23,15 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "d3": "^7.9.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
     "tsx": "^4.20.0",
     "typescript": "~5.9.3",
     "vite": "^7.0.0",
     "vitest": "^3.2.0"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   }
 }

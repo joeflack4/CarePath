@@ -1,5 +1,6 @@
 # Every CarePath image, one target each:
 #   db-api, chat-api   separate services for AWS EKS
+#   apps               the Node apps, a separate service for AWS EKS
 #   combined           everything in one service for GCP Cloud Run
 # "combined" stays last because Cloud Run builds the final target.
 # Avoid BuildKit-only syntax (RUN --mount): Cloud Build may use the older builder.
@@ -12,6 +13,25 @@ COPY frontend_chat/ ./
 # The combined service serves the page and the APIs from one address
 ENV VITE_CHAT_API_URL=/api VITE_DB_API_URL=/api
 RUN npm run build
+
+FROM node:24-slim AS apps-build
+WORKDIR /apps
+COPY apps/package.json apps/package-lock.json ./
+COPY apps/growth-chart/package.json ./growth-chart/
+COPY apps/lab-feed/package.json ./lab-feed/
+RUN npm ci
+COPY apps/ ./
+RUN npm run build
+# The server needs only express, which is in the shared node_modules
+RUN npm prune --omit=dev && rm -rf */src */node_modules
+
+FROM node:24-slim AS apps
+WORKDIR /app
+COPY --from=apps-build /apps ./apps
+ENV NODE_ENV=production APPS_HOST=0.0.0.0 APPS_PORT=8122
+USER node
+EXPOSE 8122
+CMD ["node", "--max-old-space-size=64", "--max-semi-space-size=2", "--disable-warning=ExperimentalWarning", "apps/server.mjs"]
 
 FROM python:3.11-slim AS base
 WORKDIR /app
@@ -62,6 +82,8 @@ COPY service_db_api ./service_db_api
 COPY service_chat ./service_chat
 COPY service_combined ./service_combined
 COPY --from=frontend /frontend/dist ./frontend_chat/dist
+COPY --from=apps-build /usr/local/bin/node /usr/local/bin/node
+COPY --from=apps-build /apps ./apps
 ENV DATA_STORE=memory PORT=8080
 USER carepath
 EXPOSE 8080

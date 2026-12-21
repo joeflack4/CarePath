@@ -23,8 +23,8 @@ export function publicBasics(app: Express) {
   app.disable("x-powered-by");
   app.set("trust proxy", 1); // Cloud Run puts one proxy in front: req.protocol and req.get("host") then name the public address
   app.use(securityHeaders);
-  // Read-only service: the only way in is GET (or HEAD/OPTIONS).
-  app.use((req, res, next) => (["GET", "HEAD", "OPTIONS"].includes(req.method) ? next() : void res.status(405).set("Allow", "GET, HEAD, OPTIONS").json({ error: "method_not_allowed" })));
+  // Read-only service: the only way in is GET (or HEAD/OPTIONS), except the button that sends our own sample messages.
+  app.use((req, res, next) => (["GET", "HEAD", "OPTIONS"].includes(req.method) || (req.method === "POST" && req.path === "/api/sample-messages") ? next() : void res.status(405).set("Allow", "GET, HEAD, OPTIONS").json({ error: "method_not_allowed" })));
   app.get("/favicon.ico", (_req, res) => void res.status(204).end()); // no icon: answer quietly instead of a console 404
   app.get("/robots.txt", (_req, res) => void res.type("text/plain").send("User-agent: *\nDisallow: /\n"));
 }

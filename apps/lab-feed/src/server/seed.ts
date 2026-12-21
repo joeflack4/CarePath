@@ -3,8 +3,8 @@ import { CR, EB, SB } from "./mllp.js";
 import { generateFeed, type FeedItem } from "./synthetic.js";
 
 // Sends the synthetic feed through a real MLLP listener, one message at a time, and resolves with the ACK codes
-// once every message has been answered. Used at startup so a public demo is never empty.
-export function seedThroughMllp(port: number, host = "127.0.0.1", items: FeedItem[] = generateFeed()): Promise<Record<string, number>> {
+// once every message has been answered. Used at startup so a public demo is never empty, and for the sample messages button.
+export function seedThroughMllp(port: number, host = "127.0.0.1", items: FeedItem[] = generateFeed(), delayMs = 0): Promise<Record<string, number>> {
   return new Promise((resolve, reject) => {
     const socket = net.connect(port, host);
     const counts: Record<string, number> = {};
@@ -24,7 +24,7 @@ export function seedThroughMllp(port: number, host = "127.0.0.1", items: FeedIte
         buf = buf.subarray(i + 2);
         const code = /MSA\|(\w+)\|/.exec(ack)?.[1] ?? "??";
         counts[code] = (counts[code] ?? 0) + 1;
-        sendNext();
+        if (delayMs) setTimeout(sendNext, delayMs); else sendNext();
       }
     });
   });

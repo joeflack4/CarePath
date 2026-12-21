@@ -1,0 +1,18 @@
+{
+  "name": "carepath-apps",
+  "private": true,
+  "type": "module",
+  "workspaces": ["growth-chart", "lab-feed"],
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run test --workspaces && vitest run --dir tests",
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

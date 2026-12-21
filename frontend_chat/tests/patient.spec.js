@@ -30,7 +30,7 @@ test('the growth chart opens with permission, and closes on sign-out', async ({ 
 
   // The browser holds a session key that scripts can't read, and no token
   const [cookie] = await context.cookies()
-  expect(cookie).toMatchObject({ name: 'growth_session', httpOnly: true, sameSite: 'Lax' })
+  expect(cookie).toMatchObject({ name: 'record_session', httpOnly: true, sameSite: 'Lax' })
   expect(await page.evaluate(() => document.cookie + JSON.stringify({ ...localStorage, ...sessionStorage }))).toBe('{}')
 
   await page.getByRole('button', { name: 'Sign out of the chart' }).click()

@@ -2,7 +2,7 @@
 import json
 from typing import Any, Dict, List
 
-from service_chat.services.record_facts import growth_line, lab_line
+from service_chat.services.record_facts import PROMPT_TESTS, PROMPT_VISITS, growth_line, lab_line
 
 
 def build_prompt(query: str, patient_summary: Dict[str, Any]) -> str:
@@ -41,9 +41,11 @@ def build_prompt(query: str, patient_summary: Dict[str, Any]) -> str:
 
     # Labs and growth go in as plain lines instead of JSON. They hold only numbers, dates and known names:
     # the DB API leaves out any text that came with a lab message, so such text can't instruct the model.
-    labs: List[str] = [lab_line(test) for test in patient_summary.get("recent_labs", [])]
+    labs: List[str] = [lab_line(test) for test in patient_summary.get("recent_labs", [])[:PROMPT_TESTS]]
     growth: List[str] = [growth_line(fact) for fact in patient_summary.get("growth", [])]
     other_data = {k: v for k, v in patient_summary.items() if k not in ("recent_labs", "growth")}
+    if "recent_encounters" in other_data:
+        other_data["recent_encounters"] = other_data["recent_encounters"][:PROMPT_VISITS]  # Newest first
 
     # Build the prompt
     prompt = f"""You are a helpful AI healthcare assistant for CarePath.

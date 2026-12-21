@@ -4,6 +4,8 @@ from typing import Any, Dict
 
 PRETTY_UNITS = {"kg/m2": "kg/m²", "10*3/uL": "thousand per µL"}
 
+PROMPT_TESTS, PROMPT_RESULTS, PROMPT_VISITS = 15, 3, 3  # The most that goes into a prompt
+
 
 def day(iso_date: str) -> str:
     when = date.fromisoformat(iso_date)
@@ -24,17 +26,21 @@ def compared(result: Dict[str, Any]) -> str:
 
 
 def lab_line(test: Dict[str, Any]) -> str:
-    """One test with its recent results, newest first."""
+    """One test with its newest results first. Kept short, because the live model is paid for by length."""
+    results = test["results"][-PROMPT_RESULTS:]
+    latest = results[-1]
     parts = []
-    for result in reversed(test["results"]):
+    for result in reversed(results):
         if result["value"] is None:
             text = "a text result, not shown here"
         else:
             text = amount(result["value"], result["unit"])
-            if compared(result):
-                text += f", {compared(result)}"
+            side = compared(result).split(" ")[0]
+            if side in ("above", "below"):
+                text += f" ({side} range)"
         parts.append(f"{text} on {day(result['date'])}" + (" (corrected)" if result["corrected"] else ""))
-    return f"- {test['test']}: " + "; ".join(parts)
+    limits = "" if latest["low"] is None else f" (range {latest['low']:g} to {latest['high']:g})"
+    return f"- {test['test']}{limits}: " + "; ".join(parts)
 
 
 def growth_line(fact: Dict[str, Any]) -> str:

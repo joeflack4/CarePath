@@ -102,3 +102,19 @@ export async function submitChat(patientMrn, query, llmMode = null) {
 
   return response.json();
 }
+
+/**
+ * A page of past conversations, for one patient or, for the admin, everyone
+ * @param {Object} options
+ * @param {string|null} options.patientMrn - Only this patient's. A patient always gets their own
+ */
+export async function fetchHistory({ patientMrn = null, skip = 0, limit = 10 } = {}) {
+  const query = new URLSearchParams({ skip, limit, ...(patientMrn && { patient_mrn: patientMrn }) });
+  const response = await fetch(`${DB_API_URL}/chat-logs?${query}`);
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch chat logs: ${response.status} ${response.statusText}`);
+  }
+
+  return response.json();
+}

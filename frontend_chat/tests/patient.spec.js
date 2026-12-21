@@ -82,36 +82,36 @@ test('a new lab result arrives and the chat can answer about it', async ({ page 
   await labs(page).getByRole('button', { name: /New/ }).first().click()
   await labs(page).getByRole('button', { name: 'Ask about this' }).click()
 
-  await expect(page.getByLabel('Patient MRN')).toHaveValue('MRN1003')
+  await expect(page.getByRole('heading', { name: 'Ask about MRN1003' })).toBeVisible()
   await expect(page.getByLabel('Your Question')).toHaveValue(/^What does the latest .* result mean\?$/)
   await page.getByRole('button', { name: 'Submit' }).click()
   const answer = page.getByTestId('answer')
   await expect(answer).toContainText('Demo answer: fixed wording')
   await expect(answer).toContainText('reference range')
-  await page.getByRole('link', { name: 'Back to the patient record' }).click()
-  await expect(page.getByRole('heading', { name: 'Linh Nguyen' })).toBeVisible()
 })
 
 test('demo answers read correctly as Markdown', async ({ page }) => {
   const answer = page.getByTestId('answer')
   async function ask(question) {
-    await page.goto('/#chat')
-    await page.getByLabel('Patient MRN').fill('MRN1001')
     await page.getByLabel('Your Question').fill(question)
     await page.getByRole('button', { name: 'Submit' }).click()
     await expect(answer).toContainText('Demo answer')
   }
+  // Choose the child by asking from their page
+  await page.goto('/#patient/MRN1001')
+  await labs(page).getByRole('button', { name: /Leukocytes/ }).click()
+  await labs(page).getByRole('button', { name: 'Ask about this' }).click()
   await ask('What does the latest Leukocytes result mean?')
   await expect(answer.locator('p').nth(1)).toContainText(/[\d.]+ thousand per µL, on/)
   await expect(answer.locator('p').nth(2)).toHaveText(/^Earlier results: /) // On a line of its own
   await expect(answer.locator('em, strong, code')).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'New Chat' }).click()
+  await page.getByRole('button', { name: 'New chat' }).click()
   await ask('Can you explain the recent lab results and growth?')
   await expect(answer.getByRole('listitem').first()).toHaveText(/^[A-Z][\w ]+: [\d.]+/)
   await expect(answer.locator('p', { hasText: /^BMI was .* kg\/m²/ })).toBeVisible()
-  await page.getByRole('button', { name: 'Chat History' }).click()
-  await expect(page.getByRole('table')).toBeVisible()
+  await page.getByRole('button', { name: 'History', exact: true }).click()
+  await expect(page.getByRole('complementary', { name: 'Chat history' }).getByRole('listitem').first()).toBeVisible()
 })
 
 test('the lab feed counts sample messages as they arrive', async ({ page }) => {

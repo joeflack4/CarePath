@@ -1,7 +1,6 @@
 // Every page of the app, in tab order. To add one, add an entry: its address is /#<id>.
 // An address can also carry one detail and a result: /#<id>/<param>?growth=<result>.
-import Chat from './components/Chat';
-import ChatHistory from './components/ChatHistory';
+import ChatPage from './components/ChatPage';
 import LabFeed from './components/LabFeed';
 import PatientPage from './components/patient/PatientPage';
 
@@ -9,10 +8,9 @@ export const PAGES = [
   { id: 'patient', label: 'Patient', wide: true, render: ({ param, result, onAsk }) => (
     <PatientPage param={param} result={result} onAsk={onAsk} />
   ) },
-  { id: 'chat', label: 'Chat', render: ({ chatState, onChatStateChange }) => (
-    <Chat chatState={chatState} onStateChange={onChatStateChange} />
+  { id: 'chat', label: 'Chat', render: ({ chatMrn, ask, onAskDone }) => (
+    <ChatPage role="admin" patient={{ mrn: chatMrn }} ask={ask} onAskDone={onAskDone} />
   ) },
-  { id: 'history', label: 'Chat History', render: () => <ChatHistory /> },
   { id: 'feed', label: 'Lab Feed', wide: true, render: () => <LabFeed /> },
 ];
 

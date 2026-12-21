@@ -1,5 +1,5 @@
 // CarePath Frontend Application
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import TabNav from './components/TabNav';
 import { DEFAULT_PAGE, PAGES } from './pages';
 import { goTo } from './services/navigate';
@@ -21,24 +21,15 @@ function App() {
     return () => window.removeEventListener('hashchange', update);
   }, []);
 
-  // Chat state persists across tab switches
-  const [chatState, setChatState] = useState({
-    query: '',
-    patientMrn: 'P000123',
-    llmMode: '',  // Empty string means use server default
-    response: null,
-    isLoading: false,
-    error: null,
-    fromRecord: false,  // Opened from a patient page
-  });
+  // "Ask about this" on a patient page: open the chat with the patient and a question filled in.
+  // Until signing in is built, the chat is the admin's view of the patient asked about.
+  const [chatMrn, setChatMrn] = useState('P000123');
+  const [ask, setAsk] = useState(null);
+  const onAskDone = useCallback(() => setAsk(null), []);
 
-  function handleChatStateChange(updates) {
-    setChatState(prev => ({ ...prev, ...updates }));
-  }
-
-  // "Ask about this" on a patient page: open the chat with the patient and a question filled in
-  function handleAsk(patientMrn, query) {
-    handleChatStateChange({ patientMrn, query, response: null, error: null, fromRecord: true });
+  function handleAsk(mrn, question) {
+    setChatMrn(mrn);
+    setAsk({ mrn, question });
     goTo('chat');
     window.scrollTo(0, 0);
   }
@@ -66,7 +57,7 @@ function App() {
         {/* Tab Content */}
         <div className="mt-6">
           {activePage.render({
-            chatState, onChatStateChange: handleChatStateChange, param, result, onAsk: handleAsk,
+            chatMrn, ask, onAskDone, param, result, onAsk: handleAsk,
           })}
         </div>
       </main>

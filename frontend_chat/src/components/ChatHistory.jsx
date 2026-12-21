@@ -1,6 +1,6 @@
 // Past conversations, newest first. The server limits a patient to their own.
 import { useEffect, useState } from 'react';
-import { fetchHistory } from '../services/api';
+import { fetchChatLogs } from '../services/api';
 
 const PAGE_SIZE = 10;
 const pageButton = 'px-3 py-1 text-sm border border-gray-300 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed';
@@ -35,7 +35,7 @@ export default function ChatHistory({ patientMrn, version, nameOf, openId, onOpe
 
   useEffect(() => {
     let current = true; // A late answer to an earlier request is ignored
-    fetchHistory({ patientMrn, skip, limit: PAGE_SIZE })
+    fetchChatLogs({ patientMrn, skip, limit: PAGE_SIZE })
       .then((data) => current && setResult({ patientMrn, skip, data, error: null }))
       .catch((error) => current && setResult({ patientMrn, skip, data: null, error: error.message }));
     return () => { current = false; };

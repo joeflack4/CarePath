@@ -5,28 +5,16 @@ from typing import Any, Dict, List, Optional
 
 from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
-from pymongo import MongoClient
-from pymongo.errors import PyMongoError
+from pymongo import MongoClient, ReturnDocument
+from pymongo.errors import DuplicateKeyError, PyMongoError
 
-from service_db_api.db.base import Record
+from service_db_api.db.base import INDEXES, DuplicateRecordError, Record
 from service_db_api.db.seed import read_synthetic_data
 
 logger = logging.getLogger(__name__)
 
-# (collection, field, unique)
-INDEXES = (
-    ("patients", "mrn", True),
-    ("encounters", "patient_mrn", False),
-    ("encounters", "encounter_id", True),
-    ("claims", "patient_mrn", False),
-    ("claims", "claim_id", True),
-    ("documents", "doc_id", True),
-    ("documents", "patient_mrn", False),
-    ("chat_logs", "conversation_id", True),
-    ("chat_logs", "patient_mrn", False),
-    ("providers", "provider_id", True),
-    ("audit_logs", "event_id", True),
-)
+# Written by the features at startup and while running, not loaded from files
+RECORD_COLLECTIONS = ("fhir_patients", "fhir_observations", "hl7_messages", "record_locks", "record_seeds")
 
 
 def _with_string_id(record: Record) -> Record:
@@ -40,6 +28,10 @@ def load_synthetic_data(uri: str, db_name: str, data_dir: str, drop: bool = Fals
     with MongoClient(uri) as client:
         db = client[db_name]
         counts = {}
+        if drop:
+            # The features load these again at the next start
+            for collection in RECORD_COLLECTIONS:
+                db[collection].drop()
         for collection, records in read_synthetic_data(data_dir).items():
             if drop:
                 db[collection].drop()
@@ -113,5 +105,18 @@ class MongoStore:
         return await self._db[collection].count_documents(filters or {})
 
     async def insert(self, collection: str, record: Record) -> str:
-        result = await self._db[collection].insert_one(dict(record))
+        try:
+            result = await self._db[collection].insert_one(dict(record))
+        except DuplicateKeyError as e:
+            raise DuplicateRecordError(str(e)) from e
         return str(result.inserted_id)
+
+    async def update_one(self, collection: str, filters: Record, changes: Record) -> Optional[Record]:
+        record = await self._db[collection].find_one_and_update(
+            filters, {"$set": changes}, return_document=ReturnDocument.AFTER
+        )
+        return _with_string_id(record) if record else None
+
+    async def delete_one(self, collection: str, filters: Record) -> Optional[Record]:
+        record = await self._db[collection].find_one_and_delete(filters)
+        return _with_string_id(record) if record else None

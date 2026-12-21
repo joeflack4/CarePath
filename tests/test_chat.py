@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from service_chat.app import create_app
 from service_chat.config import LLM_MODES, Settings, settings
-from service_chat.limits import RateLimiter
+from carepath_common.limits import RateLimiter
 from service_chat.services.rag_service import build_prompt
 
 
@@ -43,7 +43,7 @@ def test_allowed_llm_modes(default, allowed, expected):
 
 def test_rate_limits_are_per_client_per_minute(monkeypatch):
     now = [1000.0]
-    monkeypatch.setattr("service_chat.limits.time.monotonic", lambda: now[0])
+    monkeypatch.setattr("carepath_common.limits.time.monotonic", lambda: now[0])
     limiter = RateLimiter()
     limiter.check("a", per_minute=1, per_day=0)
     limiter.check("b", per_minute=1, per_day=0)

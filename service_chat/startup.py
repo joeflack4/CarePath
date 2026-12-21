@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from service_chat.config import settings
-from service_chat.limits import RateLimiter
+from carepath_common.limits import RateLimiter
 from service_chat.services.data_api import DataApiClient
 
 logger = logging.getLogger(__name__)

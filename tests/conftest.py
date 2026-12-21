@@ -17,6 +17,9 @@ os.environ.update(
     TRIAGE_MAX_PER_DAY="0",
     TRUST_X_FORWARDED_FOR="false",
     HF_API_TOKEN="",
+    APP_URL="",
+    MLLP_PORT="0",
+    SAMPLE_PAUSE_SECONDS="0",
 )
 
 import pytest  # noqa: E402
@@ -37,17 +40,21 @@ class Target:
         self.name = name
         self._chat = chat
         self._db = db
-        self._prefix = prefix
+        self.prefix = prefix
+        self.browser = db  # For the features' own tests, which need cookies and redirects
 
     def ask(self, **body):
         body = {"patient_mrn": "P000123", "query": "What are my medications?", **body}
-        return self._chat.post(f"{self._prefix}/triage", json=body)
+        return self._chat.post(f"{self.prefix}/triage", json=body)
 
     def chat(self, path):
-        return self._chat.get(self._prefix + path)
+        return self._chat.get(self.prefix + path)
 
     def db(self, path):
-        return self._db.get(self._prefix + path)
+        return self._db.get(self.prefix + path)
+
+    def send(self, path, **options):
+        return self._db.post(self.prefix + path, **options)
 
 
 @pytest.fixture
@@ -60,7 +67,7 @@ def db_client():
 def combined_client(tmp_path, monkeypatch):
     (tmp_path / "index.html").write_text("<title>CarePath</title>")
     monkeypatch.setattr(combined_settings, "FRONTEND_DIST", str(tmp_path))
-    with TestClient(create_combined_app()) as client:
+    with TestClient(create_combined_app(), base_url="http://localhost") as client:
         yield client
 
 

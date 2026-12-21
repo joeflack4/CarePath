@@ -4,8 +4,13 @@ import uuid
 from collections import defaultdict
 from typing import Any, Dict, List, Optional
 
-from service_db_api.db.base import Record
+from service_db_api.db.base import INDEXES, DuplicateRecordError, Record
 from service_db_api.db.seed import read_synthetic_data
+
+UNIQUE_FIELDS: Dict[str, List[str]] = defaultdict(list)
+for _collection, _field, _unique in INDEXES:
+    if _unique:
+        UNIQUE_FIELDS[_collection].append(_field)
 
 
 class MemoryStore:
@@ -53,9 +58,26 @@ class MemoryStore:
         return len(self._matching(collection, filters))
 
     async def insert(self, collection: str, record: Record) -> str:
+        for field in UNIQUE_FIELDS.get(collection, ()):
+            if field in record and self._matching(collection, {field: record[field]}):
+                raise DuplicateRecordError(f"{collection}.{field} {record[field]!r} is already taken")
         new_id = uuid.uuid4().hex[:24]
         records = self._data[collection]
         records.append({**copy.deepcopy(record), "_id": new_id})
         if collection == "chat_logs" and len(records) > self._max_chat_logs:
             del records[: len(records) - self._max_chat_logs]
         return new_id
+
+    # Neither method below awaits anything, so no other task can run halfway through
+    async def update_one(self, collection: str, filters: Record, changes: Record) -> Optional[Record]:
+        records = self._matching(collection, filters)
+        if not records:
+            return None
+        records[0].update(copy.deepcopy(changes))
+        return copy.deepcopy(records[0])
+
+    async def delete_one(self, collection: str, filters: Record) -> Optional[Record]:
+        for index, record in enumerate(self._data[collection]):
+            if all(record.get(k) == v for k, v in filters.items()):
+                return self._data[collection].pop(index)
+        return None

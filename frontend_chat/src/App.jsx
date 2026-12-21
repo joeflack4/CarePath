@@ -2,18 +2,21 @@
 import { useEffect, useState } from 'react';
 import TabNav from './components/TabNav';
 import { DEFAULT_PAGE, PAGES } from './pages';
+import { goTo } from './services/navigate';
 
-// The page named in the address (/#chat), or the default
+// The page named in the address (/#chat, /#patient/MRN1001), or the default
 function pageFromAddress() {
-  const id = window.location.hash.slice(1);
-  return PAGES.find((page) => page.id === id) || PAGES.find((page) => page.id === DEFAULT_PAGE);
+  const [path, query] = window.location.hash.slice(1).split('?');
+  const [id, param] = path.split('/');
+  const page = PAGES.find((p) => p.id === id) || PAGES.find((p) => p.id === DEFAULT_PAGE);
+  return { page, param, result: new URLSearchParams(query).get('growth') };
 }
 
 function App() {
-  const [activePage, setActivePage] = useState(pageFromAddress);
+  const [{ page: activePage, param, result }, setAddress] = useState(pageFromAddress);
 
   useEffect(() => {
-    const update = () => setActivePage(pageFromAddress());
+    const update = () => setAddress(pageFromAddress());
     window.addEventListener('hashchange', update);
     return () => window.removeEventListener('hashchange', update);
   }, []);
@@ -26,30 +29,45 @@ function App() {
     response: null,
     isLoading: false,
     error: null,
+    fromRecord: false,  // Opened from a patient page
   });
 
   function handleChatStateChange(updates) {
     setChatState(prev => ({ ...prev, ...updates }));
   }
 
+  // "Ask about this" on a patient page: open the chat with the patient and a question filled in
+  function handleAsk(patientMrn, query) {
+    handleChatStateChange({ patientMrn, query, response: null, error: null, fromRecord: true });
+    goTo('chat');
+    window.scrollTo(0, 0);
+  }
+
+  const width = activePage.wide ? 'max-w-6xl' : 'max-w-4xl';
+
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
       <header className="bg-white shadow-sm">
-        <div className="max-w-4xl mx-auto px-6 py-4">
-          <h1 className="text-2xl font-bold text-gray-900">CarePath</h1>
-          <p className="text-sm text-gray-500">AI-Powered Health Assistant</p>
+        <div className={`${width} mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-1`}>
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">CarePath</h1>
+            <p className="text-sm text-gray-500">AI-Powered Health Assistant</p>
+          </div>
+          <p className="text-sm text-gray-600">Demo with synthetic data. Not for clinical use.</p>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="max-w-4xl mx-auto px-6 py-6">
+      <main className={`${width} mx-auto px-4 sm:px-6 py-6`}>
         {/* Tab Navigation */}
-        <TabNav tabs={PAGES} activeTab={activePage.id} onTabChange={(id) => { window.location.hash = id; }} />
+        <TabNav tabs={PAGES} activeTab={activePage.id} onTabChange={goTo} />
 
         {/* Tab Content */}
         <div className="mt-6">
-          {activePage.render({ chatState, onChatStateChange: handleChatStateChange })}
+          {activePage.render({
+            chatState, onChatStateChange: handleChatStateChange, param, result, onAsk: handleAsk,
+          })}
         </div>
       </main>
 

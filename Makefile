@@ -1,4 +1,4 @@
-.PHONY: compare-demos compare-demos-stop compare-demos-clean targets target-on target-off require-aws-on install-dev test test-e2e run-combined docker-build-combined docker-run-combined \
+.PHONY: compare-demos compare-demos-stop compare-demos-clean targets target-on target-off require-aws-on install-dev install-features test test-e2e run-combined docker-build-combined docker-run-combined \
 docker-build-all aws-up aws-down help install-db-api install-chat run-db-api run-chat load-synthetic generate-synthetic download-llm-model \
 install-chat-llm test-triage docker-build-db-api docker-build-chat docker-push-db-api docker-push-chat ecr-login \
 aws-login tf-login tf-init tf-plan tf-apply tf-destroy tf-destroy-nuclear shutdown-nodes shutdown-all shutdown-all-nuclear spinup-all deploy-db-api deploy-chat deploy-all mongo-local-start-macos \
@@ -134,6 +134,8 @@ DEMO_CHAT_SERVICE_URL ?= https://carepath-358109219573.us-central1.run.app/api
 
 # Local ports. Override them to run several copies side by side, e.g. `make run-combined PORT=8090`
 PORT ?= 8080
+# Lab messages arrive here. Only this computer can reach it
+MLLP_PORT ?= 2575
 DB_PORT ?= 8001
 CHAT_PORT ?= 8002
 FRONTEND_PORT ?= 5173
@@ -164,6 +166,9 @@ require-aws-on:
 install-dev:
 	pip install -r requirements-dev.txt
 
+install-features:
+	@echo "The features need nothing beyond 'make install-dev' and 'make frontend-install'"
+
 test:
 	python -m pytest
 
@@ -172,7 +177,9 @@ test-e2e:
 
 run-combined:
 	cd frontend_chat && VITE_DB_API_URL=/api VITE_CHAT_API_URL=/api npm run build
-	DATA_STORE=memory uvicorn service_combined.main:app --port $(PORT)
+	@# Without a .env or a chosen model, use mock mode, which needs no accounts or keys
+	if [ -z "$$DEFAULT_LLM_MODE" ] && [ ! -f .env ]; then export DEFAULT_LLM_MODE=mock; fi; \
+	DATA_STORE=memory MLLP_PORT=$(MLLP_PORT) uvicorn service_combined.main:app --port $(PORT)
 
 compare-demos:
 	@python3 -m tools.compare_demos start
@@ -198,7 +205,7 @@ install-chat-llm:
 
 run-db-api:
 	@echo "Starting service_db_api on port $(DB_PORT)..."
-	uvicorn service_db_api.main:app --reload --port $(DB_PORT)
+	MLLP_PORT=$(MLLP_PORT) uvicorn service_db_api.main:app --reload --port $(DB_PORT)
 
 run-chat:
 	@echo "Starting service_chat on port $(CHAT_PORT)..."

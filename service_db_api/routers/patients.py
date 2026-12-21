@@ -1,10 +1,21 @@
 """Patient endpoints."""
 from fastapi import APIRouter, Depends, Query
 
-from service_db_api.db.base import DataStore, get_store
+from features.patient_record.overview import as_chat_patient, chat_context
+from features.patient_record.record import PatientRecord
+from service_db_api.db.base import DataStore, Record, get_store
 from service_db_api.routers._listing import get_or_404, list_page
 
 router = APIRouter()
+
+
+async def find_patient(store: DataStore, mrn: str) -> Record:
+    """A CarePath patient, or one known only from the shared record (features/patient_record). Else answer 404."""
+    return (
+        await store.find_one("patients", {"mrn": mrn})
+        or await as_chat_patient(PatientRecord(store), mrn)
+        or await get_or_404(store, "patients", "mrn", mrn, "Patient with MRN")
+    )
 
 
 @router.get("/patients")
@@ -20,7 +31,7 @@ async def list_patients(
 @router.get("/patients/{mrn}")
 async def get_patient(mrn: str, store: DataStore = Depends(get_store)):
     """Get a single patient by MRN."""
-    return await get_or_404(store, "patients", "mrn", mrn, "Patient with MRN")
+    return await find_patient(store, mrn)
 
 
 @router.get("/patients/{mrn}/summary")
@@ -31,10 +42,11 @@ async def get_patient_summary(mrn: str, store: DataStore = Depends(get_store)):
     - Recent encounters
     - Recent claims
     - Key documents (care plans, etc.)
+    - Recent lab results and growth, from the shared record
 
     This summary is designed to be used by service_chat for RAG context.
     """
-    patient = await get_or_404(store, "patients", "mrn", mrn, "Patient with MRN")
+    patient = await find_patient(store, mrn)
     by_mrn = {"patient_mrn": mrn}
     encounters = await store.find("encounters", by_mrn, sort_desc="start", limit=10)
     claims = await store.find("claims", by_mrn, sort_desc="service_date", limit=10)
@@ -45,6 +57,7 @@ async def get_patient_summary(mrn: str, store: DataStore = Depends(get_store)):
         "recent_encounters": encounters,
         "recent_claims": claims,
         "documents": documents,
+        **await chat_context(PatientRecord(store), mrn),
         "summary_metadata": {
             "mrn": mrn,
             "encounter_count": len(encounters),

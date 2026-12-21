@@ -54,7 +54,7 @@ describe("growth chart under /apps/growth-chart", () => {
   it("prefers its own cookie to a same-named one from another path", async () => {
     const app = await boot();
     const { cookie } = await launch(app, "/apps/growth-chart/launch?iss=mock&launch=demo-boy");
-    const session = await app.get("/apps/growth-chart/api/session", { cookie: `${cookie}; sid=someone-elses` });
+    const session = await app.get("/apps/growth-chart/api/session", { cookie: `${cookie}; growth_app_session=someone-elses` });
     expect(JSON.parse(session.body).authenticated).toBe(true);
   });
   it("moves a launch from another address to the public one, and refuses if that isn't known", async () => {

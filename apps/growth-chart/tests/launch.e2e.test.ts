@@ -29,7 +29,7 @@ describe("SMART launch flow (mock server)", () => {
   it("EHR launch ends authenticated, with tokens kept server-side", async () => {
     const { cookie, url } = await launch("iss=mock&launch=demo-girl");
     expect(new URL(url).search).toBe("");
-    expect(cookie).toMatch(/^sid=/);
+    expect(cookie).toMatch(/^growth_app_session=/);
     const session = await (await fetch(`${base}/api/session`, { headers: { cookie } })).json();
     expect(session.authenticated).toBe(true);
     const r = await fetch(`${base}/api/growth`, { headers: { cookie } });

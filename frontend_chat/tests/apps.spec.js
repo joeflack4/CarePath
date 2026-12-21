@@ -39,7 +39,7 @@ test('a picked patient is launched into the growth chart, and back', async ({ pa
   expect(visited[1].searchParams.get('code_challenge_method')).toBe('S256')
   expect(visited[2].searchParams.get('state')).toBe(visited[1].searchParams.get('state'))
   const [cookie] = await context.cookies(page.url())
-  expect(cookie).toMatchObject({ httpOnly: true, path: '/apps/growth-chart/' })
+  expect(cookie).toMatchObject({ name: 'growth_app_session', httpOnly: true, path: '/apps/growth-chart/' })
 
   for (const measure of ['Weight', 'BMI', 'Height']) {
     await page.getByRole('tab', { name: measure }).click()

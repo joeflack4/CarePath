@@ -24,6 +24,8 @@ interface Session { pending?: Pending; tokens?: Tokens; iss?: string }
 
 export const SESSION_TTL_MS = 60 * 60 * 1000;
 export const MAX_SESSIONS = 1000;
+// Its own name, because browsers share cookies between ports on localhost
+const SESSION_COOKIE = "growth_app_session";
 const FETCH_TIMEOUT_MS = 10_000;
 const LIVE_ISS = "https://launch.smarthealthit.org/";
 const SANDBOX_EMPTY_LAUNCH = "e30";
@@ -50,13 +52,13 @@ export function createApp(options: AppOptions) {
   const redirectUri = `${opts.appUrl}/callback`;
 
   function session(req: express.Request, res: express.Response, create = false): Session | undefined {
-    let sid = cookies(req.headers.cookie).sid;
+    let sid = cookies(req.headers.cookie)[SESSION_COOKIE];
     if (!sid || !sessions.get(sid)) {
       if (!create) return undefined;
       sid = crypto.randomBytes(24).toString("hex");
       sessions.set(sid, {});
       // HttpOnly keeps the session id away from page scripts; tokens never leave the server.
-      res.setHeader("Set-Cookie", `sid=${sid}; HttpOnly; SameSite=Lax; Path=${basePath}/; Max-Age=${Math.ceil(ttl / 1000)}${secure ? "; Secure" : ""}`);
+      res.setHeader("Set-Cookie", `${SESSION_COOKIE}=${sid}; HttpOnly; SameSite=Lax; Path=${basePath}/; Max-Age=${Math.ceil(ttl / 1000)}${secure ? "; Secure" : ""}`);
     }
     return sessions.get(sid);
   }
@@ -112,8 +114,8 @@ export function createApp(options: AppOptions) {
   });
 
   app.post("/api/logout", (req, res) => {
-    const sid = cookies(req.headers.cookie).sid; if (sid) sessions.delete(sid);
-    res.setHeader("Set-Cookie", `sid=; HttpOnly; SameSite=Lax; Path=${basePath}/; Max-Age=0${secure ? "; Secure" : ""}`);
+    const sid = cookies(req.headers.cookie)[SESSION_COOKIE]; if (sid) sessions.delete(sid);
+    res.setHeader("Set-Cookie", `${SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=${basePath}/; Max-Age=0${secure ? "; Secure" : ""}`);
     res.status(204).end();
   });
 

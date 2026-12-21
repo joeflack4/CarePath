@@ -3,7 +3,7 @@
     "enabled": false
   },
   "cloudrun": {
-    "enabled": false,
+    "enabled": true,
     "service": "carepath",
     "env": {
       "DATA_STORE": "memory",

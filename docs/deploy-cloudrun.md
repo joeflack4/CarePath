@@ -2,7 +2,7 @@
 
 CarePath runs on Google Cloud Run as one service. Merging to `main` deploys it; nothing is run by hand.
 
-**Live:** https://carepath-358109219573.us-central1.run.app
+**Live:** https://jf4.dev/carepath (https://carepath-358109219573.us-central1.run.app)
 
 Settings and the on/off switch are in [`deploy/targets.json`](../deploy/targets.json). The design is in
 [design-dual-deploy.md](design-dual-deploy.md).

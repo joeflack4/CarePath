@@ -48,6 +48,14 @@ def test_mock_answers_come_from_the_record(target, query, expected):
         assert text in answer
 
 
+def test_demo_answers_have_no_accidental_markdown(target):
+    """The page shows answers as Markdown, where the * in units such as 10*3/uL could turn text italic."""
+    tests = [test["name"] for test in target.db("/patient-record/patients/MRN1004").json()["labs"]]
+    for query in ("labs and growth", " ".join(tests)):
+        answer = target.ask(patient_mrn="MRN1004", query=query).json()["response"]
+        assert answer.startswith("Demo answer") and not set(answer) & set("*_`<>[]#")
+
+
 def test_other_questions_and_patients_answer_as_before(target):
     assert target.ask().json()["response"].startswith("This is a mock response")
     assert "7.4%" in target.ask(query="What do my labs show?").json()["response"]

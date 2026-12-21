@@ -1,6 +1,6 @@
 """Answers for mock mode about labs and growth: fixed wording, filled in from the patient's record.
 
-Nothing here is generated, and none of it is medical advice.
+Nothing here is generated, and none of it is medical advice. The chat page shows answers as Markdown.
 """
 import re
 from typing import Any, Dict, List, Optional
@@ -49,7 +49,7 @@ def _one_test(test: Dict[str, Any]) -> str:
         text += " The lab corrected this result after first sending a different one."
     numbers = [f"{amount(r['value'], r['unit'])} on {day(r['date'])}" for r in reversed(earlier) if r["value"] is not None]
     if numbers:
-        text += f"\nEarlier results: {'; '.join(numbers)}."
+        text += f"\n\nEarlier results: {'; '.join(numbers)}."
     return text
 
 

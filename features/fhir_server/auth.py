@@ -1,7 +1,8 @@
 """A small SMART App Launch authorization server for CarePath's own record.
 
 It does the parts that protect data: launch context, the visitor's choice of scopes, PKCE, single-use codes and
-short-lived tokens for one patient. CarePath has no sign-in, so it can't check who the visitor is.
+short-lived tokens for one patient. Launches, consent and tokens belong to the CarePath session they started in. They need
+a user who may see that patient, and end with the session.
 """
 import base64
 import hashlib
@@ -14,9 +15,11 @@ from urllib.parse import parse_qs, urlencode
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
+from carepath_common.access import User, check_patient, require_user, session_id
 from features.addresses import feature_url
-from features.patient_record.overview import patient_name
+from features.auth.sessions import Sessions
 from features.patient_record.record import PatientRecord
+from features.patient_record.resources import patient_name
 from service_db_api.db.base import DataStore, get_store
 from service_db_api.db.expiring import ExpiringRecords
 
@@ -74,18 +77,29 @@ async def configuration(request: Request):
     }
 
 
+async def new_launch(records: AuthRecords, session: str, patient: str, let_in: bool) -> str:
+    """
+    A launch code, which only this session can use. The caller has checked that the user may see the patient.
+
+    `let_in` skips the consent page: the visitor signed in to CarePath, which opens its own chart for them.
+    """
+    return await records.launches.add({"patient": patient, "session": Sessions.key(session), "let_in": let_in})
+
+
 @router.get("/auth/open")
 async def open_growth_chart(
-    request: Request, patient: str, store: DataStore = Depends(get_store), records: AuthRecords = Depends()
+    request: Request, patient: str, user: User = Depends(require_user), store: DataStore = Depends(get_store),
+    records: AuthRecords = Depends(),
 ):
-    """CarePath as the health record: open the growth chart app for a patient (a SMART EHR launch)."""
+    """CarePath as the health record: open the growth chart for a patient (a SMART EHR launch), with the consent page."""
+    check_patient(user, patient)
     base = feature_url(request, "fhir")
     if not base:
         return _message("This copy of CarePath doesn't know its own address, so it can't open apps. "
                         "Set APP_URL to fix that.", 503)
     if not await PatientRecord(store).patient(patient):
         return _message("There is no such patient.", 404)
-    launch = await records.launches.add({"patient": patient})
+    launch = await new_launch(records, session_id(request), patient, let_in=False)
     return RedirectResponse(
         f"{feature_url(request, 'growth-chart')}/launch?" + urlencode({"iss": base, "launch": launch, "from": patient}),
         303, headers=NO_STORE,
@@ -93,8 +107,11 @@ async def open_growth_chart(
 
 
 @router.get("/auth/authorize")
-async def authorize(request: Request, store: DataStore = Depends(get_store), records: AuthRecords = Depends()):
-    """Check an app's request, then ask the visitor."""
+async def authorize(
+    request: Request, user: User = Depends(require_user), store: DataStore = Depends(get_store),
+    records: AuthRecords = Depends(),
+):
+    """Check an app's request, then ask the visitor, unless CarePath has already let them in."""
     query = request.query_params
     base = feature_url(request, "fhir")
     callback = f"{feature_url(request, 'growth-chart')}/callback"
@@ -119,29 +136,33 @@ async def authorize(request: Request, store: DataStore = Depends(get_store), rec
     if not asked:
         return refuse("invalid_scope", "No scope that this server offers")
     launch = await records.launches.take(query.get("launch", ""))
-    if not launch:
+    if not launch or launch["session"] != Sessions.key(session_id(request)) or not user.may_see(launch["patient"]):
         return refuse("invalid_request", "The launch has expired. Open the chart from the patient page again")
 
-    pending = await records.requests.add({
-        "patient": launch["patient"], "scopes": asked, "state": query["state"],
+    details = {
+        "patient": launch["patient"], "session": launch["session"], "scopes": asked,
         "challenge": query["code_challenge"], "redirect_uri": callback,
-    })
+    }
+    if launch["let_in"]:
+        return _back(callback, code=await records.codes.add({**details, "seconds": TOKEN_SECONDS}), state=query["state"])
+    pending = await records.requests.add({**details, "state": query["state"]})
     patient = await PatientRecord(store).patient(launch["patient"])
     return HTMLResponse(_consent_page(patient_name(patient or {}), asked, pending), headers=PAGE_HEADERS)
 
 
 @router.post("/auth/decision")
-async def decide(request: Request, records: AuthRecords = Depends()):
+async def decide(request: Request, user: User = Depends(require_user), records: AuthRecords = Depends()):
     """The visitor's answer on the consent page."""
     form = await read_form(request) or {}
     pending = await records.requests.take(form.get("request", ""))
-    if not pending:
+    if not pending or pending["session"] != Sessions.key(session_id(request)) or not user.may_see(pending["patient"]):
         return _message("This request has expired. Open the chart from the patient page again.", 400)
     if form.get("decision") != "allow":
         return _back(pending["redirect_uri"], error="access_denied", error_description="The visitor said no",
                      state=pending["state"])
     code = await records.codes.add({
         "patient": pending["patient"],
+        "session": pending["session"],
         "scopes": [scope for scope in pending["scopes"] if form.get(scope) == "yes"],
         "challenge": pending["challenge"],
         "redirect_uri": pending["redirect_uri"],
@@ -152,7 +173,7 @@ async def decide(request: Request, records: AuthRecords = Depends()):
 
 @router.post("/auth/token")
 async def token(request: Request, records: AuthRecords = Depends()):
-    """Exchange a code, once, for an access token."""
+    """Exchange a code, once, for an access token. The app calls this, not the visitor, so the code is what counts."""
     form = await read_form(request) or {}
 
     def refuse(error: str, description: str) -> Response:
@@ -168,7 +189,7 @@ async def token(request: Request, records: AuthRecords = Depends()):
     if not hmac.compare_digest(challenge, grant["challenge"]):
         return refuse("invalid_grant", "PKCE verification failed")
 
-    access = {"patient": grant["patient"], "scopes": grant["scopes"]}
+    access = {"patient": grant["patient"], "scopes": grant["scopes"], "session": grant["session"]}
     return JSONResponse({
         "access_token": await records.tokens.add(access, ttl=grant["seconds"]),
         "token_type": "Bearer",
@@ -226,5 +247,5 @@ def _consent_page(name: str, scopes: list, pending: str) -> str:
 <div class="row"><button name="decision" value="deny">Don't allow</button>
 <button class="allow" name="decision" value="allow">Allow</button></div>
 </form>
-<p class="note">Growth chart can't change anything. Access ends after an hour, or when you sign out of the chart.
+<p class="note">Growth chart can't change anything. Access ends after an hour, or when you sign out.
 All patients here are synthetic.</p>""")

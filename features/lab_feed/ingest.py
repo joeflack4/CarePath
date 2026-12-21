@@ -73,6 +73,18 @@ def build_ack(code: str, control_id: str = "", error: Optional[str] = None, mess
     return "\r".join(lines)
 
 
+def _named_patient(message: Message) -> str:
+    """The patient a message says it's about, or ""."""
+    pid = message.first("PID")
+    ids = message.repeats(pid.field(3)) if pid else []
+    chosen = next((i for i in ids if message.component(i, 5) == "MR"), ids[0] if ids else "")
+    return message.component(chosen, 1)
+
+
+def _is_mrn(text: str) -> bool:
+    return re.fullmatch(r"[A-Za-z0-9.-]{1,50}", text) is not None
+
+
 def _short(text: str) -> str:
     """Outside text, cut to fit in a reason."""
     return text[:40] or "(none)"
@@ -142,12 +154,10 @@ def read_report(message: Message) -> Report:
     pid = message.first("PID")
     if not pid:
         raise Rejected("AE", "PID segment is missing")
-    ids = message.repeats(pid.field(3))
-    chosen = next((i for i in ids if message.component(i, 5) == "MR"), ids[0] if ids else "")
-    mrn = message.component(chosen, 1)
+    mrn = _named_patient(message)
     if not mrn:
         raise Rejected("AE", "PID-3 patient identifier is missing")
-    if not re.fullmatch(r"[A-Za-z0-9.-]{1,50}", mrn):
+    if not _is_mrn(mrn):
         raise Rejected("AE", "PID-3 patient identifier has characters that aren't allowed")
     name = next(iter(message.repeats(pid.field(5))), "")
     born = parse_time(pid.field(7))
@@ -250,13 +260,14 @@ class Ingest:
 
     async def _log(self, message, raw, received, started, status, code, error, report) -> None:
         header = message.first("MSH") if message else None
+        named = _named_patient(message) if message else ""
         sent = parse_time(header.field(7)) if header else None
         entry: Dict[str, Any] = {
             # Unique. Only a processed message takes its control id, which is how duplicates are found.
             "message_key": report.control_id if status == "processed" else f"{status}:{uuid.uuid4().hex}",
             "control_id": header.field(10)[:199] if header else None,
             "message_type": header.field(9)[:40] if header else None,
-            "mrn": report.mrn if report and status != "error" else None,
+            "mrn": named if _is_mrn(named) else None,  # Also for rejected ones, so a patient sees their own
             "received_at": received.isoformat(timespec="microseconds"),
             "delay_s": max(round((received - sent).total_seconds(), 1), 0) if sent else None,
             "processing_ms": round((time.perf_counter() - started) * 1000, 1),

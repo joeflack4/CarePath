@@ -186,7 +186,7 @@ def test_secrets_expire_are_capped_and_can_be_taken_once(make_store):
         first = await codes.add({"n": 1})
         assert await codes.get(first) == {"n": 1}
         assert first not in str(await store.find("smart_codes"))
-        await codes.replace(first, {"n": 2})
+        await codes.put(first, {"n": 2})
         taken = await asyncio.gather(*(codes.take(first) for _ in range(5)))
         assert sorted(taken, key=bool) == [None] * 4 + [{"n": 2}]
         assert await codes.get(await codes.add({}, ttl=-1)) is None

@@ -4,15 +4,10 @@ from typing import Any, Dict, List, Optional
 
 from features.growth_chart.growth import NAMES, UNITS, parent_summary, read_growth
 from features.patient_record.record import CAREPATH, LABS, VITALS, PatientRecord
-from features.patient_record.resources import FLAGS, Resource
+from features.patient_record.resources import FLAGS, Resource, patient_name
 from service_db_api.db.base import Record
 
 CHAT_RESULTS_PER_TEST = 5
-
-
-def patient_name(resource: Resource) -> str:
-    name = (resource.get("name") or [{}])[0]
-    return " ".join([*name.get("given", []), name.get("family", "")]).strip() or "Unknown"
 
 
 def _age(birth_date: Optional[str]) -> Optional[int]:
@@ -131,9 +126,9 @@ def _shown(result: Dict[str, Any]) -> str:
     return result["text"] if result["value"] is None else f"{result['value']:g}"
 
 
-async def list_patients(record: PatientRecord) -> List[Dict[str, Any]]:
+async def list_patients(record: PatientRecord, source: Optional[str] = None) -> List[Dict[str, Any]]:
     rows = []
-    for resource in await record.patients():
+    for resource in await record.patients(source):
         rows.append({
             "mrn": resource["id"],
             "name": patient_name(resource),

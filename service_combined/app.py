@@ -3,13 +3,15 @@
 This module only wires things together. Routes and logic belong in service_chat and service_db_api,
 so that every deployment gets them.
 """
+import secrets
 from contextlib import AsyncExitStack, asynccontextmanager
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 
-from carepath_common.web import add_cors
+from carepath_common.access import require_user
+from carepath_common.web import add_cors, add_no_store
 from features import FEATURES
 from features.base import include_features, start_features
 from service_chat.config import settings as chat_settings
@@ -17,7 +19,7 @@ from service_chat.routers import triage
 from service_chat.services.data_api import DataApiClient
 from service_chat.startup import chat_lifespan, set_up_chat
 from service_combined.config import settings
-from service_db_api.app import READ_ROUTERS, store_lifespan
+from service_db_api.app import READ_ROUTERS, set_up_access, store_lifespan
 from service_db_api.app import create_app as create_db_app
 from service_db_api.config import settings as db_settings
 from service_db_api.db.factory import create_store
@@ -38,10 +40,11 @@ SECURITY_HEADERS = {
 def create_app() -> FastAPI:
     """Create the combined app: the API under /api, the frontend everywhere else."""
     store = create_store(db_settings)
-    # The full DB API, writes included. Only the chat API can reach it.
-    db_app = create_db_app(store)
+    # The full DB API, writes included. Only the chat API can reach it. They share a token that never leaves this process.
+    service_token = secrets.token_urlsafe(32)
+    db_app = create_db_app(store, service_token)
     data_api = DataApiClient(
-        "http://db-api", httpx.ASGITransport(app=db_app, raise_app_exceptions=False)
+        "http://db-api", service_token, httpx.ASGITransport(app=db_app, raise_app_exceptions=False)
     )
 
     @asynccontextmanager
@@ -60,6 +63,9 @@ def create_app() -> FastAPI:
     )
     app.state.store = store
     set_up_chat(app, data_api)
+    # No service token: nothing outside this process may use one here
+    set_up_access(app, store, service_token=None, page_is_elsewhere=False)
+    add_no_store(app, "/api")
     # The frontend is served from this same address, so no other site needs access by default
     add_cors(app, chat_settings.CORS_ORIGINS if "CORS_ORIGINS" in chat_settings.model_fields_set else "")
 
@@ -75,7 +81,7 @@ def create_app() -> FastAPI:
 
     app.include_router(triage.router, prefix="/api", tags=["triage"])
     for router, tag in READ_ROUTERS:
-        app.include_router(router, prefix="/api", tags=[tag])
+        app.include_router(router, prefix="/api", tags=[tag], dependencies=[Depends(require_user)])
     include_features(app, FEATURES, prefix="/api")
 
     @app.api_route("/api/{path:path}", methods=["GET", "POST"], include_in_schema=False)

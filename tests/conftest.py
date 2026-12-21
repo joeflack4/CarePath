@@ -18,6 +18,8 @@ os.environ.update(
     TRUST_X_FORWARDED_FOR="false",
     HF_API_TOKEN="",
     APP_URL="",
+    SERVICE_TOKEN="test-only-service-token-0123456789",
+    LOGIN_MAX_PER_MINUTE="0",
     MLLP_PORT="0",
     SAMPLE_PAUSE_SECONDS="0",
 )

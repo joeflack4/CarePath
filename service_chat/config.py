@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     # API settings
     CHAT_API_PORT: int = 8002
     DB_API_BASE_URL: str = "http://localhost:8001"
+    # Shows the DB API that a request is ours. Required, and the same as the DB API's. Not used by service_combined
+    SERVICE_TOKEN: str = ""
 
     CORS_ORIGINS: str = "*"  # Comma-separated
 

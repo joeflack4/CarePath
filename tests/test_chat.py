@@ -8,6 +8,7 @@ from service_chat.app import create_app
 from service_chat.config import LLM_MODES, Settings, settings
 from carepath_common.limits import RateLimiter
 from service_chat.services.rag_service import build_prompt
+from service_chat.services.record_facts import lab_line
 
 
 def test_ready_only_after_startup():
@@ -72,3 +73,15 @@ def test_faked_forwarded_addresses_do_not_avoid_the_limit(monkeypatch):
         assert ask("1.1.1.1, 9.9.9.9") == 400
         assert ask("2.2.2.2, 9.9.9.9") == 429
         assert ask("2.2.2.2, 8.8.8.8") == 400
+
+
+def test_the_prompt_says_which_result_is_the_latest():
+    """Two results from one day look alike in the prompt unless it says which came last."""
+    def result(value, corrected=False):
+        return {"date": "2026-12-21", "value": value, "unit": "mmol/L", "low": 3.5, "high": 5.0, "corrected": corrected}
+
+    assert lab_line({"test": "Potassium", "results": [result(5.7), result(4.4), result(4.1, corrected=True)]}) == (
+        "- Potassium (range 3.5 to 5): latest result 4.1 mmol/L on Dec 21, 2026 (corrected). "
+        "Earlier, newest first: 4.4 mmol/L on Dec 21, 2026; 5.7 mmol/L (above range) on Dec 21, 2026"
+    )
+    assert "Earlier" not in lab_line({"test": "Potassium", "results": [result(4.1)]})

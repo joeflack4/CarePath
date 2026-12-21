@@ -163,9 +163,9 @@ variable "hf_api_token" {
 }
 
 variable "hf_qwen_model_id" {
-  description = "HF model ID with provider (e.g., Qwen/Qwen2.5-7B-Instruct:together)"
+  description = "HF model ID with provider (e.g., Qwen/Qwen3-30B-A3B-Instruct-2507)"
   type        = string
-  default     = "Qwen/Qwen2.5-7B-Instruct:together"
+  default     = "Qwen/Qwen3-30B-A3B-Instruct-2507"
 }
 
 variable "hf_timeout_seconds" {

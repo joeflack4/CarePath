@@ -33,7 +33,7 @@ class Settings(BaseSettings):
 
     # Hugging Face Inference API settings (for DEFAULT_LLM_MODE=hf-qwen2.5)
     HF_API_TOKEN: str = ""  # HuggingFace API token
-    HF_QWEN_MODEL_ID: str = "Qwen/Qwen2.5-7B-Instruct:together"  # Router with Together AI provider
+    HF_QWEN_MODEL_ID: str = "Qwen/Qwen3-30B-A3B-Instruct-2507"  # Any chat model on the HF router
     HF_TIMEOUT_SECONDS: int = 30  # Request timeout
     HF_MAX_NEW_TOKENS: int = 256  # Max tokens to generate
     HF_TEMPERATURE: float = 0.7  # Sampling temperature

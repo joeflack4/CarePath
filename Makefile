@@ -196,7 +196,7 @@ install-chat-llm:
 
 run-db-api:
 	@echo "Starting service_db_api on port $(DB_PORT)..."
-	SERVICE_TOKEN=$(LOCAL_SERVICE_TOKEN) MLLP_PORT=$(MLLP_PORT) uvicorn service_db_api.main:app --reload --port $(DB_PORT)
+	SERVICE_TOKEN=$(LOCAL_SERVICE_TOKEN) PAGE_IS_ELSEWHERE=true MLLP_PORT=$(MLLP_PORT) uvicorn service_db_api.main:app --reload --port $(DB_PORT)
 
 run-chat:
 	@echo "Starting service_chat on port $(CHAT_PORT)..."

@@ -78,7 +78,7 @@ def create_app(store: Optional[DataStore] = None, service_token: Optional[str] =
         lifespan=lifespan,
     )
     app.state.store = store
-    set_up_access(app, store, service_token, page_is_elsewhere=True)
+    set_up_access(app, store, service_token, page_is_elsewhere=settings.PAGE_IS_ELSEWHERE)
     add_no_store(app)
     add_cors(app, settings.CORS_ORIGINS)
 

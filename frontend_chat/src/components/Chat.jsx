@@ -1,26 +1,31 @@
 // Chat Component
 import { useState, useEffect, useRef } from 'react';
-import { submitChat } from '../services/api';
+import { fetchLlmModes, submitChat } from '../services/api';
 
-// Available LLM modes (static list)
-const LLM_MODES = [
-  { value: '', label: 'Server Default' },
-  { value: 'mock', label: 'Mock (Testing)' },
-  { value: 'gguf', label: 'GGUF (Qwen 1.5B)' },
-  { value: 'qwen', label: 'Qwen (Transformers)' },
-  { value: 'Qwen3-4B-Thinking-2507', label: 'Qwen3 4B Thinking' },
-  { value: 'hf-qwen2.5', label: 'HF Qwen2.5 7B (Hosted)' },
-];
+// Names for the LLM modes. The server says which of them it allows.
+const LLM_MODE_LABELS = {
+  'mock': 'Mock (Testing)',
+  'gguf': 'GGUF (Qwen 1.5B)',
+  'qwen': 'Qwen (Transformers)',
+  'Qwen3-4B-Thinking-2507': 'Qwen3 4B Thinking',
+  'hf-qwen2.5': 'HF Qwen2.5 7B (Hosted)',
+};
 
 export default function Chat({ chatState, onStateChange }) {
   const { query, patientMrn, llmMode, response, isLoading, error } = chatState;
   const [elapsedTime, setElapsedTime] = useState(0);
+  const [allowedModes, setAllowedModes] = useState([]);
   const timerRef = useRef(null);
+
+  useEffect(() => {
+    fetchLlmModes()
+      .then(({ allowed }) => setAllowedModes(allowed))
+      .catch(() => {}); // "Server Default" still works
+  }, []);
 
   // Timer effect - counts up while loading
   useEffect(() => {
     if (isLoading) {
-      setElapsedTime(0);
       timerRef.current = setInterval(() => {
         setElapsedTime(prev => prev + 100); // Update every 100ms
       }, 100);
@@ -54,6 +59,7 @@ export default function Chat({ chatState, onStateChange }) {
     e.preventDefault();
     if (!query.trim() || !patientMrn.trim()) return;
 
+    setElapsedTime(0);
     onStateChange({ isLoading: true, error: null });
 
     try {
@@ -94,7 +100,7 @@ export default function Chat({ chatState, onStateChange }) {
             className="w-full max-w-xs px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
             disabled={isLoading}
           />
-          <p className="mt-1 text-xs text-gray-500">Demo MRNs: P000001-P000050</p>
+          <p className="mt-1 text-xs text-gray-500">Demo MRN: P000123</p>
         </div>
 
         {/* LLM Mode Dropdown */}
@@ -109,9 +115,10 @@ export default function Chat({ chatState, onStateChange }) {
             className="w-full max-w-xs px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white"
             disabled={isLoading}
           >
-            {LLM_MODES.map((mode) => (
-              <option key={mode.value} value={mode.value}>
-                {mode.label}
+            <option value="">Server Default</option>
+            {allowedModes.map((mode) => (
+              <option key={mode} value={mode}>
+                {LLM_MODE_LABELS[mode] || mode}
               </option>
             ))}
           </select>
@@ -129,9 +136,13 @@ export default function Chat({ chatState, onStateChange }) {
             onChange={(e) => onStateChange({ query: e.target.value })}
             placeholder="Ask a question about your health records..."
             rows={4}
+            maxLength={2000}
             className="w-full p-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none resize-none"
             disabled={isLoading}
           />
+          <p className="mt-1 text-xs text-gray-500">
+            Don&apos;t enter real personal or health information. Other visitors can see questions in Chat History.
+          </p>
         </div>
 
         {/* Submit Button */}
@@ -182,8 +193,8 @@ export default function Chat({ chatState, onStateChange }) {
           </div>
 
           <div className="mt-4 pt-4 border-t border-gray-200 text-xs text-gray-500 space-y-1">
-            <p><strong>Conversation ID:</strong> {response.conversation_id}</p>
-            <p><strong>Trace ID:</strong> {response.trace_id}</p>
+            <p className="break-words"><strong>Conversation ID:</strong> {response.conversation_id}</p>
+            <p className="break-words"><strong>Trace ID:</strong> {response.trace_id}</p>
             <p><strong>LLM Mode:</strong> {response.llm_mode}</p>
             {response.inference_time_ms && (
               <p><strong>Inference Time:</strong> {formatTime(response.inference_time_ms)}</p>

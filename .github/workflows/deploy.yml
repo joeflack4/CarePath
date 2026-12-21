@@ -1,0 +1,113 @@
+# Applies the "cloudrun" switch in deploy/targets.json when a change reaches main:
+#   on:  run CI, deploy, open the service to the internet
+#   off: close the service to the internet (nothing is deleted)
+# AWS is deployed with "make aws-up", not from here. See docs/design-dual-deploy.md.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .dockerignore
+      - .gcloudignore
+      - .github/workflows/**
+      - Dockerfile
+      - carepath_common/**
+      - data/synthetic/**
+      - deploy/**
+      - frontend_chat/**
+      - service_chat/**
+      - service_combined/**
+      - service_db_api/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  switches:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      cloudrun: ${{ steps.read.outputs.cloudrun }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: read
+        run: |
+          set -euo pipefail
+          jq -r 'to_entries[] | "\(.key): \(if .value.enabled then "on" else "off" end)"' deploy/targets.json | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "cloudrun=$(jq -r .cloudrun.enabled deploy/targets.json)" >> "$GITHUB_OUTPUT"
+
+  ci:
+    needs: switches
+    if: needs.switches.outputs.cloudrun == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  cloudrun:
+    name: Cloud Run ${{ needs.switches.outputs.cloudrun == 'true' && 'on' || 'off' }}
+    needs: [switches, ci]
+    # Switching off doesn't wait for CI, which is skipped then
+    if: >-
+      !cancelled() && vars.GCP_PROJECT_ID != '' && needs.switches.result == 'success' &&
+      (needs.ci.result == 'success' || needs.switches.outputs.cloudrun == 'false')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy-cloudrun
+      cancel-in-progress: false
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      PROJECT_NUMBER: ${{ vars.GCP_PROJECT_NUMBER }}
+      REGION: ${{ vars.GCP_REGION }}
+      RUNTIME_SA: ${{ vars.GCP_RUNTIME_SA }}
+      BUILDER_SA: ${{ vars.GCP_BUILDER_SA }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Keyless sign-in: GitHub's short-lived token is exchanged for Google credentials. No key is stored.
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Switch off
+        if: needs.switches.outputs.cloudrun == 'false'
+        run: |
+          set -euo pipefail
+          SERVICE="$(jq -r .cloudrun.service deploy/targets.json)"
+          FOUND="$(gcloud run services list --project "$PROJECT_ID" --region "$REGION" \
+            --filter "metadata.name=$SERVICE" --format 'value(metadata.name)')"
+          if [ -z "$FOUND" ]; then echo "$SERVICE isn't deployed"; exit 0; fi
+          gcloud run services update "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --ingress internal --quiet
+
+      - name: Deploy
+        if: needs.switches.outputs.cloudrun == 'true'
+        run: |
+          set -euo pipefail
+          SERVICE="$(jq -r .cloudrun.service deploy/targets.json)"
+          ENV_FILE="$RUNNER_TEMP/env.json"
+          jq .cloudrun.env deploy/targets.json > "$ENV_FILE" # JSON is valid YAML
+          SECRETS="$(jq -r '.cloudrun.secrets | to_entries | map("\(.key)=\(.value)") | join(",")' deploy/targets.json)"
+          if [ -n "$SECRETS" ]; then SECRET_ARGS=(--set-secrets "$SECRETS"); else SECRET_ARGS=(--clear-secrets); fi
+          # Don't raise the instance or memory settings without asking Joe: they keep the cost near zero.
+          gcloud run deploy "$SERVICE" --source . \
+            --project "$PROJECT_ID" --region "$REGION" \
+            --build-service-account "projects/$PROJECT_ID/serviceAccounts/$BUILDER_SA" \
+            --service-account "$RUNTIME_SA" --no-invoker-iam-check --ingress all \
+            --min-instances 0 --max-instances 1 --concurrency 40 \
+            --cpu 1 --memory 512Mi --env-vars-file "$ENV_FILE" "${SECRET_ARGS[@]}" --quiet
+
+      - name: Check the live service
+        if: needs.switches.outputs.cloudrun == 'true'
+        run: |
+          set -euo pipefail
+          URL="https://$(jq -r .cloudrun.service deploy/targets.json)-$PROJECT_NUMBER.$REGION.run.app"
+          curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "$URL/api/health"
+          curl -fsS "$URL/" | grep -i "synthetic data" > /dev/null
+          echo "Live at $URL" | tee -a "$GITHUB_STEP_SUMMARY"

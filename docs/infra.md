@@ -1,4 +1,6 @@
-# Infrastructure Operations Guide
+# Infrastructure Operations Guide (AWS EKS)
+
+> AWS is currently switched off ([deploy/targets.json](../deploy/targets.json)). For the live service, see [deploy-cloudrun.md](deploy-cloudrun.md).
 
 This guide covers day-to-day operations for managing deployed CarePath infrastructure. For initial deployment, see [Deployment Guide](deploy.md).
 

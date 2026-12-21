@@ -69,7 +69,8 @@ yarn-error.log*
 
 # LLM
 .claude/settings.local.json
-models/
+/models/
+/service_chat/models/
 
 # Test
 playwright-report/
@@ -85,6 +86,8 @@ celerybeat-schedule.db
 *.tfstate
 *.tfstate.backup
 backend.hcl
+tfplan
+*.tfplan
 
 # Load Testing
 infra/load_tests/results/

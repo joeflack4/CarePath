@@ -1,4 +1,10 @@
-# Deployment Guide
+# Deployment Guide (AWS EKS)
+
+> **AWS is switched off.** The live demo runs on Cloud Run: see [deploy-cloudrun.md](deploy-cloudrun.md).
+>
+> To deploy to AWS, run `make target-on t=aws` and then `make aws-up`, which does the steps below in order.
+> `make aws-down` removes everything. First update the Kubernetes version
+> ([#29](https://github.com/joeflack4/CarePath/issues/29)) and check that the MongoDB cluster still exists.
 
 This guide walks through deploying CarePath to AWS EKS with MongoDB Atlas.
 

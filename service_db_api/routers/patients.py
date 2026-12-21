@@ -1,9 +1,8 @@
 """Patient endpoints."""
-from typing import Optional
-from fastapi import APIRouter, HTTPException, Query
-from motor.motor_asyncio import AsyncIOMotorDatabase
+from fastapi import APIRouter, Depends, Query
 
-from service_db_api.db.mongo import get_database
+from service_db_api.db.base import DataStore, get_store
+from service_db_api.routers._listing import get_or_404, list_page
 
 router = APIRouter()
 
@@ -11,48 +10,21 @@ router = APIRouter()
 @router.get("/patients")
 async def list_patients(
     skip: int = Query(0, ge=0),
-    limit: int = Query(10, ge=1, le=100)
+    limit: int = Query(10, ge=1, le=100),
+    store: DataStore = Depends(get_store)
 ):
     """List all patients with pagination."""
-    db: AsyncIOMotorDatabase = await get_database()
-
-    cursor = db.patients.find().skip(skip).limit(limit)
-    patients = await cursor.to_list(length=limit)
-
-    # Convert ObjectId to string for JSON serialization
-    for patient in patients:
-        if "_id" in patient:
-            patient["_id"] = str(patient["_id"])
-
-    total = await db.patients.count_documents({})
-
-    return {
-        "items": patients,
-        "total": total,
-        "skip": skip,
-        "limit": limit
-    }
+    return await list_page(store, "patients", skip, limit)
 
 
 @router.get("/patients/{mrn}")
-async def get_patient(mrn: str):
+async def get_patient(mrn: str, store: DataStore = Depends(get_store)):
     """Get a single patient by MRN."""
-    db: AsyncIOMotorDatabase = await get_database()
-
-    patient = await db.patients.find_one({"mrn": mrn})
-
-    if not patient:
-        raise HTTPException(status_code=404, detail=f"Patient with MRN {mrn} not found")
-
-    # Convert ObjectId to string
-    if "_id" in patient:
-        patient["_id"] = str(patient["_id"])
-
-    return patient
+    return await get_or_404(store, "patients", "mrn", mrn, "Patient with MRN")
 
 
 @router.get("/patients/{mrn}/summary")
-async def get_patient_summary(mrn: str):
+async def get_patient_summary(mrn: str, store: DataStore = Depends(get_store)):
     """
     Get comprehensive patient summary including:
     - Patient base record
@@ -62,40 +34,13 @@ async def get_patient_summary(mrn: str):
 
     This summary is designed to be used by service_chat for RAG context.
     """
-    db: AsyncIOMotorDatabase = await get_database()
+    patient = await get_or_404(store, "patients", "mrn", mrn, "Patient with MRN")
+    by_mrn = {"patient_mrn": mrn}
+    encounters = await store.find("encounters", by_mrn, sort_desc="start", limit=10)
+    claims = await store.find("claims", by_mrn, sort_desc="service_date", limit=10)
+    documents = await store.find("documents", by_mrn, limit=20)
 
-    # Get patient base record
-    patient = await db.patients.find_one({"mrn": mrn})
-    if not patient:
-        raise HTTPException(status_code=404, detail=f"Patient with MRN {mrn} not found")
-
-    # Convert ObjectId to string
-    if "_id" in patient:
-        patient["_id"] = str(patient["_id"])
-
-    # Get recent encounters (last 10, sorted by start date descending)
-    encounters_cursor = db.encounters.find({"patient_mrn": mrn}).sort("start", -1).limit(10)
-    encounters = await encounters_cursor.to_list(length=10)
-    for enc in encounters:
-        if "_id" in enc:
-            enc["_id"] = str(enc["_id"])
-
-    # Get recent claims (last 10, sorted by service date descending)
-    claims_cursor = db.claims.find({"patient_mrn": mrn}).sort("service_date", -1).limit(10)
-    claims = await claims_cursor.to_list(length=10)
-    for claim in claims:
-        if "_id" in claim:
-            claim["_id"] = str(claim["_id"])
-
-    # Get key documents (care plans, visit notes, etc.)
-    documents_cursor = db.documents.find({"patient_mrn": mrn}).limit(20)
-    documents = await documents_cursor.to_list(length=20)
-    for doc in documents:
-        if "_id" in doc:
-            doc["_id"] = str(doc["_id"])
-
-    # Build comprehensive summary
-    summary = {
+    return {
         "patient": patient,
         "recent_encounters": encounters,
         "recent_claims": claims,
@@ -107,5 +52,3 @@ async def get_patient_summary(mrn: str):
             "document_count": len(documents)
         }
     }
-
-    return summary

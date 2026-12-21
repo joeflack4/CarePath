@@ -47,18 +47,18 @@ resource "kubernetes_config_map" "app_config" {
   }
 
   data = {
-    MONGODB_DB_NAME     = var.mongodb_db_name
+    MONGODB_DB_NAME = var.mongodb_db_name
     # When expose_db_api=true, the service uses port 80; otherwise port 8001
-    DB_API_BASE_URL     = var.expose_db_api ? "http://db-api-service.${var.namespace}.svc.cluster.local:80" : "http://db-api-service.${var.namespace}.svc.cluster.local:8001"
-    DEFAULT_LLM_MODE    = var.llm_mode
-    VECTOR_MODE         = var.vector_mode
-    LOG_LEVEL           = var.log_level
+    DB_API_BASE_URL  = var.expose_db_api ? "http://db-api-service.${var.namespace}.svc.cluster.local:80" : "http://db-api-service.${var.namespace}.svc.cluster.local:8001"
+    DEFAULT_LLM_MODE = var.llm_mode
+    VECTOR_MODE      = var.vector_mode
+    LOG_LEVEL        = var.log_level
 
     # Hugging Face Inference API settings
-    HF_QWEN_MODEL_ID    = var.hf_qwen_model_id
-    HF_TIMEOUT_SECONDS  = tostring(var.hf_timeout_seconds)
-    HF_MAX_NEW_TOKENS   = tostring(var.hf_max_new_tokens)
-    HF_TEMPERATURE      = tostring(var.hf_temperature)
+    HF_QWEN_MODEL_ID   = var.hf_qwen_model_id
+    HF_TIMEOUT_SECONDS = tostring(var.hf_timeout_seconds)
+    HF_MAX_NEW_TOKENS  = tostring(var.hf_max_new_tokens)
+    HF_TEMPERATURE     = tostring(var.hf_temperature)
   }
 }
 
@@ -258,6 +258,11 @@ resource "kubernetes_deployment" "chat_api" {
       }
 
       spec {
+        # The image runs as a non-root user, which needs write access to the model cache volume
+        security_context {
+          fs_group = 10001
+        }
+
         container {
           name  = "chat-api"
           image = var.chat_api_image
@@ -386,10 +391,10 @@ resource "kubernetes_deployment" "chat_api" {
               path = "/health"
               port = 8002
             }
-            initial_delay_seconds = 180  # Wait 3 min for model to load before checking liveness
-            period_seconds        = 120  # Check every 2 minutes (reduced log spam)
-            timeout_seconds       = 180  # 3 min timeout per check (very conservative)
-            failure_threshold     = 20   # 20 failures = 40 min grace period (120s × 20)
+            initial_delay_seconds = 180 # Wait 3 min for model to load before checking liveness
+            period_seconds        = 120 # Check every 2 minutes (reduced log spam)
+            timeout_seconds       = 180 # 3 min timeout per check (very conservative)
+            failure_threshold     = 20  # 20 failures = 40 min grace period (120s × 20)
           }
 
           readiness_probe {
@@ -397,10 +402,10 @@ resource "kubernetes_deployment" "chat_api" {
               path = "/ready"
               port = 8002
             }
-            initial_delay_seconds = 5    # Start checking quickly
-            period_seconds        = 120  # Check every 2 minutes (reduced log spam)
-            timeout_seconds       = 30   # 30s timeout (endpoint is lightweight)
-            failure_threshold     = 120  # Allow 120 failures (120 × 120s = 4 hours for model load)
+            initial_delay_seconds = 5   # Start checking quickly
+            period_seconds        = 120 # Check every 2 minutes (reduced log spam)
+            timeout_seconds       = 30  # 30s timeout (endpoint is lightweight)
+            failure_threshold     = 120 # Allow 120 failures (120 × 120s = 4 hours for model load)
           }
 
           # Mount model cache PVC if enabled

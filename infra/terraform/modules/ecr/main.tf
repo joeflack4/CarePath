@@ -3,7 +3,7 @@
 resource "aws_ecr_repository" "db_api" {
   name                 = "carepath-db-api"
   image_tag_mutability = "MUTABLE"
-  force_delete         = true  # Allow deletion even with images present
+  force_delete         = true # Allow deletion even with images present
 
   image_scanning_configuration {
     scan_on_push = true
@@ -22,7 +22,7 @@ resource "aws_ecr_repository" "db_api" {
 resource "aws_ecr_repository" "chat_api" {
   name                 = "carepath-chat-api"
   image_tag_mutability = "MUTABLE"
-  force_delete         = true  # Allow deletion even with images present
+  force_delete         = true # Allow deletion even with images present
 
   image_scanning_configuration {
     scan_on_push = true
@@ -48,9 +48,9 @@ resource "aws_ecr_lifecycle_policy" "db_api" {
         rulePriority = 1
         description  = "Keep last 10 images"
         selection = {
-          tagStatus     = "any"
-          countType     = "imageCountMoreThan"
-          countNumber   = 10
+          tagStatus   = "any"
+          countType   = "imageCountMoreThan"
+          countNumber = 10
         }
         action = {
           type = "expire"
@@ -69,9 +69,9 @@ resource "aws_ecr_lifecycle_policy" "chat_api" {
         rulePriority = 1
         description  = "Keep last 10 images"
         selection = {
-          tagStatus     = "any"
-          countType     = "imageCountMoreThan"
-          countNumber   = 10
+          tagStatus   = "any"
+          countType   = "imageCountMoreThan"
+          countNumber = 10
         }
         action = {
           type = "expire"

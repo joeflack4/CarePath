@@ -1,8 +1,10 @@
 // API Service Layer for CarePath Frontend
 
+// Local defaults. Builds for a deployment set these: "/api" when the APIs share the page's address (Cloud Run),
+// full URLs when they're separate services (AWS).
 // Remove trailing slashes from URLs to prevent double-slash issues
 const DB_API_URL = (import.meta.env.VITE_DB_API_URL || 'http://localhost:8001').replace(/\/+$/, '');
-const CHAT_API_URL = (import.meta.env.VITE_CHAT_API_URL || 'http://localhost:8000').replace(/\/+$/, '');
+const CHAT_API_URL = (import.meta.env.VITE_CHAT_API_URL || 'http://localhost:8002').replace(/\/+$/, '');
 
 /**
  * Fetch all chat logs from db-api
@@ -18,6 +20,20 @@ export async function fetchChatLogs({ skip = 0, limit = 10 } = {}) {
 
   if (!response.ok) {
     throw new Error(`Failed to fetch chat logs: ${response.status} ${response.statusText}`);
+  }
+
+  return response.json();
+}
+
+/**
+ * Fetch the LLM modes this deployment allows from chat-api
+ * @returns {Promise<{default: string, allowed: string[]}>}
+ */
+export async function fetchLlmModes() {
+  const response = await fetch(`${CHAT_API_URL}/llm-modes`);
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch LLM modes: ${response.status} ${response.statusText}`);
   }
 
   return response.json();
@@ -48,6 +64,11 @@ export async function submitChat(patientMrn, query, llmMode = null) {
     },
     body: JSON.stringify(body),
   });
+
+  if (response.status === 429) {
+    const { detail } = await response.json();
+    throw new Error(detail);
+  }
 
   if (!response.ok) {
     throw new Error(`Failed to submit chat: ${response.status} ${response.statusText}`);

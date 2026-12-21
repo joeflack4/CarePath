@@ -7,6 +7,18 @@ terraform {
   }
 }
 
+# The on/off switch for this deployment is in deploy/targets.json.
+# While it's off, plan and apply fail here before anything changes. Destroy still works.
+# Runs with -target skip this check, so the Makefile checks the switch too.
+resource "terraform_data" "aws_switch" {
+  lifecycle {
+    precondition {
+      condition     = jsondecode(file("${path.module}/../../../../deploy/targets.json")).aws.enabled
+      error_message = "AWS is switched off in deploy/targets.json."
+    }
+  }
+}
+
 # Network Module
 module "network" {
   source = "../../modules/network"
@@ -60,7 +72,7 @@ module "app" {
   chat_api_image = "${module.ecr.chat_api_repo_url}:latest"
 
   # Replica Configuration
-  db_api_replicas  = var.db_api_replicas
+  db_api_replicas   = var.db_api_replicas
   chat_api_replicas = var.chat_api_replicas
 
   # Chat API Resource Limits (for LLM deployment)
@@ -70,9 +82,9 @@ module "app" {
   chat_api_memory_limit   = var.chat_api_memory_limit
 
   # HPA Configuration
-  hpa_min_replicas            = var.hpa_min_replicas
-  hpa_max_replicas            = var.hpa_max_replicas
-  hpa_target_cpu_utilization  = var.hpa_target_cpu_utilization
+  hpa_min_replicas           = var.hpa_min_replicas
+  hpa_max_replicas           = var.hpa_max_replicas
+  hpa_target_cpu_utilization = var.hpa_target_cpu_utilization
 
   # Application Configuration
   llm_mode    = var.llm_mode

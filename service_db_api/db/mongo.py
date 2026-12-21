@@ -1,88 +1,117 @@
-"""MongoDB connection and database management."""
+"""MongoDB data store."""
+import logging
 import time
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
+from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
-from pymongo.errors import ConnectionFailure
+from pymongo import MongoClient
+from pymongo.errors import PyMongoError
 
-from service_db_api.config import settings
+from service_db_api.db.base import Record
+from service_db_api.db.seed import read_synthetic_data
+
+logger = logging.getLogger(__name__)
+
+# (collection, field, unique)
+INDEXES = (
+    ("patients", "mrn", True),
+    ("encounters", "patient_mrn", False),
+    ("encounters", "encounter_id", True),
+    ("claims", "patient_mrn", False),
+    ("claims", "claim_id", True),
+    ("documents", "doc_id", True),
+    ("documents", "patient_mrn", False),
+    ("chat_logs", "conversation_id", True),
+    ("chat_logs", "patient_mrn", False),
+    ("providers", "provider_id", True),
+    ("audit_logs", "event_id", True),
+)
 
 
-class MongoConnection:
-    """MongoDB connection manager."""
+def _with_string_id(record: Record) -> Record:
+    if "_id" in record:
+        record["_id"] = str(record["_id"])
+    return record
 
-    def __init__(self):
-        self.client: Optional[AsyncIOMotorClient] = None
-        self.db: Optional[AsyncIOMotorDatabase] = None
 
-    async def connect(self):
-        """Establish connection to MongoDB."""
-        if self.client is None:
-            self.client = AsyncIOMotorClient(settings.MONGODB_URI)
-            self.db = self.client[settings.MONGODB_DB_NAME]
-            await self._create_indexes()
+def load_synthetic_data(uri: str, db_name: str, data_dir: str, drop: bool = False) -> Dict[str, int]:
+    """Load the synthetic data files into MongoDB. Returns how many records went into each collection."""
+    with MongoClient(uri) as client:
+        db = client[db_name]
+        counts = {}
+        for collection, records in read_synthetic_data(data_dir).items():
+            if drop:
+                db[collection].drop()
+            for record in records:
+                record["_id"] = ObjectId(record["_id"])
+            if records:
+                db[collection].insert_many(records)
+            counts[collection] = len(records)
+        for collection, field, unique in INDEXES:
+            db[collection].create_index(field, unique=unique)
+        return counts
 
-    async def close(self):
-        """Close MongoDB connection."""
-        if self.client:
-            self.client.close()
-            self.client = None
-            self.db = None
 
-    def get_database(self) -> AsyncIOMotorDatabase:
-        """Get the database instance."""
-        if self.db is None:
+class MongoStore:
+    """Data store backed by MongoDB."""
+
+    name = "mongodb"
+
+    def __init__(self, uri: str, db_name: str, seed_dir: Optional[str] = None):
+        self._uri = uri
+        self._db_name = db_name
+        self._seed_dir = seed_dir  # When set, load the synthetic data if there are no patients
+        self._client: Optional[AsyncIOMotorClient] = None
+
+    @property
+    def _db(self) -> AsyncIOMotorDatabase:
+        if self._client is None:
             raise RuntimeError("Database not connected. Call connect() first.")
-        return self.db
+        return self._client[self._db_name]
 
-    async def ping(self) -> dict:
-        """Ping MongoDB to check connectivity and measure latency."""
-        if self.db is None:
-            return {"success": False, "error": "Database not connected", "latency_ms": 0}
+    async def connect(self) -> None:
+        self._client = AsyncIOMotorClient(self._uri)
+        if self._seed_dir and await self._db.patients.count_documents({}, limit=1) == 0:
+            counts = load_synthetic_data(self._uri, self._db_name, self._seed_dir)
+            logger.info("Loaded synthetic data into the empty database: %s", counts)
+        for collection, field, unique in INDEXES:
+            await self._db[collection].create_index(field, unique=unique)
 
+    async def close(self) -> None:
+        if self._client is not None:
+            self._client.close()
+            self._client = None
+
+    async def ping(self) -> Dict[str, Any]:
+        start = time.time()
         try:
-            start = time.time()
-            await self.db.command("ping")
-            latency_ms = round((time.time() - start) * 1000, 2)
-            return {"success": True, "latency_ms": latency_ms}
-        except ConnectionFailure as e:
+            await self._db.command("ping")
+        except (PyMongoError, RuntimeError) as e:
             return {"success": False, "error": str(e), "latency_ms": 0}
+        return {"success": True, "latency_ms": round((time.time() - start) * 1000, 2)}
 
-    async def _create_indexes(self):
-        """Create indexes for all collections."""
-        if self.db is None:
-            return
+    async def find(
+        self,
+        collection: str,
+        filters: Optional[Record] = None,
+        sort_desc: Optional[str] = None,
+        skip: int = 0,
+        limit: int = 0,
+    ) -> List[Record]:
+        cursor = self._db[collection].find(filters or {})
+        if sort_desc:
+            cursor = cursor.sort(sort_desc, -1)
+        cursor = cursor.skip(skip).limit(limit)
+        return [_with_string_id(record) async for record in cursor]
 
-        # patients collection
-        await self.db.patients.create_index("mrn", unique=True)
+    async def find_one(self, collection: str, filters: Record) -> Optional[Record]:
+        record = await self._db[collection].find_one(filters)
+        return _with_string_id(record) if record else None
 
-        # encounters collection
-        await self.db.encounters.create_index("patient_mrn")
-        await self.db.encounters.create_index("encounter_id", unique=True)
+    async def count(self, collection: str, filters: Optional[Record] = None) -> int:
+        return await self._db[collection].count_documents(filters or {})
 
-        # claims collection
-        await self.db.claims.create_index("patient_mrn")
-        await self.db.claims.create_index("claim_id", unique=True)
-
-        # documents collection
-        await self.db.documents.create_index("doc_id", unique=True)
-        await self.db.documents.create_index("patient_mrn")
-
-        # chat_logs collection
-        await self.db.chat_logs.create_index("conversation_id", unique=True)
-        await self.db.chat_logs.create_index("patient_mrn")
-
-        # providers collection (optional)
-        await self.db.providers.create_index("provider_id", unique=True)
-
-        # audit_logs collection (optional)
-        await self.db.audit_logs.create_index("event_id", unique=True)
-
-
-# Global connection instance
-mongo = MongoConnection()
-
-
-async def get_database() -> AsyncIOMotorDatabase:
-    """Dependency to get database instance."""
-    return mongo.get_database()
+    async def insert(self, collection: str, record: Record) -> str:
+        result = await self._db[collection].insert_one(dict(record))
+        return str(result.inserted_id)

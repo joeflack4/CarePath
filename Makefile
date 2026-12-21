@@ -1,4 +1,5 @@
-.PHONY: help install-db-api install-chat run-db-api run-chat load-synthetic generate-synthetic download-llm-model \
+.PHONY: targets target-on target-off require-aws-on install-dev test test-e2e run-combined docker-build-combined docker-run-combined \
+docker-build-all aws-up aws-down help install-db-api install-chat run-db-api run-chat load-synthetic generate-synthetic download-llm-model \
 install-chat-llm test-triage docker-build-db-api docker-build-chat docker-push-db-api docker-push-chat ecr-login \
 aws-login tf-login tf-init tf-plan tf-apply tf-destroy tf-destroy-nuclear shutdown-nodes shutdown-all shutdown-all-nuclear spinup-all deploy-db-api deploy-chat deploy-all mongo-local-start-macos \
 mongo-local-install-macos k8s-config k8s-status k8s-get-urls k8s-logs k8s-logs-chat k8s-logs-db \
@@ -13,6 +14,20 @@ load-test-chat-10rps load-test-chat-100rps load-test-chat-1000rps load-test-web-
 # Default target
 help:
 	@echo "CarePath AI - Available Make Targets"
+	@echo ""
+	@echo "Deployment targets (switches are in deploy/targets.json):"
+	@echo "  make targets             - Show which targets are on"
+	@echo "  make target-on t=TARGET  - Switch a target on (t=aws or t=cloudrun)"
+	@echo "  make target-off t=TARGET - Switch a target off"
+	@echo "  make aws-up              - Create and deploy everything on AWS (needs aws on)"
+	@echo "  make aws-down            - Destroy everything on AWS"
+	@echo ""
+	@echo "Tests and the single-service app:"
+	@echo "  make install-dev         - Install what the tests need"
+	@echo "  make test                - Run the Python tests (both deployment shapes)"
+	@echo "  make test-e2e            - Run the browser tests against http://localhost:8080"
+	@echo "  make run-combined        - Run everything as one service on port 8080, no MongoDB needed"
+	@echo "  make docker-run-combined - The same, in the Cloud Run container"
 	@echo ""
 	@echo "Development:"
 	@echo "  make install-db-api      - Install dependencies for service_db_api"
@@ -112,23 +127,57 @@ endif
 # Include load testing targets
 include Makefile.load_tests
 
-# Demo API URLs (update after deployment with `make k8s-get-urls`)
-# https://tinyurl.com/flack-bwell-demo-api
-DEMO_CHAT_SERVICE_URL=http://ae650096299bf4232b4e4b1df1ac3901-1174130703.us-east-2.elb.amazonaws.com
-DEMO_DB_API_URL=http://a61c57f3d91604c4188d136aa564bb0a-1897210492.us-east-2.elb.amazonaws.com
+# The live Cloud Run service. For AWS, pass the address from `make k8s-get-urls`.
+DEMO_CHAT_SERVICE_URL ?= https://carepath-358109219573.us-central1.run.app/api
+
+# Deployment targets
+TARGETS_FILE := deploy/targets.json
+
+targets:
+	@python3 -c 'import json; [print(f"{name:10}", "on" if t["enabled"] else "off") for name, t in json.load(open("$(TARGETS_FILE)")).items()]'
+
+target-on target-off:
+	@python3 -c 'import json, sys; \
+		p = "$(TARGETS_FILE)"; d = json.load(open(p)); \
+		"$(t)" in d or sys.exit("Usage: make $@ t=TARGET (" + " or ".join(d) + ")"); \
+		d["$(t)"]["enabled"] = "$@" == "target-on"; \
+		open(p, "w").write(json.dumps(d, indent=2) + "\n")'
+	@$(MAKE) --no-print-directory targets
+	@case "$(t)-$@" in \
+		cloudrun-*) echo "Merge this change to main to apply it.";; \
+		aws-target-on) echo "Run 'make aws-up' to deploy. This costs money while it runs.";; \
+		aws-target-off) echo "If AWS is running, run 'make aws-down' to take it down.";; \
+	esac
+
+require-aws-on:
+	@python3 -c 'import json, sys; json.load(open("$(TARGETS_FILE)"))["aws"]["enabled"] or sys.exit("AWS is switched off in $(TARGETS_FILE). To switch it on: make target-on t=aws")'
+
+# Tests and the single-service app
+install-dev:
+	pip install -r requirements-dev.txt
+
+test:
+	python -m pytest
+
+test-e2e:
+	cd frontend_chat && npm run test:e2e
+
+run-combined:
+	cd frontend_chat && VITE_DB_API_URL=/api VITE_CHAT_API_URL=/api npm run build
+	DATA_STORE=memory uvicorn service_combined.main:app --port 8080
 
 # Development targets
 install-db-api:
 	@echo "Installing dependencies for service_db_api..."
-	pip install fastapi uvicorn motor pymongo pydantic-settings
+	pip install -r service_db_api/requirements.txt
 
 install-chat:
 	@echo "Installing dependencies for service_chat..."
-	pip install fastapi uvicorn httpx pydantic-settings
+	pip install -r service_chat/requirements.txt
 
 install-chat-llm:
 	@echo "Installing LLM dependencies for service_chat..."
-	pip install torch transformers huggingface-hub
+	pip install -r service_chat/requirements-local-llm.txt
 
 run-db-api:
 	@echo "Starting service_db_api on port 8001..."
@@ -153,7 +202,7 @@ download-llm-model:
 	@echo ""
 	@echo "To use this model locally, set in .env:"
 	@echo "  MODEL_CACHE_DIR=./models"
-	@echo "  LLM_MODE=Qwen3-4B-Thinking-2507"
+	@echo "  DEFAULT_LLM_MODE=Qwen3-4B-Thinking-2507"
 
 test-triage-local:
 	@echo "Testing /triage endpoint..."
@@ -182,18 +231,29 @@ mongo-local-start-macos:
 
 # Docker / Build targets
 # Get ECR URLs from Terraform outputs
-ECR_DB_API_URL := $(shell cd infra/terraform/envs/demo && AWS_PROFILE=$(DEPLOY_AWS_PROFILE) terraform output -raw db_api_repo_url 2>/dev/null || echo "")
-ECR_CHAT_API_URL := $(shell cd infra/terraform/envs/demo && AWS_PROFILE=$(DEPLOY_AWS_PROFILE) terraform output -raw chat_api_repo_url 2>/dev/null || echo "")
+ECR_DB_API_URL = $(shell cd infra/terraform/envs/demo && AWS_PROFILE=$(DEPLOY_AWS_PROFILE) terraform output -raw db_api_repo_url 2>/dev/null || echo "")
+ECR_CHAT_API_URL = $(shell cd infra/terraform/envs/demo && AWS_PROFILE=$(DEPLOY_AWS_PROFILE) terraform output -raw chat_api_repo_url 2>/dev/null || echo "")
 AWS_ACCOUNT_ID := $(DEPLOY_AWS_ACCOUNT_ID)
 AWS_REGION := $(DEPLOY_AWS_REGION)
 
 docker-build-db-api:
 	@echo "Building Docker image for db-api (linux/amd64)..."
-	docker build --platform linux/amd64 -t carepath-db-api:latest -f service_db_api/Dockerfile service_db_api/
+	docker build --platform linux/amd64 --target db-api -t carepath-db-api:latest .
+
+# LOCAL_LLM=true adds the libraries for running models in the container
+LOCAL_LLM ?= false
 
 docker-build-chat:
 	@echo "Building Docker image for chat-api (linux/amd64)..."
-	docker build --platform linux/amd64 -t carepath-chat-api:latest -f service_chat/Dockerfile service_chat/
+	docker build --platform linux/amd64 --target chat-api --build-arg LOCAL_LLM=$(LOCAL_LLM) -t carepath-chat-api:latest .
+
+docker-build-combined:
+	docker build -t carepath:latest .
+
+docker-run-combined: docker-build-combined
+	docker run --rm -p 8080:8080 --memory 512m carepath:latest
+
+docker-build-all: docker-build-db-api docker-build-chat docker-build-combined
 
 ecr-login:
 	@echo "Logging into ECR..."
@@ -248,13 +308,13 @@ tf-init:
 	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
 	terraform init -backend-config=backend.hcl
 
-tf-plan:
+tf-plan: require-aws-on
 	@echo "Planning Terraform changes..."
 	cd infra/terraform/envs/demo && \
 	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
 	terraform plan
 
-tf-apply:
+tf-apply: require-aws-on
 	@echo "Applying Terraform changes..."
 	cd infra/terraform/envs/demo && \
 	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
@@ -343,7 +403,7 @@ shutdown-all:
 	@echo "  ✓ CloudFront distribution"
 	@echo "  ✓ Terraform state (S3 backend)"
 	@echo ""
-	@echo "To spin back up: Run 'make spinup-all' (~10-15 min)"
+	@echo "To spin back up: Run 'make aws-up' (~10-15 min)"
 	@echo ""
 	@echo "⚠️  WARNING: This cannot be easily undone!"
 	@echo ""
@@ -424,44 +484,27 @@ shutdown-all-nuclear:
 	@echo ""
 	@echo "⚠️  State destroyed - cannot easily spin back up"
 
-spinup-all:
-	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-	@echo "🚀  SPIN UP: Rebuilding infrastructure"
-	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-	@echo ""
-	@echo "This will create:"
-	@echo "  • EKS cluster (~10 min)"
-	@echo "  • EC2 instances (node group)"
-	@echo "  • NAT Gateway and networking"
-	@echo "  • Load Balancers"
-	@echo "  • Deploy db-api and chat-api pods"
-	@echo ""
-	@echo "Estimated time: 10-15 minutes"
-	@echo ""
-	@read -p "Continue? [y/N] " confirm; \
-	if [ "$$confirm" != "y" ] && [ "$$confirm" != "Y" ]; then \
-		echo "Aborted."; \
-		exit 1; \
-	fi
-	@echo ""
-	@echo "Step 1/3: Terraform apply..."
+spinup-all: aws-up
+aws-down: shutdown-all
+
+aws-up: require-aws-on
+	@echo "This creates an EKS cluster, EC2 nodes, a NAT gateway and load balancers (10-15 min)."
+	@echo "They cost money until you run 'make aws-down'."
+	@read -p "Continue? [y/N] " confirm; [ "$$confirm" = "y" ] || [ "$$confirm" = "Y" ] || { echo "Aborted."; exit 1; }
+	@echo "Step 1/4: Image registries and images (the services can't start without them)..."
+	cd infra/terraform/envs/demo && \
+	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
+	terraform apply -target=module.ecr
+	@$(MAKE) docker-build-db-api docker-build-chat docker-push-all
+	@echo "Step 2/4: Infrastructure and services..."
 	@$(MAKE) tf-apply
-	@echo ""
-	@echo "Step 2/3: Configure kubectl..."
-	@$(MAKE) k8s-config
-	@echo ""
-	@echo "Step 3/3: Checking deployment status..."
-	@$(MAKE) k8s-status
-	@echo ""
-	@echo "✅ Infrastructure rebuilt successfully"
-	@echo ""
-	@echo "Next steps:"
-	@echo "  1. Check service URLs: make k8s-get-urls"
-	@echo "  2. View logs: make k8s-logs-chat"
-	@echo "  3. Test endpoints: make test-triage-cloud"
+	@echo "Step 3/4: Frontend..."
+	@$(MAKE) frontend-deploy
+	@echo "Step 4/4: Status..."
+	@$(MAKE) k8s-config k8s-status k8s-get-urls
 
 # Deployment targets
-deploy-db-api: docker-build-db-api docker-push-db-api
+deploy-db-api: require-aws-on docker-build-db-api docker-push-db-api
 	@echo "Deploying db-api..."
 	@echo "Updating Terraform with new image..."
 	cd infra/terraform/envs/demo && \
@@ -469,7 +512,7 @@ deploy-db-api: docker-build-db-api docker-push-db-api
 	terraform apply -target=module.app.kubernetes_deployment.db_api -auto-approve
 	@echo "✅ db-api deployed successfully"
 
-deploy-chat: docker-build-chat docker-push-chat
+deploy-chat: require-aws-on docker-build-chat docker-push-chat
 	@echo "Deploying chat-api..."
 	@echo "Updating Terraform with new image..."
 	cd infra/terraform/envs/demo && \
@@ -481,7 +524,7 @@ deploy-chat: docker-build-chat docker-push-chat
 	@$(MAKE) frontend-deploy
 	@echo "✅ Frontend updated with latest API endpoints"
 
-deploy-all: docker-build-db-api docker-build-chat docker-push-db-api docker-push-chat
+deploy-all: require-aws-on docker-build-db-api docker-build-chat docker-push-db-api docker-push-chat
 	@echo "Deploying all services..."
 	@echo "Running full Terraform apply..."
 	cd infra/terraform/envs/demo && \
@@ -746,8 +789,8 @@ region-set-us-east-2:
 
 # Frontend targets
 FRONTEND_DIR := frontend_chat
-FRONTEND_S3_BUCKET := $(shell cd infra/terraform/envs/demo && AWS_PROFILE=$(DEPLOY_AWS_PROFILE) terraform output -raw frontend_bucket_name 2>/dev/null || echo "")
-FRONTEND_CF_DIST_ID := $(shell cd infra/terraform/envs/demo && AWS_PROFILE=$(DEPLOY_AWS_PROFILE) terraform output -raw frontend_cloudfront_distribution_id 2>/dev/null || echo "")
+FRONTEND_S3_BUCKET = $(shell cd infra/terraform/envs/demo && AWS_PROFILE=$(DEPLOY_AWS_PROFILE) terraform output -raw frontend_bucket_name 2>/dev/null || echo "")
+FRONTEND_CF_DIST_ID = $(shell cd infra/terraform/envs/demo && AWS_PROFILE=$(DEPLOY_AWS_PROFILE) terraform output -raw frontend_cloudfront_distribution_id 2>/dev/null || echo "")
 
 frontend-install:
 	@echo "Installing frontend dependencies..."
@@ -760,11 +803,12 @@ frontend-dev-local:
 	cd $(FRONTEND_DIR) && VITE_DB_API_URL=http://localhost:8001 VITE_CHAT_API_URL=http://localhost:8002 npm run dev
 
 frontend-dev-cloud:
+	@[ -n "$(DEMO_DB_API_URL)" ] || { echo "Usage: make frontend-dev-cloud DEMO_DB_API_URL=... DEMO_CHAT_SERVICE_URL=... (AWS addresses, from make k8s-get-urls)"; exit 1; }
 	@echo "Starting frontend dev server with CLOUD APIs..."
 	cd $(FRONTEND_DIR) && VITE_DB_API_URL=$(DEMO_DB_API_URL) VITE_CHAT_API_URL=$(DEMO_CHAT_SERVICE_URL) npm run dev
 
 # Alias for backward compatibility
-frontend-dev: frontend-dev-cloud
+frontend-dev: frontend-dev-local
 
 frontend-live:
 	open http://carepath-demo-frontend.s3-website.us-east-2.amazonaws.com/
@@ -778,14 +822,14 @@ frontend-build:
 		echo "Using API URLs from Terraform:"; \
 		echo "  DB API: http://$$DB_API_LB"; \
 		echo "  Chat API: http://$$CHAT_API_LB"; \
-		VITE_DB_API_URL="http://$$DB_API_LB" VITE_CHAT_API_URL="http://$$CHAT_API_LB" cd $(FRONTEND_DIR) && npm run build; \
+		cd $(FRONTEND_DIR) && VITE_DB_API_URL="http://$$DB_API_LB" VITE_CHAT_API_URL="http://$$CHAT_API_LB" npm run build; \
 	else \
 		echo "⚠️  Warning: Could not fetch Terraform outputs, using .env file values"; \
 		cd $(FRONTEND_DIR) && npm run build; \
 	fi
 	@echo "✅ Frontend built to $(FRONTEND_DIR)/dist/"
 
-frontend-deploy: frontend-build
+frontend-deploy: require-aws-on frontend-build
 	@echo "Deploying frontend to S3..."
 	@if [ -z "$(FRONTEND_S3_BUCKET)" ]; then \
 		echo "Error: S3 bucket not found. Run 'make tf-apply' first to create frontend infrastructure."; \

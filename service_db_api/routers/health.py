@@ -1,7 +1,7 @@
 """Health check endpoints."""
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-from service_db_api.db.mongo import mongo
+from service_db_api.db.base import DataStore, get_store
 
 router = APIRouter()
 
@@ -17,13 +17,13 @@ async def health():
 
 
 @router.get("/health/db")
-async def health_db():
+async def health_db(store: DataStore = Depends(get_store)):
     """Database connectivity health check."""
-    ping_result = await mongo.ping()
+    ping_result = await store.ping()
     return {
         "status": "ok" if ping_result["success"] else "error",
         "service": "db-api",
-        "database": "mongodb",
+        "database": store.name,
         "connected": ping_result["success"],
         "latency_ms": ping_result.get("latency_ms", 0),
         "error": ping_result.get("error")

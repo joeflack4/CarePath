@@ -1,0 +1,78 @@
+"""Builds the CarePath DB API."""
+import logging
+from contextlib import asynccontextmanager
+from typing import Optional
+
+from fastapi import FastAPI
+
+from carepath_common.web import add_cors
+from service_db_api.config import settings
+from service_db_api.db.base import DataStore
+from service_db_api.db.factory import create_store
+from service_db_api.routers import chat_logs, claims, documents, encounters, health, patients
+
+logger = logging.getLogger(__name__)
+
+# Read-only routes, which are safe to expose publicly
+READ_ROUTERS = (
+    (patients.router, "patients"),
+    (encounters.router, "encounters"),
+    (claims.router, "claims"),
+    (documents.router, "documents"),
+    (chat_logs.read_router, "chat-logs"),
+)
+
+
+@asynccontextmanager
+async def store_lifespan(store: DataStore):
+    """Keep the store connected while an app runs."""
+    await store.connect()
+    ping = await store.ping()
+    if ping["success"]:
+        logger.info("Connected to data store %s (latency: %sms)", store.name, ping["latency_ms"])
+    else:
+        logger.error("Data store %s is not answering: %s", store.name, ping.get("error"))
+    try:
+        yield
+    finally:
+        await store.close()
+
+
+def create_app(store: Optional[DataStore] = None) -> FastAPI:
+    """Create the DB API. Pass a store only if the caller connects and closes it."""
+    owns_store = store is None
+    store = store or create_store(settings)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        if owns_store:
+            async with store_lifespan(store):
+                yield
+        else:
+            yield
+
+    app = FastAPI(
+        title="CarePath DB API",
+        version="0.1.0",
+        description="Data service for CarePath AI",
+        lifespan=lifespan,
+    )
+    app.state.store = store
+    add_cors(app, settings.CORS_ORIGINS)
+
+    app.include_router(health.router, tags=["health"])
+    for router, tag in READ_ROUTERS:
+        app.include_router(router, tags=[tag])
+    app.include_router(chat_logs.write_router, tags=["chat-logs"])
+
+    @app.get("/")
+    async def root():
+        """Root endpoint."""
+        return {
+            "service": "CarePath DB API",
+            "version": "0.1.0",
+            "description": "Data service for healthcare data",
+            "data_store": store.name,
+        }
+
+    return app

@@ -1,6 +1,6 @@
 # Database API Documentation
 
-The `service_db_api` provides a RESTful API for accessing healthcare data stored in MongoDB.
+The `service_db_api` provides a RESTful API for accessing healthcare data stored in MongoDB, or in memory with `DATA_STORE=memory`.
 
 **Base URL:** `http://localhost:8001` (local development)
 
@@ -17,6 +17,9 @@ The `service_db_api` provides a RESTful API for accessing healthcare data stored
 - `GET /claims` - List claims
 - `GET /documents` - List documents
 - `GET /chat-logs` - List chat logs
+- `POST /chat-logs` - Store a chat log
+
+On Cloud Run the `GET` endpoints are under `/api` (`/api/patients`), and chat logs can't be written from outside.
 
 ## Health Endpoints
 

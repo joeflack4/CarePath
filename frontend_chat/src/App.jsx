@@ -47,7 +47,7 @@ function App() {
 
       {/* Footer */}
       <footer className="mt-auto py-6 text-center text-sm text-gray-400">
-        CarePath Demo &copy; {new Date().getFullYear()}
+        CarePath Demo &copy; {new Date().getFullYear()} &middot; All patients are synthetic data
       </footer>
     </div>
   );

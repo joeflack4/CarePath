@@ -1,0 +1,49 @@
+"""DB API endpoints."""
+import pytest
+
+
+@pytest.mark.parametrize("path, record_id", [
+    ("/patients", "P000123"),
+    ("/encounters", "ENC-2024-09-15-01"),
+    ("/claims", "CLM-2024-0001"),
+    ("/documents", "DOC-CAREPLAN-P000123-2024"),
+    ("/chat-logs", "CONV-2024-09-15-P000123-01"),
+])
+def test_list_get_and_not_found(db_client, path, record_id):
+    page = db_client.get(path).json()
+    assert (page["total"], page["skip"], page["limit"]) == (1, 0, 10)
+    assert db_client.get(f"{path}?skip=1").json()["items"] == []
+    assert db_client.get(f"{path}/{record_id}").json() == page["items"][0]
+    missing = db_client.get(f"{path}/nope")
+    assert missing.status_code == 404
+    assert missing.json()["detail"].endswith("nope not found")
+
+
+def test_filters(db_client):
+    assert db_client.get("/documents?source_type=care_plan&patient_mrn=P000123").json()["total"] == 1
+    assert db_client.get("/documents?source_type=other").json()["total"] == 0
+    assert db_client.get("/patients/P000123/documents").json()["count"] == 1
+    assert db_client.get("/patients/P000123/encounters").json()["count"] == 1
+
+
+def test_patient_summary(db_client):
+    summary = db_client.get("/patients/P000123/summary").json()
+    assert summary["summary_metadata"] == {
+        "mrn": "P000123", "encounter_count": 1, "claim_count": 1, "document_count": 1
+    }
+    assert db_client.get("/patients/nope/summary").status_code == 404
+
+
+def test_create_chat_log(db_client):
+    created = db_client.post("/chat-logs", json={
+        "patient_mrn": "P000123", "messages": [{"role": "user", "content": "Hi"}]
+    })
+    assert created.status_code == 201
+    log = created.json()
+    assert db_client.get(f"/chat-logs/{log['conversation_id']}").json() == log
+    assert db_client.post("/chat-logs", json={"patient_mrn": "P000123", "messages": []}).status_code == 400
+
+
+def test_health(db_client):
+    assert db_client.get("/health").json()["status"] == "ok"
+    assert db_client.get("/health/db").json()["connected"] is True

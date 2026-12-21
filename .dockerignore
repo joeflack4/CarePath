@@ -1,0 +1,17 @@
+# Send only what the images need
+*
+!carepath_common
+!data/synthetic
+!frontend_chat
+!service_chat
+!service_combined
+!service_db_api
+**/node_modules
+**/dist
+**/__pycache__
+**/.env
+**/*.local
+service_chat/models
+frontend_chat/tests
+frontend_chat/test-results
+frontend_chat/playwright-report

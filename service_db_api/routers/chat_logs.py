@@ -2,13 +2,16 @@
 import uuid
 from datetime import datetime
 from typing import Optional, List
-from fastapi import APIRouter, HTTPException, Query
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from motor.motor_asyncio import AsyncIOMotorDatabase
 
-from service_db_api.db.mongo import get_database
+from service_db_api.db.base import DataStore, get_store
+from service_db_api.routers._listing import get_or_404, list_page
 
-router = APIRouter()
+# Separate routers, so that a public deployment can leave out the writes
+read_router = APIRouter()
+write_router = APIRouter()
 
 
 # --- Pydantic Models for Chat Log Creation ---
@@ -66,16 +69,14 @@ def _generate_conversation_id(patient_mrn: str) -> str:
     return f"CONV-{date_str}-{patient_mrn}-{short_uuid}"
 
 
-@router.post("/chat-logs", response_model=ChatLogResponse, status_code=201)
-async def create_chat_log(chat_log: ChatLogCreate):
+@write_router.post("/chat-logs", response_model=ChatLogResponse, status_code=201)
+async def create_chat_log(chat_log: ChatLogCreate, store: DataStore = Depends(get_store)):
     """
     Create a new chat log entry.
 
     This endpoint stores a conversation (single query/response) with metadata
     including messages and retrieval events.
     """
-    db: AsyncIOMotorDatabase = await get_database()
-
     # Validate messages are not empty
     if not chat_log.messages:
         raise HTTPException(
@@ -114,61 +115,25 @@ async def create_chat_log(chat_log: ChatLogCreate):
         "trace_id": chat_log.trace_id
     }
 
-    # Insert into MongoDB
-    result = await db.chat_logs.insert_one(chat_log_doc)
-
-    # Prepare response
-    chat_log_doc["_id"] = str(result.inserted_id)
+    chat_log_doc["_id"] = await store.insert("chat_logs", chat_log_doc)
 
     return ChatLogResponse(**chat_log_doc)
 
 
-@router.get("/chat-logs")
+@read_router.get("/chat-logs")
 async def list_chat_logs(
     patient_mrn: Optional[str] = None,
     skip: int = Query(0, ge=0),
-    limit: int = Query(10, ge=1, le=100)
+    limit: int = Query(10, ge=1, le=100),
+    store: DataStore = Depends(get_store)
 ):
     """List chat logs with optional filtering by patient MRN."""
-    db: AsyncIOMotorDatabase = await get_database()
-
-    query = {}
-    if patient_mrn:
-        query["patient_mrn"] = patient_mrn
-
-    cursor = db.chat_logs.find(query).skip(skip).limit(limit)
-    chat_logs = await cursor.to_list(length=limit)
-
-    # Convert ObjectId to string
-    for log in chat_logs:
-        if "_id" in log:
-            log["_id"] = str(log["_id"])
-
-    total = await db.chat_logs.count_documents(query)
-
-    return {
-        "items": chat_logs,
-        "total": total,
-        "skip": skip,
-        "limit": limit
-    }
+    return await list_page(store, "chat_logs", skip, limit, patient_mrn=patient_mrn)
 
 
-@router.get("/chat-logs/{conversation_id}")
-async def get_chat_log(conversation_id: str):
+@read_router.get("/chat-logs/{conversation_id}")
+async def get_chat_log(conversation_id: str, store: DataStore = Depends(get_store)):
     """Get a single chat log by conversation_id."""
-    db: AsyncIOMotorDatabase = await get_database()
-
-    chat_log = await db.chat_logs.find_one({"conversation_id": conversation_id})
-
-    if not chat_log:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Chat log with conversation ID {conversation_id} not found"
-        )
-
-    # Convert ObjectId to string
-    if "_id" in chat_log:
-        chat_log["_id"] = str(chat_log["_id"])
-
-    return chat_log
+    return await get_or_404(
+        store, "chat_logs", "conversation_id", conversation_id, "Chat log with conversation ID"
+    )

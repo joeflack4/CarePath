@@ -13,7 +13,7 @@ export default function Timeline({ events, fresh }) {
       {events.length === 0 && <p className="text-sm text-gray-700">Nothing has been recorded yet.</p>}
       <ol className="space-y-4">
         {shown.map((event) => (
-          <li key={event.id} className={`rounded-lg ${fresh.has(event.id) ? '-m-2 bg-blue-50 p-2' : ''}`}>
+          <li key={event.id} className={`rounded-lg ${fresh.has(event.id) ? '-mx-2 bg-blue-50 p-2' : ''}`}>
             <p className="text-sm text-gray-600">
               {event.kind === 'lab' ? formatTime(event.at) : formatDay(event.at)}
               {fresh.has(event.id) && <span className="ml-2 rounded bg-blue-600 px-1.5 py-0.5 text-xs font-medium text-white">New</span>}

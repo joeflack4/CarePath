@@ -1,5 +1,5 @@
 // Small helpers for the two hand-drawn SVG charts.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export function scale([from, to], [start, end]) {
   return (value) => start + ((value - from) / (to - from || 1)) * (end - start);
@@ -21,14 +21,16 @@ export function path(points) {
 
 /** The width an element has on screen, so charts are drawn at real size and their text stays readable. */
 export function useWidth() {
-  const ref = useRef(null);
+  // Kept in state, not a ref, because a chart may only appear once there's enough to plot
+  const [element, setElement] = useState(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {
+    if (!element) return undefined;
     const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
-    observer.observe(ref.current);
+    observer.observe(element);
     return () => observer.disconnect();
-  }, []);
-  return [ref, width];
+  }, [element]);
+  return [setElement, width];
 }
 
 /** Which point the pointer is nearest to. */

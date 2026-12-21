@@ -61,6 +61,20 @@ jobs:
         with:
           persist-credentials: false
       - run: docker compose up --build --detach
+      - name: Check the features with MongoDB
+        run: |
+          set -euo pipefail
+          db=http://localhost:8001
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors "$db/lab-feed/report" |
+            jq -e '.totals == {"all": 57, "processed": 51, "error": 5, "duplicate": 1}'
+          curl -fsS -X POST "$db/lab-feed/samples" | jq -e '.sent == 5'
+          curl -fsS "$db/patient-record/patients/MRN1001" | jq -e '(.growth | length == 3) and (.labs | length == 11)'
+          curl -fsS "$db/fhir/.well-known/smart-configuration" | jq -e .token_endpoint
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$db/fhir/Observation?patient=MRN1001")" = 401
+          # A second copy on the same database must not load the feed again
+          docker compose run --rm --detach --name second -p 8011:8001 db-api
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8011/lab-feed/report | jq -e '.totals.all == 62'
+          docker stop second
       - name: Ask a question and read it back
         run: |
           set -euo pipefail

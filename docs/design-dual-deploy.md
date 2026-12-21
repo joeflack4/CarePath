@@ -72,7 +72,9 @@ There is no sign-in, so the public service limits what anonymous callers can do:
 
 - Callers may only use the configured model or `mock`, on both targets (`ALLOWED_LLM_MODES`).
 - `/triage` has a per-visitor and a daily limit (`TRIAGE_MAX_PER_MINUTE`, `TRIAGE_MAX_PER_DAY`), and a maximum question length.
-- The public DB API is read-only. Only the chat service can write chat logs.
+- The public DB API is read-only, apart from the features' own routes: one button sends synthetic lab messages made on the
+  server, and the growth chart keeps short-lived sign-ins. Neither stores anything a caller writes, and both are capped.
+  Only the chat service can write chat logs.
 - Stored chat logs are capped, and the page tells visitors that others can see their questions.
 
 This is not access control. See [#13](https://github.com/joeflack4/CarePath/issues/13).

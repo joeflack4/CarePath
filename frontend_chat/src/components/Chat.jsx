@@ -36,7 +36,7 @@ const ANSWER_COMPONENTS = {
 };
 
 export default function Chat({ chatState, onStateChange }) {
-  const { query, patientMrn, llmMode, response, isLoading, error } = chatState;
+  const { query, patientMrn, llmMode, response, isLoading, error, fromRecord } = chatState;
   const [elapsedTime, setElapsedTime] = useState(0);
   const [allowedModes, setAllowedModes] = useState([]);
   const timerRef = useRef(null);
@@ -104,11 +104,17 @@ export default function Chat({ chatState, onStateChange }) {
       response: null,
       isLoading: false,
       error: null,
+      fromRecord: false,
     });
   }
 
   return (
     <div className="space-y-6">
+      {fromRecord && (
+        <a href={`#patient/${encodeURIComponent(patientMrn)}`} className="text-sm font-medium text-blue-700 hover:underline">
+          &larr; Back to the patient record
+        </a>
+      )}
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Patient MRN Input */}
         <div>
@@ -124,7 +130,7 @@ export default function Chat({ chatState, onStateChange }) {
             className="w-full max-w-xs px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
             disabled={isLoading}
           />
-          <p className="mt-1 text-xs text-gray-500">Demo MRN: P000123</p>
+          <p className="mt-1 text-xs text-gray-500">Demo MRNs: P000123, or MRN1001 to MRN1005 for the children</p>
         </div>
 
         {/* LLM Mode Dropdown */}

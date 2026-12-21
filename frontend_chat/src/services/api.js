@@ -14,6 +14,24 @@ export function featureUrl(path) {
   return DB_API_URL + path;
 }
 
+// The growth chart's session is a cookie, which only works when the page and the API share an address
+export const SAME_ADDRESS = new URL(DB_API_URL, window.location.href).origin === window.location.origin;
+
+/**
+ * Have the server send synthetic lab messages through its own listener
+ * @param {string} [mrn] - Only for this child. Without it, a mixed batch
+ */
+export async function sendSamples(mrn) {
+  const response = await fetch(`${DB_API_URL}/lab-feed/samples${mrn ? `?patient=${encodeURIComponent(mrn)}` : ''}`, {
+    method: 'POST',
+  });
+  if (!response.ok) {
+    const { detail } = await response.json().catch(() => ({}));
+    throw new Error(typeof detail === 'string' ? detail : 'The samples could not be sent');
+  }
+  return response.json();
+}
+
 /**
  * Fetch all chat logs from db-api
  * @param {Object} options - Query options

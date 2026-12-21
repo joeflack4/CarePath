@@ -19,7 +19,7 @@ _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="llm-inference"
 
 def generate_response_mock(query: str, patient_summary: Dict[str, Any]) -> str:
     """
-    Generate a mock response for testing.
+    Generate a mock response for testing. Questions about labs or growth get an answer from the record.
 
     Args:
         query: User's question
@@ -28,6 +28,11 @@ def generate_response_mock(query: str, patient_summary: Dict[str, Any]) -> str:
     Returns:
         str: Mock response
     """
+    from .demo_answers import demo_answer
+
+    answer = demo_answer(query, patient_summary)
+    if answer:
+        return answer
     return "This is a mock response from the AI assistant. In production, this would be replaced with a real LLM response."
 
 

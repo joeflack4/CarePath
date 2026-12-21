@@ -5,6 +5,40 @@ from fastapi import Request
 
 Record = Dict[str, Any]
 
+# (collection, field, unique). Every store enforces the unique ones.
+INDEXES = (
+    ("patients", "mrn", True),
+    ("encounters", "patient_mrn", False),
+    ("encounters", "encounter_id", True),
+    ("claims", "patient_mrn", False),
+    ("claims", "claim_id", True),
+    ("documents", "doc_id", True),
+    ("documents", "patient_mrn", False),
+    ("chat_logs", "conversation_id", True),
+    ("chat_logs", "patient_mrn", False),
+    ("providers", "provider_id", True),
+    ("audit_logs", "event_id", True),
+    # The shared patient record and the lab feed (features/)
+    ("fhir_patients", "id", True),
+    ("fhir_observations", "id", True),
+    ("fhir_observations", "mrn", False),
+    ("fhir_observations", "order", False),
+    ("fhir_observations", "message_key", False),
+    ("hl7_messages", "message_key", True),
+    ("record_locks", "key", True),
+    ("record_seeds", "key", True),
+    # Short-lived sign-in records (service_db_api/db/expiring.py)
+    ("smart_launches", "key", True),
+    ("smart_requests", "key", True),
+    ("smart_codes", "key", True),
+    ("smart_tokens", "key", True),
+    ("growth_sessions", "key", True),
+)
+
+
+class DuplicateRecordError(Exception):
+    """Raised when inserting a record whose unique field is already taken."""
+
 
 class DataStore(Protocol):
     """Storage for the CarePath collections. Records are returned with a string "_id"."""
@@ -35,7 +69,19 @@ class DataStore(Protocol):
     async def count(self, collection: str, filters: Optional[Record] = None) -> int: ...
 
     async def insert(self, collection: str, record: Record) -> str:
-        """Store a record and return its new id."""
+        """Store a record and return its new id. Raises DuplicateRecordError if a unique field is taken."""
+        ...
+
+    async def update_one(self, collection: str, filters: Record, changes: Record) -> Optional[Record]:
+        """
+        Set fields on one matching record, in a single step, and return it as it is afterwards.
+
+        Returns None if nothing matches, so a filter on a version number makes a safe conditional update.
+        """
+        ...
+
+    async def delete_one(self, collection: str, filters: Record) -> Optional[Record]:
+        """Remove one matching record, in a single step, and return it. Only one caller can get it."""
         ...
 
 

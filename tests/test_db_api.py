@@ -11,8 +11,10 @@ import pytest
 ])
 def test_list_get_and_not_found(db_client, path, record_id):
     page = db_client.get(path).json()
-    assert (page["total"], page["skip"], page["limit"]) == (1, 0, 10)
-    assert db_client.get(f"{path}?skip=1").json()["items"] == []
+    # The features add the synthetic children's visits after CarePath's own encounter
+    assert (page["skip"], page["limit"]) == (0, 10)
+    assert (page["total"] > 1) == (path == "/encounters")
+    assert db_client.get(f"{path}?skip={page['total']}").json()["items"] == []
     assert db_client.get(f"{path}/{record_id}").json() == page["items"][0]
     missing = db_client.get(f"{path}/nope")
     assert missing.status_code == 404

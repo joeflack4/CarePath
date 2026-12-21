@@ -1,17 +1,8 @@
-import { expect, test } from '@playwright/test'
+import { expect, overflow, test } from './fixtures'
 
-// Runs against a live app in mock mode. Fails on any browser console error.
+// Runs against a live app in mock mode.
 test.beforeEach(async ({ page }) => {
-  page.consoleErrors = []
-  page.on('console', (message) => {
-    if (message.type() === 'error') page.consoleErrors.push(message.text())
-  })
-  page.on('pageerror', (error) => page.consoleErrors.push(String(error)))
-  await page.goto('/')
-})
-
-test.afterEach(async ({ page }) => {
-  expect(page.consoleErrors).toEqual([])
+  await page.goto('/#chat')
 })
 
 async function ask(page, question) {
@@ -52,12 +43,11 @@ test('only the allowed models are offered', async ({ page }) => {
 
 test('nothing runs off a phone screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   await ask(page, 'What are my medications?')
-  expect(await overflow()).toBeLessThanOrEqual(0)
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
   await page.getByRole('button', { name: 'Chat History' }).click()
   await expect(page.getByRole('table')).toBeVisible()
-  expect(await overflow()).toBeLessThanOrEqual(0)
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
 
 const MARKDOWN_ANSWER = [

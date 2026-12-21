@@ -79,7 +79,7 @@ export function PastConversation({ log, who, isAdmin }) {
   );
 }
 
-export default function Chat({ chat, isAdmin, modes, mode, onModeChange, onDraft, onSend, onRetry }) {
+export default function Chat({ chat, name, isAdmin, modes, mode, onModeChange, onDraft, onSend, onRetry }) {
   const { draft, asked, response, error, isLoading, startedAt, finishedAt } = chat;
 
   function handleSubmit(e) {
@@ -99,7 +99,7 @@ export default function Chat({ chat, isAdmin, modes, mode, onModeChange, onDraft
             id="query"
             value={draft}
             onChange={(e) => onDraft(e.target.value)}
-            placeholder="Ask a question about your health records..."
+            placeholder={name ? `Ask a question about ${name}'s health records...` : 'Ask a question about your health records...'}
             rows={4}
             maxLength={2000}
             className="w-full p-4 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none resize-none"

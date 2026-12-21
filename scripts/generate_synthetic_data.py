@@ -128,6 +128,7 @@ def generate_synthetic_data():
             "conversation_id": "CONV-2024-09-15-P000123-01",
             "patient_mrn": "P000123",
             "channel": "web",
+            "asked_by": "patient",
             "started_at": "2024-09-15T10:10:00Z",
             "ended_at": "2024-09-15T10:18:30Z",
             "messages": [

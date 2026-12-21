@@ -37,8 +37,9 @@ class PatientRecord:
 
     # Patients
 
-    async def patients(self) -> List[Resource]:
-        return [r["resource"] for r in await self.store.find(PATIENTS)]
+    async def patients(self, source: Optional[str] = None) -> List[Resource]:
+        """Every patient, or only those that one part of CarePath added."""
+        return [r["resource"] for r in await self.store.find(PATIENTS, {"source": source} if source else None)]
 
     async def patient(self, mrn: str) -> Optional[Resource]:
         record = await self.store.find_one(PATIENTS, {"id": mrn})

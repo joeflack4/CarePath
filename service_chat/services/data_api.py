@@ -9,7 +9,9 @@ from typing import Any, Dict, List, Optional
 from urllib.parse import quote
 
 import httpx
-from fastapi import Request
+from fastapi import HTTPException, Request
+
+from carepath_common.access import SERVICE_HEADER, User
 
 logger = logging.getLogger(__name__)
 
@@ -25,12 +27,32 @@ class DBAPIError(Exception):
 class DataApiClient:
     """Reads patient data from, and stores chat logs in, the DB API."""
 
-    def __init__(self, base_url: str, transport: Optional[httpx.AsyncBaseTransport] = None):
+    def __init__(self, base_url: str, service_token: str, transport: Optional[httpx.AsyncBaseTransport] = None):
         self._base_url = base_url
+        self._service_token = service_token
         self._transport = transport
 
     def _http(self, timeout: float) -> httpx.AsyncClient:
-        return httpx.AsyncClient(base_url=self._base_url, transport=self._transport, timeout=timeout)
+        return httpx.AsyncClient(
+            base_url=self._base_url, transport=self._transport, timeout=timeout,
+            headers={SERVICE_HEADER: self._service_token},
+        )
+
+    async def find_user(self, session: str) -> Optional[User]:
+        """Ask the DB API, which keeps the sessions, who one belongs to."""
+        try:
+            async with httpx.AsyncClient(
+                base_url=self._base_url, transport=self._transport, timeout=10.0
+            ) as client:
+                response = await client.get("/auth/me", headers={"Authorization": f"Bearer {session}"})
+            response.raise_for_status()
+            answer = response.json()
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError) as e:
+            logger.error("Can't check a session with the DB API: %s", type(e).__name__)
+            raise HTTPException(status_code=503, detail="Your sign-in can't be checked right now. Please try again.") from e
+        if not answer["signed_in"]:
+            return None
+        return User(answer["role"], answer["patient"]["mrn"] if answer["patient"] else None)
 
     async def get_patient_summary(self, mrn: str) -> Dict[str, Any]:
         """
@@ -56,6 +78,7 @@ class DataApiClient:
         self,
         patient_mrn: str,
         messages: List[Dict[str, Any]],
+        asked_by: str,
         retrieval_events: Optional[List[Dict[str, Any]]] = None,
         trace_id: Optional[str] = None,
         channel: str = "api"
@@ -69,6 +92,7 @@ class DataApiClient:
             "patient_mrn": patient_mrn,
             "channel": channel,
             "messages": messages,
+            "asked_by": asked_by,
             "retrieval_events": retrieval_events,
             "trace_id": trace_id
         }

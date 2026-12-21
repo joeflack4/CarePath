@@ -14,6 +14,8 @@ services:
     environment:
       MONGODB_URI: mongodb://mongo:27017
       MONGODB_SEED_IF_EMPTY: "true"
+      PAGE_IS_ELSEWHERE: "true"
+      SERVICE_TOKEN: &service-token local-only-not-a-secret-service-token  # Terraform makes a random one for AWS
     ports: ["${DB_PORT:-8001}:8001"]
     depends_on:
       mongo: {condition: service_healthy}
@@ -22,6 +24,7 @@ services:
     build: {context: ., target: chat-api}
     environment:
       DB_API_BASE_URL: http://db-api:8001
+      SERVICE_TOKEN: *service-token
       DEFAULT_LLM_MODE: ${DEFAULT_LLM_MODE:-mock}
       HF_API_TOKEN: ${HF_API_TOKEN:-}
     ports: ["${CHAT_PORT:-8002}:8002"]

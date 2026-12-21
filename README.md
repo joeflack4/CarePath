@@ -2,10 +2,10 @@
 
 An AI assistant backend that helps patients understand their health history and upcoming care.
 
-**Live demo:** https://jf4.dev/carepath (synthetic data only; the first visit after a quiet spell takes
+**Live demo:** https://jf4.dev/carepath, where it's called AI Powered Health Record App (synthetic data only; the first visit after a quiet spell takes
 a few seconds longer)
 
-![A lab result arriving on the patient page, then asked about in the chat](docs/media/pr/claude/demos-c-patient-record-6a38fc/5-new-result-to-chat.gif)
+![Signing in as a synthetic patient and looking round](docs/media/pr/claude/portal-signin-layout-ff069b/1-patient.gif)
 
 ## Overview
 
@@ -16,6 +16,7 @@ CarePath AI is a multi-service healthcare demo built with Python and FastAPI, de
 - **Mock LLM mode** for testing and development. Questions about labs and growth get fixed wording filled in from the record
 - **One patient record** in FHIR R4, shared by a pediatric growth chart (SMART on FHIR) and an HL7 v2 lab feed
 - **Vector database integration** scaffold (Pinecone, not wired in MVP)
+- **Demo sign-in** as a synthetic patient or the admin, with access checked on the server for every request
 - **Simple distributed tracing** with trace IDs
 - **PHI scrubbing** placeholder for HIPAA compliance
 
@@ -121,6 +122,7 @@ See `notes/mvp-ig/` for detailed implementation guides.
 ## Documentation
 
 - **[Design: two deployments](docs/design-dual-deploy.md)** - How one codebase serves Cloud Run and AWS
+- **[Signing in and access](docs/design-access.md)** - Who can see what, and how it's checked
 - **[One patient record](docs/patient-record.md)** - How growth, labs and chat share one FHIR record
 - **[Adding a feature](docs/adding-a-feature.md)** - Where a new page, API and storage go
 - **[Cloud Run](docs/deploy-cloudrun.md)** - Deploying, switching on the live model

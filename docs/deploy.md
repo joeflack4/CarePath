@@ -429,7 +429,8 @@ curl $CHAT_URL/health
 ### 4. Test the Triage Endpoint
 
 ```bash
-curl -X POST $CHAT_URL/triage \
+# Set AUTH first: see "Signing in" in docs/api-chat.md
+curl -X POST $CHAT_URL/triage -H "$AUTH" \
   -H "Content-Type: application/json" \
   -d '{"patient_mrn": "P000123", "query": "What are my current medications?"}'
 ```

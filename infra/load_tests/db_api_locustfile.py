@@ -45,6 +45,9 @@ class DbApiUser(HttpUser):
         response = self.client.get("/health")
         if response.status_code != 200:
             raise Exception(f"API health check failed: {response.status_code}")
+        # Sign in as the admin, who may see every patient
+        session = self.client.post("/auth/login", json={"role": "admin"}).json()["session"]
+        self.client.headers["Authorization"] = f"Bearer {session}"
 
     @task(1)
     def health_check(self):

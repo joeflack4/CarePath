@@ -1,7 +1,6 @@
-// Chat Component
-import { useState, useEffect, useRef } from 'react';
-import Markdown from 'react-markdown';
-import { fetchLlmModes, submitChat } from '../services/api';
+// The conversation: the question box and its answer, or a past conversation from the history.
+import { useEffect, useState } from 'react';
+import Answer from './Answer';
 
 // Names for the LLM modes. The server says which of them it allows.
 const LLM_MODE_LABELS = {
@@ -12,174 +11,112 @@ const LLM_MODE_LABELS = {
   'hf-qwen2.5': 'Qwen3 30B (Hosted)',
 };
 
-// Styles for model answers. Tailwind strips the browser defaults, so each element gets its own.
-// Raw HTML in an answer is ignored by react-markdown, and images are not shown.
-// react-markdown passes a `node` prop that must not reach the page markup
-// eslint-disable-next-line no-unused-vars
-const styled = (Tag, className, extra) => ({ node, ...props }) => <Tag className={className} {...props} {...extra} />;
+// Milliseconds as "1m 5s"
+function formatDuration(ms) {
+  const seconds = Math.floor(ms / 1000);
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
 
-const ANSWER_COMPONENTS = {
-  p: styled('p', 'mb-3 last:mb-0'),
-  ul: styled('ul', 'list-disc pl-6 mb-3 space-y-1'),
-  ol: styled('ol', 'list-decimal pl-6 mb-3 space-y-1'),
-  h1: styled('h4', 'text-lg font-semibold mt-4 mb-2'),
-  h2: styled('h4', 'text-base font-semibold mt-4 mb-2'),
-  h3: styled('h5', 'text-sm font-semibold mt-3 mb-1'),
-  h4: styled('h5', 'text-sm font-semibold mt-3 mb-1'),
-  h5: styled('h5', 'text-sm font-semibold mt-3 mb-1'),
-  h6: styled('h5', 'text-sm font-semibold mt-3 mb-1'),
-  a: styled('a', 'text-blue-600 underline', { target: '_blank', rel: 'noopener noreferrer' }),
-  code: styled('code', 'bg-gray-200 rounded px-1 text-sm break-words'),
-  pre: styled('pre', 'bg-gray-200 rounded p-3 mb-3 overflow-x-auto text-sm'),
-  blockquote: styled('blockquote', 'border-l-4 border-gray-300 pl-3 mb-3 text-gray-700'),
-  img: () => null,
-};
-
-export default function Chat({ chatState, onStateChange }) {
-  const { query, patientMrn, llmMode, response, isLoading, error, fromRecord } = chatState;
-  const [elapsedTime, setElapsedTime] = useState(0);
-  const [allowedModes, setAllowedModes] = useState([]);
-  const timerRef = useRef(null);
+// Counts up while waiting, then shows how long it took
+function Timer({ startedAt, finishedAt }) {
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    fetchLlmModes()
-      .then(({ allowed }) => setAllowedModes(allowed))
-      .catch(() => {}); // "Server Default" still works
-  }, []);
+    if (finishedAt) return undefined;
+    const timer = setInterval(() => setNow(Date.now()), 100);
+    return () => clearInterval(timer);
+  }, [finishedAt]);
 
-  // Timer effect - counts up while loading
-  useEffect(() => {
-    if (isLoading) {
-      timerRef.current = setInterval(() => {
-        setElapsedTime(prev => prev + 100); // Update every 100ms
-      }, 100);
-    } else {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-    }
+  return (
+    <p className="text-sm text-gray-600">
+      <span className="font-medium">{finishedAt ? 'Total time:' : 'Elapsed time:'}</span>{' '}
+      {formatDuration(Math.max(0, (finishedAt || now) - startedAt))}
+    </p>
+  );
+}
 
-    return () => {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-      }
-    };
-  }, [isLoading]);
+// Technical ids, for the admin only
+function Details({ conversationId, traceId, llmMode, inferenceMs }) {
+  return (
+    <details className="mt-4 pt-3 border-t border-gray-200 text-xs text-gray-500">
+      <summary className="cursor-pointer font-medium">Details</summary>
+      <div className="mt-2 space-y-1 break-words">
+        <p><strong>Conversation ID:</strong> {conversationId}</p>
+        <p><strong>Trace ID:</strong> {traceId}</p>
+        <p><strong>LLM Mode:</strong> {llmMode}</p>
+        {inferenceMs ? <p><strong>Inference Time:</strong> {formatDuration(inferenceMs)}</p> : null}
+      </div>
+    </details>
+  );
+}
 
-  // Format milliseconds to human-readable time
-  function formatTime(ms) {
-    const totalSeconds = Math.floor(ms / 1000);
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
+function Exchange({ question, answer, children }) {
+  return (
+    <div className="bg-white p-4 sm:p-6 rounded-lg border border-gray-200">
+      <h3 className="text-sm font-medium text-gray-500 mb-1">Your question</h3>
+      <p className="mb-4 whitespace-pre-wrap break-words" data-testid="asked">{question}</p>
+      <h3 className="text-sm font-medium text-gray-500 mb-2">Response</h3>
+      <Answer text={answer} />
+      {children}
+    </div>
+  );
+}
 
-    if (minutes > 0) {
-      return `${minutes}m ${seconds}s`;
-    }
-    return `${seconds}s`;
-  }
+export function PastConversation({ log, who, isAdmin }) {
+  const [question, answer] = ['user', 'assistant'].map((role) => log.messages?.find((m) => m.role === role));
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-gray-600">
+        Past conversation{who && ` about ${who}`}, {new Date(log.started_at).toLocaleString()}
+      </p>
+      <Exchange question={question?.content || 'No message'} answer={answer?.content || 'No response'}>
+        {isAdmin && (
+          <Details conversationId={log.conversation_id} traceId={log.trace_id}
+            llmMode={answer?.model_name} inferenceMs={answer?.latency_ms} />
+        )}
+      </Exchange>
+    </div>
+  );
+}
 
-  async function handleSubmit(e) {
+export default function Chat({ chat, name, isAdmin, modes, mode, onModeChange, onDraft, onSend, onRetry }) {
+  const { draft, asked, response, error, isLoading, startedAt, finishedAt } = chat;
+
+  function handleSubmit(e) {
     e.preventDefault();
-    if (!query.trim() || !patientMrn.trim()) return;
-
-    setElapsedTime(0);
-    onStateChange({ isLoading: true, error: null });
-
-    try {
-      // Pass llmMode to API (null or empty string means use server default)
-      const result = await submitChat(patientMrn, query, llmMode || null);
-      onStateChange({ response: result, isLoading: false });
-    } catch (err) {
-      onStateChange({ error: err.message, isLoading: false });
-    }
-  }
-
-  function handleNewChat() {
-    setElapsedTime(0);
-    onStateChange({
-      query: '',
-      patientMrn: 'P000123',
-      llmMode: '',
-      response: null,
-      isLoading: false,
-      error: null,
-      fromRecord: false,
-    });
+    if (isLoading || !draft.trim()) return;
+    onSend(draft, isAdmin ? mode : null);
   }
 
   return (
-    <div className="space-y-6">
-      {fromRecord && (
-        <a href={`#patient/${encodeURIComponent(patientMrn)}`} className="text-sm font-medium text-blue-700 hover:underline">
-          &larr; Back to the patient record
-        </a>
-      )}
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Patient MRN Input */}
-        <div>
-          <label htmlFor="patientMrn" className="block text-sm font-medium text-gray-700 mb-1">
-            Patient MRN
-          </label>
-          <input
-            type="text"
-            id="patientMrn"
-            value={patientMrn}
-            onChange={(e) => onStateChange({ patientMrn: e.target.value })}
-            placeholder="e.g., P000123"
-            className="w-full max-w-xs px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-            disabled={isLoading}
-          />
-          <p className="mt-1 text-xs text-gray-500">Demo MRNs: P000123, or MRN1001 to MRN1005 for the children</p>
-        </div>
-
-        {/* LLM Mode Dropdown */}
-        <div>
-          <label htmlFor="llmMode" className="block text-sm font-medium text-gray-700 mb-1">
-            LLM Mode
-          </label>
-          <select
-            id="llmMode"
-            value={llmMode || ''}
-            onChange={(e) => onStateChange({ llmMode: e.target.value })}
-            className="w-full max-w-xs px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white"
-            disabled={isLoading}
-          >
-            <option value="">Server Default</option>
-            {allowedModes.map((mode) => (
-              <option key={mode} value={mode}>
-                {LLM_MODE_LABELS[mode] || mode}
-              </option>
-            ))}
-          </select>
-          <p className="mt-1 text-xs text-gray-500">Select the AI model to use (default uses server configuration)</p>
-        </div>
-
-        {/* Query Input */}
+    <div className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-3">
         <div>
           <label htmlFor="query" className="block text-sm font-medium text-gray-700 mb-1">
             Your Question
           </label>
           <textarea
             id="query"
-            value={query}
-            onChange={(e) => onStateChange({ query: e.target.value })}
-            placeholder="Ask a question about your health records..."
+            value={draft}
+            onChange={(e) => onDraft(e.target.value)}
+            placeholder={name ? `Ask a question about ${name}'s health records...` : 'Ask a question about your health records...'}
             rows={4}
             maxLength={2000}
-            className="w-full p-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none resize-none"
+            className="w-full p-4 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none resize-none"
             disabled={isLoading}
           />
           <p className="mt-1 text-xs text-gray-500">
-            Don&apos;t enter real personal or health information. Other visitors can see questions in Chat History.
+            Don&apos;t enter real personal or health information.{' '}
+            {isAdmin
+              ? 'Anyone using this demo as the admin can see your questions.'
+              : 'Anyone using this demo as the same patient, or as the admin, can see your questions.'}
           </p>
         </div>
 
-        {/* Submit Button */}
-        <div className="flex items-center space-x-4">
+        <div className="flex flex-wrap items-center gap-4">
           <button
             type="submit"
-            disabled={isLoading || !query.trim() || !patientMrn.trim()}
+            disabled={isLoading || !draft.trim()}
             className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
           >
             {isLoading && (
@@ -187,50 +124,41 @@ export default function Chat({ chatState, onStateChange }) {
             )}
             {isLoading ? 'Submitting...' : 'Submit'}
           </button>
-
-          {response && (
-            <button
-              type="button"
-              onClick={handleNewChat}
-              className="border border-gray-300 hover:bg-gray-50 text-gray-700 px-6 py-2 rounded-lg font-medium transition-colors"
-            >
-              New Chat
-            </button>
+          {isAdmin && (
+            <label className="flex items-center gap-2 text-sm text-gray-700">
+              LLM Mode
+              <select
+                value={mode}
+                onChange={(e) => onModeChange(e.target.value)}
+                className="px-3 py-2 border border-gray-300 rounded-lg bg-white"
+                disabled={isLoading}
+              >
+                <option value="">Server Default</option>
+                {modes.map((value) => (
+                  <option key={value} value={value}>{LLM_MODE_LABELS[value] || value}</option>
+                ))}
+              </select>
+            </label>
           )}
         </div>
 
-        {/* Timer - shows while loading and after completion */}
-        {(isLoading || (response && elapsedTime > 0)) && (
-          <div className="text-sm text-gray-600">
-            <span className="font-medium">{isLoading ? 'Elapsed time:' : 'Total time:'}</span> {formatTime(elapsedTime)}
-          </div>
-        )}
+        {startedAt && !error && <Timer key={startedAt} startedAt={startedAt} finishedAt={finishedAt} />}
       </form>
 
-      {/* Error Display */}
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+        <div role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg break-words">
           <strong>Error:</strong> {error}
+          <button type="button" className="ml-4 underline" onClick={onRetry}>Try again</button>
         </div>
       )}
 
-      {/* Response Display */}
       {response && (
-        <div className="bg-gray-50 p-6 rounded-lg border border-gray-200">
-          <h3 className="text-sm font-medium text-gray-500 mb-2">Response</h3>
-          <div className="text-gray-900 break-words" data-testid="answer">
-            <Markdown components={ANSWER_COMPONENTS}>{response.response}</Markdown>
-          </div>
-
-          <div className="mt-4 pt-4 border-t border-gray-200 text-xs text-gray-500 space-y-1">
-            <p className="break-words"><strong>Conversation ID:</strong> {response.conversation_id}</p>
-            <p className="break-words"><strong>Trace ID:</strong> {response.trace_id}</p>
-            <p><strong>LLM Mode:</strong> {response.llm_mode}</p>
-            {response.inference_time_ms && (
-              <p><strong>Inference Time:</strong> {formatTime(response.inference_time_ms)}</p>
-            )}
-          </div>
-        </div>
+        <Exchange question={asked} answer={response.response}>
+          {isAdmin && (
+            <Details conversationId={response.conversation_id} traceId={response.trace_id}
+              llmMode={response.llm_mode} inferenceMs={response.inference_time_ms} />
+          )}
+        </Exchange>
       )}
     </div>
   );

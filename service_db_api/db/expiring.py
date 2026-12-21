@@ -8,12 +8,7 @@ import secrets
 import time
 from typing import Any, Dict, Optional
 
-from service_db_api.db.base import DataStore
-
-
-def _hash(secret: str) -> str:
-    # The store never holds the secret itself
-    return hashlib.sha256(secret.encode()).hexdigest()
+from service_db_api.db.base import DataStore, DuplicateRecordError
 
 
 class ExpiringRecords:
@@ -23,26 +18,37 @@ class ExpiringRecords:
         self._ttl = ttl
         self._limit = limit
 
+    @staticmethod
+    def key(secret: str) -> str:
+        """What a record is stored under. The store never holds the secret itself."""
+        return hashlib.sha256(secret.encode()).hexdigest()
+
     async def add(self, value: Dict[str, Any], ttl: Optional[float] = None) -> str:
         """Keep a value and return the new secret that finds it."""
         secret = secrets.token_urlsafe(32)
-        now = time.time()
-        await self._store.insert(self._collection, {
-            "key": _hash(secret), "value": value, "created_at": now, "expires_at": now + (ttl or self._ttl)
-        })
-        for old in await self._store.find(self._collection, sort_desc="created_at", skip=self._limit):
-            await self._store.delete_one(self._collection, {"key": old["key"]})
+        await self.put(secret, value, ttl)
         return secret
 
-    async def get(self, secret: str) -> Optional[Dict[str, Any]]:
-        return self._current(await self._store.find_one(self._collection, {"key": _hash(secret)}))
+    async def put(self, secret: str, value: Dict[str, Any], ttl: Optional[float] = None) -> None:
+        """Keep a value under a secret that the caller already has, replacing the value there."""
+        now = time.time()
+        timing = {"created_at": now, "expires_at": now + (ttl or self._ttl)}
+        try:
+            await self._store.insert(self._collection, {"key": self.key(secret), "value": value, **timing})
+        except DuplicateRecordError:
+            await self._store.update_one(self._collection, {"key": self.key(secret)}, {"value": value, **timing})
+        for old in await self._store.find(self._collection, sort_desc="created_at", skip=self._limit):
+            await self._store.delete_one(self._collection, {"key": old["key"]})
 
-    async def replace(self, secret: str, value: Dict[str, Any]) -> None:
-        await self._store.update_one(self._collection, {"key": _hash(secret)}, {"value": value})
+    async def get(self, secret: str) -> Optional[Dict[str, Any]]:
+        return await self.get_by_key(self.key(secret))
+
+    async def get_by_key(self, key: str) -> Optional[Dict[str, Any]]:
+        return self._current(await self._store.find_one(self._collection, {"key": key}))
 
     async def take(self, secret: str) -> Optional[Dict[str, Any]]:
         """Return the value and remove it. Of several callers, only one gets it."""
-        return self._current(await self._store.delete_one(self._collection, {"key": _hash(secret)}))
+        return self._current(await self._store.delete_one(self._collection, {"key": self.key(secret)}))
 
     @staticmethod
     def _current(record: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:

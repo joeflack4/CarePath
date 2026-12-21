@@ -28,6 +28,7 @@ INDEXES = (
     ("record_locks", "key", True),
     ("record_seeds", "key", True),
     # Short-lived sign-in records (service_db_api/db/expiring.py)
+    ("sessions", "key", True),
     ("smart_launches", "key", True),
     ("smart_requests", "key", True),
     ("smart_codes", "key", True),

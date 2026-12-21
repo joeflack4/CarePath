@@ -1,13 +1,14 @@
 """Chat log endpoints for storing and retrieving conversation logs."""
 import uuid
 from datetime import datetime
-from typing import Optional, List
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from carepath_common.access import User, require_user
 from service_db_api.db.base import DataStore, get_store
-from service_db_api.routers._listing import get_or_404, list_page
+from service_db_api.routers._listing import get_own_or_404, list_page
 
 # Separate routers, so that a public deployment can leave out the writes
 read_router = APIRouter()
@@ -44,6 +45,7 @@ class ChatLogCreate(BaseModel):
     retrieval_events: Optional[List[RetrievalEventCreate]] = None
     trace_id: Optional[str] = None
     conversation_id: Optional[str] = None  # Auto-generated if not provided
+    asked_by: Literal["patient", "admin"]
 
 
 class ChatLogResponse(BaseModel):
@@ -52,6 +54,7 @@ class ChatLogResponse(BaseModel):
     conversation_id: str
     patient_mrn: str
     channel: str
+    asked_by: str
     started_at: str
     ended_at: str
     messages: List[dict]
@@ -108,6 +111,7 @@ async def create_chat_log(chat_log: ChatLogCreate, store: DataStore = Depends(ge
         "conversation_id": conversation_id,
         "patient_mrn": chat_log.patient_mrn,
         "channel": chat_log.channel,
+        "asked_by": chat_log.asked_by,
         "started_at": now,
         "ended_at": now,
         "messages": messages,
@@ -125,15 +129,22 @@ async def list_chat_logs(
     patient_mrn: Optional[str] = None,
     skip: int = Query(0, ge=0),
     limit: int = Query(10, ge=1, le=100),
+    user: User = Depends(require_user),
     store: DataStore = Depends(get_store)
 ):
-    """List chat logs with optional filtering by patient MRN."""
-    return await list_page(store, "chat_logs", skip, limit, patient_mrn=patient_mrn)
+    """
+    Chat logs, newest first. A patient always gets their own, whatever they ask for: only the questions they asked
+    themselves, not the admin's questions about them.
+    """
+    whose = {"patient_mrn": user.mrn, "asked_by": "patient"} if user.role == "patient" else {"patient_mrn": patient_mrn}
+    return await list_page(store, "chat_logs", skip, limit, sort_desc="started_at", **whose)
 
 
 @read_router.get("/chat-logs/{conversation_id}")
-async def get_chat_log(conversation_id: str, store: DataStore = Depends(get_store)):
+async def get_chat_log(conversation_id: str, user: User = Depends(require_user), store: DataStore = Depends(get_store)):
     """Get a single chat log by conversation_id."""
-    return await get_or_404(
-        store, "chat_logs", "conversation_id", conversation_id, "Chat log with conversation ID"
-    )
+    label = "Chat log with conversation ID"
+    log = await get_own_or_404(user, store, "chat_logs", "conversation_id", conversation_id, label)
+    if user.role == "patient" and log.get("asked_by") != "patient":
+        raise HTTPException(status_code=404, detail=f"{label} {conversation_id} not found")
+    return log

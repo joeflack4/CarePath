@@ -39,6 +39,25 @@ resource "kubernetes_secret" "hf_api" {
   type = "Opaque"
 }
 
+# How the DB API recognises the chat service. Made here, so nobody has to choose or store it
+resource "random_password" "service_token" {
+  length  = 48
+  special = false
+}
+
+resource "kubernetes_secret" "service_token" {
+  metadata {
+    name      = "service-token-secret"
+    namespace = kubernetes_namespace.carepath.metadata[0].name
+  }
+
+  data = {
+    SERVICE_TOKEN = random_password.service_token.result
+  }
+
+  type = "Opaque"
+}
+
 # ConfigMap for shared configuration
 resource "kubernetes_config_map" "app_config" {
   metadata {
@@ -103,6 +122,16 @@ resource "kubernetes_deployment" "db_api" {
           }
 
           env {
+            name = "SERVICE_TOKEN"
+            value_from {
+              secret_key_ref {
+                name = kubernetes_secret.service_token.metadata[0].name
+                key  = "SERVICE_TOKEN"
+              }
+            }
+          }
+
+          env {
             name = "MONGODB_URI"
             value_from {
               secret_key_ref {
@@ -120,6 +149,12 @@ resource "kubernetes_deployment" "db_api" {
                 key  = "MONGODB_DB_NAME"
               }
             }
+          }
+
+          # The page is on S3, so the session cookie doesn't reach this API and the page sends the session itself
+          env {
+            name  = "PAGE_IS_ELSEWHERE"
+            value = "true"
           }
 
           env {
@@ -270,6 +305,16 @@ resource "kubernetes_deployment" "chat_api" {
           port {
             container_port = 8002
             name           = "http"
+          }
+
+          env {
+            name = "SERVICE_TOKEN"
+            value_from {
+              secret_key_ref {
+                name = kubernetes_secret.service_token.metadata[0].name
+                key  = "SERVICE_TOKEN"
+              }
+            }
           }
 
           env {

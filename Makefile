@@ -1,4 +1,4 @@
-.PHONY: compare-demos compare-demos-stop compare-demos-clean targets target-on target-off require-aws-on install-dev install-features test test-e2e run-combined docker-build-combined docker-run-combined \
+.PHONY: targets target-on target-off require-aws-on install-dev install-features test test-e2e run-combined docker-build-combined docker-run-combined \
 docker-build-all aws-up aws-down help install-db-api install-chat run-db-api run-chat load-synthetic generate-synthetic download-llm-model \
 install-chat-llm test-triage docker-build-db-api docker-build-chat docker-push-db-api docker-push-chat ecr-login \
 aws-login tf-login tf-init tf-plan tf-apply tf-destroy tf-destroy-nuclear shutdown-nodes shutdown-all shutdown-all-nuclear spinup-all deploy-db-api deploy-chat deploy-all mongo-local-start-macos \
@@ -28,8 +28,6 @@ help:
 	@echo "  make test-e2e            - Run the browser tests against http://localhost:8080"
 	@echo "  make run-combined        - Run everything as one service on port 8080, no MongoDB needed"
 	@echo "  make docker-run-combined - The same, in the Cloud Run container"
-	@echo "  make compare-demos       - Run the three growth chart and lab feed versions side by side"
-	@echo "  make compare-demos-stop  - Stop them (compare-demos-clean also deletes the copies)"
 	@echo ""
 	@echo "Development:"
 	@echo "  make install-db-api      - Install dependencies for service_db_api"
@@ -136,6 +134,8 @@ DEMO_CHAT_SERVICE_URL ?= https://carepath-358109219573.us-central1.run.app/api
 PORT ?= 8080
 # Lab messages arrive here. Only this computer can reach it
 MLLP_PORT ?= 2575
+# How the DB API recognises the chat service, for the two run on this computer only. Deployments make their own
+LOCAL_SERVICE_TOKEN := local-only-not-a-secret-service-token
 DB_PORT ?= 8001
 CHAT_PORT ?= 8002
 FRONTEND_PORT ?= 5173
@@ -181,15 +181,6 @@ run-combined:
 	if [ -z "$$DEFAULT_LLM_MODE" ] && [ ! -f .env ]; then export DEFAULT_LLM_MODE=mock; fi; \
 	DATA_STORE=memory MLLP_PORT=$(MLLP_PORT) uvicorn service_combined.main:app --port $(PORT)
 
-compare-demos:
-	@python3 -m tools.compare_demos start
-
-compare-demos-stop:
-	@python3 -m tools.compare_demos stop
-
-compare-demos-clean:
-	@python3 -m tools.compare_demos clean
-
 # Development targets
 install-db-api:
 	@echo "Installing dependencies for service_db_api..."
@@ -205,11 +196,11 @@ install-chat-llm:
 
 run-db-api:
 	@echo "Starting service_db_api on port $(DB_PORT)..."
-	MLLP_PORT=$(MLLP_PORT) uvicorn service_db_api.main:app --reload --port $(DB_PORT)
+	SERVICE_TOKEN=$(LOCAL_SERVICE_TOKEN) PAGE_IS_ELSEWHERE=true MLLP_PORT=$(MLLP_PORT) uvicorn service_db_api.main:app --reload --port $(DB_PORT)
 
 run-chat:
 	@echo "Starting service_chat on port $(CHAT_PORT)..."
-	DB_API_BASE_URL=http://localhost:$(DB_PORT) uvicorn service_chat.main:app --reload --port $(CHAT_PORT)
+	SERVICE_TOKEN=$(LOCAL_SERVICE_TOKEN) DB_API_BASE_URL=http://localhost:$(DB_PORT) uvicorn service_chat.main:app --reload --port $(CHAT_PORT)
 
 generate-synthetic:
 	@echo "Generating synthetic data files..."
@@ -228,9 +219,13 @@ download-llm-model:
 	@echo "  MODEL_CACHE_DIR=./models"
 	@echo "  DEFAULT_LLM_MODE=Qwen3-4B-Thinking-2507"
 
+# The page and API are at different addresses here, so signing in returns the session to send along
 test-triage-local:
 	@echo "Testing /triage endpoint..."
-	@curl -s -X POST http://localhost:$(CHAT_PORT)/triage \
+	@session="$$(curl -fsS http://localhost:$(DB_PORT)/auth/login -H "Content-Type: application/json" \
+		-d '{"role": "admin"}' | python -c 'import json, sys; print(json.load(sys.stdin)["session"])')"; \
+	curl -s -X POST http://localhost:$(CHAT_PORT)/triage \
+		-H "Authorization: Bearer $$session" \
 		-H "Content-Type: application/json" \
 		-d '{"patient_mrn": "P000123", "query": "$(if $(m),$(m),What are my current medications?)"}' | python -m json.tool
 	@echo ""
@@ -238,7 +233,10 @@ test-triage-local:
 
 test-triage-cloud:
 	@echo "Testing /triage endpoint..."
-	@curl -s -X POST $(DEMO_CHAT_SERVICE_URL)/triage \
+	@cookie="$$(curl -fsS -D - -o /dev/null $(DEMO_CHAT_SERVICE_URL)/auth/login -H "Content-Type: application/json" \
+		-d '{"role": "admin"}' | grep -io 'carepath_session=[^;]*')"; \
+	curl -s -X POST $(DEMO_CHAT_SERVICE_URL)/triage \
+		-H "Cookie: $$cookie" \
 		-H "Content-Type: application/json" \
 		-d '{"patient_mrn": "P000123", "query": "$(if $(m),$(m),What are my current medications?)"}' | python -m json.tool
 	@echo ""

@@ -4,7 +4,7 @@ import hashlib
 import secrets
 import time
 from typing import Any, Dict, List, Optional
-from urllib.parse import quote, urlencode, urljoin, urlsplit
+from urllib.parse import parse_qs, quote, urlencode, urljoin, urlsplit
 
 import httpx
 
@@ -48,7 +48,9 @@ class SmartClient:
                         body += chunk
                         if len(body) > MAX_BYTES:
                             raise SmartError("server_problem")
-                    return httpx.Response(response.status_code, content=body)
+                    location = response.headers.get("location")
+                    return httpx.Response(response.status_code, content=body,
+                                          headers={"Location": location} if location else None)
         except httpx.HTTPError as e:
             raise SmartError("server_unreachable") from e
 
@@ -73,6 +75,19 @@ class SmartClient:
         if "S256" not in found.get("code_challenge_methods_supported", ["S256"]):
             raise SmartError("server_problem")
         return endpoints
+
+    async def authorize(self, address: str, session: str, state: str, redirect_uri: str) -> str:
+        """
+        Make the visitor's trip to the authorization server for them, and return the code it answers with.
+
+        Only for our own server, which knows the session and has already let this visitor in.
+        """
+        response = await self._call("GET", address, headers={"Authorization": f"Bearer {session}"})
+        back = urlsplit(response.headers.get("location", ""))
+        answer = parse_qs(back.query)
+        if back._replace(query="").geturl() != redirect_uri or answer.get("state") != [state] or "code" not in answer:
+            raise SmartError("sign_in_failed")
+        return answer["code"][0]
 
     async def exchange(self, pending: Dict[str, Any], code: str) -> Dict[str, Any]:
         """Swap the code for a token, and check that it's enough."""

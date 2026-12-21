@@ -14,7 +14,11 @@ test.afterEach(async ({ page }) => {
   expect(errors.get(page)).toEqual([])
 })
 
-const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+// With letters spaced out, because fonts are wider on some devices
+const overflow = (page) => page.evaluate(() => {
+  document.body.style.letterSpacing = '0.08em'
+  return document.documentElement.scrollWidth - window.innerWidth
+})
 
 test('a picked patient is launched into the growth chart, and back', async ({ page, context }) => {
   await page.goto('/')

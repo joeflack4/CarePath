@@ -112,7 +112,7 @@ export function App() {
             </section>
             <section aria-labelledby="tbl-h">
               <h2 id="tbl-h">Data table: {LABEL[measure]}</h2>
-              <table>
+              <div className="scroll" tabIndex={0}><table>
                 <caption className="sr-only">{LABEL[measure]} measurements with percentile</caption>
                 <thead><tr><th scope="col">Date</th><th scope="col">Age (years)</th><th scope="col">{LABEL[measure]} ({UNIT[measure]})</th><th scope="col">Percentile</th></tr></thead>
                 <tbody>
@@ -120,7 +120,7 @@ export function App() {
                     <tr key={p.date + p.value}><td>{p.date}</td><td>{p.ageYears.toFixed(1)}</td><td>{p.value}</td><td>{p.percentile == null ? "n/a (outside 2-20)" : Math.round(p.percentile)}</td></tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </section>
           </>
         )}

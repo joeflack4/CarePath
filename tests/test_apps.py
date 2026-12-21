@@ -168,11 +168,11 @@ def test_node_is_restarted_and_stopped(monkeypatch):
         first_url, first_pid = await node.url(15), node.pid
         assert first_url
         os.kill(first_pid, signal.SIGKILL)
-        for _ in range(100):  # Until the exit is noticed
-            if await node.url(0.01) is None:
-                break
+        deadline = time.monotonic() + 15
+        while node.pid == first_pid:
+            assert time.monotonic() < deadline, "Node wasn't restarted"
+            await asyncio.sleep(0.05)
         assert await node.url(15)
-        assert node.pid != first_pid
         last_pid = node.pid
         await node.stop()
         with pytest.raises(ProcessLookupError):

@@ -1,0 +1,23 @@
+:root { --ink: #1b2a3a; --bg: #f6f8fa; --accent: #0b5cad; --muted: #5b6b7b; --line: #d5dde5; --bad: #b3261e; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+header { padding: 1rem 1.5rem; background: #fff; border-bottom: 1px solid var(--line); }
+header h1 { margin: 0; font-size: 1.35rem; } .tag { margin: 0; color: var(--muted); }
+main { max-width: 62rem; margin: 0 auto; padding: 1rem 1.5rem 3rem; }
+section { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; overflow-x: auto; }
+@media (max-width: 40rem) { main { padding: .75rem .5rem 2rem; } section { padding: .75rem; } th, td { padding: .3rem .4rem; } }
+h2 { margin-top: 0; font-size: 1.1rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .6rem; margin: 0 0 .75rem; }
+.cards div { border: 1px solid var(--line); border-radius: 6px; padding: .5rem .75rem; } .cards .bad { border-color: var(--bad); }
+dt { color: var(--muted); font-size: .8rem; } dd { margin: 0; font-size: 1.4rem; font-weight: 600; } .bad dd { color: var(--bad); }
+.small { color: var(--muted); } .warn { color: var(--bad); font-weight: 600; }
+table { border-collapse: collapse; width: 100%; margin: .5rem 0 1rem; } caption { text-align: left; font-weight: 600; padding: .25rem 0; }
+th, td { text-align: left; padding: .3rem .6rem; border-bottom: 1px solid var(--line); font-size: .9rem; }
+tr.abn td { color: var(--bad); font-weight: 600; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.controls { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: .75rem; } select { font: inherit; padding: .3rem; max-width: 100%; }
+.chart { width: 100%; height: auto; } .ref-band { fill: #e3f1e3; }
+.trend-line { fill: none; stroke: #5b7a99; stroke-width: 1.5; }
+.dot { fill: #0b5cad; stroke: #fff; } .dot.abnormal { fill: var(--bad); }
+select:focus-visible { outline: 3px solid #f2a900; }
+.demo-banner { background: #fff4d6; border-bottom: 1px solid #e3c36a; color: #4a3b00; text-align: center; padding: .35rem 1rem; font-size: .9rem; font-weight: 600; }

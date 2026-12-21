@@ -1,0 +1,28 @@
+:root { --ink: #1b2a3a; --bg: #f6f8fa; --accent: #0b5cad; --muted: #5b6b7b; --line: #d5dde5; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1.5rem; padding: 1rem 1.5rem; background: #fff; border-bottom: 1px solid var(--line); }
+header h1 { margin: 0; font-size: 1.4rem; }
+.tag { margin: 0; color: var(--muted); flex: 1; }
+main { max-width: 56rem; margin: 0 auto; padding: 1rem 1.5rem 3rem; }
+section { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+h2 { margin-top: 0; font-size: 1.15rem; }
+.skip { position: absolute; left: -999px; } .skip:focus { left: 8px; top: 8px; background: #fff; padding: .5rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.alert { background: #fdecea; border: 1px solid #e0a39c; padding: .75rem 1rem; border-radius: 6px; }
+.launch-list { list-style: none; padding: 0; display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+.btn, button { font: inherit; display: inline-block; padding: .55rem .9rem; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; text-decoration: none; cursor: pointer; }
+.btn.alt, button[role=tab] { background: #fff; color: var(--accent); }
+button[role=tab][aria-selected=true] { background: var(--accent); color: #fff; }
+.btn:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
+.tabs { display: flex; gap: .5rem; margin: .75rem 0; }
+.chart { width: 100%; height: auto; }
+.curve { fill: none; stroke: #9db1c4; stroke-width: 1.2; } .curve.median { stroke: #5b7a99; stroke-width: 2; }
+.curve-label, .axis-label { font-size: 11px; fill: var(--muted); }
+.patient-line { fill: none; stroke: #c4410c; stroke-width: 2; } .patient-dot { fill: #c4410c; stroke: #fff; }
+.parent { border-left: 6px solid var(--accent); } .band { font-weight: 700; font-size: 1.1rem; margin: 0; }
+.small { color: var(--muted); font-size: .85rem; }
+table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: .35rem .6rem; border-bottom: 1px solid var(--line); }
+@media (max-width: 600px) { header, main { padding-inline: .75rem; } }
+
+.demo-banner { background: #fff4d6; border-bottom: 1px solid #e3c36a; color: #4a3b00; text-align: center; padding: .35rem 1rem; font-size: .9rem; font-weight: 600; }

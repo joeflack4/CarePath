@@ -2,10 +2,10 @@
 
 An AI assistant backend that helps patients understand their health history and upcoming care.
 
-**Live demo:** https://jf4.dev/carepath (synthetic data only; the first visit after a quiet spell takes
+**Live demo:** https://jf4.dev/carepath, where it's called AI Powered Health Record App (synthetic data only; the first visit after a quiet spell takes
 a few seconds longer)
 
-![A lab result arriving on the patient page, then asked about in the chat](docs/media/pr/claude/demos-c-patient-record-6a38fc/5-new-result-to-chat.gif)
+![Signing in as a synthetic patient and looking round](docs/media/pr/claude/portal-signin-layout-ff069b/1-patient.gif)
 
 ## Overview
 

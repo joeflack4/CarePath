@@ -106,8 +106,10 @@ export default function Chat({ chat, name, isAdmin, modes, mode, onModeChange, o
             disabled={isLoading}
           />
           <p className="mt-1 text-xs text-gray-500">
-            Don&apos;t enter real personal or health information. Anyone using this demo as the same patient,
-            or as the admin, can see your questions.
+            Don&apos;t enter real personal or health information.{' '}
+            {isAdmin
+              ? 'Anyone using this demo as the admin can see your questions.'
+              : 'Anyone using this demo as the same patient, or as the admin, can see your questions.'}
           </p>
         </div>
 

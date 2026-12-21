@@ -194,6 +194,7 @@ async def triage(
         chat_log_result = await data_api.store_chat_log(
             patient_mrn=request.patient_mrn,
             messages=messages,
+            asked_by=user.role,
             retrieval_events=retrieval_events,
             trace_id=trace_id,
             channel="api"

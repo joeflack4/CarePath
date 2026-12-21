@@ -39,7 +39,7 @@ def test_patient_summary(db_client):
 
 
 def test_only_the_chat_service_creates_chat_logs(db_client):
-    body = {"patient_mrn": "P000123", "messages": [{"role": "user", "content": "Hi"}]}
+    body = {"patient_mrn": "P000123", "asked_by": "patient", "messages": [{"role": "user", "content": "Hi"}]}
     assert db_client.post("/chat-logs", json=body).status_code == 403  # Not even the admin
     service = {"X-Service-Token": os.environ["SERVICE_TOKEN"]}
     created = db_client.post("/chat-logs", json=body, headers=service)

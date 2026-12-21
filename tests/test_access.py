@@ -201,6 +201,19 @@ def test_lists_hold_only_their_own(patient):
         assert patient.db(path).status_code == 403
 
 
+def test_a_patient_does_not_see_what_the_admin_asked_about_them(patient):
+    mine = patient.ask(patient_mrn=None).json()["conversation_id"]
+    patient.sign_in()
+    theirs = patient.ask(patient_mrn=MINE).json()["conversation_id"]
+    listed = patient.db(f"/chat-logs?patient_mrn={MINE}").json()["items"]
+    assert {log["conversation_id"]: log["asked_by"] for log in listed} == {mine: "patient", theirs: "admin"}
+
+    patient.sign_in(MINE)
+    assert [log["conversation_id"] for log in patient.db("/chat-logs").json()["items"]] == [mine]
+    assert patient.db(f"/chat-logs/{mine}").status_code == 200
+    assert patient.db(f"/chat-logs/{theirs}").status_code == 404
+
+
 def test_the_chat_answers_only_about_them(patient):
     mine = patient.ask(patient_mrn=None, query="What do my labs show?").json()
     assert mine["patient_mrn"] == MINE and "11 lab tests" in mine["response"]

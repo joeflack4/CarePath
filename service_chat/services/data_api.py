@@ -78,6 +78,7 @@ class DataApiClient:
         self,
         patient_mrn: str,
         messages: List[Dict[str, Any]],
+        asked_by: str,
         retrieval_events: Optional[List[Dict[str, Any]]] = None,
         trace_id: Optional[str] = None,
         channel: str = "api"
@@ -91,6 +92,7 @@ class DataApiClient:
             "patient_mrn": patient_mrn,
             "channel": channel,
             "messages": messages,
+            "asked_by": asked_by,
             "retrieval_events": retrieval_events,
             "trace_id": trace_id
         }

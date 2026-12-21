@@ -1,6 +1,6 @@
 # Design: signing in, and who can see what
 
-**Status:** being built. **Tracks:** the "patient portal" issues.
+**Status:** built. **Tracks:** [#51](https://github.com/joeflack4/CarePath/issues/51) to [#54](https://github.com/joeflack4/CarePath/issues/54)
 
 The app opens on a sign-in page. A person signs in as one synthetic patient, or as the admin. The server decides what each
 may see, on every request. The page only decides what to show.
@@ -16,7 +16,7 @@ happens next: a session signed in as one patient can't get another patient's dat
 | One patient's record, labs, growth, visits, claims, documents | Own only | Any | No |
 | List of patients | No | Yes | Only names on the sign-in page |
 | Ask the chat assistant | About themselves | About any patient | No |
-| Chat history | Own only | All, or one patient | No |
+| Chat history | Their own questions, not the admin's about them | All, or one patient | No |
 | Lab feed report | Own messages only | All, or one patient | No |
 | Send sample lab results | For themselves | For any child, or a mixed batch | No |
 | Growth chart | Own only | Any | No |

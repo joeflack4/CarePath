@@ -1,17 +1,28 @@
-// Every page of the app, in tab order. To add one, add an entry: its address is /#<id>.
-// An address can also carry one detail and a result: /#<id>/<param>?growth=<result>.
-import ChatPage from './components/ChatPage';
+// Every page of the app, in tab order. To add one, add an entry here and its id in services/navigate.js.
+// Each gets `patient` ({mrn, name, age}: the signed-in patient, or the one the admin chose) and the address's options.
 import LabFeed from './components/LabFeed';
+import ChartsPage from './components/ChartsPage';
 import PatientPage from './components/patient/PatientPage';
 
 export const PAGES = [
-  { id: 'patient', label: 'Patient', wide: true, render: ({ param, result, onAsk }) => (
-    <PatientPage param={param} result={result} onAsk={onAsk} />
+  { id: 'home', label: 'Home', render: ({ patient, onAsk }) => (
+    <PatientPage key={patient.mrn} mrn={patient.mrn} onAsk={onAsk} />
   ) },
-  { id: 'chat', label: 'Chat', render: ({ chatMrn, ask, onAskDone }) => (
-    <ChatPage role="admin" patient={{ mrn: chatMrn }} ask={ask} onAskDone={onAskDone} />
+  // The chat keeps its place while other tabs are open, so App.jsx renders it
+  { id: 'chat', label: 'Chat' },
+  { id: 'labs', label: 'Labs', render: ({ patient, everyone }) => (
+    <div className="space-y-6">
+      <h2 className="text-2xl font-bold text-gray-900">Labs</h2>
+      <LabFeed
+        key={everyone ? 'everyone' : patient.mrn}
+        mrn={everyone ? null : patient.mrn}
+        firstName={firstName(patient)}
+      />
+    </div>
   ) },
-  { id: 'feed', label: 'Lab Feed', wide: true, render: () => <LabFeed /> },
+  { id: 'charts', label: 'Charts', render: ({ admin, patient, outside, growth, onAsk }) => (
+    <ChartsPage admin={admin} patient={patient} firstName={firstName(patient)} outside={outside} result={growth} onAsk={onAsk} />
+  ) },
 ];
 
-export const DEFAULT_PAGE = 'patient';
+const firstName = (patient) => patient.name?.split(' ')[0] || 'this patient';

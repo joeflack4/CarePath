@@ -1,73 +1,186 @@
-// CarePath Frontend Application
-import { useCallback, useEffect, useState } from 'react';
+// Shows the sign-in page, or the app for whoever is signed in. What they may see is decided by the server.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { APP_NAME } from './brand';
+import ChatPage from './components/ChatPage';
+import PatientPicker from './components/PatientPicker';
+import SignIn from './components/SignIn';
 import TabNav from './components/TabNav';
-import { DEFAULT_PAGE, PAGES } from './pages';
-import { goTo } from './services/navigate';
+import { linkButton, plainButton, primaryButton } from './components/patient/Panel';
+import { PAGES } from './pages';
+import { fetchPatients } from './services/api';
+import { goTo, readAddress, writeAddress } from './services/navigate';
+import useSession, { identity } from './services/useSession';
 
-// The page named in the address (/#chat, /#patient/MRN1001), or the default
-function pageFromAddress() {
-  const [path, query] = window.location.hash.slice(1).split('?');
-  const [id, param] = path.split('/');
-  const page = PAGES.find((p) => p.id === id) || PAGES.find((p) => p.id === DEFAULT_PAGE);
-  return { page, param, result: new URLSearchParams(query).get('growth') };
+export default function App() {
+  const { me, note, failed, check, enter, leave } = useSession();
+  const [entered, setEntered] = useState(false); // By signing in just now, not by loading the page
+
+  if (!me) return <Starting failed={failed} onRetry={check} />;
+  if (!me.signed_in) {
+    return (
+      <SignIn
+        note={note}
+        onSignIn={async (who) => {
+          await enter(who);
+          setEntered(true);
+        }}
+      />
+    );
+  }
+  // The key gives each person a page of their own, so nothing of the last one stays in memory
+  return <SignedIn key={identity(me)} me={me} takeFocus={entered} onSignOut={leave} />;
 }
 
-function App() {
-  const [{ page: activePage, param, result }, setAddress] = useState(pageFromAddress);
+function Starting({ failed, onRetry }) {
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center gap-5 px-5 text-center">
+      <img src="/logo.svg" alt="" width="64" height="64" />
+      {failed ? (
+        <>
+          <p role="alert" className="text-gray-800">The app could not reach its server.</p>
+          <button type="button" className={primaryButton} onClick={onRetry}>Try again</button>
+        </>
+      ) : <p className="sr-only">Loading…</p>}
+    </main>
+  );
+}
+
+const FIRST_PATIENT = 'MRN1001';
+
+/** The current address, made to fit the person: a patient's is always about themselves. */
+function useAddress(me) {
+  const [wanted, setWanted] = useState(() => readAddress(window.location.hash));
+  const [lastMrn, setLastMrn] = useState(wanted.mrn || FIRST_PATIENT);
+  const admin = me.role === 'admin';
+  const address = admin
+    ? { ...wanted, mrn: wanted.mrn || lastMrn }
+    : { ...wanted, mrn: me.patient.mrn, everyone: false, outside: false };
+  const text = writeAddress(address, me.role);
 
   useEffect(() => {
-    const update = () => setAddress(pageFromAddress());
+    const update = () => {
+      const next = readAddress(window.location.hash);
+      setWanted(next);
+      if (next.mrn) setLastMrn(next.mrn);
+    };
     window.addEventListener('hashchange', update);
     return () => window.removeEventListener('hashchange', update);
   }, []);
 
-  // "Ask about this" on a patient page: open the chat with the patient and a question filled in.
-  // Until signing in is built, the chat is the admin's view of the patient asked about.
-  const [chatMrn, setChatMrn] = useState('P000123');
-  const [ask, setAsk] = useState(null);
-  const onAskDone = useCallback(() => setAsk(null), []);
+  useEffect(() => {
+    // Doesn't add a step for the back button, or tell the listener above
+    if (window.location.hash !== `#${text}`) window.history.replaceState(null, '', `#${text}`);
+  }, [text, wanted]);
 
-  function handleAsk(mrn, question) {
-    setChatMrn(mrn);
-    setAsk({ mrn, question });
-    goTo('chat');
-    window.scrollTo(0, 0);
+  return address;
+}
+
+/** The admin's list. It's loaded again for an unknown patient, who may be new. */
+function usePatients(admin, mrn) {
+  const [state, setState] = useState({ patients: [], failed: false, round: 0 });
+  const known = state.patients.some((p) => p.mrn === mrn);
+  useEffect(() => {
+    if (!admin || known) return undefined;
+    let active = true;
+    fetchPatients()
+      .then((patients) => active && setState((old) => ({ ...old, patients, failed: false })))
+      .catch(() => active && setState((old) => ({ ...old, failed: true })));
+    return () => { active = false; };
+  }, [admin, known, mrn, state.round]);
+  return { ...state, retry: () => setState((old) => ({ ...old, failed: false, round: old.round + 1 })) };
+}
+
+function SignedIn({ me, takeFocus, onSignOut }) {
+  const admin = me.role === 'admin';
+  const address = useAddress(me);
+  const { patients, failed, retry } = usePatients(admin, address.mrn);
+  const [everyone, setEveryone] = useState(address.everyone); // The admin's last choice on the Labs page
+  const [ask, setAsk] = useState(null);
+  const [chatOpened, setChatOpened] = useState(false);
+  const [problem, setProblem] = useState(null);
+  const [leaving, setLeaving] = useState(false);
+  const main = useRef(null);
+
+  if (address.page === 'labs' && address.everyone !== everyone) setEveryone(address.everyone);
+  if (address.page === 'chat' && !chatOpened) setChatOpened(true);
+
+  useEffect(() => {
+    if (takeFocus) main.current.focus();
+  }, [takeFocus]);
+
+  const patient = admin ? patients.find((p) => p.mrn === address.mrn) || null : me.patient;
+  const page = PAGES.find((p) => p.id === address.page);
+
+  function openTab(id) {
+    goTo(writeAddress({ page: id, mrn: address.mrn, everyone: id === 'labs' && everyone }, me.role));
   }
 
-  const width = activePage.wide ? 'max-w-6xl' : 'max-w-4xl';
+  // "Ask about this": open the chat with the patient and a question filled in
+  function handleAsk(question) {
+    setAsk({ mrn: address.mrn, question });
+    openTab('chat');
+    window.scrollTo(0, 0);
+  }
+  const handleAskDone = useCallback(() => setAsk(null), []);
+
+  async function signOut() {
+    setLeaving(true);
+    setProblem(null);
+    try {
+      await onSignOut();
+      window.history.replaceState(null, '', window.location.pathname);
+    } catch (error) {
+      setProblem(`You are still signed in: ${error.message}.`);
+      setLeaving(false);
+    }
+  }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
+    <div className="flex min-h-screen flex-col bg-gray-50">
       <header className="bg-white shadow-sm">
-        <div className={`${width} mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-1`}>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">CarePath</h1>
-            <p className="text-sm text-gray-500">AI-Powered Health Assistant</p>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <img src="/logo.svg" alt="" width="40" height="40" />
+            <div>
+              <h1 className="text-lg leading-tight font-bold text-gray-900 sm:text-xl">{APP_NAME}</h1>
+              <p className="text-sm text-gray-600">Demo with synthetic data. Not for clinical use.</p>
+            </div>
           </div>
-          <p className="text-sm text-gray-600">Demo with synthetic data. Not for clinical use.</p>
+          <div className="flex w-full items-center justify-between gap-4 sm:w-auto">
+            <p className="text-sm text-gray-700">
+              Signed in as <strong className="font-semibold text-gray-900">{admin ? 'admin' : me.patient.name}</strong>
+            </p>
+            <button type="button" className={plainButton} onClick={signOut} disabled={leaving}>Sign out</button>
+          </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className={`${width} mx-auto px-4 sm:px-6 py-6`}>
-        {/* Tab Navigation */}
-        <TabNav tabs={PAGES} activeTab={activePage.id} onTabChange={goTo} />
+      <main ref={main} tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 outline-none sm:px-6">
+        {problem && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{problem}</p>}
+        <TabNav tabs={PAGES} activeTab={page.id} onTabChange={openTab} />
 
-        {/* Tab Content */}
-        <div className="mt-6">
-          {activePage.render({
-            chatMrn, ask, onAskDone, param, result, onAsk: handleAsk,
-          })}
+        <div className="mt-6 space-y-5">
+          {admin && failed && (
+            <p role="alert" className="text-sm text-red-800">
+              The patient list could not be loaded. <button type="button" className={linkButton} onClick={retry}>Try again</button>
+            </p>
+          )}
+          {admin && patients.length > 0 && (
+            <PatientPicker patients={patients} address={address} canShowEveryone={page.id === 'labs'} />
+          )}
+          {page.render?.({ ...address, admin, patient: patient || { mrn: address.mrn }, onAsk: handleAsk })}
+          {/* Hidden, not removed, so an answer under way survives a look at another tab */}
+          {chatOpened && (
+            <div hidden={page.id !== 'chat'}>
+              <ChatPage role={me.role} patient={patient} patients={patients} ask={ask} onAskDone={handleAskDone} />
+            </div>
+          )}
         </div>
       </main>
 
-      {/* Footer */}
-      <footer className="mt-auto py-6 text-center text-sm text-gray-400">
-        CarePath Demo &copy; {new Date().getFullYear()} &middot; All patients are synthetic data
+      <footer className="py-6 text-center text-sm text-gray-600">
+        {APP_NAME} &middot; Demo &copy; {new Date().getFullYear()} &middot; All patients are synthetic
       </footer>
     </div>
   );
 }
-
-export default App;

@@ -1,6 +1,6 @@
-// Feed health: is the lab feed working, and what is it rejecting?
+// The lab feed, a section of the Labs page: is it working, and what is it rejecting?
 import { useState } from 'react';
-import { featureUrl, sendSamples } from '../services/api';
+import { featureUrl, hasSamples, sendSamples } from '../services/api';
 import { formatSeconds, formatTime } from '../services/format';
 import useLive from '../services/useLive';
 import DataTable from './patient/DataTable';
@@ -24,17 +24,18 @@ function Total({ label, value, note }) {
 
 const share = (part, all) => `${Math.round((part / all) * 100)}% of all`;
 
-export default function LabFeed() {
-  const { data, error, paused, resume } = useLive(featureUrl('/lab-feed/report'));
+/** @param {{mrn: string|null, firstName: string}} props - Without `mrn`, everyone's messages */
+export default function LabFeed({ mrn, firstName }) {
+  const { data, error, paused, resume } = useLive(featureUrl('/lab-feed/report', { patient: mrn }));
   const [sending, setSending] = useState(false);
   const [note, setNote] = useState('');
 
   async function send() {
     setSending(true);
-    setNote('Sending 5 messages: a result, its correction, a repeat, another result and a bad one.');
+    setNote(mrn ? `Sending sample messages for ${firstName}.` : 'Sending 5 messages: a result, its correction, a repeat, another result and a bad one.');
     try {
-      const { sent, answers } = await sendSamples();
-      setNote(`Sent ${sent} messages. ${answers.AA || 0} accepted (AA), ${(answers.AE || 0) + (answers.AR || 0)} rejected (AE).`);
+      const { sent, answers } = await sendSamples(mrn);
+      setNote(`Sent ${sent} message${sent === 1 ? '' : 's'}. ${answers.AA || 0} accepted (AA), ${(answers.AE || 0) + (answers.AR || 0)} rejected (AE).`);
     } catch (e) {
       setNote(e.message);
     } finally {
@@ -51,17 +52,20 @@ export default function LabFeed() {
   const busiest = Math.max(...hours.map((h) => h.processed + h.error + h.duplicate), 1);
 
   return (
-    <div className="space-y-5">
+    <section aria-labelledby="lab-feed-title" className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">Lab feed</h2>
+          <h3 id="lab-feed-title" className="text-xl font-semibold text-gray-900">Lab feed</h3>
           <p className="mt-1 max-w-prose text-gray-700">
-            HL7 v2 messages from a synthetic lab. Accepted results go straight into the patient record.
+            {mrn ? `HL7 v2 messages about ${firstName} from a synthetic lab.` : 'HL7 v2 messages about everyone from a synthetic lab.'}
+            {' '}Accepted results go straight into the patient record.
           </p>
         </div>
-        <button type="button" className={primaryButton} onClick={send} disabled={sending}>
-          {sending ? 'Sending…' : 'Send sample messages'}
-        </button>
+        {(!mrn || hasSamples(mrn)) && (
+          <button type="button" className={primaryButton} onClick={send} disabled={sending}>
+            {sending ? 'Sending…' : 'Send sample messages'}
+          </button>
+        )}
       </header>
       <p role="status" className={note ? 'rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900' : 'sr-only'}>{note}</p>
       {paused && (
@@ -70,7 +74,7 @@ export default function LabFeed() {
         </p>
       )}
 
-      <Panel id="health" title="Feed health">
+      <Panel heading="h4" id="health" title="Feed health">
         <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
           <Total label="Messages" value={totals.all} />
           <Total label="Processed" value={totals.processed} note={totals.all > 0 && share(totals.processed, totals.all)} />
@@ -83,7 +87,7 @@ export default function LabFeed() {
       </Panel>
 
       <div className="grid items-start gap-5 lg:grid-cols-2">
-        <Panel id="reasons" title="Why messages were rejected">
+        <Panel heading="h4" id="reasons" title="Why messages were rejected">
           {reasons.length === 0 ? <p className="text-sm text-gray-700">Nothing has been rejected.</p> : (
             <DataTable caption="Rejection reasons" columns={['Reason', 'Answer', 'Count']}>
               {reasons.map((r) => (
@@ -92,7 +96,7 @@ export default function LabFeed() {
             </DataTable>
           )}
         </Panel>
-        <Panel id="hours" title="Messages per hour">
+        <Panel heading="h4" id="hours" title="Messages per hour">
           <DataTable caption="Messages per hour" columns={['Hour', 'Messages', 'Rejected', 'Duplicates']}>
             {hours.map((h) => {
               const all = h.processed + h.error + h.duplicate;
@@ -114,8 +118,8 @@ export default function LabFeed() {
         </Panel>
       </div>
 
-      <Panel id="recent" title="Recent messages">
-        <DataTable caption="Recent messages" columns={['Received', 'Status', 'Answer', 'Patient', 'Note']}>
+      <Panel heading="h4" id="recent" title="Recent messages">
+        <DataTable caption="Recent messages" columns={['Received', 'Status', 'Answer', ...(mrn ? [] : ['Patient']), 'Note']}>
           {recent.map((m, i) => {
             const status = STATUS[m.status];
             return (
@@ -123,13 +127,16 @@ export default function LabFeed() {
                 <td className="whitespace-nowrap">{new Date(m.received_at).toLocaleTimeString('en-US')}</td>
                 <td className={`whitespace-nowrap ${status.className}`}><span aria-hidden="true">{status.mark} </span>{status.label}</td>
                 <td>{m.ack_code}</td>
-                <td>{m.mrn ? <a className={linkButton} href={`#patient/${m.mrn}`}>{m.mrn}</a> : 'None'}</td>
+                {!mrn && (
+                  <td>{m.mrn ? <a className={linkButton} href={`#home/${encodeURIComponent(m.mrn)}`}>{m.mrn}</a> : 'None'}</td>
+                )}
                 <td className="min-w-48">{m.error || (m.status === 'duplicate' ? 'Already received, not stored again' : '')}</td>
               </tr>
             );
           })}
         </DataTable>
+        {recent.length === 0 && <p className="mt-3 text-sm text-gray-700">No messages yet.</p>}
       </Panel>
-    </div>
+    </section>
   );
 }

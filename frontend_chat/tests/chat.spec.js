@@ -1,8 +1,9 @@
-import { expect, overflow, test } from './fixtures'
+import { expect, overflow, signIn, test } from './fixtures'
 
 // Runs against a live app in mock mode.
 test.beforeEach(async ({ page }) => {
-  await page.goto('/#chat')
+  await signIn(page, 'admin')
+  await page.goto('/#chat/P000123')
 })
 
 const answer = (page) => page.getByTestId('answer')
@@ -70,7 +71,7 @@ test('an answer is added to the history and can be opened again', async ({ page 
 
 test('the answer is still there after switching tabs', async ({ page }) => {
   await ask(page, 'What are my medications?')
-  await page.getByRole('button', { name: 'Lab Feed' }).click()
+  await page.getByRole('button', { name: 'Labs' }).click()
   await page.getByRole('button', { name: 'Chat', exact: true }).click()
   await expect(answer(page)).toContainText('This is a mock response')
 })
@@ -93,7 +94,7 @@ test('a late answer is not shown after the patient has changed', async ({ page }
   await send(page, 'About the first patient')
   await page.goto('/#patient/MRN1001')
   await page.getByRole('region', { name: 'Lab results', exact: true }).getByRole('button', { name: 'Ask about this' }).first().click()
-  await expect(page.getByRole('heading', { name: 'Ask about MRN1001' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ask about Mateo Rivera' })).toBeVisible()
   await release(0, 'Answer about the first patient')
   await expect(page.getByLabel('Your Question')).toHaveValue(/^What does the latest .* result mean\?$/)
   await expect(answer(page)).toBeHidden()

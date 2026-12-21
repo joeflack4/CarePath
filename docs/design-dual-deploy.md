@@ -68,16 +68,19 @@ bucket and wider permissions to manage a single resource.
 
 ## Protecting the public service
 
-There is no sign-in, so the public service limits what anonymous callers can do:
+People sign in as a synthetic patient or the admin, and the server checks every request
+([design-access.md](design-access.md)). There are no passwords, so anyone can be the admin. The public service therefore also
+limits what any visitor can do:
 
 - Callers may only use the configured model or `mock`, on both targets (`ALLOWED_LLM_MODES`).
 - `/triage` has a per-visitor and a daily limit (`TRIAGE_MAX_PER_MINUTE`, `TRIAGE_MAX_PER_DAY`), and a maximum question length.
-- The public DB API is read-only, apart from the features' own routes: one button sends synthetic lab messages made on the
-  server, and the growth chart keeps short-lived sign-ins. Neither stores anything a caller writes, and both are capped.
-  Only the chat service can write chat logs.
+- The public DB API is read-only, apart from the features' own routes: signing in makes a session, one button sends synthetic lab messages made on the
+  server, and the growth chart keeps short-lived sign-ins. None stores anything a caller writes, and all are capped.
+- Only the chat service can write chat logs. The separate services on AWS share a service token for that, which Terraform
+  makes, and won't start without it. On Cloud Run the token is made at each start and never leaves the process.
 - Stored chat logs are capped, and the page tells visitors that others can see their questions.
 
-This is not access control. See [#13](https://github.com/joeflack4/CarePath/issues/13).
+This doesn't settle who may be the admin. See [#13](https://github.com/joeflack4/CarePath/issues/13).
 
 ## Where to add things
 

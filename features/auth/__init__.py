@@ -19,7 +19,7 @@ router = APIRouter()
 
 
 class Settings(BaseSettings):
-    LOGIN_MAX_PER_MINUTE: int = 60  # Per client address
+    LOGIN_MAX_PER_MINUTE: int = 120  # Per client address
     TRUST_X_FORWARDED_FOR: bool = False  # Only behind a proxy that appends the real client address
 
     class Config:

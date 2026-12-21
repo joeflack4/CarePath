@@ -13,9 +13,13 @@ Usage:
     locust -f chat_api_locustfile.py --host=http://localhost:8002
 """
 
+import os
 import random
 from locust import HttpUser, task, between
 
+
+# The DB API keeps the sessions
+DB_API_URL = os.environ.get("DB_API_URL", "http://localhost:8001")
 
 # Sample patient MRNs for testing (from synthetic data)
 SAMPLE_MRNS = [
@@ -61,6 +65,9 @@ class ChatApiUser(HttpUser):
         response = self.client.get("/health")
         if response.status_code != 200:
             raise Exception(f"API health check failed: {response.status_code}")
+        # Sign in as the admin, who may see every patient
+        session = self.client.post(DB_API_URL + "/auth/login", json={"role": "admin"}).json()["session"]
+        self.client.headers["Authorization"] = f"Bearer {session}"
 
     @task(1)
     def health_check(self):

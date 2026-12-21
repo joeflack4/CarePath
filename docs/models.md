@@ -110,7 +110,8 @@ make download-llm-model
 
 4. Test the endpoint:
    ```bash
-   curl -X POST http://localhost:8002/triage \
+   # Set AUTH first: see "Signing in" in docs/api-chat.md
+   curl -X POST http://localhost:8002/triage -H "$AUTH" \
      -H "Content-Type: application/json" \
      -d '{
        "patient_mrn": "MRN-001",

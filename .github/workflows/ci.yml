@@ -163,7 +163,7 @@ jobs:
           docker exec carepath python -c "
           import os, signal
           for pid in filter(str.isdigit, os.listdir('/proc')):
-              if 'server.mjs' in open(f'/proc/{pid}/cmdline').read():
+              if open(f'/proc/{pid}/cmdline').read().startswith('node'):
                   os.kill(int(pid), signal.SIGKILL)"
           curl -fsS http://localhost:8080/api/health
           curl -fsS --retry 10 --retry-delay 1 --retry-all-errors http://localhost:8080/apps/lab-feed/api/health

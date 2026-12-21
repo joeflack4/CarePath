@@ -12,7 +12,7 @@ a few seconds longer)
 CarePath AI is a multi-service healthcare demo built with Python and FastAPI, demonstrating:
 - **Data API** backed by MongoDB, or by memory for the demo, for healthcare data (patients, encounters, claims, documents)
 - **AI chat service** with RAG (Retrieval Augmented Generation) capabilities
-- **LLM integration** with hosted Qwen2.5-7B, or models run locally
+- **LLM integration** with hosted Qwen3-30B, or models run locally
 - **Mock LLM mode** for testing and development
 - **Vector database integration** scaffold (Pinecone, not wired in MVP)
 - **Simple distributed tracing** with trace IDs
@@ -134,6 +134,6 @@ Run `make help` for every command.
 - **HTTP Client:** httpx
 - **Configuration:** pydantic-settings
 - **Frontend:** React, Vite, Tailwind
-- **LLM:** Qwen2.5-7B (hosted by Hugging Face); optional local Qwen models
+- **LLM:** Qwen3-30B (hosted by Hugging Face); optional local Qwen models
 - **Vector DB (Future):** Pinecone
 - **Infrastructure:** Docker, GitHub Actions, GCP Cloud Run, AWS EKS, Terraform

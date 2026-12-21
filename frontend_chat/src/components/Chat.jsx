@@ -8,7 +8,7 @@ const LLM_MODE_LABELS = {
   'gguf': 'GGUF (Qwen 1.5B)',
   'qwen': 'Qwen (Transformers)',
   'Qwen3-4B-Thinking-2507': 'Qwen3 4B Thinking',
-  'hf-qwen2.5': 'HF Qwen2.5 7B (Hosted)',
+  'hf-qwen2.5': 'Qwen3 30B (Hosted)',
 };
 
 export default function Chat({ chatState, onStateChange }) {

@@ -40,7 +40,9 @@ def lab_line(test: Dict[str, Any]) -> str:
                 text += f" ({side} range)"
         parts.append(f"{text} on {day(result['date'])}" + (" (corrected)" if result["corrected"] else ""))
     limits = "" if latest["low"] is None else f" (range {latest['low']:g} to {latest['high']:g})"
-    return f"- {test['test']}{limits}: " + "; ".join(parts)
+    # Several results can share a date, so say which is the latest instead of leaving the model to work it out
+    text = f"- {test['test']}{limits}: latest result {parts[0]}"
+    return text + (f". Earlier, newest first: {'; '.join(parts[1:])}" if len(parts) > 1 else "")
 
 
 def growth_line(fact: Dict[str, Any]) -> str:

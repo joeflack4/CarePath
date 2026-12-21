@@ -32,7 +32,7 @@ export default function SignIn({ note, onSignIn }) {
       await onSignIn(who);
     } catch (error) {
       if (!alive.current) return;
-      setProblem(`${error.message.replace(/\.$/, '')}. Please try again.`);
+      setProblem(`${error.message.replace(/\.$/, '')}.`);
       setEntering(null);
     }
   }
@@ -42,7 +42,7 @@ export default function SignIn({ note, onSignIn }) {
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center px-5 pt-[12vh] pb-24 text-center">
         <img src="/logo.svg" alt="" width="88" height="88" className="rounded-3xl shadow-lg shadow-blue-600/20" />
         <h1 className="mt-7 text-3xl font-bold tracking-tight text-balance text-gray-900 sm:text-4xl">{APP_NAME}</h1>
-        <p className="mt-3 max-w-md text-lg text-balance text-gray-600">
+        <p className="mt-3 max-w-xl text-lg text-balance text-gray-600">
           Visits, labs, growth and an AI assistant, all in one health record.
         </p>
 
@@ -77,7 +77,7 @@ export default function SignIn({ note, onSignIn }) {
         )}
         <p role="status" className="mt-5 min-h-6 text-sm text-gray-700">{entering && `Signing in as ${entering}…`}</p>
 
-        <p className="mt-8 max-w-md text-sm text-balance text-gray-600">
+        <p className="mt-6 max-w-lg text-sm text-balance text-gray-600">
           This is a demo. Every patient is synthetic and there are no passwords, so anyone can look around as any of them.
           Please don&apos;t enter real health information.
         </p>

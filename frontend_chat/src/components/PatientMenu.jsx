@@ -7,12 +7,14 @@ export default function PatientMenu({ patients, disabled, onChoose }) {
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   const button = useRef(null);
+  const list = useRef(null);
   const items = useRef([]);
   const start = useRef(0); // Which patient gets the focus when the list opens
 
   useEffect(() => {
     if (!open) return undefined;
     items.current.at(start.current)?.focus();
+    list.current.scrollIntoView({ block: 'nearest' }); // It may open below the edge of a phone screen
     const outside = (event) => { if (!box.current.contains(event.target)) setOpen(false); };
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
@@ -68,11 +70,12 @@ export default function PatientMenu({ patients, disabled, onChoose }) {
       </button>
       {open && (
         <ul
+          ref={list}
           id="patient-menu"
           role="menu"
           aria-labelledby="patient-menu-button"
           onKeyDown={onListKey}
-          className="absolute inset-x-0 top-full z-10 mt-2 max-h-96 overflow-y-auto rounded-xl border border-gray-200 bg-white p-1.5 text-left shadow-xl"
+          className="absolute inset-x-0 top-full z-10 mt-2 max-h-96 scroll-my-4 overflow-y-auto rounded-xl border border-gray-200 bg-white p-1.5 text-left shadow-xl"
         >
           {patients.map((patient, i) => (
             <li key={patient.mrn} role="none">
@@ -90,7 +93,7 @@ export default function PatientMenu({ patients, disabled, onChoose }) {
                 <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-800">
                   {initials(patient.name)}
                 </span>
-                <span>
+                <span className="text-left">
                   <span className="block font-medium text-gray-900">{patient.name}</span>
                   <span className="block text-sm text-gray-600">{patient.age} years old</span>
                 </span>

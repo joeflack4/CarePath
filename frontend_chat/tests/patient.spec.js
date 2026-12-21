@@ -1,20 +1,19 @@
-import { expect, overflow, test } from './fixtures'
+import { expect, overflow, signIn, test } from './fixtures'
 
+const accessPage = (page) => page.getByRole('link', { name: 'See its access page' }).click()
 const openChart = (page) => page.getByRole('link', { name: 'Open growth chart' }).click()
 const allow = (page) => page.getByRole('button', { name: 'Allow', exact: true }).click()
 const labs = (page) => page.getByRole('region', { name: 'Lab results', exact: true })
 
-test('the growth chart opens with permission, and closes on sign-out', async ({ page, context }) => {
+test.beforeEach(({ page }) => signIn(page, 'admin'))
+
+test('the growth chart opens by itself, on Home and on Charts', async ({ page, context }) => {
+  await signIn(page, 'MRN1001')
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Mateo Rivera' })).toBeVisible()
-  await expect(page.getByText('Demo with synthetic data')).toBeVisible()
-  await openChart(page)
-  await expect(page.getByRole('heading', { name: "Let Growth chart read Mateo Rivera's record?" })).toBeVisible()
-  await allow(page)
-
-  await expect(page).toHaveURL(/#patient\/MRN1001/)
-  const chart = page.getByRole('img', { name: /^Height by age, with \d+ measurements/ })
-  await expect(chart).toBeVisible()
+  await expect(page.getByRole('img', { name: /^Height by age, with \d+ measurements/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Charts' }).click()
+  await expect(page.getByRole('img', { name: /^Height by age, with \d+ measurements/ })).toBeVisible()
   await expect(page.getByText(/^Height on .* percentile\. This is within the range/)).toBeVisible()
 
   // The three measures, by keyboard
@@ -29,19 +28,19 @@ test('the growth chart opens with permission, and closes on sign-out', async ({ 
   await expect(page.getByText('1 Height is not plausible')).toBeVisible()
 
   // The browser holds a session key that scripts can't read, and no token
-  const [cookie] = await context.cookies()
-  expect(cookie).toMatchObject({ name: 'record_session', httpOnly: true, sameSite: 'Lax' })
+  const cookies = await context.cookies()
+  expect(cookies).toHaveLength(1)
+  expect(cookies[0]).toMatchObject({ name: 'carepath_session', httpOnly: true, sameSite: 'Lax' })
   expect(await page.evaluate(() => document.cookie + JSON.stringify({ ...localStorage, ...sessionStorage }))).toBe('{}')
-
-  await page.getByRole('button', { name: 'Sign out of the chart' }).click()
-  await expect(page.getByRole('link', { name: 'Open growth chart' })).toBeVisible()
 })
 
-test('denied, missing scope, expired and mismatched sign-ins are explained', async ({ page }) => {
+test('the access page works, and denied, missing and expired access is explained', async ({ page }) => {
   const alert = page.getByRole('alert')
-  await page.goto('/#patient/MRN1002')
-  await openChart(page)
+  await page.goto('/#charts/MRN1002')
+  await accessPage(page)
+  await expect(page.getByRole('heading', { name: "Let Growth chart read Chidi Okafor's record?" })).toBeVisible()
   await page.getByRole('button', { name: "Don't allow" }).click()
+  await expect(page).toHaveURL(/#charts\/MRN1002/)
   await expect(alert).toContainText('Access was not allowed')
 
   await openChart(page)
@@ -60,7 +59,7 @@ test('denied, missing scope, expired and mismatched sign-ins are explained', asy
 })
 
 test('lab trends mark abnormal and corrected results by more than colour', async ({ page }) => {
-  await page.goto('/#patient/MRN1001')
+  await page.goto('/#home/MRN1001')
   await labs(page).getByRole('button', { name: /Potassium/ }).click()
   await expect(labs(page).getByRole('img', { name: /^Potassium over time/ })).toBeVisible()
   await expect(labs(page).getByText('6.9 before correction')).toBeVisible()
@@ -69,20 +68,20 @@ test('lab trends mark abnormal and corrected results by more than colour', async
   await expect(table.getByText('High').first()).toBeVisible()
 
   // A result that is text, with its escapes resolved
-  await page.goto('/#patient/MRN1004')
+  await page.goto('/#home/MRN1004')
   await labs(page).getByRole('button', { name: /Leukocytes/ }).click()
   await expect(labs(page).getByText('Hemolyzed \\ sample | recollect')).toBeVisible()
 })
 
 test('a new lab result arrives and the chat can answer about it', async ({ page }) => {
-  await page.goto('/#patient/MRN1003')
+  await page.goto('/#home/MRN1003')
   await expect(page.getByRole('heading', { name: 'Linh Nguyen' })).toBeVisible()
   await page.getByRole('button', { name: 'Send a sample lab result' }).click()
   await expect(page.getByText(/^\d new lab results arrived\. Outside the reference range: /)).toBeVisible({ timeout: 15_000 })
   await labs(page).getByRole('button', { name: /New/ }).first().click()
   await labs(page).getByRole('button', { name: 'Ask about this' }).click()
 
-  await expect(page.getByRole('heading', { name: 'Ask about MRN1003' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ask about Linh Nguyen' })).toBeVisible()
   await expect(page.getByLabel('Your Question')).toHaveValue(/^What does the latest .* result mean\?$/)
   await page.getByRole('button', { name: 'Submit' }).click()
   const answer = page.getByTestId('answer')
@@ -98,7 +97,7 @@ test('demo answers read correctly as Markdown', async ({ page }) => {
     await expect(answer).toContainText('Demo answer')
   }
   // Choose the child by asking from their page
-  await page.goto('/#patient/MRN1001')
+  await page.goto('/#home/MRN1001')
   await labs(page).getByRole('button', { name: /Leukocytes/ }).click()
   await labs(page).getByRole('button', { name: 'Ask about this' }).click()
   await ask('What does the latest Leukocytes result mean?')
@@ -115,7 +114,7 @@ test('demo answers read correctly as Markdown', async ({ page }) => {
 })
 
 test('the lab feed counts sample messages as they arrive', async ({ page }) => {
-  await page.goto('/#feed')
+  await page.goto('/#labs/MRN1001?show=everyone')
   const total = (label) => page.locator('dl > div', { has: page.getByText(label, { exact: true }) }).locator('dd').first()
   await expect(total('Messages')).toHaveText(/\d+/)
   const before = Number(await total('Messages').textContent())
@@ -130,18 +129,22 @@ test('the lab feed counts sample messages as they arrive', async ({ page }) => {
 
 test('nothing runs off a phone screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/#patient/MRN1001')
+  await page.goto('/#home/MRN1001')
   await expect(labs(page).getByRole('table')).toBeVisible()
-  expect(await overflow(page)).toBeLessThanOrEqual(0)
-  await openChart(page)
-  expect(await overflow(page)).toBeLessThanOrEqual(0)
-  await allow(page)
-  await expect(page.getByRole('img', { name: /^Height by age/ })).toBeInViewport()
   expect(await overflow(page)).toBeLessThanOrEqual(0)
   await page.getByRole('combobox', { name: 'Patient' }).selectOption('P000123')
   await expect(page.getByRole('heading', { name: 'Alice Nguyen' })).toBeVisible()
   expect(await overflow(page)).toBeLessThanOrEqual(0)
-  await page.getByRole('button', { name: 'Lab Feed' }).click()
-  await expect(page.getByRole('table', { name: 'Recent messages' })).toBeVisible()
+  await page.getByRole('button', { name: 'Labs' }).click()
+  await page.getByRole('combobox', { name: 'Patient' }).selectOption('Everyone')
+  await expect(page.getByRole('table', { name: 'Recent messages' }).getByRole('link').first()).toBeVisible()
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+
+  await page.goto('/#charts/MRN1001')
+  await accessPage(page)
+  await expect(page.getByRole('button', { name: 'Allow', exact: true })).toBeVisible()
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+  await allow(page)
+  await expect(page.getByRole('img', { name: /^Height by age/ })).toBeInViewport()
   expect(await overflow(page)).toBeLessThanOrEqual(0)
 })

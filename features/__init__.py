@@ -3,10 +3,10 @@
 A feature listed in FEATURES is served in every deployment: by service_combined on Cloud Run,
 and by service_db_api on AWS.
 """
-from features import fhir_server, growth_chart, lab_feed, patient_record
+from features import auth, fhir_server, growth_chart, lab_feed, patient_record
 from features.base import Feature
 
 # In startup order: the lab feed adds results to the patients that patient_record loads
 FEATURES: tuple[Feature, ...] = (
-    patient_record.feature, lab_feed.feature, fhir_server.feature, growth_chart.feature
+    auth.feature, patient_record.feature, lab_feed.feature, fhir_server.feature, growth_chart.feature,
 )

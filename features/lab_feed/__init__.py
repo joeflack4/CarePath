@@ -9,6 +9,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic_settings import BaseSettings
 
+from carepath_common.access import User, require_user
 from carepath_common.limits import RateLimiter, client_address
 from features.base import Feature
 from features.lab_feed import mllp
@@ -41,17 +42,21 @@ settings = Settings()
 
 
 @router.get("/report")
-async def report(store: DataStore = Depends(get_store)):
-    """Totals, delays, rejection reasons, messages per hour and recent messages."""
-    return await feed_report(store)
+async def report(
+    patient: Optional[str] = None, user: User = Depends(require_user), store: DataStore = Depends(get_store)
+):
+    """Totals, delays, rejection reasons, messages per hour and recent messages. A patient always gets their own."""
+    return await feed_report(store, user.mrn if user.role == "patient" else patient)
 
 
 @router.post("/samples")
-async def send_samples(request: Request, patient: Optional[str] = None):
+async def send_samples(request: Request, patient: Optional[str] = None, user: User = Depends(require_user)):
     """
     Send synthetic messages, made here, through the MLLP listener. Nothing a caller writes is used:
-    `patient` may only pick one of the synthetic children.
+    `patient` may only pick one of the synthetic children, and a patient always sends for themselves.
     """
+    if user.role == "patient":
+        patient = user.mrn
     child = next((c for c in CHILDREN if c.mrn == patient), None)
     if patient is not None and not child:
         raise HTTPException(status_code=400, detail="Samples are only for the synthetic children")

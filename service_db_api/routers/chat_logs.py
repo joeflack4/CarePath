@@ -6,8 +6,9 @@ from typing import Optional, List
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from carepath_common.access import User, require_user
 from service_db_api.db.base import DataStore, get_store
-from service_db_api.routers._listing import get_or_404, list_page
+from service_db_api.routers._listing import get_own_or_404, list_page
 
 # Separate routers, so that a public deployment can leave out the writes
 read_router = APIRouter()
@@ -125,15 +126,17 @@ async def list_chat_logs(
     patient_mrn: Optional[str] = None,
     skip: int = Query(0, ge=0),
     limit: int = Query(10, ge=1, le=100),
+    user: User = Depends(require_user),
     store: DataStore = Depends(get_store)
 ):
-    """List chat logs with optional filtering by patient MRN."""
-    return await list_page(store, "chat_logs", skip, limit, patient_mrn=patient_mrn)
+    """Chat logs, newest first. A patient always gets their own, whatever they ask for."""
+    mrn = user.mrn if user.role == "patient" else patient_mrn
+    return await list_page(store, "chat_logs", skip, limit, sort_desc="started_at", patient_mrn=mrn)
 
 
 @read_router.get("/chat-logs/{conversation_id}")
-async def get_chat_log(conversation_id: str, store: DataStore = Depends(get_store)):
+async def get_chat_log(conversation_id: str, user: User = Depends(require_user), store: DataStore = Depends(get_store)):
     """Get a single chat log by conversation_id."""
-    return await get_or_404(
-        store, "chat_logs", "conversation_id", conversation_id, "Chat log with conversation ID"
+    return await get_own_or_404(
+        user, store, "chat_logs", "conversation_id", conversation_id, "Chat log with conversation ID"
     )

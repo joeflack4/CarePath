@@ -19,7 +19,7 @@ test('a launch plots each measure, with a summary and a table', async ({ page })
 
   // The browser holds no token, and scripts can't read the session cookie
   const cookies = await page.context().cookies()
-  expect(cookies.map((cookie) => [cookie.name, cookie.httpOnly])).toEqual([['growth_chart_session', true]])
+  expect(cookies.map((cookie) => [cookie.name, cookie.httpOnly])).toEqual([['growth_session', true]])
 
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByRole('link', { name: 'Avery' })).toBeVisible()

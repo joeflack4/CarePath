@@ -14,7 +14,7 @@ from features.growth_chart.observations import LOINC, growth_data
 from features.growth_chart.smart import SmartError
 
 SESSION_SECONDS = 60 * 60
-COOKIE = "growth_chart_session"
+COOKIE = "growth_session"
 PAGE = "growth-chart"  # Its address in the frontend is /#growth-chart
 
 

@@ -98,3 +98,8 @@ test('a long Markdown answer fits a phone screen', async ({ page }) => {
   await askWithStub(page, long)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 })
+
+test('Markdown elements carry no stray node attribute', async ({ page }) => {
+  await askWithStub(page, 'Hello **there**\n\n- one\n- two')
+  await expect(page.getByTestId('answer').locator('[node]')).toHaveCount(0)
+})

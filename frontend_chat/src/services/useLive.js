@@ -1,5 +1,6 @@
 // Loads an address and keeps it fresh while someone is looking at the page.
 import { useCallback, useEffect, useState } from 'react';
+import { request } from './api';
 
 const REFRESH_MS = 3000;
 const IDLE_MS = 10 * 60 * 1000; // An open tab nobody uses shouldn't keep the server awake
@@ -16,13 +17,12 @@ export default function useLive(url) {
 
     async function load() {
       try {
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(response.status === 404 ? 'Not found' : 'The server had a problem');
-        const data = await response.json();
+        const data = await request(url);
         if (active) setState({ url, data, error: null });
       } catch (error) {
-        // Keep showing what we have if only a refresh fails
-        if (active) setState((old) => ({ url, data: old.url === url ? old.data : null, error: error.message }));
+        // Keep showing what we have if only a refresh fails, but not once it has been refused
+        const refused = error.status === 401 || error.status === 403;
+        if (active) setState((old) => ({ url, data: old.url === url && !refused ? old.data : null, error: error.message }));
       }
     }
 

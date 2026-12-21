@@ -1,9 +1,10 @@
-// A titled card on the patient and lab feed pages.
-export default function Panel({ id, title, action, children, className = '' }) {
+// A titled card on a page. `heading` is its level, for pages that have a title of their own.
+export default function Panel({ id, title, action, children, className = '', heading = 'h2' }) {
+  const Heading = heading;
   return (
     <section id={id} aria-labelledby={`${id}-title`} className={`min-w-0 scroll-mt-4 rounded-xl border border-gray-200 bg-white p-5 ${className}`}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 id={`${id}-title`} className="text-lg font-semibold text-gray-900">{title}</h2>
+        <Heading id={`${id}-title`} className="text-lg font-semibold text-gray-900">{title}</Heading>
         {action}
       </div>
       {children}

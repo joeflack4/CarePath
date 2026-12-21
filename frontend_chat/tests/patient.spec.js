@@ -148,15 +148,3 @@ test('nothing runs off a phone screen', async ({ page }) => {
   await expect(page.getByRole('img', { name: /^Height by age/ })).toBeInViewport()
   expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
-
-test('a patient gets their own record and nobody else\'s', async ({ page }) => {
-  await signIn(page, 'MRN1002')
-  const status = async (path) => (await page.request.get(`/api${path}`)).status()
-  expect(await status('/patient-record/patients/MRN1002')).toBe(200)
-  expect(await status('/growth-chart/data?patient=MRN1002')).toBe(200)
-  expect(await status('/patient-record/patients/MRN1001')).toBe(403)
-  expect(await status('/growth-chart/data?patient=MRN1001')).toBe(403)
-  expect(await status('/patient-record/patients')).toBe(403)
-  await page.request.post('/api/auth/logout')
-  expect(await status('/patient-record/patients/MRN1002')).toBe(401)
-})

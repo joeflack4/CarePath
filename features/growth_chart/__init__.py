@@ -21,7 +21,7 @@ from service_db_api.db.expiring import ExpiringRecords
 router = APIRouter()
 
 CLIENT_ID = "carepath-growth-chart"
-COOKIE = "growth_session"
+COOKIE = "record_session"  # Browsers share cookies between ports, so copies run side by side need their own name
 SESSION_SECONDS = 3600
 MAX_PENDING, MAX_OPEN = 5, 10  # Per session: sign-ins under way, and patients with an open chart
 OUTSIDE = "outside"  # What the page calls the record opened from the sandbox

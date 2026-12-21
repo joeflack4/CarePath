@@ -48,7 +48,8 @@ from nobody in particular until people sign in.
 ## The chat assistant
 
 "Ask about this" opens the chat with the patient and a question filled in. The patient summary includes recent labs and growth,
-which go into the prompt as plain lines.
+which go into the prompt as plain lines. To keep the live model cheap, a prompt has at most 15 tests with their 3 newest
+results, the latest growth, and the 3 newest visits.
 
 Text in a lab message can't instruct the model, because no free text from messages is passed on: only numbers, dates, known
 flags, and test names and units from our own catalog. Names of patients that a lab message created are left out too.

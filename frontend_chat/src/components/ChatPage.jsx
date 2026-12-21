@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Chat, { PastConversation } from './Chat';
 import ChatHistory from './ChatHistory';
-import { newChat, updateChat, useAnswered, useChat } from './chatStore';
+import useChats from './chatStore';
 import { fetchLlmModes } from '../services/api';
 
 const button = 'px-3 py-1.5 text-sm font-medium border border-gray-300 rounded-lg bg-white text-gray-700 hover:bg-gray-50';
@@ -50,9 +50,8 @@ function Panel({ narrow, onClose, children }) {
 export default function ChatPage({ role, patient, patients = [], ask, onAskDone }) {
   const isAdmin = role === 'admin';
   const mrn = patient?.mrn || null;
-  const chatKey = `${role}:${mrn}`;
-  const chat = useChat(chatKey);
-  const answered = useAnswered();
+  const { read, update, newChat, send, answered } = useChats();
+  const chat = read(mrn);
   const narrow = useSyncExternalStore(watchWidth, isNarrow);
   const [showHistory, setShowHistory] = useState(false);
   const [everyone, setEveryone] = useState(false);
@@ -70,9 +69,15 @@ export default function ChatPage({ role, patient, patients = [], ask, onAskDone 
   // "Ask about this" elsewhere: fill the question in, without sending it
   useEffect(() => {
     if (!ask) return;
-    newChat(`${role}:${ask.mrn}`, ask.question);
+    newChat(ask.mrn, ask.question);
     onAskDone?.();
-  }, [ask, role, onAskDone]);
+  }, [ask, newChat, onAskDone]);
+
+  useEffect(() => {
+    const close = () => setShowHistory(false);
+    window.addEventListener('hashchange', close);
+    return () => window.removeEventListener('hashchange', close);
+  }, []);
 
   const nameOf = (number) => patients.find((p) => p.mrn === number)?.name
     || (number === mrn && patient?.name) || number;
@@ -84,7 +89,7 @@ export default function ChatPage({ role, patient, patients = [], ask, onAskDone 
   }
 
   function open(log) {
-    updateChat(chatKey, { past: log });
+    update(mrn, { past: log });
     if (narrow) closeHistory();
   }
 
@@ -97,7 +102,7 @@ export default function ChatPage({ role, patient, patients = [], ask, onAskDone 
           </h2>
           <div className="flex gap-2">
             {(chat.asked || chat.past || chat.draft) && (
-              <button type="button" className={button} onClick={() => newChat(chatKey)}>New chat</button>
+              <button type="button" className={button} onClick={() => newChat(mrn)}>New chat</button>
             )}
             <button type="button" ref={historyButton} className={button} aria-expanded={showHistory}
               onClick={() => setShowHistory((shown) => !shown)}>History</button>
@@ -108,7 +113,9 @@ export default function ChatPage({ role, patient, patients = [], ask, onAskDone 
           <PastConversation log={chat.past} isAdmin={isAdmin}
             who={isAdmin ? nameOf(chat.past.patient_mrn) : null} />
         ) : mrn ? (
-          <Chat chatKey={chatKey} mrn={mrn} chat={chat} isAdmin={isAdmin}
+          <Chat chat={chat}
+            onDraft={(draft) => update(mrn, { draft })} onSend={(question, llmMode) => send(mrn, question, llmMode)}
+            onRetry={() => newChat(mrn, chat.asked)} isAdmin={isAdmin}
             modes={modes} mode={mode} onModeChange={setMode} />
         ) : (
           <p className="text-sm text-gray-600">Choose a patient at the top to ask a question.</p>

@@ -26,26 +26,32 @@ delete it in the [Cloud Run console](https://console.cloud.google.com/run?projec
 - The first visit after a quiet spell is slower while it starts.
 - One instance, 512 MiB. These settings keep the cost near zero.
 
-## Switching on the live model
+## The live model
 
-The service answers with a fixed mock reply until it has a Hugging Face token. The token's owner does step 1 once.
+Answers come from a model hosted by Hugging Face (`HF_QWEN_MODEL_ID`), paid from the account's prepaid credit. Keep
+automatic recharge off: requests then stop when the credit runs out. `TRIAGE_MAX_PER_DAY` limits questions per day, but the
+count restarts with the service.
 
-1. In [Cloud Shell](https://shell.cloud.google.com/?project=portfolio-demos-517703), store the token. It asks for the token and
-   doesn't show it. Use a token that can only make calls to Inference Providers.
+To go back to the mock answer, set `"DEFAULT_LLM_MODE": "mock"` in `deploy/targets.json` and merge.
+
+The token is stored in Google Secret Manager, set up once by the account's owner:
+
+1. Add credit at https://huggingface.co/settings/billing.
+2. [Create a token](https://huggingface.co/settings/tokens/new?preset=inference&displayName=carepath-cloudrun) that can only
+   call Inference Providers.
+3. In [Cloud Shell](https://shell.cloud.google.com/?project=portfolio-demos-517703&show=terminal), run this as one line. It asks
+   for the token and doesn't show it.
 
    ```bash
-   gcloud config set project portfolio-demos-517703
-   gcloud services enable secretmanager.googleapis.com
-   read -rs -p "Hugging Face token: " T && printf %s "$T" | gcloud secrets create carepath-hf-api-token --data-file=- ; unset T
-   gcloud secrets add-iam-policy-binding carepath-hf-api-token \
-     --member serviceAccount:demo-runtime@portfolio-demos-517703.iam.gserviceaccount.com \
-     --role roles/secretmanager.secretAccessor
+   gcloud config set project portfolio-demos-517703 && gcloud services enable secretmanager.googleapis.com && read -rsp "Paste the Hugging Face token, then press Enter: " T && echo && printf %s "$T" | gcloud secrets create carepath-hf-api-token --data-file=- && unset T && gcloud secrets add-iam-policy-binding carepath-hf-api-token --member serviceAccount:demo-runtime@portfolio-demos-517703.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor > /dev/null && echo DONE
    ```
 
-2. In `deploy/targets.json`, set `"DEFAULT_LLM_MODE": "hf-qwen2.5"` and
+4. In `deploy/targets.json`, set `"DEFAULT_LLM_MODE": "hf-qwen2.5"` and
    `"secrets": {"HF_API_TOKEN": "carepath-hf-api-token:latest"}`, then merge.
 
-`TRIAGE_MAX_PER_DAY` caps how many questions a day can use the token's quota.
+To replace the token, add a new version of the secret in the
+[console](https://console.cloud.google.com/security/secret-manager?project=portfolio-demos-517703), then run
+`gh workflow run deploy.yml`.
 
 ## Using MongoDB instead of memory
 

@@ -10,7 +10,7 @@ between models, and rollback procedures.
 CarePath AI's chat service (`service_chat`) supports multiple LLM modes:
 
 - **mock**: Returns hardcoded responses (for testing, MVP)
-- **hf-qwen2.5** (default): Qwen2.5-7B hosted by Hugging Face. Needs `HF_API_TOKEN`
+- **hf-qwen2.5** (default): A model hosted by Hugging Face, set by `HF_QWEN_MODEL_ID`. Now Qwen3-30B; the name is from the first model, which is no longer hosted. Needs `HF_API_TOKEN`
 - **gguf**: A quantized Qwen model run with llama.cpp
 - **qwen** / **Qwen3-4B-Thinking-2507**: Uses Qwen3-4B-Thinking-2507 model from Hugging Face
 

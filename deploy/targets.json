@@ -7,11 +7,13 @@
     "service": "carepath",
     "env": {
       "DATA_STORE": "memory",
-      "DEFAULT_LLM_MODE": "mock",
+      "DEFAULT_LLM_MODE": "hf-qwen2.5",
       "TRIAGE_MAX_PER_MINUTE": "10",
       "TRIAGE_MAX_PER_DAY": "500",
       "TRUST_X_FORWARDED_FOR": "true"
     },
-    "secrets": {}
+    "secrets": {
+      "HF_API_TOKEN": "carepath-hf-api-token:latest"
+    }
   }
 }

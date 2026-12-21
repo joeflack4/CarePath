@@ -161,3 +161,42 @@ test('Markdown elements carry no stray node attribute', async ({ page }) => {
   await askWithStub(page, 'Hello **there**\n\n- one\n- two')
   await expect(answer(page).locator('[node]')).toHaveCount(0)
 })
+
+test('choosing another patient never shows the first one\'s late answer', async ({ page }) => {
+  const release = await holdAnswers(page)
+  await send(page, 'About the first patient')
+  await page.goto('/#chat/MRN1001')
+  await expect(page.getByRole('heading', { name: 'Ask about Mateo Rivera' })).toBeVisible()
+  await release(0, 'Answer about the first patient')
+  await expect(answer(page)).toBeHidden()
+  await expect(page.getByLabel('Your Question')).toHaveValue('')
+})
+
+test('a patient asks about themselves and sees only their own history, with no technical ids', async ({ page }) => {
+  await ask(page, 'About somebody else') // As the admin, about P000123
+  await signIn(page, 'MRN1001')
+  await page.goto('/#chat')
+  await page.reload()
+
+  await expect(page.getByRole('heading', { name: 'Ask about your health' })).toBeVisible()
+  await expect(page.getByLabel('LLM Mode')).toHaveCount(0)
+  const question = `What are my medications? (${Date.now()})`
+  await ask(page, question)
+  await expect(page.getByText('Details', { exact: true })).toHaveCount(0)
+  await openHistory(page)
+  await expect(history(page).getByRole('button', { name: question })).toBeVisible()
+  await expect(history(page).getByRole('radio')).toHaveCount(0)
+  await expect(history(page)).not.toContainText('About somebody else')
+  await history(page).getByRole('button', { name: question }).click()
+  await expect(page.getByTestId('asked')).toHaveText(question)
+  await expect(page.locator('main')).not.toContainText(/CONV-|TRACE|MRN|P000123/)
+})
+
+test('the admin can see everyone\'s history', async ({ page }) => {
+  await openHistory(page)
+  await ask(page, `About P000123 (${Date.now()})`)
+  await page.goto('/#chat/MRN1002')
+  await expect(history(page)).not.toContainText('About P000123')
+  await history(page).getByRole('radio', { name: 'Everyone' }).check()
+  await expect(history(page)).toContainText('About P000123')
+})

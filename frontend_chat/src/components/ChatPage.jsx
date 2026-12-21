@@ -74,7 +74,7 @@ export default function ChatPage({ role, patient, patients = [], ask, onAskDone 
   }, [ask, newChat, onAskDone]);
 
   useEffect(() => {
-    const close = () => setShowHistory(false);
+    const close = () => { if (!window.location.hash.startsWith('#chat')) setShowHistory(false); };
     window.addEventListener('hashchange', close);
     return () => window.removeEventListener('hashchange', close);
   }, []);

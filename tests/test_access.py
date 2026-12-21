@@ -9,6 +9,7 @@ from service_chat.app import create_app as create_chat_app
 from service_combined.app import create_app as create_combined_app
 from service_combined.config import settings as combined_settings
 from service_db_api.app import create_app as create_db_app
+from service_db_api.config import settings as db_settings
 from tests.conftest import sign_in
 
 MINE, OTHER = "MRN1001", "P000123"
@@ -114,6 +115,23 @@ def test_an_old_session_stops_working(db_client):
     assert db_client.get(f"/patients/{MINE}", **ask).status_code == 200
     db_client.post("/auth/login", json={"role": "admin"}, **ask)
     assert db_client.get(f"/patients/{MINE}", **ask).status_code == 401
+
+
+def test_the_session_id_is_only_returned_when_asked_for(combined_client, monkeypatch):
+    # Never by the combined service, even with the setting on, as it is in these tests
+    assert db_settings.PAGE_IS_ELSEWHERE
+    for who in ({"role": "admin"}, {"role": "patient", "mrn": MINE}):
+        answer = combined_client.post("/api/auth/login", json=who)
+        id = answer.headers["set-cookie"].split("carepath_session=")[1].split(";")[0]
+        assert "session" not in answer.json() and len(id) > 40
+        assert id not in answer.text + combined_client.get("/api/auth/me").text
+
+    # Nor by the DB API, unless it's switched on
+    monkeypatch.delenv("PAGE_IS_ELSEWHERE")
+    assert not type(db_settings)(_env_file=None).PAGE_IS_ELSEWHERE
+    monkeypatch.setattr(db_settings, "PAGE_IS_ELSEWHERE", False)
+    with TestClient(create_db_app()) as client:
+        assert "session" not in client.post("/auth/login", json={"role": "admin"}).json()
 
 
 def test_sign_ins_are_limited(db_client, monkeypatch):

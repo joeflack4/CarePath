@@ -16,7 +16,7 @@ test('the growth chart opens by itself, closes, and opens again with permission'
   await expect(page.getByRole('heading', { name: "Let Growth chart read Mateo Rivera's record?" })).toBeVisible()
   await allow(page)
 
-  await expect(page).toHaveURL(/#patient\/MRN1001/)
+  await expect(page).toHaveURL(/#charts\/MRN1001\?growth=connected/)
   const chart = page.getByRole('img', { name: /^Height by age, with \d+ measurements/ })
   await expect(chart).toBeVisible()
   await expect(page.getByText(/^Height on .* percentile\. This is within the range/)).toBeVisible()

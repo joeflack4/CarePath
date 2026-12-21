@@ -95,7 +95,7 @@ async def open_growth_chart(
     check_patient(user, patient)
     base = feature_url(request, "fhir")
     if not base:
-        return _message("This copy of CarePath doesn't know its own address, so it can't open apps. "
+        return _message("This copy of the app doesn't know its own address, so it can't open apps. "
                         "Set APP_URL to fix that.", 503)
     if not await PatientRecord(store).patient(patient):
         return _message("There is no such patient.", 404)
@@ -221,7 +221,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #93c5
 
 
 def _page(title: str, content: str) -> str:
-    return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{title} - CarePath</title>'
+    return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{title} - AI Powered Health Record App</title>'
             f'<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">'
             f"<style>{_STYLE}</style></head><body><main>{content}</main></body></html>")
 
@@ -237,7 +237,7 @@ def _consent_page(name: str, scopes: list, pending: str) -> str:
         f"<span>{SCOPES[scope]}<code>{scope}</code></span></label>" for scope in scopes
     )
     return _page("Allow access", f"""
-<p class="from">CarePath patient record</p>
+<p class="from">AI Powered Health Record App</p>
 <h1>Let Growth chart read {html.escape(name)}'s record?</h1>
 <form method="post" action="decision">
 <input type="hidden" name="request" value="{pending}">

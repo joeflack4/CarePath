@@ -151,6 +151,12 @@ resource "kubernetes_deployment" "db_api" {
             }
           }
 
+          # The page is on S3, so the session cookie doesn't reach this API and the page sends the session itself
+          env {
+            name  = "PAGE_IS_ELSEWHERE"
+            value = "true"
+          }
+
           env {
             name  = "API_PORT_DB_API"
             value = "8001"

@@ -81,9 +81,9 @@ def _is_sandbox(iss: str) -> bool:
 
 
 def _to_page(request: Request, patient: Optional[str], result: str) -> RedirectResponse:
-    """Back to the patient page. Only a known id and a fixed code go in the address, never outside text."""
+    """Back to the Charts page. Only a known id and a fixed code go in the address, never outside text."""
     chosen = f"/{patient}" if patient and re.fullmatch(r"[A-Za-z0-9.-]{1,64}", patient) else ""
-    return RedirectResponse(f"{public_origin(request) or ''}/#patient{chosen}?growth={result}", 303, headers=NO_STORE)
+    return RedirectResponse(f"{public_origin(request) or ''}/#charts{chosen}?growth={result}", 303, headers=NO_STORE)
 
 
 @router.get("/launch")
@@ -107,6 +107,7 @@ async def launch(
         if not _is_sandbox(iss):
             return _to_page(request, patient, "server_not_allowed")
         await require_admin(user)  # Its patients aren't this patient
+        patient = OUTSIDE
     try:
         endpoints = await _client(request, iss).discover()
     except SmartError as e:
@@ -132,7 +133,7 @@ async def callback(request: Request, user: User = Depends(require_user), chart: 
 
     async def refused(code: str) -> RedirectResponse:
         await chart.close(patient, code)
-        return _to_page(request, pending["from"], code)
+        return _to_page(request, patient, code)
 
     if query.get("error"):
         return await refused("access_denied" if query["error"] == "access_denied" else "sign_in_failed")

@@ -253,11 +253,27 @@ def test_only_allowed_record_servers(visitor, iss):
     assert visitor.result(visitor.get("/growth-chart/launch", params={"iss": iss})) == "server_not_allowed"
 
 
+def test_results_come_back_to_the_charts_page(visitor, monkeypatch):
+    def address(response):
+        return urlsplit(response.headers["location"]).fragment
+
+    done = visitor.follow(visitor.decide(visitor.authorize_address("MRN1002"), **ALL))
+    assert address(done) == "charts/MRN1002?growth=connected"
+    refused = visitor.follow(visitor.decide(visitor.authorize_address("MRN1002"), decision="deny"))
+    assert address(refused) == "charts/MRN1002?growth=access_denied"
+
+    async def no_internet(self, *args, **options):
+        raise SmartError("server_unreachable")
+
+    monkeypatch.setattr(SmartClient, "_call", no_internet)
+    assert address(visitor.get("/growth-chart/launch")) == "charts/outside?growth=server_unreachable"
+
+
 def test_without_a_known_address_nothing_redirects_to_the_host_header(visitor):
     headers = {"Host": "evil.example"}
     assert visitor.get("/fhir/auth/open?patient=MRN1001", headers=headers).status_code == 503
     launch = visitor.get("/growth-chart/launch", headers=headers)
-    assert launch.headers["location"] == "/#patient?growth=not_configured"
+    assert launch.headers["location"] == "/#charts?growth=not_configured"
 
 
 def test_app_url_sets_the_address(visitor, monkeypatch):

@@ -61,28 +61,46 @@ jobs:
         with:
           persist-credentials: false
       - run: docker compose up --build --detach
-      - name: Check the features with MongoDB
+      - name: Check the features and access rules with MongoDB
         run: |
           set -euo pipefail
           db=http://localhost:8001
-          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors "$db/lab-feed/report" |
+          chat=http://localhost:8002
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors "$db/health/db" | grep '"database":"mongodb","connected":true'
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors "$chat/ready"
+          sign_in() { curl -fsS "$db/auth/login" -H 'Content-Type: application/json' -d "$1" | jq -er .session; }
+          status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          admin="Authorization: Bearer $(sign_in '{"role": "admin"}')"
+          patient="Authorization: Bearer $(sign_in '{"role": "patient", "mrn": "P000123"}')"
+
+          curl -fsS -H "$admin" "$db/lab-feed/report" |
             jq -e '.totals == {"all": 57, "processed": 51, "error": 5, "duplicate": 1}'
-          curl -fsS -X POST "$db/lab-feed/samples" | jq -e '.sent == 5'
-          curl -fsS "$db/patient-record/patients/MRN1001" | jq -e '(.growth | length == 3) and (.labs | length == 11)'
-          curl -fsS "$db/fhir/.well-known/smart-configuration" | jq -e .token_endpoint
-          test "$(curl -s -o /dev/null -w '%{http_code}' "$db/fhir/Observation?patient=MRN1001")" = 401
-          # A second copy on the same database must not load the feed again
+          curl -fsS -H "$admin" -X POST "$db/lab-feed/samples" | jq -e '.sent == 5'
+          curl -fsS -H "$admin" "$db/patient-record/patients/MRN1001" |
+            jq -e '(.growth | length == 3) and (.labs | length == 11)'
+          curl -fsS -H "$admin" "$db/growth-chart/data?patient=MRN1001" | jq -e .open
+          test "$(status "$db/patients/P000123")" = 401
+          test "$(status -H "$patient" "$db/patients/MRN1001")" = 403
+          # Neither the admin nor a wrong service token can write chat logs
+          log='{"patient_mrn": "P000123", "messages": [{"role": "user", "content": "Hi"}]}'
+          test "$(status -H "$admin" -H 'Content-Type: application/json' -d "$log" "$db/chat-logs")" = 403
+          test "$(status -H 'X-Service-Token: wrong' -H 'Content-Type: application/json' -d "$log" "$db/chat-logs")" = 401
+          # A second copy on the same database must not load the feed again, and knows the same sessions
           docker compose run --rm --detach --name second -p 8011:8001 db-api
-          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8011/lab-feed/report | jq -e '.totals.all == 62'
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8011/health
+          curl -fsS -H "$admin" http://localhost:8011/lab-feed/report | jq -e '.totals.all == 62'
           docker stop second
       - name: Ask a question and read it back
         run: |
           set -euo pipefail
-          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8001/health/db | grep '"database":"mongodb","connected":true'
-          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8002/ready
-          id="$(curl -fsS http://localhost:8002/triage -H 'Content-Type: application/json' \
-            -d '{"patient_mrn": "P000123", "query": "What are my medications?"}' | jq -er .conversation_id)"
-          curl -fsS "http://localhost:8001/chat-logs/$id" | jq -e '.messages | length == 2'
+          db=http://localhost:8001
+          chat=http://localhost:8002
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$chat/triage" -H 'Content-Type: application/json' -d '{"query": "Hi"}')" = 401
+          patient="Authorization: Bearer $(curl -fsS "$db/auth/login" -H 'Content-Type: application/json' \
+            -d '{"role": "patient", "mrn": "P000123"}' | jq -er .session)"
+          id="$(curl -fsS "$chat/triage" -H "$patient" -H 'Content-Type: application/json' \
+            -d '{"query": "What are my medications?"}' | jq -er .conversation_id)"
+          curl -fsS -H "$patient" "$db/chat-logs/$id" | jq -e '.messages | length == 2'
           for service in db-api chat-api; do test "$(docker compose exec -T "$service" id -u)" != "0"; done
       - if: failure()
         run: docker compose logs

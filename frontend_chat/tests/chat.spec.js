@@ -19,21 +19,14 @@ test('a question gets an answer that is kept in the history', async ({ page }) =
 
   await page.getByRole('button', { name: 'Chat History' }).click()
   await expect(page.getByRole('cell', { name: 'P000123' }).first()).toBeVisible()
-  // Older entries come first, so ours may be on the last page
-  const next = page.getByRole('button', { name: 'Next' })
-  while (await next.isVisible() && await next.isEnabled()) {
-    const pageNumber = await page.getByText(/^Page \d+ of/).textContent()
-    await next.click()
-    await expect(page.getByText(pageNumber, { exact: true })).toBeHidden()
-    await expect(page.getByRole('table')).toBeVisible()
-  }
+  // The newest is on the first page
   await expect(page.getByRole('cell', { name: question })).toBeVisible()
 
   // The answer is still there after switching tabs, until New Chat
   await page.getByRole('button', { name: 'Chat', exact: true }).click()
-  await expect(page.getByText('This is a mock response')).toBeVisible()
+  await expect(page.getByTestId('answer')).toBeVisible()
   await page.getByRole('button', { name: 'New Chat' }).click()
-  await expect(page.getByText('This is a mock response')).toBeHidden()
+  await expect(page.getByTestId('answer')).toBeHidden()
   await expect(page.getByLabel('Your Question')).toHaveValue('')
 })
 

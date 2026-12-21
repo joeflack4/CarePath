@@ -3,6 +3,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
+from carepath_common.access import User
 from service_chat.app import create_app
 from service_chat.config import LLM_MODES, Settings, settings
 from carepath_common.limits import RateLimiter
@@ -20,9 +21,10 @@ def test_ready_only_after_startup():
 def test_unreachable_db_api(monkeypatch):
     monkeypatch.setattr(settings, "DB_API_BASE_URL", "http://127.0.0.1:1")
     with TestClient(create_app()) as client:
-        response = client.post("/triage", json={"patient_mrn": "P000123", "query": "Hi"})
-    assert response.status_code == 500
-    assert response.json()["detail"]["error"] == "Error fetching patient data"
+        ask = {"patient_mrn": "P000123", "query": "Hi"}
+        response = client.post("/triage", json=ask, headers={"Authorization": "Bearer some-session"})
+        assert response.status_code == 503  # Can't tell who is asking, so nobody gets in
+        assert client.post("/triage", json=ask).status_code == 401
 
 
 def test_prompt_has_the_question_and_the_patient():
@@ -56,7 +58,13 @@ def test_rate_limits_are_per_client_per_minute(monkeypatch):
 def test_faked_forwarded_addresses_do_not_avoid_the_limit(monkeypatch):
     monkeypatch.setattr(settings, "TRUST_X_FORWARDED_FOR", True)
     monkeypatch.setattr(settings, "TRIAGE_MAX_PER_MINUTE", 1)
-    with TestClient(create_app()) as client:
+    app = create_app()
+
+    async def admin(session):
+        return User("admin")
+
+    app.state.find_user = admin
+    with TestClient(app, headers={"Authorization": "Bearer any"}) as client:
         def ask(forwarded):
             body = {"patient_mrn": "P000123", "query": "Hi", "llm_mode": "nope"}
             return client.post("/triage", json=body, headers={"X-Forwarded-For": forwarded}).status_code

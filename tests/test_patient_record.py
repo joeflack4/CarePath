@@ -60,6 +60,7 @@ def test_other_questions_and_patients_answer_as_before(target):
     assert target.ask().json()["response"].startswith("This is a mock response")
     assert "7.4%" in target.ask(query="What do my labs show?").json()["response"]
     assert target.ask(patient_mrn="nope", query="labs").status_code == 404
+    assert target.ask(patient_mrn=None).status_code == 400  # The admin has to choose
 
 
 def test_text_in_lab_messages_never_reaches_the_model():

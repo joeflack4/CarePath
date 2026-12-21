@@ -101,7 +101,6 @@ class Visitor:
     def authorize_address(self, mrn="MRN1001"):
         """Up to the point where the app sends the visitor to the authorization server."""
         launched = self.follow(self.get(f"/fhir/auth/open?patient={mrn}"))
-        assert "HttpOnly" in launched.headers["set-cookie"] and "SameSite=lax" in launched.headers["set-cookie"]
         return launched.headers["location"]
 
     def decide(self, address, **form):
@@ -128,35 +127,63 @@ def visitor(target):
     return Visitor(target)
 
 
-def test_launch_shows_growth_until_sign_out(visitor):
-    assert visitor.chart() == {"open": False}
-    assert visitor.open_chart() == "connected"
+def test_the_chart_connects_by_itself(visitor):
     chart = visitor.chart()
-    assert chart["patient"]["name"] == "Mateo Rivera"
+    assert chart["open"] and chart["patient"]["name"] == "Mateo Rivera"
     assert chart["read"] > 20  # More than one page of our server
     assert {m["id"]: len(m["curves"]) for m in chart["measures"]} == {"height": 7, "weight": 7, "bmi": 7}
     assert "[in_i]" in [r["converted_from"] for r in chart["measures"][0]["readings"]]
     assert len(chart["skipped"]) == 3
     assert "access_token" not in str(chart)
+    assert visitor.chart("MRN1002")["patient"]["name"] == "Chidi Okafor"
+    assert visitor.get("/growth-chart/data?patient=nope").status_code == 404
 
-    # Another child needs their own permission, and then both stay open
-    assert visitor.chart("MRN1002") == {"open": False}
-    assert visitor.open_chart("MRN1002") == "connected"
-    assert visitor.chart("MRN1002")["open"] and visitor.chart()["open"]
 
+def test_the_chart_connects_without_a_known_public_address(visitor):
+    """As on AWS, where APP_URL isn't set and the page sends the session itself."""
+    assert visitor.get("/growth-chart/data?patient=MRN1001", headers={"Host": "api.example"}).json()["open"]
+
+
+def test_connecting_by_itself_is_a_whole_smart_launch(visitor, monkeypatch):
+    calls = []
+    call = SmartClient._call
+
+    async def watch(self, method, url, **options):
+        calls.append((method, urlsplit(url).path.split("/fhir/")[1], dict(parse_qs(urlsplit(url).query))))
+        return await call(self, method, url, **options)
+
+    monkeypatch.setattr(SmartClient, "_call", watch)
+    assert visitor.chart()["open"]
+    assert [path for _, path, _ in calls][:4] == [
+        ".well-known/smart-configuration", "auth/authorize", "auth/token", "Patient/MRN1001"
+    ]
+    asked = calls[1][2]
+    assert asked["code_challenge_method"] == ["S256"] and asked["state"] and asked["launch"]
+    # It keeps its token instead of connecting again
+    calls.clear()
+    assert visitor.chart()["open"]
+    assert calls[0][1] == "Patient/MRN1001"
+
+
+def test_signing_out_of_the_chart_keeps_it_closed(visitor):
+    assert visitor.chart()["open"]
     assert visitor.http.post(f"{visitor.path}/growth-chart/sign-out").status_code == 204
-    assert visitor.chart() == {"open": False}
+    assert visitor.chart() == visitor.chart("MRN1002") == {"open": False}
+    assert visitor.open_chart() == "connected"  # Through the consent page
+    assert visitor.chart()["open"] and visitor.chart("MRN1002")["open"]
 
 
 def test_denied_missing_scope_and_expired(visitor, monkeypatch):
+    # A visitor who says no isn't connected anyway
     assert visitor.open_chart(decision="deny") == "access_denied"
+    assert visitor.chart() == {"open": False, "error": "access_denied"}
     assert visitor.open_chart(**{"patient/Patient.read": "yes"}) == "missing_scope"
     assert visitor.open_chart(**{"patient/Observation.read": "yes"}) == "missing_scope"
-    assert visitor.chart() == {"open": False}
+    assert visitor.chart() == {"open": False, "error": "missing_scope"}
 
     monkeypatch.setattr("features.fhir_server.auth.SHORT_TOKEN_SECONDS", 0.001)
     assert visitor.open_chart(**ALL, short="yes") == "connected"
-    assert visitor.chart() == {"open": False, "error": "session_expired"}
+    assert visitor.chart() == visitor.chart() == {"open": False, "error": "session_expired"}
 
 
 def test_state_must_match_and_works_once(visitor):
@@ -166,7 +193,7 @@ def test_state_must_match_and_works_once(visitor):
     assert visitor.result(visitor.http.get(back, follow_redirects=False)) == "connected"
     assert visitor.result(visitor.http.get(back, follow_redirects=False)) == "state_mismatch"
     visitor.http.cookies.clear()
-    assert visitor.result(visitor.http.get(back, follow_redirects=False)) == "session_expired"
+    assert visitor.http.get(back, follow_redirects=False).status_code == 401
 
 
 def token_request(visitor, code, **changes):
@@ -233,15 +260,15 @@ def test_without_a_known_address_nothing_redirects_to_the_host_header(visitor):
     assert launch.headers["location"] == "/#patient?growth=not_configured"
 
 
-def test_app_url_sets_the_address_and_a_secure_cookie(visitor, monkeypatch):
+def test_app_url_sets_the_address(visitor, monkeypatch):
     monkeypatch.setattr("features.addresses.settings.APP_URL", "https://demo.example")
     opened = visitor.get("/fhir/auth/open?patient=MRN1001")
     assert opened.headers["location"].startswith(f"https://demo.example{visitor.path}/growth-chart/launch?")
     launch = "/growth-chart/launch?" + urlsplit(opened.headers["location"]).query
     # From another address of the same service, first move to the main one
     assert visitor.get(launch).headers["location"].startswith("https://demo.example/")
-    started = visitor.get(launch, headers={"Host": "demo.example"})
-    assert "Secure" in started.headers["set-cookie"]
+    assert "auth/authorize" in visitor.get(launch, headers={"Host": "demo.example"}).headers["location"]
+    assert visitor.chart()["open"]
 
 
 # The FHIR server

@@ -1,6 +1,6 @@
 """Feed health, from the message log."""
 from collections import Counter
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from features.lab_feed.ingest import MESSAGES
 from service_db_api.db.base import DataStore
@@ -8,8 +8,9 @@ from service_db_api.db.base import DataStore
 RECENT_FIELDS = ("control_id", "message_type", "mrn", "received_at", "status", "ack_code", "error")
 
 
-async def feed_report(store: DataStore) -> Dict[str, Any]:
-    log = await store.find(MESSAGES, sort_desc="received_at")
+async def feed_report(store: DataStore, mrn: Optional[str] = None) -> Dict[str, Any]:
+    """The whole feed, or only the messages about one patient."""
+    log = await store.find(MESSAGES, {"mrn": mrn} if mrn else None, sort_desc="received_at")
     totals = Counter(entry["status"] for entry in log)
     delays = [entry["delay_s"] for entry in log if entry["delay_s"] is not None]
 

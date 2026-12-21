@@ -37,6 +37,11 @@ def patient(mrn: str, family: str, given: str, birth_date: Optional[str], sex: O
     return resource
 
 
+def patient_name(resource: Resource) -> str:
+    name = (resource.get("name") or [{}])[0]
+    return " ".join([*name.get("given", []), name.get("family", "")]).strip() or "Unknown"
+
+
 def quantity(value: float, unit: str) -> Resource:
     return {"value": value, "unit": unit, "system": UCUM, "code": unit}
 

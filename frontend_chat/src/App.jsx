@@ -1,11 +1,22 @@
 // CarePath Frontend Application
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import TabNav from './components/TabNav';
-import ChatHistory from './components/ChatHistory';
-import Chat from './components/Chat';
+import { DEFAULT_PAGE, PAGES } from './pages';
+
+// The page named in the address (/#chat), or the default
+function pageFromAddress() {
+  const id = window.location.hash.slice(1);
+  return PAGES.find((page) => page.id === id) || PAGES.find((page) => page.id === DEFAULT_PAGE);
+}
 
 function App() {
-  const [activeTab, setActiveTab] = useState('chat');
+  const [activePage, setActivePage] = useState(pageFromAddress);
+
+  useEffect(() => {
+    const update = () => setActivePage(pageFromAddress());
+    window.addEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', update);
+  }, []);
 
   // Chat state persists across tab switches
   const [chatState, setChatState] = useState({
@@ -34,14 +45,11 @@ function App() {
       {/* Main Content */}
       <main className="max-w-4xl mx-auto px-6 py-6">
         {/* Tab Navigation */}
-        <TabNav activeTab={activeTab} onTabChange={setActiveTab} />
+        <TabNav tabs={PAGES} activeTab={activePage.id} onTabChange={(id) => { window.location.hash = id; }} />
 
         {/* Tab Content */}
         <div className="mt-6">
-          {activeTab === 'history' && <ChatHistory />}
-          {activeTab === 'chat' && (
-            <Chat chatState={chatState} onStateChange={handleChatStateChange} />
-          )}
+          {activePage.render({ chatState, onChatStateChange: handleChatStateChange })}
         </div>
       </main>
 

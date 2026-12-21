@@ -15,6 +15,7 @@ on:
       - carepath_common/**
       - data/synthetic/**
       - deploy/**
+      - features/**
       - frontend_chat/**
       - service_chat/**
       - service_combined/**
@@ -92,7 +93,8 @@ jobs:
           set -euo pipefail
           SERVICE="$(jq -r .cloudrun.service deploy/targets.json)"
           ENV_FILE="$RUNNER_TEMP/env.json"
-          jq .cloudrun.env deploy/targets.json > "$ENV_FILE" # JSON is valid YAML
+          # APP_URL is the service's own address, for things like sign-in redirects. JSON is valid YAML.
+          jq --arg url "https://$SERVICE-$PROJECT_NUMBER.$REGION.run.app" '.cloudrun.env + {APP_URL: $url}' deploy/targets.json > "$ENV_FILE"
           SECRETS="$(jq -r '.cloudrun.secrets | to_entries | map("\(.key)=\(.value)") | join(",")' deploy/targets.json)"
           if [ -n "$SECRETS" ]; then SECRET_ARGS=(--set-secrets "$SECRETS"); else SECRET_ARGS=(--clear-secrets); fi
           # Don't raise the instance or memory settings without asking Joe: they keep the cost near zero.

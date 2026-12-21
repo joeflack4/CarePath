@@ -3,13 +3,15 @@
 This module only wires things together. Routes and logic belong in service_chat and service_db_api,
 so that every deployment gets them.
 """
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 
 from carepath_common.web import add_cors
+from features import FEATURES
+from features.base import include_features, start_features
 from service_chat.config import settings as chat_settings
 from service_chat.routers import triage
 from service_chat.services.data_api import DataApiClient
@@ -44,7 +46,8 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        async with store_lifespan(store), chat_lifespan(app):
+        async with store_lifespan(store), chat_lifespan(app), AsyncExitStack() as stack:
+            await start_features(app, FEATURES, stack)
             yield
 
     app = FastAPI(
@@ -73,6 +76,7 @@ def create_app() -> FastAPI:
     app.include_router(triage.router, prefix="/api", tags=["triage"])
     for router, tag in READ_ROUTERS:
         app.include_router(router, prefix="/api", tags=[tag])
+    include_features(app, FEATURES, prefix="/api")
 
     @app.api_route("/api/{path:path}", methods=["GET", "POST"], include_in_schema=False)
     async def unknown_api_path(path: str):

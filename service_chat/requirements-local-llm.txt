@@ -1,14 +1,12 @@
-fastapi
-uvicorn
-httpx
-pydantic-settings
+# Only needed to run a model on this machine (LLM modes gguf, qwen and Qwen3-4B-Thinking-2507)
+-r requirements.txt
 
 # LLM dependencies (for LLM_MODE=qwen or Qwen3-4B-Thinking-2507) - SLOW on CPU
-torch
+torch==2.5.1
 # Qwen3 models require transformers >= 4.51.0 (Qwen3 support was added in 4.51)
-transformers
-huggingface-hub
-accelerate
+transformers>=4.52.0
+huggingface-hub>=0.27.0
+accelerate>=1.0.0
 
 # GGUF/llama.cpp dependencies (for LLM_MODE=gguf) - FAST on CPU
-llama-cpp-python
+llama-cpp-python>=0.3.0

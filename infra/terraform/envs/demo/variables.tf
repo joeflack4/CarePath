@@ -184,7 +184,7 @@ variable "log_level" {
 variable "expose_db_api" {
   description = "Whether to expose db-api externally via LoadBalancer (true) or keep internal via ClusterIP (false)"
   type        = bool
-  default     = true  # Exposed for demo environment
+  default     = true # Exposed for demo environment
 }
 
 # Frontend Configuration

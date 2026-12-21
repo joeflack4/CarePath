@@ -1,0 +1,3 @@
+-r service_chat/requirements.txt
+-r service_db_api/requirements.txt
+pytest==9.2.0

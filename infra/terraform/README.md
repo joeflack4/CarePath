@@ -1,6 +1,9 @@
 # CarePath Infrastructure
 
-This directory contains Terraform code for deploying CarePath AI to AWS EKS.
+This directory contains Terraform code for deploying CarePath AI to AWS EKS. It isn't used for Cloud Run
+(see [docs/design-dual-deploy.md](../../docs/design-dual-deploy.md)).
+
+`plan` and `apply` only work while `aws` is on in [`deploy/targets.json`](../../deploy/targets.json). `destroy` always works.
 
 ## Architecture
 
@@ -188,7 +191,7 @@ The following environment variables are used:
 - `MONGODB_URI` - MongoDB connection string (Secret)
 - `MONGODB_DB_NAME` - Database name
 - `DB_API_BASE_URL` - Internal URL to db-api service
-- `LLM_MODE` - LLM mode (mock/qwen)
+- `DEFAULT_LLM_MODE` - LLM mode (set by the `llm_mode` variable)
 - `VECTOR_MODE` - Vector DB mode (mock/pinecone)
 - `LOG_LEVEL` - Application log level
 

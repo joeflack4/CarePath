@@ -1,0 +1,17 @@
+{
+  "aws": {
+    "enabled": false
+  },
+  "cloudrun": {
+    "enabled": true,
+    "service": "carepath",
+    "env": {
+      "DATA_STORE": "memory",
+      "DEFAULT_LLM_MODE": "mock",
+      "TRIAGE_MAX_PER_MINUTE": "10",
+      "TRIAGE_MAX_PER_DAY": "500",
+      "TRUST_X_FORWARDED_FOR": "true"
+    },
+    "secrets": {}
+  }
+}

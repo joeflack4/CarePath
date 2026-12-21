@@ -1,6 +1,8 @@
 """Configuration for service_chat using pydantic-settings."""
 from pydantic_settings import BaseSettings
 
+LLM_MODES = ("mock", "gguf", "qwen", "Qwen3-4B-Thinking-2507", "hf-qwen2.5")
+
 
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
@@ -9,7 +11,15 @@ class Settings(BaseSettings):
     CHAT_API_PORT: int = 8002
     DB_API_BASE_URL: str = "http://localhost:8001"
 
+    CORS_ORIGINS: str = "*"  # Comma-separated
+
+    # Limits on /triage, which has no sign-in. 0 means no limit.
+    TRIAGE_MAX_PER_MINUTE: int = 0  # Per client address
+    TRIAGE_MAX_PER_DAY: int = 0  # All clients together
+    TRUST_X_FORWARDED_FOR: bool = False  # Only behind a proxy that appends the real client address
+
     # LLM settings
+    ALLOWED_LLM_MODES: str = ""  # Comma-separated modes callers may pick, "*" for all, empty for default + mock
     DEFAULT_LLM_MODE: str = "hf-qwen2.5"  # "mock", "gguf", "qwen", "Qwen3-4B-Thinking-2507", or "hf-qwen2.5"
     LLM_BACKEND: str = "auto"  # "auto", "transformers", or "gguf" (auto infers from DEFAULT_LLM_MODE)
     MODEL_CACHE_DIR: str = "./models"  # Directory for downloaded models
@@ -43,6 +53,14 @@ class Settings(BaseSettings):
         env_file = ".env"
         case_sensitive = True
         extra = "ignore"  # Ignore extra env vars from shared .env file
+
+    def allowed_llm_modes(self) -> list[str]:
+        """The modes callers may pick. The default mode is always allowed."""
+        if self.ALLOWED_LLM_MODES.strip() == "*":
+            return list(LLM_MODES)
+        extra = self.ALLOWED_LLM_MODES or "mock"
+        allowed = {self.DEFAULT_LLM_MODE, *(mode.strip() for mode in extra.split(","))}
+        return [mode for mode in LLM_MODES if mode in allowed]
 
 
 # Global settings instance

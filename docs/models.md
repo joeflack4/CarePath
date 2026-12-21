@@ -10,9 +10,12 @@ between models, and rollback procedures.
 CarePath AI's chat service (`service_chat`) supports multiple LLM modes:
 
 - **mock**: Returns hardcoded responses (for testing, MVP)
+- **hf-qwen2.5** (default): Qwen2.5-7B hosted by Hugging Face. Needs `HF_API_TOKEN`
+- **gguf**: A quantized Qwen model run with llama.cpp
 - **qwen** / **Qwen3-4B-Thinking-2507**: Uses Qwen3-4B-Thinking-2507 model from Hugging Face
 
-The active mode is controlled via the `LLM_MODE` environment variable.
+The active mode is controlled via the `DEFAULT_LLM_MODE` environment variable. Callers may only pick that mode or `mock`, unless
+`ALLOWED_LLM_MODES` lists others (`*` for all). `gguf` and `qwen` need an image built with `LOCAL_LLM=true`.
 
 ---
 
@@ -45,7 +48,7 @@ Provides unified interface for generating responses across different LLM modes.
 **Model Caching**:
 - Model and tokenizer are loaded once per container and cached in memory (`_model_cache`)
 - Subsequent requests reuse the cached model (no re-loading)
-- Model is only loaded when first request with `LLM_MODE=qwen` is received
+- Model is only loaded when first request with `DEFAULT_LLM_MODE=qwen` is received
 
 ---
 
@@ -96,7 +99,7 @@ make download-llm-model
 
 2. Update `.env`:
    ```bash
-   LLM_MODE=Qwen3-4B-Thinking-2507
+   DEFAULT_LLM_MODE=Qwen3-4B-Thinking-2507
    MODEL_CACHE_DIR=./models  # Optional: use local directory
    ```
 
@@ -143,7 +146,7 @@ There are two approaches to deploying models to Kubernetes:
 **Build Command**:
 ```bash
 # Default - model NOT included
-docker build -t carepath-chat-api:latest -f service_chat/Dockerfile service_chat/
+make docker-build-chat LOCAL_LLM=true
 ```
 
 #### Strategy 2: Embed Model in Image
@@ -166,12 +169,10 @@ docker build -t carepath-chat-api:latest -f service_chat/Dockerfile service_chat
 
 **Build Command**:
 ```bash
-docker build \
+docker build --platform linux/amd64 --target chat-api \
+  --build-arg LOCAL_LLM=true \
   --build-arg DOWNLOAD_MODEL=true \
-  --build-arg HUGGINGFACE_TOKEN="$HUGGINGFACE_TOKEN" \
-  -t carepath-chat-api:latest \
-  -f service_chat/Dockerfile \
-  service_chat/
+  -t carepath-chat-api:latest .
 ```
 
 ### Deployment Workflow
@@ -182,7 +183,7 @@ See `notes/ai-service-upgrade.md` for detailed step-by-step deployment instructi
 
 1. Build and push image:
    ```bash
-   make docker-build-chat
+   make docker-build-chat LOCAL_LLM=true
    make docker-push-chat
    ```
 
@@ -196,7 +197,7 @@ See `notes/ai-service-upgrade.md` for detailed step-by-step deployment instructi
    ```hcl
    # infra/terraform/modules/app/main.tf
    env {
-     name  = "LLM_MODE"
+     name  = "DEFAULT_LLM_MODE"
      value = "Qwen3-4B-Thinking-2507"
    }
    ```
@@ -221,7 +222,7 @@ You can switch between mock and real LLM modes without rebuilding the image.
 
 ```bash
 # Update environment variable in Kubernetes
-kubectl set env deployment/chat-api LLM_MODE=mock -n carepath-demo
+kubectl set env deployment/chat-api DEFAULT_LLM_MODE=mock -n carepath-demo
 
 # This triggers a rolling restart of pods
 ```
@@ -229,7 +230,7 @@ kubectl set env deployment/chat-api LLM_MODE=mock -n carepath-demo
 ### Switch to Qwen Mode
 
 ```bash
-kubectl set env deployment/chat-api LLM_MODE=Qwen3-4B-Thinking-2507 -n carepath-demo
+kubectl set env deployment/chat-api DEFAULT_LLM_MODE=Qwen3-4B-Thinking-2507 -n carepath-demo
 ```
 
 ### Switch via Terraform (Preferred)
@@ -237,7 +238,7 @@ kubectl set env deployment/chat-api LLM_MODE=Qwen3-4B-Thinking-2507 -n carepath-
 Update `infra/terraform/modules/app/main.tf`:
 ```hcl
 env {
-  name  = "LLM_MODE"
+  name  = "DEFAULT_LLM_MODE"
   value = "Qwen3-4B-Thinking-2507"  # or "mock"
 }
 ```
@@ -266,14 +267,14 @@ kubectl rollout status deployment/chat-api -n carepath-demo
 ### Rollback to Mock Mode
 
 ```bash
-# Switch LLM_MODE back to mock (keeps current image)
-kubectl set env deployment/chat-api LLM_MODE=mock -n carepath-demo
+# Switch DEFAULT_LLM_MODE back to mock (keeps current image)
+kubectl set env deployment/chat-api DEFAULT_LLM_MODE=mock -n carepath-demo
 ```
 
 ### Rollback via Terraform
 
 1. Revert changes in `terraform.tfvars` (old image tag)
-2. Revert changes in `app/main.tf` (LLM_MODE=mock)
+2. Revert changes in `app/main.tf` (DEFAULT_LLM_MODE=mock)
 3. Apply:
    ```bash
    make tf-apply
@@ -500,7 +501,7 @@ ls -lh /app/models/
 
 # Check environment
 env | grep MODEL
-env | grep LLM_MODE
+env | grep DEFAULT_LLM_MODE
 
 # Try manual download
 python -c "from service_chat.services.model_manager import download_model_if_needed; download_model_if_needed()"

@@ -1,0 +1,28 @@
+# The AWS EKS shape on one machine: separate chat and DB services, with MongoDB.
+#   docker compose up --build
+# The Cloud Run shape is "make run-combined" or "make docker-run-combined".
+services:
+  mongo:
+    image: mongo:7
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 3s
+      retries: 20
+
+  db-api:
+    build: {context: ., target: db-api}
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+      MONGODB_SEED_IF_EMPTY: "true"
+    ports: ["8001:8001"]
+    depends_on:
+      mongo: {condition: service_healthy}
+
+  chat-api:
+    build: {context: ., target: chat-api}
+    environment:
+      DB_API_BASE_URL: http://db-api:8001
+      DEFAULT_LLM_MODE: ${DEFAULT_LLM_MODE:-mock}
+      HF_API_TOKEN: ${HF_API_TOKEN:-}
+    ports: ["8002:8002"]
+    depends_on: [db-api]

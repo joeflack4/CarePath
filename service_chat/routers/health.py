@@ -1,5 +1,5 @@
 """Health check endpoints for service_chat."""
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 router = APIRouter()
@@ -21,7 +21,7 @@ async def health():
 
 
 @router.get("/ready")
-async def ready():
+async def ready(request: Request):
     """
     Readiness probe endpoint.
 
@@ -29,9 +29,7 @@ async def ready():
     Returns 503 Service Unavailable while the model is still loading.
     Used by Kubernetes readiness probe to control traffic routing.
     """
-    from service_chat.main import is_model_ready
-
-    if is_model_ready():
+    if request.app.state.model_ready:
         return {
             "status": "ready",
             "service": "chat-api",

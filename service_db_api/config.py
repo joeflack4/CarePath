@@ -1,16 +1,26 @@
 """Configuration for service_db_api using pydantic-settings."""
+from pathlib import Path
+from typing import Literal
+
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
+    # Where data lives: "mongo", or "memory" (synthetic data, lost on restart)
+    DATA_STORE: Literal["mongo", "memory"] = "mongo"
+    SYNTHETIC_DATA_DIR: str = str(Path(__file__).resolve().parent.parent / "data" / "synthetic")
+    MEMORY_MAX_CHAT_LOGS: int = 200  # Oldest are dropped first
+
     # MongoDB settings
     MONGODB_URI: str = "mongodb://localhost:27017"
     MONGODB_DB_NAME: str = "carepath"
+    MONGODB_SEED_IF_EMPTY: bool = False  # Load the synthetic data when there are no patients
 
     # API settings
     API_PORT_DB_API: int = 8001
+    CORS_ORIGINS: str = "*"  # Comma-separated
     LOG_LEVEL: str = "INFO"
 
     class Config:

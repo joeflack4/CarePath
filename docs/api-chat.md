@@ -9,7 +9,11 @@ The `service_chat` provides an AI-powered assistant for patient healthcare quest
 ## Endpoints
 
 - `GET /health` - Health check
+- `GET /ready` - Ready once the model has loaded
+- `GET /llm-modes` - The LLM modes callers may pick, and the default
 - `POST /triage` - AI-powered patient assistance
+
+On Cloud Run the same endpoints are under `/api` (`/api/triage`), except `/ready`.
 
 ## Health Endpoint
 
@@ -42,7 +46,10 @@ The main AI assistant endpoint. Accepts a patient MRN and a question, retrieves 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `patient_mrn` | string | Yes | Patient's medical record number |
-| `query` | string | Yes | The user's question about their health |
+| `query` | string | Yes | The user's question about their health (2,000 characters at most) |
+| `llm_mode` | string | No | One of the modes from `GET /llm-modes`. Others are refused with a 400 |
+
+A 429 means too many questions (`TRIAGE_MAX_PER_MINUTE`, `TRIAGE_MAX_PER_DAY`; off unless set).
 
 ---
 

@@ -2,22 +2,23 @@
 import time
 from datetime import datetime
 from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 
 from service_chat.config import settings
 from service_chat.tracing import start_trace, log_span
 from service_chat.scrub_phi import scrub
-from service_chat.services import db_client, llm_client, rag_service
-from service_chat.services import chat_log_client
+from service_chat.limits import limit_triage
+from service_chat.services import llm_client, rag_service
+from service_chat.services.data_api import DataApiClient, DBAPIError, PatientNotFoundError, get_data_api
 
 router = APIRouter()
 
 
 class TriageRequest(BaseModel):
     """Request model for triage endpoint."""
-    patient_mrn: str
-    query: str
+    patient_mrn: str = Field(max_length=50)
+    query: str = Field(max_length=2000)
     llm_mode: Optional[str] = None  # Optional: uses DEFAULT_LLM_MODE if not provided
 
 
@@ -32,8 +33,14 @@ class TriageResponse(BaseModel):
     conversation_id: Optional[str] = None  # ID of stored chat log
 
 
-@router.post("/triage", response_model=TriageResponse)
-async def triage(request: TriageRequest):
+@router.get("/llm-modes")
+async def llm_modes():
+    """The LLM modes that callers may pick, and the one used if they don't."""
+    return {"default": settings.DEFAULT_LLM_MODE, "allowed": settings.allowed_llm_modes()}
+
+
+@router.post("/triage", response_model=TriageResponse, dependencies=[Depends(limit_triage)])
+async def triage(request: TriageRequest, data_api: DataApiClient = Depends(get_data_api)):
     """
     AI-powered triage endpoint.
 
@@ -50,6 +57,11 @@ async def triage(request: TriageRequest):
     Returns:
         TriageResponse with AI-generated response and trace ID
     """
+    # Use the requested LLM mode if there is one, otherwise the default
+    llm_mode = request.llm_mode if request.llm_mode is not None else settings.DEFAULT_LLM_MODE
+    if llm_mode not in settings.allowed_llm_modes():
+        raise HTTPException(status_code=400, detail=f"LLM mode '{llm_mode}' is not available here")
+
     # Start trace
     trace_id = start_trace()
     log_span(trace_id, "request_received", patient_mrn=request.patient_mrn)
@@ -66,8 +78,8 @@ async def triage(request: TriageRequest):
         log_span(trace_id, "db_api_patient_summary_start", patient_mrn=request.patient_mrn)
 
         try:
-            patient_summary = await db_client.get_patient_summary(request.patient_mrn)
-        except db_client.PatientNotFoundError:
+            patient_summary = await data_api.get_patient_summary(request.patient_mrn)
+        except PatientNotFoundError:
             log_span(
                 trace_id,
                 "error",
@@ -82,7 +94,7 @@ async def triage(request: TriageRequest):
                     "patient_mrn": request.patient_mrn
                 }
             )
-        except db_client.DBAPIError as e:
+        except DBAPIError as e:
             log_span(
                 trace_id,
                 "error",
@@ -116,9 +128,6 @@ async def triage(request: TriageRequest):
 
         # Build prompt using RAG service
         prompt = rag_service.build_prompt(request.query, patient_summary)
-
-        # Determine which LLM mode to use (request parameter or default)
-        llm_mode = request.llm_mode if request.llm_mode is not None else settings.DEFAULT_LLM_MODE
 
         # Generate LLM response
         start_time = time.time()
@@ -171,7 +180,7 @@ async def triage(request: TriageRequest):
 
         # Store chat log (non-blocking, errors are logged but don't fail the request)
         log_span(trace_id, "chat_log_storage_start")
-        chat_log_result = await chat_log_client.store_chat_log(
+        chat_log_result = await data_api.store_chat_log(
             patient_mrn=request.patient_mrn,
             messages=messages,
             retrieval_events=retrieval_events,

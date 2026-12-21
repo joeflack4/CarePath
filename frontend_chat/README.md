@@ -1,16 +1,23 @@
-# React + Vite
+# CarePath frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React and Vite. The API addresses are set when it's built:
 
-Currently, two official plugins are available:
+| | `VITE_CHAT_API_URL` | `VITE_DB_API_URL` |
+|---|---|---|
+| Local development (default) | `http://localhost:8002` | `http://localhost:8001` |
+| Cloud Run (set in the root `Dockerfile`) | `/api` | `/api` |
+| AWS (set by `make frontend-build`) | Load balancer address | Load balancer address |
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+```bash
+npm ci
+npm run dev
+npm run lint
+npm run build
+```
 
-## React Compiler
+Browser tests run against a running app, `http://localhost:8080` by default (`make run-combined`):
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```bash
+npx playwright install chromium
+BASE_URL=http://localhost:8080 npm run test:e2e
+```

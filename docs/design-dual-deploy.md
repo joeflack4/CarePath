@@ -9,6 +9,7 @@ CarePath runs in two shapes from the same code:
 | Shape | One service: frontend, chat API and DB API together | Separate chat and DB services, frontend on S3 (CloudFront optional) |
 | Entry point | `service_combined.main:app` | `service_chat.main:app`, `service_db_api.main:app` |
 | Chat to DB API | In process | HTTP inside the cluster |
+| Apps (Node) | Started by the Python process | Their own service, behind the DB API |
 | Data | In-memory, loaded from `data/synthetic/` at startup | MongoDB |
 | Cost when idle | About zero (scales to 0) | Always on; see [costs.md](../notes/notes/costs/costs.md) |
 | Now | **On** | **Off** |
@@ -56,9 +57,18 @@ CI ignores the switches. Both shapes are tested and built on every pull request,
 
 **Docker images**
 
-One `Dockerfile` with three targets (`db-api`, `chat-api`, `combined`) on a shared base. `combined` is last because
+One `Dockerfile` with four targets (`db-api`, `chat-api`, `apps`, `combined`). `combined` is last because
 Cloud Run builds the final target. The local-model libraries (torch, llama.cpp) are an opt-in build argument, since the
 default model is hosted.
+
+**Apps in another language**
+
+The [growth chart and lab feed](apps.md) are finished TypeScript apps.
+
+1. *Rewrite them in Python.* One language, but it repeats finished, tested work.
+2. *A process manager or nginx in the container.* Another thing to configure, used by only one target.
+3. *Python starts one Node process and passes requests to it.* **Chosen.** The apps change little, and Node can fail without
+   taking CarePath down. The price is a second runtime: a larger image and more memory.
 
 **Terraform**
 
@@ -82,6 +92,7 @@ This is not access control. See [#13](https://github.com/joeflack4/CarePath/issu
 | Adding | Put it in |
 |---|---|
 | A self-contained feature (page, API, storage) | `features/`; see [adding-a-feature.md](adding-a-feature.md) |
+| A finished app, in TypeScript | `apps/`; see [apps.md](apps.md) |
 | A chat feature or model | `service_chat/` |
 | A data endpoint | `service_db_api/routers/`; add it to `READ_ROUTERS` in `service_db_api/app.py` and both targets get it |
 | A data store | Implement `DataStore` in `service_db_api/db/base.py`; `tests/test_store.py` runs the same tests on each |

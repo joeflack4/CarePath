@@ -16,6 +16,7 @@ CarePath AI is a multi-service healthcare demo built with Python and FastAPI, de
 - **Mock LLM mode** for testing and development
 - **Vector database integration** scaffold (Pinecone, not wired in MVP)
 - **Simple distributed tracing** with trace IDs
+- **[Apps](docs/apps.md)** opened from CarePath: a SMART on FHIR growth chart and an HL7 v2 lab feed
 - **PHI scrubbing** placeholder for HIPAA compliance
 
 ## Architecture
@@ -33,6 +34,8 @@ GCP Cloud Run (on): one service             AWS EKS (off): separate services
 │  service_db_api  /api/...    │
 │       ▼                      │
 │  in-memory synthetic data    │
+│                              │
+│  Node: apps      /apps/...   │            (Node: apps, behind service_db_api)
 └──────────────────────────────┘
 ```
 
@@ -46,12 +49,13 @@ make target-off t=cloudrun    # Switch one off or on (t=aws or t=cloudrun), then
 
 ## Quick start
 
-Needs Python 3.11+ and Node 22+. No database, accounts or keys:
+Needs Python 3.11+ and Node 22.13+. No database, accounts or keys:
 
 ```bash
 source env/python_venv/bin/activate
 make install-dev
 make frontend-install
+make install-features                     # The growth chart and lab feed
 DEFAULT_LLM_MODE=mock make run-combined   # http://localhost:8080
 ```
 
@@ -71,6 +75,7 @@ make frontend-dev        # Terminal 3
 
 ```bash
 make test        # Python: APIs, data stores and both deployment shapes
+make test-apps   # The growth chart and lab feed
 make test-e2e    # Browser: needs "make run-combined" running in mock mode
 ```
 
@@ -85,12 +90,13 @@ service_chat/          Chat API: /triage, LLM clients, prompt building, limits
 service_db_api/        Data API: patients, encounters, claims, documents, chat logs
   db/                  Data stores: MongoDB and in-memory, behind one interface
 service_combined/      Everything as one service, for Cloud Run
+apps/                  Growth chart and lab feed (TypeScript), opened from the Apps page
 features/              Self-contained features (see docs/adding-a-feature.md)
 carepath_common/       Web setup shared by the services
 frontend_chat/         React frontend and browser tests
 data/synthetic/        Synthetic data
 infra/terraform/       AWS infrastructure
-Dockerfile             All images: db-api, chat-api, combined
+Dockerfile             All images: db-api, chat-api, apps, combined
 tests/                 Python tests
 ```
 
@@ -117,6 +123,7 @@ See `notes/mvp-ig/` for detailed implementation guides.
 
 - **[Design: two deployments](docs/design-dual-deploy.md)** - How one codebase serves Cloud Run and AWS
 - **[Adding a feature](docs/adding-a-feature.md)** - Where a new page, API and storage go
+- **[Apps](docs/apps.md)** - The growth chart and lab feed, and how they run beside the Python code
 - **[Cloud Run](docs/deploy-cloudrun.md)** - Deploying, switching on the live model
 - **[AWS Deployment Guide](docs/deploy.md)** - Complete guide to deploying CarePath to AWS EKS
 - **[Infrastructure Operations](docs/infra.md)** - Day-to-day operations for deployed infrastructure (logs, scaling, rollbacks)
@@ -134,6 +141,7 @@ Run `make help` for every command.
 - **HTTP Client:** httpx
 - **Configuration:** pydantic-settings
 - **Frontend:** React, Vite, Tailwind
+- **Apps:** TypeScript, Express, React, D3, SQLite
 - **LLM:** Qwen3-30B (hosted by Hugging Face); optional local Qwen models
 - **Vector DB (Future):** Pinecone
 - **Infrastructure:** Docker, GitHub Actions, GCP Cloud Run, AWS EKS, Terraform

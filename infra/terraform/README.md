@@ -104,10 +104,12 @@ This will create:
 # Build images locally
 make docker-build-db-api
 make docker-build-chat
+make docker-build-apps
 
 # Push to ECR (requires Terraform to be applied first)
 make docker-push-db-api
 make docker-push-chat
+make docker-push-apps
 ```
 
 ### 5. Deploy Applications

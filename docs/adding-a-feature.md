@@ -58,6 +58,9 @@ Add a component in `frontend_chat/src/components/` and an entry in `frontend_cha
 address `/#<id>`. Call the API with `fetch(featureUrl('/lab-feed/items'))` from `services/api.js`, which works in both
 deployments.
 
+A feature can also serve whole pages of its own at `/<name>`, in both deployments: give `Feature` a `pages` router. `apps` does
+this; see [apps.md](apps.md).
+
 ## 4. Tests
 
 - Python: `tests/`. The `target` fixture runs a test against both shapes; `target.db("/lab-feed/items")` calls a feature.
@@ -93,7 +96,7 @@ Run it again to pick up new commits. The versions are listed in `tools/compare_d
 Each checkout can use its own ports:
 
 ```bash
-DEFAULT_LLM_MODE=mock make run-combined PORT=8090
+DEFAULT_LLM_MODE=mock make run-combined PORT=8090   # Also uses 8091 and 8092; set MLLP_PORT and APPS_PORT to change them
 make test-e2e PORT=8090
 
 make run-db-api DB_PORT=8011                     # Separate services

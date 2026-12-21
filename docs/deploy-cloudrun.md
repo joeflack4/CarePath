@@ -24,6 +24,7 @@ delete it in the [Cloud Run console](https://console.cloud.google.com/run?projec
 
 - Chat history is kept in memory. It's lost on every deploy and whenever the service has been quiet and shuts down.
 - The first visit after a quiet spell is slower while it starts.
+- The [apps](apps.md) run in the same container. Restarts sign people out of the growth chart and reload the lab feed.
 - One instance, 512 MiB. These settings keep the cost near zero.
 
 ## The live model

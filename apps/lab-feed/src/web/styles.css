@@ -29,3 +29,4 @@ button:focus-visible, a:focus-visible, .scroll:focus-visible { outline: 3px soli
 .controls { align-items: center; } .controls p { margin: 0; }
 .ring { fill: none; stroke: var(--ink); stroke-width: 1.5; } .flag { font-size: 12px; font-weight: 700; fill: var(--bad); }
 @media (max-width: 40rem) { td { white-space: nowrap; } }
+.controls label, .controls select { max-width: 100%; }

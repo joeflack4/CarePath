@@ -261,10 +261,12 @@ make k8s-config
 # Build both images
 make docker-build-db-api
 make docker-build-chat
+make docker-build-apps
 
 # Push both to ECR
 make docker-push-db-api
 make docker-push-chat
+make docker-push-apps
 ```
 
 ### Step 7: Deploy Services to Kubernetes

@@ -19,6 +19,8 @@ The `service_db_api` provides a RESTful API for accessing healthcare data stored
 - `GET /chat-logs` - List chat logs
 - `POST /chat-logs` - Store a chat log
 
+The [growth chart and lab feed](features.md) routes are served here too.
+
 On Cloud Run the `GET` endpoints are under `/api` (`/api/patients`), and chat logs can't be written from outside.
 
 ## Health Endpoints

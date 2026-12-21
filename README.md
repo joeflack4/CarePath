@@ -13,6 +13,8 @@ CarePath AI is a multi-service healthcare demo built with Python and FastAPI, de
 - **Data API** backed by MongoDB, or by memory for the demo, for healthcare data (patients, encounters, claims, documents)
 - **AI chat service** with RAG (Retrieval Augmented Generation) capabilities
 - **LLM integration** with hosted Qwen2.5-7B, or models run locally
+- **Growth chart**: a child's measurements on CDC percentile curves, read through a SMART on FHIR sign-in
+- **Lab feed**: HL7 v2 messages received over MLLP and served as FHIR, with the feed's health
 - **Mock LLM mode** for testing and development
 - **Vector database integration** scaffold (Pinecone, not wired in MVP)
 - **Simple distributed tracing** with trace IDs
@@ -85,7 +87,9 @@ service_chat/          Chat API: /triage, LLM clients, prompt building, limits
 service_db_api/        Data API: patients, encounters, claims, documents, chat logs
   db/                  Data stores: MongoDB and in-memory, behind one interface
 service_combined/      Everything as one service, for Cloud Run
-features/              Self-contained features (see docs/adding-a-feature.md)
+features/              Self-contained features (see docs/features.md)
+  growth_chart/        SMART on FHIR growth chart, with a synthetic health record server
+  lab_feed/            HL7 v2 lab feed
 carepath_common/       Web setup shared by the services
 frontend_chat/         React frontend and browser tests
 data/synthetic/        Synthetic data
@@ -96,7 +100,8 @@ tests/                 Python tests
 
 ## Configuration
 
-Copy `.env.example` to `.env`. Every setting is defined in `service_chat/config.py` or `service_db_api/config.py`.
+Copy `.env.example` to `.env`. Every setting is defined in `service_chat/config.py`, `service_db_api/config.py`
+or a feature's `config.py`.
 
 ## API Documentation
 
@@ -116,6 +121,7 @@ See `notes/mvp-ig/` for detailed implementation guides.
 ## Documentation
 
 - **[Design: two deployments](docs/design-dual-deploy.md)** - How one codebase serves Cloud Run and AWS
+- **[Growth chart and lab feed](docs/features.md)** - How they work, and what differs on AWS
 - **[Adding a feature](docs/adding-a-feature.md)** - Where a new page, API and storage go
 - **[Cloud Run](docs/deploy-cloudrun.md)** - Deploying, switching on the live model
 - **[AWS Deployment Guide](docs/deploy.md)** - Complete guide to deploying CarePath to AWS EKS
@@ -130,7 +136,7 @@ Run `make help` for every command.
 ## Tech Stack
 
 - **Backend:** Python 3.11+, FastAPI, Uvicorn
-- **Database:** MongoDB (Motor async driver)
+- **Database:** MongoDB (Motor async driver); SQLite in memory for the lab feed
 - **HTTP Client:** httpx
 - **Configuration:** pydantic-settings
 - **Frontend:** React, Vite, Tailwind

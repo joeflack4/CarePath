@@ -17,6 +17,8 @@ os.environ.update(
     TRIAGE_MAX_PER_DAY="0",
     TRUST_X_FORWARDED_FOR="false",
     HF_API_TOKEN="",
+    MLLP_PORT="0",  # Any free port
+    APP_URL="",
 )
 
 import pytest  # noqa: E402
@@ -36,18 +38,18 @@ class Target:
     def __init__(self, name, chat, db, prefix=""):
         self.name = name
         self._chat = chat
-        self._db = db
-        self._prefix = prefix
+        self.db_client = db
+        self.prefix = prefix
 
     def ask(self, **body):
         body = {"patient_mrn": "P000123", "query": "What are my medications?", **body}
-        return self._chat.post(f"{self._prefix}/triage", json=body)
+        return self._chat.post(f"{self.prefix}/triage", json=body)
 
     def chat(self, path):
-        return self._chat.get(self._prefix + path)
+        return self._chat.get(self.prefix + path)
 
     def db(self, path):
-        return self._db.get(self._prefix + path)
+        return self.db_client.get(self.prefix + path, follow_redirects=False)
 
 
 @pytest.fixture

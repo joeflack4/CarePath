@@ -27,6 +27,7 @@ help:
 	@echo "  make test                - Run the Python tests (both deployment shapes)"
 	@echo "  make test-e2e            - Run the browser tests against http://localhost:8080"
 	@echo "  make run-combined        - Run everything as one service on port 8080, no MongoDB needed"
+	@echo "                             Ports: PORT=8080 for the page, MLLP_PORT=2575 for lab messages"
 	@echo "  make docker-run-combined - The same, in the Cloud Run container"
 	@echo ""
 	@echo "Development:"
@@ -135,6 +136,8 @@ PORT ?= 8080
 DB_PORT ?= 8001
 CHAT_PORT ?= 8002
 FRONTEND_PORT ?= 5173
+# Where the lab feed's HL7 messages arrive
+MLLP_PORT ?= 2575
 
 # Deployment targets
 TARGETS_FILE := deploy/targets.json
@@ -170,7 +173,7 @@ test-e2e:
 
 run-combined:
 	cd frontend_chat && VITE_DB_API_URL=/api VITE_CHAT_API_URL=/api npm run build
-	DATA_STORE=memory uvicorn service_combined.main:app --port $(PORT)
+	DATA_STORE=memory MLLP_PORT=$(MLLP_PORT) uvicorn service_combined.main:app --port $(PORT)
 
 # Development targets
 install-db-api:
@@ -187,7 +190,7 @@ install-chat-llm:
 
 run-db-api:
 	@echo "Starting service_db_api on port $(DB_PORT)..."
-	uvicorn service_db_api.main:app --reload --port $(DB_PORT)
+	MLLP_PORT=$(MLLP_PORT) uvicorn service_db_api.main:app --reload --port $(DB_PORT)
 
 run-chat:
 	@echo "Starting service_chat on port $(CHAT_PORT)..."

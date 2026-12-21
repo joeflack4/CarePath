@@ -69,6 +69,10 @@ jobs:
           id="$(curl -fsS http://localhost:8002/triage -H 'Content-Type: application/json' \
             -d '{"patient_mrn": "P000123", "query": "What are my medications?"}' | jq -er .conversation_id)"
           curl -fsS "http://localhost:8001/chat-logs/$id" | jq -e '.messages | length == 2'
+          curl -fsS http://localhost:8001/lab-feed/report |
+            jq -e '.totals == {"received": 57, "processed": 51, "rejected": 5, "duplicate": 1}'
+          curl -fsSL -c cookies -b cookies "http://localhost:8001/growth-chart/launch?iss=mock" > /dev/null
+          curl -fsS -b cookies http://localhost:8001/growth-chart/chart | jq -e '.patient.name == "Avery Example"'
           for service in db-api chat-api; do test "$(docker compose exec -T "$service" id -u)" != "0"; done
       - if: failure()
         run: docker compose logs

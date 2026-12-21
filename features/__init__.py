@@ -4,5 +4,7 @@ A feature listed in FEATURES is served in every deployment: by service_combined 
 and by service_db_api on AWS.
 """
 from features.base import Feature
+from features.growth_chart import feature as growth_chart
+from features.lab_feed import feature as lab_feed
 
-FEATURES: tuple[Feature, ...] = ()
+FEATURES: tuple[Feature, ...] = (growth_chart, lab_feed)

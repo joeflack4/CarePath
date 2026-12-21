@@ -1,7 +1,7 @@
 # Adding a feature
 
 A feature is a page, an API and maybe its own storage. It's written once and served in both deployments:
-`service_combined` hosts it on Cloud Run, and `service_db_api` on AWS.
+`service_combined` hosts it on Cloud Run, and `service_db_api` on AWS. The [growth chart and lab feed](features.md) are examples.
 
 ## 1. API
 
@@ -81,10 +81,10 @@ other servers from the API.
 Each checkout can use its own ports:
 
 ```bash
-DEFAULT_LLM_MODE=mock make run-combined PORT=8090
+DEFAULT_LLM_MODE=mock make run-combined PORT=8090 MLLP_PORT=8091   # MLLP_PORT is for the lab feed
 make test-e2e PORT=8090
 
-make run-db-api DB_PORT=8011                     # Separate services
+make run-db-api DB_PORT=8011 MLLP_PORT=8013                     # Separate services
 make run-chat DB_PORT=8011 CHAT_PORT=8012
 make frontend-dev DB_PORT=8011 CHAT_PORT=8012 FRONTEND_PORT=5183
 

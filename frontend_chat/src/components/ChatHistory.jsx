@@ -40,6 +40,17 @@ export default function ChatHistory() {
     return assistantMessage?.content || 'No response';
   }
 
+  // Drop Markdown symbols so the shortened answer reads as plain text
+  function toPlainText(text) {
+    return (text || '')
+      .replace(/```/g, '')
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/^\s{0,3}(#{1,6}|[-*+]|>|\d+\.)\s+/gm, '')
+      .replace(/(\*\*|__|\*|`)/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   function truncate(text, maxLength = 100) {
     if (!text || text.length <= maxLength) return text;
     return text.substring(0, maxLength) + '...';
@@ -113,7 +124,7 @@ export default function ChatHistory() {
                   {truncate(getFirstMessage(log.messages))}
                 </td>
                 <td className="px-4 py-3 text-sm text-gray-500 max-w-xs">
-                  {truncate(getResponse(log.messages))}
+                  {truncate(toPlainText(getResponse(log.messages)))}
                 </td>
               </tr>
             ))}

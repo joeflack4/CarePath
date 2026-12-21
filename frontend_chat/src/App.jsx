@@ -52,7 +52,9 @@ function useAddress(me) {
   const [wanted, setWanted] = useState(() => readAddress(window.location.hash));
   const [lastMrn, setLastMrn] = useState(wanted.mrn || FIRST_PATIENT);
   const admin = me.role === 'admin';
-  const address = { ...wanted, mrn: admin ? wanted.mrn || lastMrn : me.patient.mrn, everyone: admin && wanted.everyone };
+  const address = admin
+    ? { ...wanted, mrn: wanted.mrn || lastMrn }
+    : { ...wanted, mrn: me.patient.mrn, everyone: false, outside: false };
   const text = writeAddress(address, me.role);
 
   useEffect(() => {
@@ -166,7 +168,7 @@ function SignedIn({ me, takeFocus, onSignOut }) {
           {admin && patients.length > 0 && (
             <PatientPicker patients={patients} address={address} canShowEveryone={page.id === 'labs'} />
           )}
-          {page.render?.({ ...address, patient: patient || { mrn: address.mrn }, onAsk: handleAsk })}
+          {page.render?.({ ...address, admin, patient: patient || { mrn: address.mrn }, onAsk: handleAsk })}
           {/* Hidden, not removed, so an answer under way survives a look at another tab */}
           {chatOpened && (
             <div hidden={page.id !== 'chat'}>

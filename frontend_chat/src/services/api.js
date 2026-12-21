@@ -12,7 +12,7 @@ export const SAME_ADDRESS = new URL(DB_API_URL, window.location.href).origin ===
 // With separate addresses, the page keeps the session id for this browser tab and sends it itself
 const TOKEN_KEY = 'carepath_session';
 
-let session = 0; // Counts sign-ins and sign-outs, so a late answer to an earlier session is ignored
+let round = 0; // Counts sign-ins and sign-outs, so a late answer to an earlier session is ignored
 let onRefused = () => {};
 
 /** Be told the status when a request of the current session is refused: 401 (it has ended) or 403 (not yours). */
@@ -35,7 +35,7 @@ const FALLBACKS = { 401: 'Your session has ended', 403: 'You can only open your 
  * @returns {Promise<any>} The answer, or null if it's empty. Errors carry `status` (0 if the server didn't answer)
  */
 export async function request(url, { json, headers, ...options } = {}) {
-  const asked = session;
+  const asked = round;
   const token = SAME_ADDRESS ? null : sessionStorage.getItem(TOKEN_KEY);
   let response;
   try {
@@ -55,7 +55,7 @@ export async function request(url, { json, headers, ...options } = {}) {
 
   const { status } = response;
   const { detail } = await response.json().catch(() => ({}));
-  if ((status === 401 || status === 403) && asked === session) onRefused(status);
+  if ((status === 401 || status === 403) && asked === round) onRefused(status);
   const message = typeof detail === 'string' ? detail : FALLBACKS[status] || 'The server had a problem';
   throw Object.assign(new Error(message), { status });
 }
@@ -80,8 +80,8 @@ export async function fetchSignInPatients() {
 
 /** @param {{role: string, mrn?: string}} who */
 export async function signIn(who) {
-  const { token, ...me } = await request(featureUrl('/auth/login'), { method: 'POST', json: who });
-  session += 1;
+  const { session: token, ...me } = await request(featureUrl('/auth/login'), { method: 'POST', json: who });
+  round += 1;
   keepToken(token);
   return me;
 }
@@ -93,7 +93,7 @@ export async function signOut() {
 
 /** Drop this page's side of the session */
 export function forgetSession() {
-  session += 1;
+  round += 1;
   keepToken(null);
 }
 

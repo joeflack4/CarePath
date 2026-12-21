@@ -9,7 +9,7 @@ import Panel, { plainButton, primaryButton } from './Panel';
 
 // Fixed text for each code the server can send back
 const PROBLEMS = {
-  access_denied: ['Access was not allowed', 'You said no on the access page.'],
+  access_denied: ['Access was not allowed', 'You said no, so the growth chart has not read anything.'],
   missing_scope: ['Not enough access', 'The growth chart needs both the patient details and the measurements. At least one was not allowed.'],
   session_expired: ['The growth chart session expired', 'Access has ended. Open the record again to keep looking.'],
   state_mismatch: ['That sign-in could not be matched', 'The answer did not belong to a sign-in started in this browser, so it was ignored.'],
@@ -22,13 +22,15 @@ const PROBLEMS = {
   not_configured: ['The growth chart is not set up here', 'This copy of the app does not know its own address (APP_URL).'],
 };
 
+// Problems that may pass by themselves. After any other, the server waits until the visitor allows access.
+const TRY_AGAIN = new Set(['server_unreachable', 'server_problem']);
+
 /** @param {string} [result] - What came back from the access page, if the visitor was there */
 export default function GrowthPanel({ mrn, firstName, adult, result, onAsk, large = false, heading = 'h2' }) {
   const [chart, setChart] = useState(null);
   const [round, setRound] = useState(0);
 
   useEffect(() => {
-    if (!SAME_ADDRESS) return undefined;
     let active = true;
     let expiry;
     request(featureUrl('/growth-chart/data', { patient: mrn }))
@@ -36,7 +38,7 @@ export default function GrowthPanel({ mrn, firstName, adult, result, onAsk, larg
       .then((data) => {
         if (!active) return;
         setChart(data);
-        // Ask again just after access ends. A signed-in user gets new access, an outside record doesn't
+        // Ask again just after access ends. The server connects again, unless the visitor chose when it should end
         if (data.open) expiry = setTimeout(() => setRound((n) => n + 1), data.expires_in * 1000 + 600);
       });
     return () => {
@@ -52,16 +54,6 @@ export default function GrowthPanel({ mrn, firstName, adult, result, onAsk, larg
   }, [loaded, result]);
 
   const panel = { id: 'growth', title: 'Growth chart', heading };
-  if (!SAME_ADDRESS) {
-    return (
-      <Panel {...panel}>
-        <p className="text-sm text-gray-700">
-          The growth chart keeps its sign-in in a cookie, so it needs the page and the API at one address. Here they are at
-          different ones. The Home page shows the latest measurements.
-        </p>
-      </Panel>
-    );
-  }
   if (!chart) return <Panel {...panel}><p className="py-24 text-center text-sm text-gray-600">Loading…</p></Panel>;
 
   const problem = PROBLEMS[chart.error || (result !== 'connected' && result)];
@@ -94,7 +86,9 @@ export default function GrowthPanel({ mrn, firstName, adult, result, onAsk, larg
         <div className="mt-5">
           {mrn === OUTSIDE
             ? <a className={primaryButton} href={featureUrl('/growth-chart/launch')}>Open an outside record</a>
-            : <button type="button" className={primaryButton} onClick={() => setRound((n) => n + 1)}>Try again</button>}
+            : SAME_ADDRESS && !TRY_AGAIN.has(chart.error)
+              ? <a className={primaryButton} href={featureUrl('/fhir/auth/open', { patient: mrn })}>Open growth chart</a>
+              : <button type="button" className={primaryButton} onClick={() => setRound((n) => n + 1)}>Try again</button>}
         </div>
       </div>
     </Panel>

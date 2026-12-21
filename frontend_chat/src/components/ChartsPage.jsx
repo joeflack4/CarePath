@@ -4,7 +4,7 @@ import { OUTSIDE } from '../services/navigate';
 import GrowthPanel from './patient/GrowthPanel';
 import { linkButton } from './patient/Panel';
 
-export default function ChartsPage({ patient, firstName, outside, result, onAsk }) {
+export default function ChartsPage({ admin, patient, firstName, outside, result, onAsk }) {
   const mrn = outside ? OUTSIDE : patient.mrn;
   return (
     <div className="space-y-6">
@@ -27,16 +27,18 @@ export default function ChartsPage({ patient, firstName, outside, result, onAsk 
         heading="h3"
         large
       />
-      {SAME_ADDRESS && (
+      {/* These leave the page, and only a cookie can come along */}
+      {SAME_ADDRESS && !outside && (
         <p className="text-sm text-gray-600">
-          The growth chart is a SMART on FHIR app.{' '}
-          {!outside && (
-            <><a className={linkButton} href={featureUrl('/fhir/auth/open', { patient: patient.mrn })}>See its access page</a> or{' '}</>
-          )}
-          <a className={linkButton} href={featureUrl('/growth-chart/launch')}>
-            {outside ? 'Open another outside record' : 'use an outside record'}
-          </a>{' '}
-          from the public SMART sandbox (launch.smarthealthit.org).
+          The growth chart is a SMART on FHIR app, connected by your sign-in.{' '}
+          <a className={linkButton} href={featureUrl('/fhir/auth/open', { patient: patient.mrn })}>See its access page</a>
+          {admin && (
+            <>
+              {' '}or{' '}
+              <a className={linkButton} href={featureUrl('/growth-chart/launch')}>open an outside record</a>{' '}
+              from the public SMART sandbox (launch.smarthealthit.org)
+            </>
+          )}.
         </p>
       )}
     </div>

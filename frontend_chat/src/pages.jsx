@@ -20,8 +20,8 @@ export const PAGES = [
       />
     </div>
   ) },
-  { id: 'charts', label: 'Charts', render: ({ patient, outside, growth, onAsk }) => (
-    <ChartsPage patient={patient} firstName={firstName(patient)} outside={outside} result={growth} onAsk={onAsk} />
+  { id: 'charts', label: 'Charts', render: ({ admin, patient, outside, growth, onAsk }) => (
+    <ChartsPage admin={admin} patient={patient} firstName={firstName(patient)} outside={outside} result={growth} onAsk={onAsk} />
   ) },
 ];
 

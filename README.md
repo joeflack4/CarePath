@@ -2,7 +2,7 @@
 
 An AI assistant backend that helps patients understand their health history and upcoming care.
 
-**Live demo:** https://carepath-358109219573.us-central1.run.app (synthetic data only; the first visit after a quiet spell takes
+**Live demo:** https://jf4.dev/carepath (synthetic data only; the first visit after a quiet spell takes
 a few seconds longer)
 
 ![Asking a question and finding it in the chat history](docs/media/pr/claude/dual-deploy-4d43f9/chat-flow.gif)

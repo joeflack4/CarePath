@@ -5,6 +5,7 @@ from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from carepath_common.access import User, check_patient, require_admin, require_user
 from service_chat.config import settings
 from service_chat.tracing import start_trace, log_span
 from service_chat.scrub_phi import scrub
@@ -17,9 +18,9 @@ router = APIRouter()
 
 class TriageRequest(BaseModel):
     """Request model for triage endpoint."""
-    patient_mrn: str = Field(max_length=50)
+    patient_mrn: Optional[str] = Field(None, max_length=50)  # A patient may leave out their own
     query: str = Field(max_length=2000)
-    llm_mode: Optional[str] = None  # Optional: uses DEFAULT_LLM_MODE if not provided
+    llm_mode: Optional[str] = None  # Only the admin may choose. Without it, DEFAULT_LLM_MODE
 
 
 class TriageResponse(BaseModel):
@@ -33,14 +34,16 @@ class TriageResponse(BaseModel):
     conversation_id: Optional[str] = None  # ID of stored chat log
 
 
-@router.get("/llm-modes")
+@router.get("/llm-modes", dependencies=[Depends(require_admin)])
 async def llm_modes():
     """The LLM modes that callers may pick, and the one used if they don't."""
     return {"default": settings.DEFAULT_LLM_MODE, "allowed": settings.allowed_llm_modes()}
 
 
-@router.post("/triage", response_model=TriageResponse, dependencies=[Depends(limit_triage)])
-async def triage(request: TriageRequest, data_api: DataApiClient = Depends(get_data_api)):
+@router.post("/triage", response_model=TriageResponse, dependencies=[Depends(require_user), Depends(limit_triage)])
+async def triage(
+    request: TriageRequest, user: User = Depends(require_user), data_api: DataApiClient = Depends(get_data_api)
+):
     """
     AI-powered triage endpoint.
 
@@ -57,6 +60,14 @@ async def triage(request: TriageRequest, data_api: DataApiClient = Depends(get_d
     Returns:
         TriageResponse with AI-generated response and trace ID
     """
+    if user.role == "patient" and request.patient_mrn is None:
+        request.patient_mrn = user.mrn
+    check_patient(user, request.patient_mrn)
+    if request.patient_mrn is None:
+        raise HTTPException(status_code=400, detail="Choose a patient")
+    if request.llm_mode is not None and user.role != "admin":
+        raise HTTPException(status_code=403, detail="Only the admin can choose the model")
+
     # Use the requested LLM mode if there is one, otherwise the default
     llm_mode = request.llm_mode if request.llm_mode is not None else settings.DEFAULT_LLM_MODE
     if llm_mode not in settings.allowed_llm_modes():

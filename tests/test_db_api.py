@@ -1,4 +1,6 @@
 """DB API endpoints."""
+import os
+
 import pytest
 
 
@@ -36,14 +38,16 @@ def test_patient_summary(db_client):
     assert db_client.get("/patients/nope/summary").status_code == 404
 
 
-def test_create_chat_log(db_client):
-    created = db_client.post("/chat-logs", json={
-        "patient_mrn": "P000123", "messages": [{"role": "user", "content": "Hi"}]
-    })
+def test_only_the_chat_service_creates_chat_logs(db_client):
+    body = {"patient_mrn": "P000123", "messages": [{"role": "user", "content": "Hi"}]}
+    assert db_client.post("/chat-logs", json=body).status_code == 403  # Not even the admin
+    service = {"X-Service-Token": os.environ["SERVICE_TOKEN"]}
+    created = db_client.post("/chat-logs", json=body, headers=service)
     assert created.status_code == 201
     log = created.json()
     assert db_client.get(f"/chat-logs/{log['conversation_id']}").json() == log
-    assert db_client.post("/chat-logs", json={"patient_mrn": "P000123", "messages": []}).status_code == 400
+    assert db_client.get("/chat-logs").json()["items"][0] == log  # Newest first
+    assert db_client.post("/chat-logs", json={**body, "messages": []}, headers=service).status_code == 400
 
 
 def test_health(db_client):

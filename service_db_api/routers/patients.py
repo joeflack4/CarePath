@@ -1,6 +1,7 @@
 """Patient endpoints."""
 from fastapi import APIRouter, Depends, Query
 
+from carepath_common.access import User, check_patient, require_admin, require_user
 from features.patient_record.overview import as_chat_patient, chat_context
 from features.patient_record.record import PatientRecord
 from service_db_api.db.base import DataStore, Record, get_store
@@ -18,7 +19,7 @@ async def find_patient(store: DataStore, mrn: str) -> Record:
     )
 
 
-@router.get("/patients")
+@router.get("/patients", dependencies=[Depends(require_admin)])
 async def list_patients(
     skip: int = Query(0, ge=0),
     limit: int = Query(10, ge=1, le=100),
@@ -29,13 +30,16 @@ async def list_patients(
 
 
 @router.get("/patients/{mrn}")
-async def get_patient(mrn: str, store: DataStore = Depends(get_store)):
+async def get_patient(mrn: str, user: User = Depends(require_user), store: DataStore = Depends(get_store)):
     """Get a single patient by MRN."""
+    check_patient(user, mrn)
     return await find_patient(store, mrn)
 
 
 @router.get("/patients/{mrn}/summary")
-async def get_patient_summary(mrn: str, store: DataStore = Depends(get_store)):
+async def get_patient_summary(
+    mrn: str, user: User = Depends(require_user), store: DataStore = Depends(get_store)
+):
     """
     Get comprehensive patient summary including:
     - Patient base record
@@ -46,6 +50,7 @@ async def get_patient_summary(mrn: str, store: DataStore = Depends(get_store)):
 
     This summary is designed to be used by service_chat for RAG context.
     """
+    check_patient(user, mrn)
     patient = await find_patient(store, mrn)
     by_mrn = {"patient_mrn": mrn}
     encounters = await store.find("encounters", by_mrn, sort_desc="start", limit=10)

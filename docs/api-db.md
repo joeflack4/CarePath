@@ -6,6 +6,19 @@ The `service_db_api` provides a RESTful API for accessing healthcare data stored
 
 ---
 
+## Signing in
+
+Except for health checks, requests need a session. Locally the page and the APIs have different addresses, so signing in
+returns the session, to send along in a header:
+
+```bash
+SESSION="$(curl -s http://localhost:8001/auth/login -H "Content-Type: application/json" -d '{"role": "admin"}' | jq -r .session)"
+AUTH="Authorization: Bearer $SESSION"
+```
+
+`{"role": "patient", "mrn": "P000123"}` signs in as a patient, who can only reach their own record. See
+[design-access.md](design-access.md) for who may do what. On Cloud Run the session is a cookie instead.
+
 ## Endpoints
 
 - `GET /health` - Health check
@@ -16,11 +29,12 @@ The `service_db_api` provides a RESTful API for accessing healthcare data stored
 - `GET /encounters` - List encounters
 - `GET /claims` - List claims
 - `GET /documents` - List documents
-- `GET /chat-logs` - List chat logs
-- `POST /chat-logs` - Store a chat log
+- `GET /chat-logs` - List chat logs, newest first
+- `POST /chat-logs` - Store a chat log (only the chat service, with the service token)
+- `/auth/...` - Sign in, sign out and who is signed in
 
 `GET /patients/{mrn}` and its summary also find the synthetic children (`MRN1001` to `MRN1005`), who exist only in the
-[shared FHIR record](patient-record.md). `GET /patients` doesn't list them; `GET /patient-record/patients` does. The summary
+[shared FHIR record](patient-record.md). `GET /patients` (admin only) doesn't list them; `GET /patient-record/patients` does. The summary
 includes `recent_labs` and `growth` from that record.
 
 On Cloud Run the `GET` endpoints are under `/api` (`/api/patients`), and chat logs can't be written from outside.
@@ -86,7 +100,7 @@ List all patients with pagination.
 
 **Request:**
 ```bash
-curl "http://localhost:8001/patients?skip=0&limit=10"
+curl -H "$AUTH" "http://localhost:8001/patients?skip=0&limit=10"
 ```
 
 **Response:**
@@ -144,7 +158,7 @@ Get a single patient by Medical Record Number (MRN).
 
 **Request:**
 ```bash
-curl http://localhost:8001/patients/P000123
+curl -H "$AUTH" http://localhost:8001/patients/P000123
 ```
 
 **Response:**
@@ -182,7 +196,7 @@ Get a comprehensive patient summary including related encounters, claims, and do
 
 **Request:**
 ```bash
-curl http://localhost:8001/patients/P000123/summary
+curl -H "$AUTH" http://localhost:8001/patients/P000123/summary
 ```
 
 **Response:**
@@ -272,10 +286,10 @@ List all encounters with optional filtering and pagination.
 **Request:**
 ```bash
 # All encounters
-curl "http://localhost:8001/encounters?limit=10"
+curl -H "$AUTH" "http://localhost:8001/encounters?limit=10"
 
 # Encounters for specific patient
-curl "http://localhost:8001/encounters?patient_mrn=P000123"
+curl -H "$AUTH" "http://localhost:8001/encounters?patient_mrn=P000123"
 ```
 
 **Response:**
@@ -321,7 +335,7 @@ List all claims with optional filtering and pagination.
 
 **Request:**
 ```bash
-curl "http://localhost:8001/claims?patient_mrn=P000123"
+curl -H "$AUTH" "http://localhost:8001/claims?patient_mrn=P000123"
 ```
 
 **Response:**
@@ -361,7 +375,7 @@ List all documents with optional filtering and pagination.
 
 **Request:**
 ```bash
-curl "http://localhost:8001/documents?patient_mrn=P000123&doc_type=lab_result"
+curl -H "$AUTH" "http://localhost:8001/documents?patient_mrn=P000123&doc_type=lab_result"
 ```
 
 **Response:**
@@ -422,7 +436,7 @@ Create a new chat log entry. This endpoint is used by the chat service to store 
 
 **Request:**
 ```bash
-curl -X POST http://localhost:8001/chat-logs \
+curl -X POST http://localhost:8001/chat-logs -H "X-Service-Token: $SERVICE_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "patient_mrn": "P000123",
@@ -481,7 +495,7 @@ List chat conversation logs with optional filtering.
 
 **Request:**
 ```bash
-curl "http://localhost:8001/chat-logs?patient_mrn=P000123"
+curl -H "$AUTH" "http://localhost:8001/chat-logs?patient_mrn=P000123"
 ```
 
 **Response:**

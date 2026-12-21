@@ -1,18 +1,22 @@
-import { expect, overflow, test } from './fixtures'
+import { expect, overflow, signIn, test } from './fixtures'
 
+// The chart opens by itself. Close it to get the link that asks for permission
+const closeChart = (page) => page.getByRole('button', { name: 'Sign out of the chart' }).click()
 const openChart = (page) => page.getByRole('link', { name: 'Open growth chart' }).click()
 const allow = (page) => page.getByRole('button', { name: 'Allow', exact: true }).click()
 const labs = (page) => page.getByRole('region', { name: 'Lab results', exact: true })
 
-test('the growth chart opens with permission, and closes on sign-out', async ({ page, context }) => {
+test('the growth chart opens by itself, closes, and opens again with permission', async ({ page, context }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Mateo Rivera' })).toBeVisible()
   await expect(page.getByText('Demo with synthetic data')).toBeVisible()
+  await expect(page.getByRole('img', { name: /^Height by age/ })).toBeVisible()
+  await closeChart(page)
   await openChart(page)
   await expect(page.getByRole('heading', { name: "Let Growth chart read Mateo Rivera's record?" })).toBeVisible()
   await allow(page)
 
-  await expect(page).toHaveURL(/#patient\/MRN1001/)
+  await expect(page).toHaveURL(/#charts\/MRN1001\?growth=connected/)
   const chart = page.getByRole('img', { name: /^Height by age, with \d+ measurements/ })
   await expect(chart).toBeVisible()
   await expect(page.getByText(/^Height on .* percentile\. This is within the range/)).toBeVisible()
@@ -29,17 +33,19 @@ test('the growth chart opens with permission, and closes on sign-out', async ({ 
   await expect(page.getByText('1 Height is not plausible')).toBeVisible()
 
   // The browser holds a session key that scripts can't read, and no token
-  const [cookie] = await context.cookies()
-  expect(cookie).toMatchObject({ name: 'record_session', httpOnly: true, sameSite: 'Lax' })
+  const cookies = await context.cookies()
+  expect(cookies).toHaveLength(1)
+  expect(cookies[0]).toMatchObject({ name: 'carepath_session', httpOnly: true, sameSite: 'Lax' })
   expect(await page.evaluate(() => document.cookie + JSON.stringify({ ...localStorage, ...sessionStorage }))).toBe('{}')
 
-  await page.getByRole('button', { name: 'Sign out of the chart' }).click()
+  await closeChart(page)
   await expect(page.getByRole('link', { name: 'Open growth chart' })).toBeVisible()
 })
 
 test('denied, missing scope, expired and mismatched sign-ins are explained', async ({ page }) => {
   const alert = page.getByRole('alert')
   await page.goto('/#patient/MRN1002')
+  await closeChart(page)
   await openChart(page)
   await page.getByRole('button', { name: "Don't allow" }).click()
   await expect(alert).toContainText('Access was not allowed')
@@ -55,8 +61,9 @@ test('denied, missing scope, expired and mismatched sign-ins are explained', asy
   await expect(page.getByRole('img', { name: /^Height by age/ })).toBeVisible()
   await expect(alert).toContainText('The growth chart session expired', { timeout: 10_000 })
 
+  // An answer that belongs to no sign-in is ignored
   await page.goto('/api/growth-chart/callback?state=wrong&code=wrong')
-  await expect(alert).toContainText('That sign-in could not be matched')
+  await expect(page).toHaveURL(/growth=state_mismatch/)
 })
 
 test('lab trends mark abnormal and corrected results by more than colour', async ({ page }) => {
@@ -133,6 +140,7 @@ test('nothing runs off a phone screen', async ({ page }) => {
   await page.goto('/#patient/MRN1001')
   await expect(labs(page).getByRole('table')).toBeVisible()
   expect(await overflow(page)).toBeLessThanOrEqual(0)
+  await closeChart(page)
   await openChart(page)
   expect(await overflow(page)).toBeLessThanOrEqual(0)
   await allow(page)
@@ -144,4 +152,16 @@ test('nothing runs off a phone screen', async ({ page }) => {
   await page.getByRole('button', { name: 'Lab Feed' }).click()
   await expect(page.getByRole('table', { name: 'Recent messages' })).toBeVisible()
   expect(await overflow(page)).toBeLessThanOrEqual(0)
+})
+
+test('a patient gets their own record and nobody else\'s', async ({ page }) => {
+  await signIn(page, 'MRN1002')
+  const status = async (path) => (await page.request.get(`/api${path}`)).status()
+  expect(await status('/patient-record/patients/MRN1002')).toBe(200)
+  expect(await status('/growth-chart/data?patient=MRN1002')).toBe(200)
+  expect(await status('/patient-record/patients/MRN1001')).toBe(403)
+  expect(await status('/growth-chart/data?patient=MRN1001')).toBe(403)
+  expect(await status('/patient-record/patients')).toBe(403)
+  await page.request.post('/api/auth/logout')
+  expect(await status('/patient-record/patients/MRN1002')).toBe(401)
 })

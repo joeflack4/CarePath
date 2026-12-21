@@ -18,6 +18,13 @@ class Settings(BaseSettings):
     MONGODB_DB_NAME: str = "carepath"
     MONGODB_SEED_IF_EMPTY: bool = False  # Load the synthetic data when there are no patients
 
+    # What the chat service sends to show who it is. Required, and the same for both. Not used by service_combined
+    SERVICE_TOKEN: str = ""
+
+    # Set to true if the page is at another address than this API, where the session cookie doesn't reach. Signing in then
+    # also returns the session id, for the page to send in a header. Never used by service_combined
+    PAGE_IS_ELSEWHERE: bool = False
+
     # API settings
     API_PORT_DB_API: int = 8001
     CORS_ORIGINS: str = "*"  # Comma-separated

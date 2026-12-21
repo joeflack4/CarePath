@@ -57,12 +57,17 @@ fhir = APIRouter(route_class=FhirRoute, default_response_class=FhirJson)
 
 
 def access(scope: str) -> Callable:
-    """Dependency: the patient this token is for, if it has the scope."""
+    """
+    Dependency: the patient this token is for, if it has the scope.
+
+    The token only works while the CarePath session it came from is open, and may see that patient.
+    """
 
     async def check(request: Request, records: AuthRecords = Depends()) -> str:
         kind, _, token = request.headers.get("authorization", "").partition(" ")
         grant = await records.tokens.get(token) if kind.lower() == "bearer" else None
-        if not grant:
+        user = await request.app.state.sessions.user_by_key(grant["session"]) if grant else None
+        if not user or not user.may_see(grant["patient"]):
             raise FhirError(401, "login", "A valid access token is required")
         if scope not in grant["scopes"]:
             raise FhirError(403, "forbidden", f"This needs the scope {scope}")
@@ -206,4 +211,5 @@ async def read_observation(
 
 
 router.include_router(fhir)
-feature = Feature("fhir", router)
+# The FHIR routes need a token instead of a session. The sign-in routes in auth.py each say what they need.
+feature = Feature("fhir", router, checks_access_itself=True)

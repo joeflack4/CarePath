@@ -1,7 +1,7 @@
 """Web setup shared by every CarePath app."""
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
@@ -17,6 +17,17 @@ def configure_logging(level: str) -> None:
     handler.setFormatter(logging.Formatter(LOG_FORMAT))
     access_logger.addHandler(handler)
     access_logger.propagate = False
+
+
+def add_no_store(app: FastAPI, prefix: str = "") -> None:
+    """Keep browsers and proxies from storing API answers: most are about a patient."""
+
+    @app.middleware("http")
+    async def no_store(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith(prefix):
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
 
 def add_cors(app: FastAPI, origins: str) -> None:

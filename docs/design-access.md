@@ -37,10 +37,13 @@ happens next: a session signed in as one patient can't get another patient's dat
 - **No caching** of anything about a patient: `Cache-Control: no-store`.
 - **The growth chart** stays a SMART app that reads through the FHIR server with a token. For a signed-in user it connects by
   itself, because they've already been let in. The page with access choices stays as an option, to show how it works. A launch,
-  a token and an open chart all need a user who may see that patient, and signing out ends them.
+  a token and an open chart all need a user who may see that patient, and signing out ends them. If the visitor says no there,
+  leaves out a scope, or lets a short session run out, the chart stays closed until they allow it there or sign in again.
+  The SMART sandbox is for the admin only: its patients aren't this patient.
 - **AWS:** chat and DB API are separate services. The chat service asks the DB API who the session belongs to, then uses a
-  service token for its own calls. The page and the API have different addresses there, so the page may keep the session id in
-  `sessionStorage` and send it as `Authorization: Bearer`. On Cloud Run the page never sees it.
+  service token for its own calls, and neither starts without that token. The page and the API have different addresses there,
+  so the page may keep the session id in `sessionStorage` and send it as `Authorization: Bearer`. It gets the id only if
+  `PAGE_IS_ELSEWHERE` is on, which it isn't by default. On Cloud Run the page never sees it, whatever the setting.
 
 ## API
 
@@ -49,16 +52,19 @@ Paths are under `/api` on Cloud Run. Errors are `{"detail": "..."}`.
 | Route | |
 |---|---|
 | `GET /auth/options` | Public. `{"patients": [{"mrn", "name", "age"}]}`: the prepopulated patients only, never ones a lab message created |
-| `POST /auth/login` | `{"role": "patient", "mrn": "MRN1001"}` or `{"role": "admin"}`. Replaces any earlier session. Answers like `/auth/me`. 400 unknown patient, 429 too many |
+| `POST /auth/login` | `{"role": "patient", "mrn": "MRN1001"}` or `{"role": "admin"}`. Replaces any earlier session. Answers like `/auth/me`, plus `"session"` if `PAGE_IS_ELSEWHERE` is on. 400 unknown patient, 429 too many |
 | `GET /auth/me` | Always 200. `{"signed_in": false}` or `{"signed_in": true, "role": "patient", "patient": {"mrn", "name", "age"}}`. `patient` is null for the admin |
 | `POST /auth/logout` | 204. Ends the session and any open growth chart |
 | `GET /patient-record/patients` | Admin only |
 | `GET /patient-record/patients/{mrn}` | As now |
-| `POST /triage` | `patient_mrn` may be left out by a patient. `llm_mode` is for the admin only |
+| `POST /triage` | `patient_mrn` may be left out by a patient. `llm_mode` is for the admin only: 403 for a patient |
+| `GET /llm-modes` | Admin only |
 | `GET /chat-logs?patient_mrn=&skip=&limit=` | Newest first. A patient always gets their own |
 | `GET /lab-feed/report?patient=` | A patient always gets a report of their own messages. Rejected messages that name no patient are for the admin |
-| `POST /lab-feed/samples?patient=` | A patient always sends for themselves |
-| `GET /growth-chart/data?patient=` | Connects by itself when the user may see the patient |
+| `POST /lab-feed/samples?patient=` | A patient always sends for themselves. 400 for `P000123`, who isn't one of the children |
+| `GET /growth-chart/data?patient=` | Connects by itself when the user may see the patient. `{"open": false}` while the chart is closed, with an `error` such as `access_denied`, `missing_scope` or `session_expired` |
+| `GET /fhir/auth/open?patient=` | The page with access choices, for a browser to go to. Comes back to `/#charts/<mrn>?growth=<code>` |
+| `GET /growth-chart/launch` | Admin only. The SMART sandbox. Comes back to `/#charts/outside?growth=<code>` |
 
 ## The pages
 

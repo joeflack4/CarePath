@@ -1,7 +1,6 @@
 // The conversation: the question box and its answer, or a past conversation from the history.
 import { useEffect, useState } from 'react';
 import Answer from './Answer';
-import { newChat, sendQuestion, updateChat } from './chatStore';
 
 // Names for the LLM modes. The server says which of them it allows.
 const LLM_MODE_LABELS = {
@@ -80,13 +79,13 @@ export function PastConversation({ log, who, isAdmin }) {
   );
 }
 
-export default function Chat({ chatKey, mrn, chat, isAdmin, modes, mode, onModeChange }) {
+export default function Chat({ chat, isAdmin, modes, mode, onModeChange, onDraft, onSend, onRetry }) {
   const { draft, asked, response, error, isLoading, startedAt, finishedAt } = chat;
 
   function handleSubmit(e) {
     e.preventDefault();
     if (isLoading || !draft.trim()) return;
-    sendQuestion(chatKey, mrn, draft, isAdmin ? mode : null);
+    onSend(draft, isAdmin ? mode : null);
   }
 
   return (
@@ -99,7 +98,7 @@ export default function Chat({ chatKey, mrn, chat, isAdmin, modes, mode, onModeC
           <textarea
             id="query"
             value={draft}
-            onChange={(e) => updateChat(chatKey, { draft: e.target.value })}
+            onChange={(e) => onDraft(e.target.value)}
             placeholder="Ask a question about your health records..."
             rows={4}
             maxLength={2000}
@@ -147,7 +146,7 @@ export default function Chat({ chatKey, mrn, chat, isAdmin, modes, mode, onModeC
       {error && (
         <div role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg break-words">
           <strong>Error:</strong> {error}
-          <button type="button" className="ml-4 underline" onClick={() => newChat(chatKey, asked)}>Try again</button>
+          <button type="button" className="ml-4 underline" onClick={onRetry}>Try again</button>
         </div>
       )}
 

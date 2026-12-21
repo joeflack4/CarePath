@@ -6,6 +6,19 @@ The `service_chat` provides an AI-powered assistant for patient healthcare quest
 
 ---
 
+## Signing in
+
+Except for health checks, requests need a session. Locally the page and the APIs have different addresses, so signing in
+returns the session, to send along in a header:
+
+```bash
+SESSION="$(curl -s http://localhost:8001/auth/login -H "Content-Type: application/json" -d '{"role": "admin"}' | jq -r .session)"
+AUTH="Authorization: Bearer $SESSION"
+```
+
+`{"role": "patient", "mrn": "P000123"}` signs in as a patient, who can only reach their own record. See
+[design-access.md](design-access.md) for who may do what. On Cloud Run the session is a cookie instead.
+
 ## Endpoints
 
 - `GET /health` - Health check
@@ -45,9 +58,9 @@ The main AI assistant endpoint. Accepts a patient MRN and a question, retrieves 
 **Request Body:**
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `patient_mrn` | string | Yes | Patient's medical record number |
+| `patient_mrn` | string | For the admin | Patient's medical record number. A patient may leave it out, and gets a 403 for anyone else's |
 | `query` | string | Yes | The user's question about their health (2,000 characters at most) |
-| `llm_mode` | string | No | One of the modes from `GET /llm-modes`. Others are refused with a 400 |
+| `llm_mode` | string | No | Admin only. One of the modes from `GET /llm-modes`. Others are refused with a 400 |
 
 A 429 means too many questions (`TRIAGE_MAX_PER_MINUTE`, `TRIAGE_MAX_PER_DAY`; off unless set).
 
@@ -59,7 +72,7 @@ A 429 means too many questions (`TRIAGE_MAX_PER_MINUTE`, `TRIAGE_MAX_PER_DAY`; o
 
 **Request:**
 ```bash
-curl -X POST http://localhost:8002/triage \
+curl -X POST http://localhost:8002/triage -H "$AUTH" \
   -H "Content-Type: application/json" \
   -d '{
     "patient_mrn": "P000123",
@@ -149,7 +162,7 @@ When the specified patient MRN doesn't exist in the database.
 
 **Request:**
 ```bash
-curl -X POST http://localhost:8002/triage \
+curl -X POST http://localhost:8002/triage -H "$AUTH" \
   -H "Content-Type: application/json" \
   -d '{
     "patient_mrn": "INVALID_MRN",
@@ -172,7 +185,7 @@ When the request body is missing required fields.
 
 **Request:**
 ```bash
-curl -X POST http://localhost:8002/triage \
+curl -X POST http://localhost:8002/triage -H "$AUTH" \
   -H "Content-Type: application/json" \
   -d '{
     "patient_mrn": "P000123"
@@ -227,10 +240,10 @@ After a triage request, you can retrieve the stored chat log using the `conversa
 
 ```bash
 # Get the specific chat log
-curl http://localhost:8001/chat-logs/CONV-2024-01-20-P000123-a1b2c3d4
+curl -H "$AUTH" http://localhost:8001/chat-logs/CONV-2024-01-20-P000123-a1b2c3d4
 
 # List all chat logs for a patient
-curl "http://localhost:8001/chat-logs?patient_mrn=P000123"
+curl -H "$AUTH" "http://localhost:8001/chat-logs?patient_mrn=P000123"
 ```
 
 The chat log includes:

@@ -43,7 +43,25 @@ FEATURES: tuple[Feature, ...] = (lab_feed.feature,)
 Routes are at `/api/lab-feed/items` on Cloud Run and `/lab-feed/items` on the AWS DB API. Python packages go in
 `service_db_api/requirements.txt`. Give the feature its own `Settings` class, like `service_db_api/config.py`.
 
-These routes are public on Cloud Run and there is no sign-in, so limit what anonymous callers can write or spend.
+### Who can use a route
+
+A feature's routes need a signed-in user without you doing anything: `include_features` sees to that. What it can't know is
+which patient a route is about, so check that yourself, with the rules in `carepath_common/access.py`:
+
+```python
+@router.get("/items/{mrn}")
+async def items(mrn: str, user: User = Depends(require_user)):
+    check_patient(user, mrn)  # 403 for another patient. Before any lookup, so it doesn't reveal who exists
+```
+
+- **Only the admin:** `Depends(require_admin)`.
+- **A list:** a patient gets their own. Take the MRN from `user.mrn`, never only from what the caller sent.
+- **An id that leads to a patient** (a document, an order): look it up, then answer 404 if `user.may_see(...)` is false, as if it
+  weren't there. `get_own_or_404` in `service_db_api/routers/_listing.py` does both.
+- **Before sign-in:** set `checks_access_itself=True` on the `Feature`, protect each route yourself, and add the open ones to the
+  list in `tests/test_access.py`. That test goes through every route and fails for one that's open and not listed.
+
+Signing in needs no password, so anyone can be the admin. Limit what a caller can write or spend.
 
 ## 2. Storage
 
@@ -65,8 +83,10 @@ sign-in page when the session has ended. A page is about one patient: the signed
 
 ## 4. Tests
 
-- Python: `tests/`. The `target` fixture runs a test against both shapes; `target.db("/lab-feed/items")` calls a feature.
-- Browser: `frontend_chat/tests/`.
+- Python: `tests/`. The `target` fixture runs a test against both shapes; `target.db("/lab-feed/items")` calls a feature. It
+  starts signed in as the admin; `target.sign_in("MRN1001")` changes to a patient. Add your routes to the tests in
+  `tests/test_access.py` where a patient tries to reach someone else.
+- Browser: `frontend_chat/tests/`. `signIn(page, mrn)` in `fixtures.js` does the same there.
 
 ## Things that differ between deployments
 
@@ -76,7 +96,7 @@ sign-in page when the session has ended. A page is about one patient: the signed
 | In-memory sessions | Work, lost on restart | Don't work across copies. Use `ExpiringRecords` |
 | Own public address | `APP_URL` environment variable | Not set |
 | Ports | One web port. Another listener can only be reached from inside the container | Needs a Kubernetes service |
-| Page and API | Same address, so cookies work | Different addresses |
+| Page and API | Same address, so cookies work | Different addresses. The page sends its session as `Authorization: Bearer` |
 
 The page may only load scripts and data from its own address (`SECURITY_HEADERS` in `service_combined/app.py`), so call
 other servers from the API.

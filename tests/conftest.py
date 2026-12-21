@@ -35,8 +35,16 @@ from service_combined.config import settings as combined_settings  # noqa: E402
 from service_db_api.app import create_app as create_db_app  # noqa: E402
 
 
+def sign_in(client, mrn=None, prefix=""):
+    """Sign a client in as a patient, or as the admin. It keeps the cookie."""
+    who = {"role": "patient", "mrn": mrn} if mrn else {"role": "admin"}
+    response = client.post(f"{prefix}/auth/login", json=who)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
 class Target:
-    """One deployment shape, addressed the way the frontend addresses it."""
+    """One deployment shape, addressed the way the frontend addresses it. Starts signed in as the admin."""
 
     def __init__(self, name, chat, db, prefix=""):
         self.name = name
@@ -44,9 +52,26 @@ class Target:
         self._db = db
         self.prefix = prefix
         self.browser = db  # For the features' own tests, which need cookies and redirects
+        self.sign_in()
+
+    def sign_in(self, mrn=None):
+        """As a patient, or as the admin."""
+        answer = sign_in(self._db, mrn, self.prefix)
+        if self.name == "aws":  # The chat service is at another address, so it gets the session in a header
+            self._chat.headers["Authorization"] = f"Bearer {answer['session']}"
+
+    def sign_out(self):
+        assert self.send("/auth/logout").status_code == 204
+
+    def forget(self):
+        """Become a visitor who never signed in."""
+        for client in (self._db, self._chat):
+            client.cookies.clear()
+            client.headers.pop("Authorization", None)
 
     def ask(self, **body):
         body = {"patient_mrn": "P000123", "query": "What are my medications?", **body}
+        body = {key: value for key, value in body.items() if value is not None}
         return self._chat.post(f"{self.prefix}/triage", json=body)
 
     def chat(self, path):
@@ -61,7 +86,9 @@ class Target:
 
 @pytest.fixture
 def db_client():
+    """The DB API, signed in as the admin."""
     with TestClient(create_db_app()) as client:
+        sign_in(client)
         yield client
 
 
@@ -70,6 +97,7 @@ def combined_client(tmp_path, monkeypatch):
     (tmp_path / "index.html").write_text("<title>CarePath</title>")
     monkeypatch.setattr(combined_settings, "FRONTEND_DIST", str(tmp_path))
     with TestClient(create_combined_app(), base_url="http://localhost") as client:
+        sign_in(client, prefix="/api")
         yield client
 
 

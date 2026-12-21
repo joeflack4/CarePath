@@ -124,6 +124,11 @@ function OpenChart({ chart, mrn, onAsk, onSignOut }) {
       title="Growth chart"
       action={<button type="button" className={linkButton} onClick={onSignOut}>Sign out of the chart</button>}
     >
+      {mrn === OUTSIDE && (
+        <p className="mb-4 text-gray-800">
+          <strong>{chart.patient.name}</strong>, {chart.patient.age} years old, {chart.patient.sex}. Born {formatDay(chart.patient.birth_date)}.
+        </p>
+      )}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label="Measurement" className="inline-flex rounded-lg bg-gray-100 p-1" onKeyDown={onKeyDown}>
           {chart.measures.map((m) => (

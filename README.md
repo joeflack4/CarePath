@@ -5,7 +5,7 @@ An AI assistant backend that helps patients understand their health history and 
 **Live demo:** https://jf4.dev/carepath (synthetic data only; the first visit after a quiet spell takes
 a few seconds longer)
 
-![Asking a question and finding it in the chat history](docs/media/pr/claude/dual-deploy-4d43f9/chat-flow.gif)
+![A lab result arriving on the patient page, then asked about in the chat](docs/media/pr/claude/demos-c-patient-record-6a38fc/5-new-result-to-chat.gif)
 
 ## Overview
 
@@ -13,7 +13,8 @@ CarePath AI is a multi-service healthcare demo built with Python and FastAPI, de
 - **Data API** backed by MongoDB, or by memory for the demo, for healthcare data (patients, encounters, claims, documents)
 - **AI chat service** with RAG (Retrieval Augmented Generation) capabilities
 - **LLM integration** with hosted Qwen3-30B, or models run locally
-- **Mock LLM mode** for testing and development
+- **Mock LLM mode** for testing and development. Questions about labs and growth get fixed wording filled in from the record
+- **One patient record** in FHIR R4, shared by a pediatric growth chart (SMART on FHIR) and an HL7 v2 lab feed
 - **Vector database integration** scaffold (Pinecone, not wired in MVP)
 - **Simple distributed tracing** with trace IDs
 - **PHI scrubbing** placeholder for HIPAA compliance
@@ -52,7 +53,7 @@ Needs Python 3.11+ and Node 22+. No database, accounts or keys:
 source env/python_venv/bin/activate
 make install-dev
 make frontend-install
-DEFAULT_LLM_MODE=mock make run-combined   # http://localhost:8080
+make run-combined   # http://localhost:8080. Uses mock mode unless you have a .env or set DEFAULT_LLM_MODE
 ```
 
 ### Running the services separately
@@ -86,6 +87,10 @@ service_db_api/        Data API: patients, encounters, claims, documents, chat l
   db/                  Data stores: MongoDB and in-memory, behind one interface
 service_combined/      Everything as one service, for Cloud Run
 features/              Self-contained features (see docs/adding-a-feature.md)
+  patient_record/      The shared FHIR record, and the patient page's API
+  lab_feed/            HL7 v2 messages over MLLP, into the record
+  fhir_server/         The record as read-only FHIR R4, behind a small SMART authorization server
+  growth_chart/        A SMART app that reads the record and draws CDC growth curves
 carepath_common/       Web setup shared by the services
 frontend_chat/         React frontend and browser tests
 data/synthetic/        Synthetic data
@@ -116,6 +121,7 @@ See `notes/mvp-ig/` for detailed implementation guides.
 ## Documentation
 
 - **[Design: two deployments](docs/design-dual-deploy.md)** - How one codebase serves Cloud Run and AWS
+- **[One patient record](docs/patient-record.md)** - How growth, labs and chat share one FHIR record
 - **[Adding a feature](docs/adding-a-feature.md)** - Where a new page, API and storage go
 - **[Cloud Run](docs/deploy-cloudrun.md)** - Deploying, switching on the live model
 - **[AWS Deployment Guide](docs/deploy.md)** - Complete guide to deploying CarePath to AWS EKS

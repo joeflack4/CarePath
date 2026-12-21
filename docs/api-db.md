@@ -19,6 +19,10 @@ The `service_db_api` provides a RESTful API for accessing healthcare data stored
 - `GET /chat-logs` - List chat logs
 - `POST /chat-logs` - Store a chat log
 
+`GET /patients/{mrn}` and its summary also find the synthetic children (`MRN1001` to `MRN1005`), who exist only in the
+[shared FHIR record](patient-record.md). `GET /patients` doesn't list them; `GET /patient-record/patients` does. The summary
+includes `recent_labs` and `growth` from that record.
+
 On Cloud Run the `GET` endpoints are under `/api` (`/api/patients`), and chat logs can't be written from outside.
 
 ## Health Endpoints

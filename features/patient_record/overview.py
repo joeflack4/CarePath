@@ -3,6 +3,7 @@ from datetime import date
 from typing import Any, Dict, List, Optional
 
 from features.growth_chart.growth import NAMES, UNITS, parent_summary, read_growth
+from features.patient_record.care import appointments, doctor_of, doctors_seen, providers, today
 from features.patient_record.record import CAREPATH, LABS, VITALS, PatientRecord
 from features.patient_record.resources import FLAGS, Resource, patient_name
 from service_db_api.db.base import Record
@@ -78,8 +79,9 @@ def growth_facts(vitals: List[Record], patient: Resource) -> List[Dict[str, Any]
     return facts
 
 
-def timeline(encounters: List[Record], vitals: List[Record], labs: List[Record], patient: Resource) -> List[Dict]:
-    """Visits, with what was measured, and lab orders, newest first."""
+def timeline(encounters: List[Record], vitals: List[Record], labs: List[Record], patient: Resource,
+             doctors: Dict[str, Record]) -> List[Dict]:
+    """Visits, with who was seen and what was measured, and lab orders, newest first."""
     measured: Dict[str, List[str]] = {}
     if patient.get("birthDate") and patient.get("gender") in ("male", "female"):
         series = read_growth([r["resource"] for r in vitals], patient["birthDate"], patient["gender"])["series"]
@@ -92,7 +94,7 @@ def timeline(encounters: List[Record], vitals: List[Record], labs: List[Record],
         "kind": "visit",
         "at": visit["start"],
         "title": "Well-child visit" if "Well-child" in (visit.get("notes") or "") else "Clinic visit",
-        "detail": visit.get("location"),
+        "detail": ", ".join(filter(None, [doctor_of(visit, doctors), visit.get("location")])),
         "items": measured.get(visit["start"][:10], []),
     } for visit in encounters]
 
@@ -146,6 +148,7 @@ async def patient_overview(record: PatientRecord, mrn: str) -> Optional[Dict[str
     vitals = await record.observations(mrn, VITALS)
     labs = await record.observations(mrn, LABS)
     encounters = await record.store.find("encounters", {"patient_mrn": mrn})
+    doctors = await providers(record.store)
     return {
         "patient": {
             "mrn": mrn,
@@ -156,7 +159,8 @@ async def patient_overview(record: PatientRecord, mrn: str) -> Optional[Dict[str
         },
         "growth": growth_facts(vitals, resource),
         "labs": lab_tests(labs),
-        "timeline": timeline(encounters, vitals, labs, resource),
+        "appointments": appointments(mrn, doctors),
+        "timeline": timeline(encounters, vitals, labs, resource, doctors),
     }
 
 
@@ -179,6 +183,12 @@ async def as_chat_patient(record: PatientRecord, mrn: str) -> Optional[Dict[str,
         "medications": [],
         "allergies": [],
     }
+
+
+async def care_context(record: PatientRecord, mrn: str, visits: List[Record]) -> Dict[str, Any]:
+    """Doctors seen and booked appointments for the assistant's patient summary, and the day they are true for."""
+    doctors = await providers(record.store)
+    return {"today": today().isoformat(), "doctors_seen": doctors_seen(visits, doctors), "appointments": appointments(mrn, doctors)}
 
 
 async def chat_context(record: PatientRecord, mrn: str) -> Dict[str, Any]:

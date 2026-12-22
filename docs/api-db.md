@@ -34,7 +34,7 @@ AUTH="Authorization: Bearer $SESSION"
 - `/auth/...` - Sign in, sign out and who is signed in
 
 `GET /patients/{mrn}` and its summary also find the synthetic children (`MRN1001` to `MRN1005`), who exist only in the
-[shared FHIR record](patient-record.md). `GET /patients` (admin only) doesn't list them; `GET /patient-record/patients` does. The summary
+[shared FHIR record](patient-record.md). `GET /patients` (admin only) doesn't list them; `GET /patient-record/patients` does. The summary has `doctors_seen` and `appointments`, and it
 includes `recent_labs` and `growth` from that record.
 
 On Cloud Run the `GET` endpoints are under `/api` (`/api/patients`), and chat logs can't be written from outside.

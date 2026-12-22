@@ -61,6 +61,7 @@ def generate_synthetic_data():
             "patient_mrn": "P000123",
             "encounter_id": "ENC-2024-09-15-01",
             "type": "outpatient",
+            "provider_id": "PROV-1001",
             "location": "Raleigh Primary Care Clinic",
             "start": "2024-09-15T09:30:00Z",
             "end": "2024-09-15T09:55:00Z",
@@ -170,6 +171,27 @@ def generate_synthetic_data():
             "name": {"first": "Jordan", "last": "Patel"},
             "specialty": "Internal Medicine",
             "location": "Raleigh Primary Care Clinic"
+        },
+        {
+            "_id": {"$oid": "675000000000000000000051"},
+            "provider_id": "PROV-1002",
+            "name": {"first": "Maya", "last": "Lindqvist"},
+            "specialty": "Pediatrics",
+            "location": "CarePath Pediatrics"
+        },
+        {
+            "_id": {"$oid": "675000000000000000000052"},
+            "provider_id": "PROV-1003",
+            "name": {"first": "Daniel", "last": "Osei"},
+            "specialty": "Pediatrics",
+            "location": "CarePath Pediatrics"
+        },
+        {
+            "_id": {"$oid": "675000000000000000000053"},
+            "provider_id": "PROV-1004",
+            "name": {"first": "Elena", "last": "Marsh"},
+            "specialty": "Ophthalmology",
+            "location": "CarePath Eye Clinic"
         }
     ]
 

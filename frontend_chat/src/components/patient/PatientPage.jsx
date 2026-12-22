@@ -57,7 +57,7 @@ export default function PatientPage({ mrn, onAsk }) {
       : <p className="py-24 text-center text-gray-600">Loading the record…</p>;
   }
 
-  const { patient, growth, labs, timeline } = data;
+  const { patient, growth, labs, timeline, appointments } = data;
   const first = patient.name.split(' ')[0];
   const latest = labs.map((t) => t.results.at(-1));
   const outside = latest.filter((r) => r.abnormal).length;
@@ -109,7 +109,7 @@ export default function PatientPage({ mrn, onAsk }) {
           <GrowthPanel mrn={mrn} firstName={first} adult={patient.age >= 20} onAsk={onAsk} />
           <LabPanel tests={labs} fresh={fresh} onAsk={onAsk} />
         </div>
-        <Timeline events={timeline} fresh={fresh} />
+        <Timeline events={timeline} appointments={appointments} fresh={fresh} />
       </div>
     </div>
   );

@@ -255,6 +255,7 @@ for the comparison ([`evals/routing.py`](../evals/routing.py)).
 | Time | none | 0.08 s | 0.42 s |
 | Cost for 1,000 | none | $0.018 | $0.015 |
 
+LANGLINE
 - **The rules looked much better than they are.** On the half they were improved on, they got 97%. People write "any openings friday after
   school??", not "appointment".
 - **The app uses the chat's model.** It's nearly as good as Jev here, and its mistakes are harmless: a button that isn't needed. It has seen

@@ -38,11 +38,11 @@ filled in.
 
 ## What you can ask
 
-- **Anything about the record:** lab results, growth, visits, conditions, medications, allergies, documents and claims.
+- **Anything about the record:** lab results, growth, visits, the doctors you've seen, booked appointments, conditions, medications, allergies, documents and claims.
 - **What a word, a test or a number means,** such as "what does MCV mean?".
 - **In your own way:** short, misspelled, in another language, or "explain it like I'm five".
 
-If the record doesn't have the answer, the assistant says so. It can't see the clinic's calendar or prices, and can't book, order or change anything.
+If the record doesn't have the answer, the assistant says so. It can't see free appointments or prices, and can't book, order or change anything.
 
 Anything else, such as writing code, a story or a role play, always gets the same answer: "I can only help with questions about this health record,
 such as lab results, growth, visits and medications. Please ask me about one of those."

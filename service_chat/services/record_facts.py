@@ -1,15 +1,21 @@
-"""Puts lab results and growth from the patient summary into plain lines."""
-from datetime import date
+"""Puts lab results, growth, doctors and appointments from the patient summary into plain lines."""
+from datetime import date, datetime
 from typing import Any, Dict
 
 PRETTY_UNITS = {"kg/m2": "kg/m²", "10*3/uL": "thousand per µL"}
 
-PROMPT_TESTS, PROMPT_RESULTS, PROMPT_VISITS = 15, 3, 3  # The most that goes into a prompt
+PROMPT_TESTS, PROMPT_RESULTS, PROMPT_VISITS, PROMPT_DAYS = 15, 3, 3, 6  # The most that goes into a prompt
 
 
 def day(iso_date: str) -> str:
     when = date.fromisoformat(iso_date)
     return f"{when:%b} {when.day}, {when.year}"
+
+
+def moment(local_time: str) -> str:
+    """A clinic's own time, such as "Tuesday, Jan 5, 2027 at 3:30 PM"."""
+    when = datetime.fromisoformat(local_time)
+    return f"{when:%A}, {day(local_time[:10])} at {when.hour % 12 or 12}:{when:%M} {'AM' if when.hour < 12 else 'PM'}"
 
 
 def amount(value: float, unit: str) -> str:
@@ -50,3 +56,16 @@ def growth_line(fact: Dict[str, Any]) -> str:
     if fact["percentile"] is not None:
         line += f", percentile {int(fact['percentile'])} for age and sex (CDC 2000)"
     return line
+
+
+def doctor_line(doctor: Dict[str, Any]) -> str:
+    """A doctor who was seen, with the newest visits."""
+    days, count = doctor["visits"], len(doctor["visits"])
+    some = f"the last {PROMPT_DAYS} on" if count > PROMPT_DAYS else "on"
+    return (f"- {doctor['doctor']}, {doctor['specialty']}, {doctor['place']}: {count} visit{'s' if count != 1 else ''}, "
+            f"{some} {'; '.join(day(d) for d in days[:PROMPT_DAYS])}")
+
+
+def appointment_line(appointment: Dict[str, Any]) -> str:
+    a = appointment
+    return f"- {moment(a['at'])}: {a['reason']} with {a['doctor']}, {a['specialty']}, {a['place']}"

@@ -22,7 +22,7 @@ delete it in the [Cloud Run console](https://console.cloud.google.com/run?projec
 
 ## Limits to know about
 
-- Chat history is kept in memory. It's lost on every deploy and whenever the service has been quiet and shuts down.
+- Chat history and the patient record are kept in memory. They're lost on every deploy and whenever the service has been quiet and shuts down.
 - The first visit after a quiet spell is slower while it starts.
 - One instance, 512 MiB. These settings keep the cost near zero.
 
@@ -57,9 +57,15 @@ To replace the token, add a new version of the secret in the
 
 - **Cost:** a case takes about 7 model calls and costs about $0.0004. `AGENT_CASES_PER_DAY` (100) and `AGENT_MAX_COST_USD` ($0.01 a case) keep a day
   under $1, whatever visitors do. The count restarts with the service. It's the same prepaid credit as the chat's.
-- **Database:** without one, visitors' cases are lost when the service stops. To keep them, make a Neon project just for CarePath, run
-  `python3 scripts/set_secrets.py`, add `"AGENTS_DATABASE_URL": "carepath-agents-database-url:latest"` to `secrets` in
-  `deploy/targets.json`, and merge. If the database can't be reached, the app starts without it and says so in its log.
+- **Database:** visitors' cases, queues, inboxes and switches are kept in CarePath's own Neon project, so they survive a restart. The connection string is
+  the secret `carepath-agents-database-url`. To replace it, save the new pooled string and run the script, then `gh workflow run deploy.yml`:
+
+  ```bash
+  security add-generic-password -U -s carepath-neon-url -a "$USER" -w && python3 scripts/set_secrets.py
+  ```
+
+  If the database can't be reached at the start, the app uses memory, and says so in its log and on the page. To switch it off, take
+  `AGENTS_DATABASE_URL` out of `secrets` in `deploy/targets.json` and merge.
 - **Recorded runs** come with the app. `python evals/agent_runs.py --repeat 5 --save` records a new set.
 
 ## Using MongoDB instead of memory

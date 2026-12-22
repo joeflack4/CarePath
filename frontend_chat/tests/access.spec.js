@@ -105,6 +105,7 @@ test('the admin starts on the first patient, and the dropdown choice carries ove
 test('a page address that names a patient is kept, and the back button returns to the last choice', async ({ page }) => {
   await signIn(page, 'admin')
   await page.goto('/#charts/MRN1002')
+  await expect(picker(page)).toHaveValue('MRN1002')
   await page.goto('/#labs/MRN1004')
   await expect(picker(page)).toHaveValue('MRN1004')
   await picker(page).selectOption('MRN1002')

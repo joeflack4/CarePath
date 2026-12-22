@@ -56,8 +56,8 @@ export async function request(url, { json, headers, ...options } = {}) {
   const { status } = response;
   const { detail } = await response.json().catch(() => ({}));
   if ((status === 401 || status === 403) && asked === round) onRefused(status);
-  // A 503 from the assistant says in plain words that its model is busy
-  const words = typeof detail === 'string' ? detail : status === 503 && detail?.error;
+  // The assistant says in plain words that its model is busy (503) or that the account has to wait (429)
+  const words = typeof detail === 'string' ? detail : [429, 503].includes(status) && detail?.error;
   const message = words || FALLBACKS[status] || 'The server had a problem';
   throw Object.assign(new Error(message), { status });
 }

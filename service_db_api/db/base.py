@@ -47,6 +47,10 @@ INDEXES = (
     ("experiment_sessions", "run", False),
     ("experiment_records", "key", True),
     ("experiment_days", "day", True),
+    # How many questions each account asked the chat (features/limits)
+    ("chat_limits", "key", True),
+    ("chat_limits", "stopped", False),
+    ("chat_limit_salts", "key", True),
     # Short-lived sign-in records (service_db_api/db/expiring.py)
     ("sessions", "key", True),
     ("smart_launches", "key", True),

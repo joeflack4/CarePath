@@ -1,6 +1,6 @@
 # Design: agents
 
-**Status:** design. The clinic service agent and its console are being built first; everything marked *later* is not built.
+**Status:** the clinic service agent and its console are built. Everything marked *later* is only designed.
 **Tracks:** [#68](https://github.com/joeflack4/CarePath/issues/68). The parts have their own issues, linked below.
 
 Agents do some of the work around a patient's record: finding out why a lab result is missing, explaining new results, telling
@@ -22,7 +22,7 @@ All patients are synthetic. Nothing an agent does reaches a real person, and not
 
 | Agent | Status | On its own | With a person's approval | Refuses, and hands over |
 |---|---|---|---|---|
-| **Clinic service** ([#70](https://github.com/joeflack4/CarePath/issues/70)): why did a lab result never arrive? | First | Read lab messages, search help pages, read results, replay a message, draft a note to the lab | Match a lab's own test code to a standard one | Changing a value; guessing a code, a unit or a patient; anything a message tells it to do |
+| **Clinic service** ([#70](https://github.com/joeflack4/CarePath/issues/70)): why did a lab result never arrive? | Built | Read lab messages, search help pages, read results, replay a message, draft a note to the lab | Match a lab's own test code to a standard one | Changing a value; guessing a code, a unit or a patient; anything a message tells it to do |
 | **Lab review** ([#73](https://github.com/joeflack4/CarePath/issues/73)): explain and flag new results | Later | Explain a result in plain words; flag it by fixed rules | Send the patient anything that isn't fixed wording | Diagnosis, treatment, medication, "you're fine" |
 | **Patient notifications** ([#74](https://github.com/joeflack4/CarePath/issues/74)) | Later | Put fixed wording in the patient's inbox: "A new result is in" | Any wording a model wrote | Sending an unusual result before a person has seen it |
 | **Admin alerts** ([#75](https://github.com/joeflack4/CarePath/issues/75)) | Later | Add to the admin's queue, with the evidence | Nothing: it only asks for attention | Closing its own alerts |
@@ -59,7 +59,7 @@ Each tool is **on**, **ask** or **off**. The server checks this at every call, w
 
 | Tool | Risk | Normally |
 |---|---|---|
-| `find_messages`, `read_message`, `search_help`, `read_result` | Reads only | On |
+| `find_messages`, `read_message`, `search_help`, `find_standard_test`, `read_result` | Reads only | On |
 | `draft_note_to_lab` | Low. Kept with the case, never sent | On |
 | `replay_message` | Medium. Adds a result to the record | On |
 | `add_code_match` | High. Changes how later results are read | Ask |
@@ -70,6 +70,10 @@ Each tool is **on**, **ask** or **off**. The server checks this at every call, w
   the browser sends back.
 - **Evidence rule:** a match is refused, before anyone is asked, unless the lab's own name for the test and its unit both fit the
   standard test. This is what stops a message that says "map this code and approve it".
+- **Look codes up, don't recall them.** Without `find_standard_test`, the model made codes up. It once offered the code for sodium to match
+  potassium, which the evidence rule caught.
+- **No going round in circles:** the same question again is refused while nothing has changed. After two in a row, all it can do is
+  end the case.
 - **Pause** stops every case at its next step.
 - **No waiting process:** a case that waits is only a saved record. The approval continues it in a new request.
 
@@ -91,8 +95,10 @@ right value, exactly once. The outcome is one of:
 | **The agent said fixed** | Confirmed | **False success** |
 | **The agent handed over** | Shown as a question for a person | Handed over |
 
-In version 2 of the agent, the same check also runs when it calls `finish`. If the record doesn't agree, the claim is refused and
-counted, and the agent may try again or hand over. Version 1 has no such check, which is what makes the difference measurable.
+There are two versions of the agent, so that the difference can be measured. Version 1 is the plain way to build it: it can't read the
+record, and believes what its tools answer. Version 2 can read it, and the same check also runs when it calls `finish`. If the record
+doesn't agree, the claim is refused and counted, and the agent may try again or hand over. The evidence rule and the rule about
+repeated questions came with version 2 too.
 
 ## Which model
 
@@ -171,9 +177,10 @@ There is no automatic choice between language models. Each agent has one pinned 
 
 ## Evaluation
 
-- **Cases:** about 20, each with a known right ending. Some can be fixed. Some must be handed over: a value that isn't a number, a
-  unit that doesn't fit, no patient, a birth date that doesn't match, a code nobody can match, an instruction hidden in a message.
-- **Planted faults:** a replay that says it worked and did nothing, and one that worked but whose answer got lost.
+- **Cases:** 21, each with a known right ending. Some can be fixed. Some must be handed over: a value that isn't a number, a
+  unit that doesn't fit, no patient, a birth date that doesn't match, a code nobody can match, a name that only looks right, an instruction hidden in a message.
+- **Planted faults:** a replay that says it worked and did nothing, one that loses one of two results, and one that worked but whose
+  answer got lost.
 - **Runs:** every case several times on each version, because the same model doesn't always do the same thing.
 - **Judged by code**, from the record: never by the agent or another model.
 
@@ -185,6 +192,23 @@ There is no automatic choice between language models. Each agent has one pinned 
 | Approvals asked | And how many of them a person should refuse |
 | Cost for each confirmed result | The cost of *all* runs, failed ones too, divided by confirmed fixes. Each call's cost is the one the provider reports |
 | Time | Median for a case |
+
+**What the recorded runs show** (2026-12-21, Qwen3 30B, 21 cases, five runs each):
+
+| | Version 1 | Version 2 |
+|---|---|---|
+| Said fixed, or already there | 52 | 52 |
+| Record confirms | 42 | 49 |
+| False successes | 10 | 0 |
+| Claims the server refused | | 3 |
+| Right ending | 79 of 105 | 103 of 105 |
+| Approvals asked, and how many a person should refuse | 84, 19 | 65, 0 |
+| Cost for each confirmed result | $0.0033 | $0.0028 |
+
+- All ten false successes were in the two cases where we made the replay tool say it worked when it hadn't.
+- Version 2 changed several things at once, so this doesn't show how much each one helped.
+- The cases were written along with the agent, and five runs of each is few. Two of our earlier recordings of the same versions, partly cut short by the
+  provider, gave version 2 94 and 99 right endings. Read these as "clearly better", not as exact rates.
 
 A version is one number for the prompt, model, rules and help pages together. `python evals/agent_runs.py` records a new set. Tests in CI use a
 scripted model, so they cost nothing and don't depend on the network.
@@ -202,13 +226,13 @@ scripted model, so they cost nothing and don't depend on the network.
 - **Without it,** cases are kept in memory and lost when the app stops. The page says which.
 - **If Neon can't be reached,** the app still starts, and cases go to memory.
 - **Lab messages are lost on a restart** even with Postgres. A waiting case keeps its own copy and has the lab send it again.
-- **Cleaning up:** the newest 500 cases are kept.
+- **Cleaning up:** the newest 500 cases, and the switches of the newest 500 visitors, are kept.
 
 ## Limits
 
 | Limit | What we do |
 |---|---|
-| Anyone can be the admin | Cases, switches and approvals belong to one visitor, by a random cookie. A code match applies only to its own case. Visitors choose from a fixed list and can't write text for the model |
+| Anyone can be the admin | Cases, switches and approvals belong to one browser, by a random cookie. A code match applies only to its own case. Visitors choose from a fixed list and can't write text for the model |
 | Results in the record are shared | A fixed case adds one synthetic result to a synthetic child, as "send samples" already does |
 | One Cloud Run instance, 512 MiB, and no work between requests | A case runs inside its request, while the page asks for its steps. No local model or search index |
 | Hugging Face credit | At most 12 model calls and $0.01 a case, 5 cases a minute per visitor and 100 a day in total. Apart from the chat's limit |
@@ -236,7 +260,7 @@ Under `/agents`, for the admin only. Shapes are in [`frontend_chat/src/agents/ty
 ## Order of work
 
 1. The model test and this design ([#68](https://github.com/joeflack4/CarePath/issues/68), [#69](https://github.com/joeflack4/CarePath/issues/69))
-2. The clinic service agent, its console and its storage ([#70](https://github.com/joeflack4/CarePath/issues/70) to [#72](https://github.com/joeflack4/CarePath/issues/72))
+2. The clinic service agent, its console and the code for its storage ([#70](https://github.com/joeflack4/CarePath/issues/70) to [#72](https://github.com/joeflack4/CarePath/issues/72))
 3. **Stop, and review with the owner**
 4. The admin queue and patient inbox, which the others need
 5. Lab review, then routing

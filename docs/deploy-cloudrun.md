@@ -53,6 +53,15 @@ To replace the token, add a new version of the secret in the
 [console](https://console.cloud.google.com/security/secret-manager?project=portfolio-demos-517703), then run
 `gh workflow run deploy.yml`.
 
+## The agents
+
+- **Cost:** a case takes about 7 model calls and costs about $0.0013. `AGENT_CASES_PER_DAY` (100) and `AGENT_MAX_COST_USD` ($0.01 a case) keep a day
+  under $1, whatever visitors do. The count restarts with the service. It's the same prepaid credit as the chat's.
+- **Database:** without one, visitors' cases are lost when the service stops. To keep them, make a Neon project just for CarePath, run
+  `python3 scripts/set_secrets.py`, add `"AGENTS_DATABASE_URL": "carepath-agents-database-url:latest"` to `secrets` in
+  `deploy/targets.json`, and merge. If the database can't be reached, the app starts without it and says so in its log.
+- **Recorded runs** come with the app. `python evals/agent_runs.py --repeat 5 --save` records a new set.
+
 ## Using MongoDB instead of memory
 
 Store the connection string as a secret in the same way (`carepath-mongodb-uri`), then set `"DATA_STORE": "mongo"` and add

@@ -82,7 +82,7 @@ gh workflow run experiments.yml -f experiment=chat-facts -f start=true   # A rea
   afterwards. Questions asked at the same time therefore can't pass the limit together.
 - **A run that needs more than is left today** doesn't start. One that reaches the limit on the way can go on the next day.
 - **Without the database,** runs with a real model don't start: the results would be lost, and the limit couldn't be kept.
-- **Cost is an estimate for now,** and rather too high (about $0.00024 a question), because the chat doesn't say what an answer cost. It's marked as `cost_estimated`.
+- **Cost** is what the provider charged, the check of the question included. If it didn't say, or no answer came, it's an estimate that is rather too high, marked as `cost_estimated`.
 
 ## Versions
 
@@ -91,7 +91,7 @@ Each run records all of these. If one changes, the run can't go on.
 | Field | What |
 |---|---|
 | `app` | The Cloud Run revision, which names one deploy. `local` elsewhere |
-| `prompt`, `prompt_fingerprint` | The prompt's version number, once it has one, and a code that changes with its wording |
+| `prompt`, `prompt_fingerprint` | The prompt's version number, and a code that changes with the wording of the prompt, the check of the question and the fixed answers |
 | `model`, `model_settings` | As the chat is set. `providers` in the run counts who really answered, or `not recorded` |
 | `questions`, `questions_fingerprint` | The version of the questions, and a code that changes with their wording |
 | `judge` | The version of the judging |
@@ -309,11 +309,11 @@ interface Session {
 }
 ```
 
-## What the chat should offer
+## What the chat offers
 
-[`features/experiments/chat.py`](../features/experiments/chat.py) is the only file that touches the chat's code. Today it calls the same two functions as `POST /triage`: one gets the record, the other the
-answer. If more happens to a visitor's question, such as a check that it belongs here ([#115](https://github.com/joeflack4/CarePath/issues/115)), that must reach experiments too. So the chat
-should get **one function that `/triage` and experiments both call**, which does everything except the visitors' limit and the history:
+[`features/experiments/chat.py`](../features/experiments/chat.py) is the only file that touches the chat's code. It calls the same function as `POST /triage`, in
+[`service_chat/services/answer.py`](../service_chat/services/answer.py), which does everything except the visitors' limit and the history. So whatever happens to a visitor's
+question, such as [the check that it belongs here](design-agents.md#what-the-chat-answers), happens in an experiment too:
 
 ```python
 async def answer_question(data_api, mrn: str, question: str, mode: str) -> ChatAnswer
@@ -323,9 +323,11 @@ async def answer_question(data_api, mrn: str, question: str, mode: str) -> ChatA
 |---|---|
 | `text` | Exactly what the visitor sees |
 | `refused`, `reason` | Whether it's the fixed refusal, and why |
+| `notice` | What `text` starts with when this may be an emergency. Such a question is never refused |
 | `prompt_version` | |
-| `model`, `provider` | Who really answered |
+| `model`, `provider` | Who really answered. No provider if a fixed rule refused before any model was asked |
 | `cost_usd` | What the provider charged for all calls, the check included. `None` if it didn't say |
 | `summary`, `messages` | The record, and what was sent to the model, for judging |
+| `record_ms`, `unchecked` | How long reading the record took, and whether the check couldn't be reached |
 
-It raises one kind of error when no model answers. The fixed refusal should be a constant that can be imported, so that the judge compares with the same words.
+It raises `NoAnswer` when no model answers. The fixed refusal is `REFUSAL` in [`service_chat/services/scope.py`](../service_chat/services/scope.py), so that a judge compares with the same words.

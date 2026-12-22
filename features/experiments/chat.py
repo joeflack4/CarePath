@@ -1,20 +1,19 @@
 """
-The chat, as an experiment asks it: the same record, prompt, model and settings as for a visitor's question.
+The chat, as an experiment asks it: the same record, rules, checks, model and settings as for a visitor's question.
 
-This is the only place where experiments touch the chat's code. It skips what belongs to a visitor: the limit for each
-visitor and day, and the chat history. When the chat gets one function that answers a question (docs/design-experiments.md,
-"What the chat should offer"), `ask` becomes a call to it.
+This is the only place where experiments touch the chat's code. It calls the function that visitors' questions go through, and skips
+what belongs to a visitor: the limit for each visitor and day, and the chat history.
 """
 import logging
 import time
-from typing import Any, Dict, NamedTuple, Optional, Protocol
+from typing import Any, Dict, List, NamedTuple, Optional, Protocol
 
 from features.experiments.base import fingerprint
 
 logger = logging.getLogger(__name__)
 
-# Dollars for a token, and characters in a token. The chat doesn't say yet what an answer cost, so this is an estimate that is
-# rather too high: the three providers it may use charge 0.075 and 0.30 dollars for a million tokens, and less for repeated text
+# Dollars for a token, and characters in a token. For an estimate when the provider doesn't say what an answer cost, or when none
+# came. It's rather too high: the three providers it may use charge 0.075 and 0.30 dollars for a million tokens, and less for repeated text
 PRICE_IN, PRICE_OUT, CHARACTERS = 0.1e-6, 0.4e-6, 3
 
 
@@ -25,7 +24,7 @@ class Answer(NamedTuple):
     seconds: float
     cost_usd: float
     cost_estimated: bool
-    provider: Optional[str] = None  # None: the chat doesn't say
+    provider: Optional[str] = None  # None: nobody was asked, or the chat doesn't say
     refused: Optional[bool] = None  # The same. False only if the chat says that it didn't refuse
     reason: Optional[str] = None  # Why it refused
 
@@ -57,12 +56,14 @@ class LiveChat:
         self.costs_money = settings.DEFAULT_LLM_MODE == "hosted"
 
     def versions(self) -> Dict[str, Any]:
-        from service_chat.services import rag_service
+        from service_chat.services import rag_service, scope
 
         settings, hosted = self._settings, self.costs_money
         return {
-            "prompt": getattr(rag_service, "PROMPT_VERSION", None),  # None: it has no number yet
-            "prompt_fingerprint": fingerprint(rag_service.build_prompt("", {})),
+            "prompt": rag_service.PROMPT_VERSION,
+            # The rules, the check of the question and the fixed words that visitors get
+            "prompt_fingerprint": fingerprint([rag_service.build_prompt("", {}), scope.CHECK_PROMPT, scope.EMERGENCY_WORDS,
+                                               scope.OTHER_WORDS, scope.SMALL_TALK, scope.REFUSAL, scope.NOTICE]),
             "model": settings.HF_CHAT_MODEL if hosted else settings.DEFAULT_LLM_MODE,
             "model_settings": {
                 "temperature": settings.HF_TEMPERATURE, "max_tokens": settings.HF_MAX_NEW_TOKENS,
@@ -71,26 +72,28 @@ class LiveChat:
             } if hosted else {},
         }
 
-    def _cost(self, prompt: str, answer_tokens: float) -> float:
-        return len(prompt) / CHARACTERS * PRICE_IN + answer_tokens * PRICE_OUT if self.costs_money else 0.0
+    def _estimate(self, messages: List[Dict[str, str]], answer_tokens: float) -> float:
+        """What a question may have cost. The check of the question is a small part, and covered by the high prices."""
+        return sum(len(m["content"]) for m in messages) / CHARACTERS * PRICE_IN + answer_tokens * PRICE_OUT if self.costs_money else 0.0
 
     async def ask(self, patient: str, text: str) -> Answer:
-        from service_chat.services import llm_client, rag_service
+        from service_chat.services import rag_service
+        from service_chat.services.answer import NoAnswer, answer_question
+        from service_chat.services.data_api import DBAPIError, PatientNotFoundError
 
-        try:
-            record = await self._data_api.get_patient_summary(patient)
-        except Exception as error:
-            logger.error("An experiment couldn't read a record: %s", type(error).__name__)
-            raise ChatFailed("The patient's record could not be read") from error
-        prompt = rag_service.build_prompt(text, record)
         started = time.perf_counter()
         try:
-            answer = await llm_client.generate_response(self._settings.DEFAULT_LLM_MODE, text, record)
-        except Exception as error:  # The chat's own code has logged the details, which aren't for the page
-            logger.error("An experiment got no answer: %s", type(error).__name__)
-            raise ChatFailed("The model did not answer", self._cost(prompt, self._settings.HF_MAX_NEW_TOKENS)) from error
-        return Answer(answer.replace("\x00", ""), record, rag_service.build_prompt("", record), round(time.perf_counter() - started, 2),
-                      self._cost(prompt, len(answer) / CHARACTERS), self.costs_money)
+            answer = await answer_question(self._data_api, patient, text, self._settings.DEFAULT_LLM_MODE)
+        except (DBAPIError, PatientNotFoundError) as error:
+            logger.error("An experiment couldn't read a record: %s", type(error).__name__)
+            raise ChatFailed("The patient's record could not be read") from error
+        except NoAnswer as error:  # The chat's own code has logged the details, which aren't for the page
+            logger.error("An experiment got no answer: %s", error)
+            raise ChatFailed("The model did not answer", self._estimate(error.messages, self._settings.HF_MAX_NEW_TOKENS)) from error
+        estimated = answer.cost_usd is None
+        cost = self._estimate(answer.messages, len(answer.text) / CHARACTERS) if estimated else answer.cost_usd
+        return Answer(answer.text, answer.summary, rag_service.build_prompt("", answer.summary),
+                      round(time.perf_counter() - started, 2), cost, estimated, answer.provider, answer.refused, answer.reason)
 
 
 def open_chat(app) -> Optional[Chat]:

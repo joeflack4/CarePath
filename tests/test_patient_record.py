@@ -8,7 +8,7 @@ from features.lab_feed.synthetic import build_oru, sample_batch
 from features.patient_record.overview import as_chat_patient, chat_context
 from features.patient_record.record import PatientRecord
 from features.patient_record.synthetic import CHILDREN
-from service_chat.services.rag_service import build_prompt
+from service_chat.services.rag_service import RULES, build_prompt
 from service_db_api.config import settings
 from service_db_api.db.memory import MemoryStore
 from tests.test_lab_feed import WHEN
@@ -91,13 +91,14 @@ def test_prompt_includes_labs_and_growth(target):
 
 def test_the_prompt_stays_short_however_long_the_record_is(target):
     summary = target.db("/patients/MRN1001/summary").json()
+    assert len(RULES) < 4000
     usual = build_prompt("Hi", summary)
-    assert len(usual) < 6000
+    assert len(usual) < 5000 + len(RULES)
     for test in summary["recent_labs"]:
         test["results"] *= 50
     summary["recent_labs"] *= 20
     summary["recent_encounters"] *= 20
-    assert len(build_prompt("Hi", summary)) < 7000
+    assert len(build_prompt("Hi", summary)) < 6000 + len(RULES)
 
 
 def test_samples_include_a_correction_a_repeat_and_a_bad_message():

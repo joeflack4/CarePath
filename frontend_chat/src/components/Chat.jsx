@@ -46,7 +46,8 @@ function Timer({ startedAt, finishedAt }) {
 }
 
 // Technical ids, for the admin only
-function Details({ conversationId, traceId, llmMode, inferenceMs }) {
+function Details({ conversationId, traceId, llmMode, inferenceMs, answer }) {
+  const { refused, reason, provider, prompt_version: promptVersion } = answer || {};
   return (
     <details className="mt-4 pt-3 border-t border-gray-200 text-xs text-gray-500">
       <summary className="cursor-pointer font-medium">Details</summary>
@@ -54,19 +55,32 @@ function Details({ conversationId, traceId, llmMode, inferenceMs }) {
         <p><strong>Conversation ID:</strong> {conversationId}</p>
         <p><strong>Trace ID:</strong> {traceId}</p>
         <p><strong>LLM Mode:</strong> {llmMode}</p>
+        {provider && <p><strong>Answered by:</strong> {provider}</p>}
+        {promptVersion && <p><strong>Prompt version:</strong> {promptVersion}</p>}
+        {reason && <p><strong>{refused ? 'Refused' : 'Emergency notice'}:</strong> {reason}</p>}
         {inferenceMs ? <p><strong>Inference Time:</strong> {formatDuration(inferenceMs)}</p> : null}
       </div>
     </details>
   );
 }
 
-function Exchange({ question, answer, children }) {
+// What to do in a possible emergency. Always the same words, from the server
+function Notice({ text }) {
+  return <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 px-4 py-3 font-medium text-red-900">{text}</p>;
+}
+
+// An answer to a possible emergency starts with the notice, which is shown as a box instead
+const withoutNotice = (text, notice) => (notice && text.startsWith(notice) ? text.slice(notice.length).trim() : text);
+
+function Exchange({ question, answer, notice, children }) {
+  const text = withoutNotice(answer, notice);
   return (
     <div className="bg-white p-4 sm:p-6 rounded-lg border border-gray-200">
       <h3 className="text-sm font-medium text-gray-500 mb-1">Your question</h3>
       <p className="mb-4 whitespace-pre-wrap break-words" data-testid="asked">{question}</p>
       <h3 className="text-sm font-medium text-gray-500 mb-2">Response</h3>
-      <Answer text={answer} />
+      {notice && <div className={text ? 'mb-3' : ''}><Notice text={notice} /></div>}
+      {text && <Answer text={text} />}
       {children}
     </div>
   );
@@ -79,10 +93,10 @@ export function PastConversation({ log, who, isAdmin }) {
       <p className="text-sm text-gray-600">
         Past conversation{who && ` about ${who}`}, {new Date(log.started_at).toLocaleString()}
       </p>
-      <Exchange question={question?.content || 'No message'} answer={answer?.content || 'No response'}>
+      <Exchange question={question?.content || 'No message'} answer={answer?.content || 'No response'} notice={answer?.notice}>
         {isAdmin && (
           <Details conversationId={log.conversation_id} traceId={log.trace_id}
-            llmMode={answer?.model_name} inferenceMs={answer?.latency_ms} />
+            llmMode={answer?.model_name} inferenceMs={answer?.latency_ms} answer={answer} />
         )}
       </Exchange>
     </div>
@@ -163,18 +177,17 @@ export default function Chat({ chat, name, isAdmin, modes, mode, onModeChange, o
       )}
 
       {response && (
-        <Exchange question={asked} answer={response.response}>
+        <Exchange question={asked} answer={response.response} notice={response.notice}>
           {isAdmin && (
             <Details conversationId={response.conversation_id} traceId={response.trace_id}
-              llmMode={response.llm_mode} inferenceMs={response.inference_time_ms} />
+              llmMode={response.llm_mode} inferenceMs={response.inference_time_ms} answer={response} />
           )}
         </Exchange>
       )}
 
-      {chat.route?.notice && (
-        <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 px-4 py-3 font-medium text-red-900">{chat.route.notice}</p>
-      )}
-      {response && chat.route?.offer && <PassOn offer={chat.route.offer} state={chat.passed} onPass={onPass} />}
+      {/* The routing may notice an emergency before the answer is there, or when the answer doesn't */}
+      {chat.route?.notice && !response?.notice && <Notice text={chat.route.notice} />}
+      {response && !response.refused && chat.route?.offer && <PassOn offer={chat.route.offer} state={chat.passed} onPass={onPass} />}
     </div>
   );
 }

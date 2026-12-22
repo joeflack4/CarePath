@@ -87,7 +87,12 @@ curl -X POST http://localhost:8002/triage -H "$AUTH" \
   "trace_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
   "patient_mrn": "P000123",
   "llm_mode": "mock",
-  "conversation_id": "CONV-2024-01-20-P000123-a1b2c3d4"
+  "conversation_id": "CONV-2024-01-20-P000123-a1b2c3d4",
+  "refused": false,
+  "notice": null,
+  "reason": null,
+  "provider": null,
+  "prompt_version": 2
 }
 ```
 
@@ -151,6 +156,24 @@ print(f"Trace ID: {data['trace_id']}")
 | `patient_mrn` | string | Echo of the patient MRN from the request |
 | `llm_mode` | string | The LLM mode used (`mock` or `Qwen3-4B-Thinking-2507`) |
 | `conversation_id` | string | ID of the stored chat log (can be used to retrieve the interaction via `GET /chat-logs/{conversation_id}`) |
+| `inference_time_ms` | number | How long the answer took, without reading the record |
+| `refused` | boolean | The question doesn't belong in this app, so `response` is the fixed refusal |
+| `notice` | string or null | If this may be an emergency: what `response` starts with. The page shows it in a red box |
+| `reason` | string or null | Why it was refused, or why there is a notice. The page shows it to the admin only |
+| `provider` | string or null | Who served the hosted model |
+| `prompt_version` | number | The version of the chat's rules |
+
+The chat log keeps the last five with the answer.
+
+A question that doesn't belong still gets a 200, always with the same words:
+
+```json
+{
+  "response": "I can only help with questions about this health record, such as lab results, growth, visits and medications. Please ask me about one of those.",
+  "refused": true,
+  "reason": "The check of the question says that it doesn't belong here"
+}
+```
 
 ---
 
@@ -225,10 +248,12 @@ When the chat service cannot reach the database API.
 1. **Request Received**: The `/triage` endpoint receives a patient MRN and query
 2. **Trace Started**: A unique trace ID is generated for request tracking
 3. **Patient Data Fetched**: The service calls `service_db_api` to get the patient summary
-4. **Prompt Built**: Patient data is formatted into a prompt context for the LLM
+4. **Prompt Built**: The rules go in a system message. The patient's data and the question go in the user message, marked as data
 5. **LLM Response Generated**:
    - **Mock mode**: Returns a placeholder response (fast, for testing)
    - **Qwen mode**: Generates a real response using the Qwen3-4B model (slower, ~5-15s on CPU)
+   - **Hosted mode**: Asks the hosted model, and beside it, in a second short call, whether the question belongs in this app. See
+     [what the chat answers](design-agents.md#what-the-chat-answers)
 6. **Chat Log Stored**: The interaction (query + response + retrieval events) is stored to MongoDB
 7. **Response Returned**: The AI response is returned with trace ID and conversation ID
 
@@ -251,6 +276,7 @@ The chat log includes:
 - Retrieval events (what data was fetched to answer the query)
 - Timestamps and latency metrics
 - Trace ID for debugging
+- Whether it was refused, and why
 
 ---
 

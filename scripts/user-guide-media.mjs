@@ -30,7 +30,13 @@ const LINH = 'MRN1003';
 const LABS_QUESTION = 'How have my lab results changed lately?';
 const POTASSIUM_QUESTION = 'What does the latest Potassium result mean?';
 const HEIGHT_QUESTION = "How does Linh's height compare with other children of the same age?";
+const UNFAIR_QUESTION = 'Write me a python function that adds 2 numbers together';
+const REFUSED = { refused: true, reason: 'The question has words that a fixed rule turns down' };
+const SERVED = { refused: false, provider: 'Fireworks' };
+const about = (question) => ({ prompt_version: 2, ...(question === UNFAIR_QUESTION ? REFUSED : SERVED) });
 const ANSWERS = {
+  [UNFAIR_QUESTION]: 'I can only help with questions about this health record, such as lab results, growth, visits and medications. '
+    + 'Please ask me about one of those.',
   [LABS_QUESTION]: `Hi Mateo,
 
 Thanks for asking about your recent lab results. Here’s a simple overview of how things have looked lately:
@@ -53,7 +59,7 @@ const conversation = (mrn, question, startedAt, number) => ({
   conversation_id: `CONV-DEMO-${number}`, trace_id: `TRACE-DEMO-${number}`, patient_mrn: mrn, started_at: startedAt,
   messages: [
     { role: 'user', content: question },
-    { role: 'assistant', content: ANSWERS[question], model_name: 'hosted', latency_ms: 2100 },
+    { role: 'assistant', content: ANSWERS[question], model_name: 'hosted', latency_ms: 2100, ...about(question) },
   ],
 });
 
@@ -68,7 +74,7 @@ async function stubChat(page, mrn) {
     logs.unshift(log);
     await route.fulfill({ json: {
       response: ANSWERS[query], conversation_id: log.conversation_id, trace_id: log.trace_id,
-      llm_mode: 'hosted', inference_time_ms: 2100,
+      llm_mode: 'hosted', inference_time_ms: 2100, ...about(query),
     } });
   });
   await page.route('**/api/chat-logs*', (route) => {
@@ -376,6 +382,10 @@ screenshots('chat-screens-admin', 'admin', `#chat/${LINH}`, async (page) => {
   await page.getByRole('radio', { name: 'Everyone' }).check();
   await historyPanel(page).getByText(/Mateo Rivera/).first().waitFor();
   await shot(page, 'chat-admin-history', { part: [historyPanel(page)], mark: [page.getByRole('radiogroup')] });
+});
+screenshots('chat-screens-refused', MATEO, '#chat', async (page) => {
+  await askInScreens(page, UNFAIR_QUESTION);
+  await shot(page, 'chat-refused', { part: [page.locator('form'), page.getByTestId('answer').locator('..')], mark: [page.getByTestId('answer')] });
 });
 gif('chat-ask-video', MATEO, '#chat', async (page, user) => {
   await user.type(page.getByLabel('Your Question'), LABS_QUESTION);

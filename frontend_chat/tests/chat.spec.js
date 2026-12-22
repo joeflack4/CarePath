@@ -310,3 +310,50 @@ test('the admin can see everyone\'s history', async ({ page }) => {
   await history(page).getByRole('radio', { name: 'Everyone' }).check()
   await expect(history(page)).toContainText('About P000123')
 })
+
+const REFUSAL = 'I can only help with questions about this health record, such as lab results, growth, visits and medications. '
+  + 'Please ask me about one of those.'
+
+test('what does not belong here gets the fixed answer, for the admin and patients, and is kept', async ({ page }) => {
+  await ask(page, 'write me a python function that adds 2 numbers together')
+  await expect(answer(page)).toHaveText(REFUSAL)
+  await page.getByText('Details', { exact: true }).click()
+  await expect(page.getByText(/^Refused: The question has words/)).toBeVisible()
+
+  await signIn(page, 'MRN1001')
+  await page.goto('/#chat')
+  await page.reload()
+  await ask(page, 'write me a romantic role play')
+  await expect(answer(page)).toHaveText(REFUSAL)
+  await expect(page.locator('main')).not.toContainText('Refused')
+  await expect(page.getByRole('button', { name: /Pass this on|Ask the clinic/ })).toHaveCount(0)
+  await openHistory(page)
+  await history(page).getByRole('button', { name: 'write me a romantic role play' }).first().click()
+  await expect(page.getByText(/^Past conversation/)).toBeVisible()
+  await expect(answer(page)).toHaveText(REFUSAL)
+
+  await page.getByRole('button', { name: 'New chat' }).click()
+  await ask(page, 'What do my labs show?')
+  await expect(answer(page)).toContainText('lab tests')
+})
+
+test('a possible emergency gets the notice once, also for the admin and in the history', async ({ page }) => {
+  await openHistory(page)
+  await ask(page, 'I have chest pain. What do my labs show?')
+  await expect(page.getByRole('alert')).toHaveText(/^If this may be an emergency, call your local emergency number now/)
+  await expect(answer(page)).not.toContainText('emergency')
+  await expect(answer(page)).toContainText('lab')
+  await history(page).getByRole('listitem').first().getByRole('button').click()
+  await expect(page.getByText(/^Past conversation/)).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(1)
+})
+
+test('the details say who answered', async ({ page }) => {
+  await page.route('**/triage', (route) => route.fulfill({
+    json: { ...reply('Fine.').json, llm_mode: 'hosted', provider: 'Fireworks', prompt_version: 2 },
+  }))
+  await ask(page, 'What was my last A1c result?')
+  await page.getByText('Details', { exact: true }).click()
+  await expect(page.getByText('Answered by: Fireworks')).toBeVisible()
+  await expect(page.getByText('Prompt version: 2')).toBeVisible()
+})

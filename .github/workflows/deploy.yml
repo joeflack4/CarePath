@@ -36,6 +36,12 @@ on:
 permissions:
   contents: read
 
+# One deploy at a time, and only the newest waits. With this on single jobs instead, merges close together could overtake each
+# other, and an older commit could be the last one deployed
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
 jobs:
   switches:
     if: github.ref == 'refs/heads/main'

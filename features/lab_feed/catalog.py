@@ -29,3 +29,19 @@ TESTS = (
     Test("2345-7", "Glucose [Mass/volume] in Serum or Plasma", "mg/dL", 70, 110, BMP),
 )
 BY_LOINC = {test.loinc: test for test in TESTS}
+
+# What labs also call these tests. The first part of a test's name always counts
+OTHER_NAMES = {
+    "6690-2": ("WBC", "White blood cells", "White cell count"),
+    "718-7": ("Hgb", "Haemoglobin"),
+    "4544-3": ("Hct",),
+    "777-3": ("Plt", "Platelet count"),
+    "2823-3": ("K",),
+    "2951-2": ("Na",),
+    "1963-8": ("CO2", "Carbon dioxide"),
+    "3094-0": ("BUN", "Blood urea nitrogen"),
+}
+
+
+def names_of(test: Test) -> tuple[str, ...]:
+    return (test.name.split(" [")[0], *OTHER_NAMES.get(test.loinc, ()))

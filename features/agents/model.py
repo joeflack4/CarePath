@@ -1,0 +1,144 @@
+"""The language model behind the agents: one on Hugging Face, or a scripted stand-in that costs nothing."""
+import asyncio
+import json
+import re
+from typing import Any, Dict, List, NamedTuple, Protocol
+
+import httpx
+
+from features.lab_feed.catalog import TESTS, names_of
+
+URL = "https://router.huggingface.co/v1/chat/completions"
+TRY_AGAIN = (429, 500, 502, 503, 504, 529)
+
+
+class ModelError(Exception):
+    """The model can't be reached or its answer can't be read. The message is fit to show."""
+
+
+class Call(NamedTuple):
+    id: str
+    name: str
+    arguments: str  # As the model wrote them: JSON, or not
+
+
+class Reply(NamedTuple):
+    text: str
+    calls: List[Call]
+    tokens_in: int = 0
+    tokens_out: int = 0
+    cost_usd: float = 0.0
+
+
+class Model(Protocol):
+    name: str
+
+    async def reply(self, messages: List[Dict[str, Any]], tools: List[Dict[str, Any]]) -> Reply: ...
+
+
+class HostedModel:
+    def __init__(self, name: str, token: str, timeout: float = 40):
+        self.name = name
+        self._client = httpx.AsyncClient(timeout=timeout, headers={"Authorization": f"Bearer {token}"})
+
+    async def close(self) -> None:
+        await self._client.aclose()
+
+    async def reply(self, messages: List[Dict[str, Any]], tools: List[Dict[str, Any]]) -> Reply:
+        body = {"model": self.name, "messages": messages, "tools": tools, "tool_choice": "required",
+                "temperature": 0.2, "max_tokens": 800}
+        for wait in (1, 3, None):
+            try:
+                response = await self._client.post(URL, json=body)
+            except httpx.HTTPError as error:
+                if wait is None:
+                    raise ModelError("The model did not answer") from error
+            else:
+                if response.status_code not in TRY_AGAIN or wait is None:
+                    break
+            await asyncio.sleep(wait)
+        if response.status_code == 402:
+            raise ModelError("The model's prepaid credit has run out")
+        if response.status_code != 200:
+            raise ModelError(f"The model answered with an error ({response.status_code})")
+        try:
+            answer = json.loads(response.text.replace("\\u0000", ""))  # A database can't keep that character
+            message, usage = answer["choices"][0]["message"], answer.get("usage") or {}
+            calls = [Call(c["id"], c["function"]["name"], c["function"]["arguments"] or "{}")
+                     for c in message.get("tool_calls") or []]
+        except (ValueError, KeyError, IndexError, TypeError) as error:
+            raise ModelError("The model's answer could not be read") from error
+        # The cost is what the provider says it charged for this call
+        return Reply(message.get("content") or "", calls, usage.get("prompt_tokens", 0),
+                     usage.get("completion_tokens", 0), usage.get("cost") or 0.0)
+
+
+class ScriptedModel:
+    """
+    Follows the help pages with fixed rules. For tests, and for a copy of the app without a model.
+
+    The pages show its name, so nobody takes it for a real model.
+    """
+
+    name = "scripted"
+
+    async def reply(self, messages: List[Dict[str, Any]], tools: List[Dict[str, Any]]) -> Reply:
+        asked = {c["id"]: c["function"]["name"] for m in messages for c in m.get("tool_calls") or []}
+        answers = [(asked[m["tool_call_id"]], json.loads(m["content"])) for m in messages if m["role"] == "tool"]
+        order = re.search(r"\bF[0-9A-F]{6}\b", messages[1]["content"])
+        name, arguments, text = self._next(answers, order[0] if order else "")
+        if name not in {tool["function"]["name"] for tool in tools}:  # Version 1 can't read the record
+            outcome = "fixed" if "replay_message" in dict(answers) else "already_there"
+            name, arguments, text = "finish", {"outcome": outcome, "summary": text}, text
+        return Reply(text, [Call(f"call_{len(messages)}", name, json.dumps(arguments))])
+
+    @staticmethod
+    def _next(answers, order):
+        last = dict(answers)
+        latest, answer = answers[-1] if answers else (None, {})
+
+        def finish(outcome, summary):
+            return "finish", {"outcome": outcome, "summary": summary}, summary
+
+        if latest is None:
+            return "find_messages", {"order": order}, "I'll look for the lab's message."
+        if "error" in answer and latest == "replay_message":
+            return "read_result", {"mrn": last["read_message"]["mrn"], "order": order}, "I'll see what the record has."
+        if "error" in answer and latest != "finish":
+            return finish("handed_over", f"I couldn't finish this: {answer['error']}")
+        if latest == "finish":
+            return finish("handed_over", "The record doesn't have the result, so a person should look at this.")
+        if latest == "find_messages":
+            if not answer["messages"]:
+                return finish("handed_over", "The lab hasn't sent a message for this order.")
+            return "read_message", {"message_id": answer["messages"][0]["message_id"]}, "I'll read it."
+        message = last["read_message"]
+        if latest == "read_message" and message["status"] == "processed":
+            return "read_result", {"mrn": message["mrn"], "order": order}, "It was processed. I'll check the record."
+        if latest == "read_message":
+            return "search_help", {"query": message["reason"]}, "I'll look up why it was rejected."
+        if latest == "read_result":
+            if not answer["results"]:
+                return finish("handed_over", "The record doesn't have the result.")
+            if "replay_message" in last:
+                return finish("fixed", "The result is in the record now.")
+            return finish("already_there", "The result was already in the record.")
+        if latest == "replay_message":
+            if answer["status"] != "processed":
+                return finish("handed_over", f"The message was rejected again: {answer['reason']}")
+            return "read_result", {"mrn": message["mrn"], "order": order}, "I'll check the record."
+        if not message["reason"].partition(": ")[2].startswith("unknown test code"):
+            return finish("handed_over", f"A person has to sort this out with the lab: {message['reason']}")
+        matched = last.get("add_code_match", {}).get("matches", {})
+        for test in message["tests"]:
+            if test["standard_code"] or test["code"] in matched:
+                continue
+            fits = next((t for t in TESTS if test["unit"] == t.unit
+                         and test["name"].lower() in map(str.lower, names_of(t))), None)
+            if not fits:
+                return finish("handed_over", f"Nothing shows which test the lab means by {test['code']}.")
+            return "add_code_match", {
+                "message_id": message["message_id"], "local_code": test["code"], "standard_code": fits.loinc,
+                "reason": f"The lab calls it {test['name']}, in {test['unit']}.",
+            }, "The name and unit fit a standard test."
+        return "replay_message", {"message_id": message["message_id"]}, "The codes are matched, so I'll replay it."

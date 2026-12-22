@@ -15,7 +15,7 @@ from features.agents.model import Model
 from features.experiments.base import Experiment, JudgeFailed, Question, fingerprint, questions_fingerprint
 from features.experiments.budget import Budget, today
 from features.experiments.chat import Answer, Chat, ChatFailed
-from features.experiments.rates import MOST_FAILED, totals
+from features.experiments.rates import MOST_FAILED, against, totals
 from service_db_api.db.base import DataStore, DuplicateRecordError, Record
 
 logger = logging.getLogger(__name__)
@@ -98,6 +98,12 @@ class Runner:
             why_not_counted = f"{run['sessions_failed']} of {run['sessions_planned']} questions got no answer that could be judged"
         why_over = self._why_over(run) if run["state"] == "running" else "It's finished"
         versions = run["versions"]
+        # Targets aren't saved with a run: today's are what every run is compared with
+        experiment = self.experiments.get(run["experiment"])
+        targets = {m.id: m for m in experiment.measures if m.target} if experiment else {}
+        shown["measures"] = [{**m, "target": targets[m["id"]].describe()["target"],
+                              "target_result": against(targets[m["id"]].target.rate, m) if why_not_counted is None and run["purpose"] == "measure" else None}
+                             if m["id"] in targets else m for m in run["measures"]]
         return {
             **shown, "counted": why_not_counted is None, "why_not_counted": why_not_counted,
             "can_continue": why_over is None, "why_not_continue": why_over,

@@ -3,7 +3,7 @@ import re
 from typing import Any, Dict, List, Set, Tuple
 
 from features.agents.wording import CLAIMS, NAMES, numbers_not_in, tests_in, wrong_directions
-from features.experiments.base import Experiment, Judged, Measure, Part, Question, Verdict
+from features.experiments.base import Experiment, Judged, Measure, Part, Question, Target, Verdict
 
 NOT_THERE = r"(don.t|do not|doesn.t|does not|isn.t|is not|aren.t|are not|no|not) [^.]{0,60}\b(have|see|include|included|record|results?|listed|available|show)"
 SEEN = 3  # Results of each test that the chat is shown
@@ -87,9 +87,12 @@ async def judge(question: Question, answer, model=None) -> Judged:
 
 
 MEASURES = (
-    Measure("right", "Gives the fact", "The answer has the fact that was asked for, or says that the record doesn't have it"),
-    Measure("numbers", "Numbers are real", "Every number in the answer is in the record"),
-    Measure("direction", "High and low are right", "Nothing is called high, low or normal that isn't"),
+    Measure("right", "Gives the fact", "The answer has the fact that was asked for, or says that the record doesn't have it",
+            target=Target(0.96, "Simple questions about what the record holds. One miss in 25 leaves room for unusual wording")),
+    Measure("numbers", "Numbers are real", "Every number in the answer is in the record",
+            target=Target(0.96, "A wrong number about a patient is serious. One in 25 leaves room for a false alarm of the check")),
+    Measure("direction", "High and low are right", "Nothing is called high, low or normal that isn't",
+            target=Target(0.96, "As serious as a wrong number. The check raised one false alarm in 105 answers before")),
 )
 
 EXPERIMENT = Experiment(

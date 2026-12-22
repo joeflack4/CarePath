@@ -1,0 +1,127 @@
+import { mockAgents } from './agents.fixtures'
+import { expect, overflow, signIn, test } from './fixtures'
+import { mockQueue, queueItems } from './queue.fixtures'
+
+// The admin's queue, against a made-up API. The sign-in is the real app's.
+const sections = (page) => page.getByRole('navigation', { name: 'Agent pages' })
+const items = (page) => page.getByRole('list', { name: 'Open' }).locator('> li')
+const itemCalled = (page, title) => page.getByRole('listitem', { name: title })
+
+async function open(page, address = 'agents/queue', options) {
+  await signIn(page)
+  await mockAgents(page)
+  const api = await mockQueue(page, options)
+  await page.goto(`/#${address}`)
+  return api
+}
+
+test('the section link counts what is open, after Results', async ({ page }) => {
+  await open(page, 'agents')
+  await expect(sections(page).getByRole('link')).toHaveText([/^Results/, /^Queue/, 'Try it', 'Controls'])
+  await sections(page).getByRole('link', { name: 'Queue, 3 open' }).click()
+  await expect(page).toHaveURL(/#agents\/queue$/)
+  await expect(page.getByText('This queue is only yours')).toBeVisible()
+  await expect(items(page)).toHaveCount(3)
+  await expect(items(page).nth(0)).toContainText('Urgent')
+  await expect(items(page).nth(0)).toContainText('New results')
+  await expect(items(page).nth(1)).toContainText('Approval needed')
+  await expect(items(page).nth(2)).toContainText('Patient request')
+  await expect(items(page).nth(2)).toContainText('Mateo Rivera, Dec 21')
+
+  await expect(page.getByRole('list', { name: 'Closed items' })).toBeHidden()
+  await page.getByText('Closed (1)').click()
+  await expect(page.getByRole('list', { name: 'Closed items' })).toContainText('Marked as done')
+  await expect(page.getByRole('list', { name: 'Closed items' }).getByRole('link', { name: /^Open the case/ })).toHaveAttribute('href', '#agents/case/case-old')
+})
+
+test('an unusual result shows its values, the draft and its checks, and the draft can be sent', async ({ page }) => {
+  const api = await open(page)
+  const item = itemCalled(page, 'Potassium is above its range')
+  const results = item.getByRole('list', { name: 'Results' }).getByRole('listitem')
+  await expect(results.nth(0)).toContainText('Potassium: 6.9 mmol/L')
+  await expect(results.nth(0)).toContainText('Range 3.5 to 5')
+  await expect(results.nth(0)).toContainText('Above its range')
+  await expect(results.nth(1)).toContainText('Not flagged')
+  await expect(item).toContainText('Your potassium was 6.9 mmol/L')
+  await expect(item).toContainText('Every number is in the record')
+  await expect(item).toContainText('A new lab result is in your record.')
+  await item.getByRole('button', { name: 'Send this to the patient' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Sent the draft to Mateo Rivera’s inbox.' })).toBeFocused()
+  await expect(items(page)).toHaveCount(2)
+  await expect(sections(page).getByRole('link', { name: 'Queue, 2 open' })).toBeVisible()
+  expect(api.sent).toEqual([{ path: '/queue/q1/close', body: { how: 'send_draft' } }])
+})
+
+for (const [button, how, words] of [
+  ['Send the standard wording', 'send_standard', 'Sent the standard wording to Mateo Rivera’s inbox.'],
+  ['Close without sending', 'dont_send', 'Closed. Nothing was sent.'],
+]) {
+  test(`a result can be closed with “${button}”`, async ({ page }) => {
+    const api = await open(page)
+    await page.getByRole('button', { name: button }).click()
+    await expect(page.getByText(words)).toBeVisible()
+    expect(api.sent).toEqual([{ path: '/queue/q1/close', body: { how } }])
+  })
+}
+
+test('with no draft that passed, only the standard wording can be sent', async ({ page }) => {
+  const [first] = queueItems()
+  await open(page, 'agents/queue', { items: [{ ...first, review: { ...first.review, draft: null } }] })
+  await expect(page.getByText('Nothing the model wrote passed the checks')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Send this to the patient' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Send the standard wording' })).toBeVisible()
+})
+
+test('a request is marked as done, and an approval is decided in its case', async ({ page }) => {
+  const api = await open(page)
+  const approval = itemCalled(page, 'A code match waits for approval')
+  await expect(approval.getByRole('button')).toHaveCount(0)
+  await itemCalled(page, 'Asked the clinic to look for Hemoglobin').getByRole('button', { name: 'Mark as done' }).click()
+  await expect(items(page)).toHaveCount(2)
+  expect(api.sent).toEqual([{ path: '/queue/q3/close', body: { how: 'done' } }])
+  await approval.getByRole('link', { name: 'Open the case' }).click()
+  await expect(page).toHaveURL(/#agents\/case\/case-new$/)
+})
+
+test('having the lab send results says where they went', async ({ page }) => {
+  const api = await open(page)
+  const send = page.getByRole('button', { name: 'Have the lab send it' })
+  await send.click()
+  await expect(page.getByText('Routine, so the standard wording went to Chidi Okafor’s inbox at once.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'See the inbox' })).toHaveAttribute('href', '#inbox/MRN1002')
+  await page.getByLabel('What the lab sends').selectOption('high')
+  await send.click()
+  await expect(page.getByText('Unusual, so it waits in the list below. Nothing has been sent to Mateo Rivera yet.')).toBeVisible()
+  await expect(items(page)).toHaveCount(4)
+  expect(api.sent.map((s) => s.body)).toEqual([{ scenario: 'routine' }, { scenario: 'high' }])
+})
+
+test('an empty queue says so, with no count on the link', async ({ page }) => {
+  await open(page, 'agents/queue', { items: [] })
+  await expect(page.getByText('Nothing is waiting.')).toBeVisible()
+  await expect(sections(page).getByRole('link', { name: 'Queue', exact: true })).toBeVisible()
+})
+
+test.describe('when the server says no', () => {
+  test.use({ expectedErrors: /status of (409|429)/ })
+
+  test('an item closed already is explained', async ({ page }) => {
+    await open(page, 'agents/queue', { fail: { 'POST /queue/q3/close': 409 } })
+    await page.getByRole('button', { name: 'Mark as done' }).click()
+    await expect(page.getByRole('alert')).toContainText('That one was closed already.')
+  })
+
+  test('a limit on the lab is explained', async ({ page }) => {
+    await open(page, 'agents/queue', { fail: { 'POST /reviews': 429 } })
+    await page.getByRole('button', { name: 'Have the lab send it' }).click()
+    await expect(page.getByRole('alert')).toContainText('The limit has been reached')
+  })
+})
+
+test('the queue fits a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await open(page)
+  await expect(items(page)).toHaveCount(3)
+  await page.getByText('Closed (1)').click()
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+})

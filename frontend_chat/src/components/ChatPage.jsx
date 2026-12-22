@@ -50,7 +50,7 @@ function Panel({ narrow, onClose, children }) {
 export default function ChatPage({ role, patient, patients = [], ask, onAskDone }) {
   const isAdmin = role === 'admin';
   const mrn = patient?.mrn || null;
-  const { read, update, newChat, send, answered } = useChats();
+  const { read, update, newChat, send, pass, answered } = useChats();
   const chat = read(mrn);
   const narrow = useSyncExternalStore(watchWidth, isNarrow);
   const [showHistory, setShowHistory] = useState(false);
@@ -114,7 +114,8 @@ export default function ChatPage({ role, patient, patients = [], ask, onAskDone 
             who={isAdmin ? nameOf(chat.past.patient_mrn) : null} />
         ) : mrn ? (
           <Chat chat={chat} name={isAdmin ? patient?.name || mrn : null}
-            onDraft={(draft) => update(mrn, { draft })} onSend={(question, llmMode) => send(mrn, question, llmMode)}
+            onDraft={(draft) => update(mrn, { draft })} onSend={(question, llmMode) => send(mrn, question, llmMode, !isAdmin)}
+            onPass={() => pass(mrn, chat)}
             onRetry={() => newChat(mrn, chat.asked)} isAdmin={isAdmin}
             modes={modes} mode={mode} onModeChange={setMode} />
         ) : (

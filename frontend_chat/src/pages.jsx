@@ -3,6 +3,7 @@
 // `adminOnly` hides a page from patients. `noPatient` is for a page that isn't about one patient.
 import AgentsPage from './agents/AgentsPage';
 import LabFeed from './components/LabFeed';
+import InboxPage from './inbox/InboxPage';
 import ChartsPage from './components/ChartsPage';
 import PatientPage from './components/patient/PatientPage';
 
@@ -24,6 +25,9 @@ export const PAGES = [
   ) },
   { id: 'charts', label: 'Charts', render: ({ admin, patient, outside, growth, onAsk }) => (
     <ChartsPage admin={admin} patient={patient} firstName={firstName(patient)} outside={outside} result={growth} onAsk={onAsk} />
+  ) },
+  { id: 'inbox', label: 'Inbox', render: ({ admin, patient, unread, onRead }) => (
+    <InboxPage key={patient.mrn} admin={admin} mrn={patient.mrn} name={patient.name} unread={unread} onRead={onRead} />
   ) },
   { id: 'agents', label: 'Agents', adminOnly: true, noPatient: true, render: ({ sub }) => <AgentsPage path={sub} /> },
 ];

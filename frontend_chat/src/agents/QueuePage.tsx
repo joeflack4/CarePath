@@ -1,0 +1,256 @@
+// What waits for a person: approvals, handed over cases, unusual results and patients' requests.
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { linkButton, plainButton, primaryButton } from '../components/patient/Panel';
+import { closeItem, fetchReviewScenarios, runReview } from './api';
+import { EvidenceList } from './CaseView';
+import { count, modelName, money, time } from './format';
+import { caseHref } from './route';
+import type { CloseHow, QueueItem, QueueKind, Review, ReviewOutcome, Urgency } from './types';
+import { Badge, ErrorNote, Loading, Notice, Panel } from './ui';
+import useLoad from './useLoad';
+
+const KINDS: Record<QueueKind, string> = {
+  approval: 'Approval needed', handover: 'Handed over', result: 'New results', request: 'Patient request',
+};
+
+const URGENCY: Record<Urgency, { tone: 'bad' | 'warn' | 'plain'; label: string }> = {
+  urgent: { tone: 'bad', label: 'Urgent' },
+  soon: { tone: 'warn', label: 'Soon' },
+  routine: { tone: 'plain', label: 'Routine' },
+};
+
+const about = (item: QueueItem) => [item.patient_name ?? item.mrn, time(item.created_at)].filter(Boolean).join(', ');
+
+const quote = 'border-l-4 border-gray-300 pl-3 break-words whitespace-pre-wrap text-gray-900';
+const part = 'text-sm font-semibold text-gray-900';
+
+function ResultReview({ review, busy, onClose }: { review: Review; busy: boolean; onClose: (how: CloseHow) => void }) {
+  return (
+    <div className="space-y-4">
+      <ul aria-label="Results" className="divide-y divide-gray-200 rounded-lg border border-gray-200">
+        {review.results.map((r, i) => (
+          <li key={`${r.test}-${i}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2 text-sm">
+            <span className="min-w-0">
+              <span className="font-medium text-gray-900">{r.test}: {r.shown}</span>
+              <span className="block text-gray-600">{r.range ? `Range ${r.range}` : 'No range came with it'}</span>
+            </span>
+            <span className="flex flex-wrap gap-1">
+              {r.flags.length === 0 ? <Badge>Not flagged</Badge> : r.flags.map((f) => <Badge key={f} tone="warn">{f}</Badge>)}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      {review.draft === null
+        ? <Notice tone="warn">Nothing the model wrote passed the checks, so there is no draft. You can send the standard wording.</Notice>
+        : (
+          <div className="space-y-2">
+            <p className={part}>The model’s draft for the patient</p>
+            <p className={quote}>{review.draft}</p>
+          </div>
+        )}
+      {review.checks.length > 0 && (
+        <div className="space-y-2">
+          <p className={part}>What the server checked</p>
+          <EvidenceList evidence={review.checks} />
+        </div>
+      )}
+      <div className="space-y-2">
+        <p className={part}>The standard wording</p>
+        <p className={quote}>{review.standard}</p>
+      </div>
+      <p className="text-sm break-words text-gray-600">
+        Model: {modelName(review.model)}. {count(review.attempts, 'try', 'tries')}, cost {money(review.cost_usd)}.
+      </p>
+
+      <div className="flex flex-wrap gap-2">
+        {review.draft !== null && (
+          <button type="button" className={primaryButton} disabled={busy} onClick={() => onClose('send_draft')}>Send this to the patient</button>
+        )}
+        <button type="button" className={plainButton} disabled={busy} onClick={() => onClose('send_standard')}>Send the standard wording</button>
+        <button type="button" className={plainButton} disabled={busy} onClick={() => onClose('dont_send')}>Close without sending</button>
+      </div>
+    </div>
+  );
+}
+
+function OpenItem({ item, busy, onClose }: { item: QueueItem; busy: boolean; onClose: (how: CloseHow) => void }) {
+  const heading = `item-${item.id}`;
+  const urgency = URGENCY[item.urgency];
+  const canMark = item.kind === 'handover' || item.kind === 'request';
+  return (
+    <li aria-labelledby={heading} className="min-w-0 space-y-3 rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
+      <div>
+        <p className="flex flex-wrap gap-2">
+          <Badge tone={urgency.tone}>{urgency.label}</Badge>
+          <Badge tone="info">{KINDS[item.kind]}</Badge>
+        </p>
+        <h5 id={heading} className="mt-2 text-lg font-semibold break-words text-gray-900">{item.title}</h5>
+        <p className="break-words text-gray-800">{item.reason}</p>
+        <p className="mt-1 text-sm text-gray-600">{about(item)}</p>
+      </div>
+      {item.review && <ResultReview review={item.review} busy={busy} onClose={onClose} />}
+      {(item.case_id || canMark) && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {canMark && (
+            <button type="button" className={plainButton} disabled={busy} aria-describedby={heading} onClick={() => onClose('done')}>Mark as done</button>
+          )}
+          {item.case_id && <a className={linkButton} href={caseHref(item.case_id)} aria-describedby={heading}>Open the case</a>}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function TryIt({ onRan }: { onRan: () => void }) {
+  const scenarios = useLoad('review-scenarios', fetchReviewScenarios);
+  const [picked, setPicked] = useState('');
+  const [sending, setSending] = useState(false);
+  const [outcome, setOutcome] = useState<ReviewOutcome | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const scenario = scenarios.data?.find((s) => s.id === picked) ?? scenarios.data?.[0];
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!scenario) return;
+    setSending(true);
+    setOutcome(null);
+    setError(null);
+    try {
+      setOutcome(await runReview(scenario.id));
+      onRan();
+    } catch (e) {
+      setError(e);
+    }
+    setSending(false);
+  }
+
+  return (
+    <Panel heading="h4" id="review-try" title="Try it">
+      <p className="mb-3 max-w-prose text-sm text-gray-700">
+        Have a made-up lab send new results. Fixed rules decide whether they are routine or need a person first.
+      </p>
+      {!scenarios.data && (scenarios.error
+        ? <ErrorNote error={scenarios.error} onRetry={scenarios.reload} />
+        : <p role="status" className="text-sm text-gray-600">Loading the choices…</p>)}
+      {scenarios.data && !scenario && <p className="text-sm text-gray-700">There is nothing to try.</p>}
+      {scenario && (
+        <form onSubmit={(event) => void submit(event)} className="flex flex-wrap items-end gap-3">
+          <div className="min-w-0 flex-1 basis-64">
+            <label htmlFor="review-scenario" className="mb-1 block text-sm font-semibold text-gray-900">What the lab sends</label>
+            <select
+              id="review-scenario"
+              value={scenario.id}
+              onChange={(event) => setPicked(event.target.value)}
+              className="w-full rounded-lg border border-gray-400 bg-white px-3 py-2 text-sm text-gray-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-300"
+            >
+              {scenarios.data?.map((s) => <option key={s.id} value={s.id}>{s.title} ({s.patient_name})</option>)}
+            </select>
+          </div>
+          <button type="submit" className={primaryButton} disabled={sending}>{sending ? 'Sending…' : 'Have the lab send it'}</button>
+        </form>
+      )}
+      <div role="status" className={outcome ? 'mt-3' : 'sr-only'}>
+        {sending && <span className="sr-only">The lab is sending it.</span>}
+        {outcome && (outcome.sent ? (
+          <Notice tone="good">
+            Routine, so the standard wording went to {outcome.patient_name}’s inbox at once.{' '}
+            <a className={linkButton} href={`#inbox/${encodeURIComponent(outcome.mrn)}`}>See the inbox</a>
+          </Notice>
+        ) : (
+          <Notice tone="warn">Unusual, so it waits in the list below. Nothing has been sent to {outcome.patient_name} yet.</Notice>
+        ))}
+      </div>
+      {error !== null && <div className="mt-3"><ErrorNote error={error} doing="save" /></div>}
+    </Panel>
+  );
+}
+
+const done = (how: CloseHow, name: string): string => ({
+  done: 'Marked as done.',
+  send_draft: `Sent the draft to ${name}’s inbox.`,
+  send_standard: `Sent the standard wording to ${name}’s inbox.`,
+  dont_send: 'Closed. Nothing was sent.',
+})[how];
+
+interface Props {
+  queue: ReturnType<typeof useLoad<{ items: QueueItem[]; open: number }>>;
+}
+
+export default function QueuePage({ queue }: Props) {
+  const { data, error, reload } = queue;
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const [problem, setProblem] = useState<(Error & { status?: number }) | null>(null);
+  const noted = useRef<HTMLParagraphElement>(null);
+  const open = data?.items.filter((i) => i.state === 'open') ?? [];
+  const closed = data?.items.filter((i) => i.state === 'closed') ?? [];
+
+  // The item leaves the list with its buttons, so take the keyboard to what happened
+  useEffect(() => {
+    if (note) noted.current?.focus();
+  }, [note]);
+
+  async function close(item: QueueItem, how: CloseHow) {
+    setBusy(true);
+    setNote('');
+    setProblem(null);
+    try {
+      await closeItem(item.id, how);
+      setNote(done(how, item.patient_name ?? 'the patient'));
+    } catch (e) {
+      setProblem(e as Error & { status?: number });
+    }
+    reload();
+    setBusy(false);
+  }
+
+  return (
+    <>
+      <div>
+        <h3 className="text-xl font-semibold text-gray-900">Queue</h3>
+        <p className="mt-1 max-w-prose text-gray-700">
+          What waits for a person, most urgent first. This queue is only yours: other visitors have their own.
+        </p>
+      </div>
+
+      <TryIt onRan={reload} />
+
+      <p ref={noted} tabIndex={-1} role="status" className={note ? 'rounded-lg border border-blue-300 bg-blue-50 px-4 py-3 text-sm text-blue-900' : 'sr-only'}>{note}</p>
+      {problem && (problem.status === 409
+        ? <Notice tone="warn" role="alert">That one was closed already. The list shown is the latest.</Notice>
+        : <ErrorNote error={problem} doing="save" />)}
+      {error && <ErrorNote error={error} onRetry={reload} />}
+      {!data && !error && <Loading what="the queue" />}
+
+      {data && (
+        <section aria-labelledby="open-title" className="space-y-3">
+          <h4 id="open-title" className="text-lg font-semibold text-gray-900">Open</h4>
+          {open.length === 0
+            ? <Notice tone="plain">Nothing is waiting.</Notice>
+            : (
+              <ul aria-labelledby="open-title" className="space-y-3">
+                {open.map((item) => <OpenItem key={item.id} item={item} busy={busy} onClose={(how) => void close(item, how)} />)}
+              </ul>
+            )}
+        </section>
+      )}
+
+      {closed.length > 0 && (
+        <details className="rounded-xl border border-gray-200 bg-white px-5 py-3">
+          <summary className="cursor-pointer font-semibold text-gray-900">Closed ({closed.length})</summary>
+          <ul aria-label="Closed items" className="mt-2 divide-y divide-gray-100">
+            {closed.map((item) => (
+              <li key={item.id} className="py-3 text-sm">
+                <p className="font-medium break-words text-gray-900">{item.title}</p>
+                <p className="break-words text-gray-800">{item.resolution ?? 'Closed'}</p>
+                <p className="text-gray-600">{KINDS[item.kind]}, {about(item)}</p>
+                {item.case_id && <a className={linkButton} href={caseHref(item.case_id)}>Open the case<span className="sr-only">: {item.title}</span></a>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
+  );
+}

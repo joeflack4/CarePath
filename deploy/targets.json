@@ -2,6 +2,21 @@
   "aws": {
     "enabled": false
   },
+  "staging": {
+    "enabled": true,
+    "service": "carepath-staging",
+    "env": {
+      "ENVIRONMENT": "staging",
+      "DATA_STORE": "memory",
+      "DEFAULT_LLM_MODE": "mock",
+      "TRUST_X_FORWARDED_FOR": "true",
+      "TRIAGE_MAX_PER_MINUTE": "120",
+      "AGENT_CASES_PER_MINUTE": "120"
+    },
+    "secrets": {
+      "GATE_PASSWORD": "carepath-staging-password:latest"
+    }
+  },
   "cloudrun": {
     "enabled": true,
     "service": "carepath",

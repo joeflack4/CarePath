@@ -17,6 +17,7 @@ from features.growth_chart.growth import (
     LOINC_MEASURES, MAX_AGE, MEASURES, MIN_AGE, NAMES, UNITS, age_at, curves, parent_summary, read_growth,
 )
 from features.growth_chart.smart import SANDBOX, SANDBOX_ISS, SmartClient, SmartError, start
+from carepath_common.gate import in_process
 from features.patient_record.record import PatientRecord
 from service_db_api.db.base import DataStore, get_store
 
@@ -72,7 +73,7 @@ def _own(request: Request, feature: str) -> str:
 
 def _client(request: Request, iss: str) -> SmartClient:
     """Our own FHIR server is in this process, so requests to it never go out over the network."""
-    transport = httpx.ASGITransport(app=request.app) if iss == _own(request, "fhir") else None
+    transport = in_process(request.app) if iss == _own(request, "fhir") else None
     return SmartClient(iss, transport)
 
 

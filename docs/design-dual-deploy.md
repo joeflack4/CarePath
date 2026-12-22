@@ -28,6 +28,8 @@ The AWS switch **permits** a deployment; it doesn't start or stop one. There is 
 ([#5](https://github.com/joeflack4/CarePath/issues/5)), and creating or destroying a cluster that costs money should be a
 deliberate command. To take a running AWS deployment down, run `make aws-down` as well as changing the switch.
 
+`staging.enabled` works like `cloudrun.enabled` for [the staging copy](deploy-cloudrun.md#staging).
+
 CI ignores the switches. Both shapes are tested and built on every pull request, so the one that's off keeps working.
 
 ## Options considered

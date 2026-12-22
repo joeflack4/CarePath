@@ -5,15 +5,17 @@ from pathlib import Path
 
 from features.agents import Settings as AgentSettings
 from features.experiments import Settings as ExperimentSettings
+from carepath_common.gate import checked_password
 from service_chat.config import LLM_MODES
 from service_chat.config import Settings as ChatSettings
+from service_combined.config import Settings as CombinedSettings
 from service_db_api.config import Settings as DbSettings
 
 TARGETS = json.loads((Path(__file__).parent.parent / "deploy" / "targets.json").read_text())
 
 
 def test_switches():
-    assert set(TARGETS) == {"aws", "cloudrun"}
+    assert set(TARGETS) == {"aws", "staging", "cloudrun"}
     assert all(type(target["enabled"]) is bool for target in TARGETS.values())
 
 
@@ -39,3 +41,21 @@ def test_cloudrun_settings():
         assert "HF_API_TOKEN" in secrets
     if env["DATA_STORE"] == "mongo":
         assert "MONGODB_URI" in secrets
+
+
+def test_staging_is_closed_and_reaches_nothing_of_the_live_site():
+    staging, live = TARGETS["staging"], TARGETS["cloudrun"]
+    env = staging["env"]
+    assert staging["service"] != live["service"]
+    assert env["ENVIRONMENT"] == "staging" and env["DATA_STORE"] == "memory" and env["DEFAULT_LLM_MODE"] == "mock"
+    # Its password is its only secret, and it is named, never written
+    assert staging["secrets"] == {"GATE_PASSWORD": "carepath-staging-password:latest"}
+    known = set(ChatSettings.model_fields) | set(DbSettings.model_fields) | set(AgentSettings.model_fields) \
+        | set(CombinedSettings.model_fields)
+    assert set(env) <= known, "misspelled setting"
+
+
+def test_the_live_site_stays_open():
+    live = TARGETS["cloudrun"]
+    assert checked_password(live["env"].get("ENVIRONMENT", ""), "") == ""
+    assert not {"ENVIRONMENT", "GATE_PASSWORD"} & (set(live["env"]) | set(live["secrets"]))

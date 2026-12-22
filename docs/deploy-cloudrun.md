@@ -1,6 +1,7 @@
 # Deploying to Cloud Run
 
-CarePath runs on Google Cloud Run as one service. Merging to `main` deploys it; nothing is run by hand.
+CarePath runs on Google Cloud Run as one service. Merging to `main` deploys it to [staging](#staging), and then to the live site;
+nothing is run by hand.
 
 **Live:** https://jf4.dev/carepath (https://carepath-358109219573.us-central1.run.app)
 
@@ -10,7 +11,8 @@ Settings and the on/off switch are in [`deploy/targets.json`](../deploy/targets.
 | To | Do this |
 |---|---|
 | Deploy a change | Merge it to `main` |
-| Switch it off or on | `make target-off t=cloudrun` or `make target-on t=cloudrun`, then merge |
+| Switch it off or on | `make target-off t=cloudrun` or `make target-on t=cloudrun` (`t=staging` for staging), then merge |
+| Deploy without staging, when staging is broken | `gh workflow run deploy.yml -f skip_staging=true` |
 | Redeploy without a change | `gh workflow run deploy.yml` |
 | Undo a bad deploy | Revert its pull request and merge |
 | Watch a deploy | `gh run watch` |
@@ -19,6 +21,25 @@ Settings and the on/off switch are in [`deploy/targets.json`](../deploy/targets.
 
 Switched off, the service still exists but answers nobody on the internet. To delete it, switch it off and merge, then
 delete it in the [Cloud Run console](https://console.cloud.google.com/run?project=portfolio-demos-517703).
+
+## Staging
+
+A second service, `carepath-staging` (https://carepath-staging-358109219573.us-central1.run.app), deployed first on every merge.
+The live site is deployed only if staging starts, is closed to everyone without its password, and answers a question. The live
+site then runs the same image.
+
+- **Data:** the sample data, in memory, the same at every deploy, with no database. These follow from the day it starts: the dates of the
+  sample lab results, the children's growth measurements up to today and their ages, and the dates of chat logs.
+- **No cost, no other secrets:** the chat answers with the mock model and the agents are scripted. Limits are Cloud Run's, as for the live site.
+- **Password:** the browser asks for it before anything is shown. Any user name works. After 10 wrong passwords, an address waits five minutes.
+  Scripts send it the same way (`curl -u carepath`), so they can't also send `Authorization: Bearer`; the app's cookie works.
+- **Read the password:** [Secret Manager](https://console.cloud.google.com/security/secret-manager/secret/carepath-staging-password/versions?project=portfolio-demos-517703),
+  or `gcloud secrets versions access latest --secret carepath-staging-password --project portfolio-demos-517703`.
+- **Change it:** add a new version of the secret there, at least 16 characters, then run `gh workflow run deploy.yml`.
+- **Check it by hand:** `GATE_PASSWORD=... python scripts/check_gate.py URL staging`.
+
+The password is asked for only when `ENVIRONMENT` is `staging` or `uat`. With either, the app doesn't start without
+`GATE_PASSWORD`, and any other value but empty or `production` stops it too.
 
 ## Limits to know about
 

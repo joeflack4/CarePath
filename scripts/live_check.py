@@ -8,6 +8,7 @@ Ask a running copy of the app one real question, as a synthetic patient. Fails i
 One question costs about $0.00006 and counts towards that copy's daily limit. Needs httpx.
 """
 import argparse
+import os
 import sys
 import time
 
@@ -19,7 +20,9 @@ QUESTION = "What medications am I taking?"
 
 def ask(url: str, model: str) -> str:
     """One question. Returns what to say about the answer, or raises RuntimeError with what went wrong."""
-    with httpx.Client(timeout=60, follow_redirects=True) as client:
+    password = os.environ.get("GATE_PASSWORD", "").strip()  # For a copy that is behind one
+    auth = ("carepath", password) if password else None
+    with httpx.Client(timeout=60, follow_redirects=True, auth=auth) as client:
         home = str(client.get(url).url)  # A short link leads to the app's own address
         api = home.split("#")[0].split("?")[0].rstrip("/") + "/api"
         signed_in = client.post(f"{api}/auth/login", json={"role": "patient", "mrn": MRN})

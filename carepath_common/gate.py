@@ -76,6 +76,9 @@ class Gate:
         if refusal:
             return await refusal(scope, receive, send)
 
+        # The app reads this header too, as a session. It must behave as on the live site, so it never sees the password
+        scope = {**scope, "headers": [(name, value) for name, value in scope["headers"] if name != b"authorization"]}
+
         async def unlisted(message):
             if message["type"] == "http.response.start":
                 message["headers"] = [*message.get("headers", []), (b"x-robots-tag", b"noindex, nofollow")]

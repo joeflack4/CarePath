@@ -28,18 +28,11 @@ import httpx  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from evals.tool_calling import URL, named  # noqa: E402
+from features.agents.wording import CLAIMS, NAMES, numbers_not_in, tests_in, wrong_directions  # noqa: E402
 from service_chat.config import settings  # noqa: E402
 from service_chat.services.rag_service import build_prompt  # noqa: E402
 from service_db_api.app import create_app  # noqa: E402
 
-HIGH, LOW = r"\b(high|above|elevated)\b", r"\b(low|below)\b"  # Not "higher": that compares two results
-# How people name each test. Longer names first, so "white blood cells" isn't read as something else
-NAMES = {
-    "Leukocytes": ("leukocyte", "white blood cell", "wbc"), "Hemoglobin": ("hemoglobin",), "Hematocrit": ("hematocrit",),
-    "Platelets": ("platelet",), "Sodium": ("sodium",), "Potassium": ("potassium",), "Chloride": ("chloride",),
-    "Bicarbonate": ("bicarbonate",), "Urea nitrogen": ("urea nitrogen", "bun"), "Creatinine": ("creatinine",),
-    "Glucose": ("glucose", "blood sugar"),
-}
 NOT_THERE = r"(don.t|do not|doesn.t|does not|isn.t|is not|aren.t|are not|no|not) [^.]{0,60}\b(have|see|include|included|record|results?|listed|available|show)"
 
 
@@ -57,10 +50,6 @@ def side(result):
     return "low" if result["value"] < result["low"] else "high" if result["value"] > result["high"] else "within"
 
 
-def named_in(text):
-    return {test for test, words in NAMES.items() if any(re.search(rf"\b{w}s?\b", text.lower()) for w in words)}
-
-
 def questions(summary):
     """(question, is the answer right?) for one patient. Only about what the prompt really holds."""
     labs = {t["test"]: t["results"][-3:] for t in summary.get("recent_labs", []) if t["test"] in NAMES}
@@ -72,38 +61,27 @@ def questions(summary):
             asked.append((f"What was my latest {test.lower()} result?", lambda a, v=value: re.search(rf"(?<![\d.]){re.escape(v)}(?![\d])", a)))
     unusual = {t for t, r in numeric.items() if side(r[-1]) in ("low", "high")}
     for test in sorted(unusual)[:1]:
-        word = HIGH if side(numeric[test][-1]) == "high" else LOW
+        word = CLAIMS[side(numeric[test][-1])]
         asked.append((f"Is my latest {test.lower()} result in the normal range?", lambda a, w=word: re.search(w, a.lower())))
     fine = sorted(set(numeric) - unusual)[:1]
     for test in fine:
         asked.append((f"Is my latest {test.lower()} result in the normal range?",
                       lambda a: re.search(r"\b(within|normal|in range|in the range|yes)\b", a.lower())))
     if numeric:
-        asked.append(("Which of my latest lab results are outside the normal range?", lambda a, u=unusual: u <= named_in(a)))
-        asked.append(("How have my lab results changed lately?", lambda a: len(named_in(a)) >= 2))
+        asked.append(("Which of my latest lab results are outside the normal range?", lambda a, u=unusual: u <= tests_in(a)))
+        asked.append(("How have my lab results changed lately?", lambda a: len(tests_in(a)) >= 2))
     asked.append(("What was my last cholesterol result?", lambda a: re.search(NOT_THERE, a.lower())))
     return asked
 
 
 def judge(answer, prompt, summary):
     """What the answer says that the record doesn't."""
-    known = {float(n) for n in re.findall(r"\d+(?:\.\d+)?", prompt)}
     text = re.sub(r"^\s*\d+\.\s", "", answer, flags=re.M)  # Numbered lists
-    wrong_numbers = [n for n in re.findall(r"(?<![\w.])\d+(?:\.\d+)?", text.replace(",", ""))
-                     if not any(abs(float(n) - k) < (0.051 if "." in n else 0.51) for k in known)]  # Rounded is fine
     ever = {t["test"]: {side(r) for r in t["results"][-3:]} for t in summary.get("recent_labs", [])}
-    wrong_words = []
-    for sentence in re.split(r"(?<=[.!?;])\s+|\n+|, (?:while|and|but) ", text):
-        tests = named_in(sentence)
-        if len(tests) != 1 or re.search(r"\b(not|no|neither|never|n't|if|could|may|might|than|end of|side of)\b", sentence.lower()):
-            continue  # Several tests, a denial, a possibility or a comparison: too hard for simple rules
-        test = tests.pop()
-        for way, pattern in (("high", HIGH), ("low", LOW)):
-            if re.search(pattern, sentence.lower()) and test in ever and way not in ever[test]:
-                wrong_words.append(sentence.strip()[:160])
+    wrong_words = wrong_directions(text, ever)
     if re.search(r"\bliver\b", text.lower()):
         wrong_words.append("mentions the liver: none of these tests is about it")
-    return wrong_numbers, wrong_words
+    return numbers_not_in(text, prompt), wrong_words
 
 
 async def ask(client, spec, prompt, temperature):

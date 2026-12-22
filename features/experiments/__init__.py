@@ -1,8 +1,10 @@
 """Experiments: what was tested, when, every conversation, how it was judged. See docs/design-experiments.md."""
 import logging
 from contextlib import asynccontextmanager
-from typing import Any, Dict
+from pathlib import Path
+from typing import Any, Dict, Optional
 
+import yaml
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings
@@ -45,6 +47,22 @@ class Settings(BaseSettings):
 settings = Settings()
 
 
+# What is acceptable and what we aim for, by measure. Only shown: nothing here changes how a run is asked or judged
+TARGETS = yaml.safe_load((Path(__file__).parents[2] / "agent-metrics.yaml").read_text(encoding="utf-8"))
+
+
+def _targets(measure_id: str) -> Optional[Dict[str, Any]]:
+    entry = TARGETS["metrics"].get(measure_id)
+    if not entry:
+        return None
+    defaults = TARGETS.get("defaults") or {}
+    return {
+        "acceptable": entry["acceptable"], "target": entry.get("target"), "better": entry["better"],
+        "proposed": entry.get("status", defaults.get("status", "proposed")) == "proposed",
+        "min_samples": entry.get("min_samples", defaults.get("min_samples", 30)), "critical": bool(entry.get("critical")),
+    }
+
+
 def _describe(runner: Runner, experiment: Experiment, runs) -> Dict[str, Any]:
     """An experiment, with its newest run and its newest numbers for each part."""
     mine = [run for run in runs if run["experiment"] == experiment.id]
@@ -52,7 +70,8 @@ def _describe(runner: Runner, experiment: Experiment, runs) -> Dict[str, Any]:
         "id": experiment.id, "title": experiment.title, "question": experiment.question, "subject": experiment.subject,
         "about": experiment.about, "limits": experiment.limits,
         "questions_version": experiment.questions_version, "judge_version": experiment.judge_version,
-        "measures": [{"id": m.id, "title": m.title, "success": m.success, "judged_by": m.judged_by} for m in experiment.measures],
+        "measures": [{"id": m.id, "title": m.title, "success": m.success, "judged_by": m.judged_by, "targets": _targets(m.id)}
+                     for m in experiment.measures],
         "parts": [{
             "id": part.id, "title": part.title, "about": part.about, "purpose": part.purpose, "sessions": len(part.questions),
             "expected_usd": runner.expected_usd(experiment, part.id, runs),

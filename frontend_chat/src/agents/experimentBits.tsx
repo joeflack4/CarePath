@@ -1,7 +1,9 @@
 // What the experiment pages share: how a rate, a run's state and where the numbers come from are written.
 import { linkButton } from '../components/patient/Panel';
 import { count, day, modelName, time } from './format';
+import Against from './Against';
 import { percent, progress } from './experimentFormat';
+import type { TargetsById } from './targets';
 import type { ExperimentRun, ExperimentStatus, Measure } from './types';
 import { Badge, Notice } from './ui';
 
@@ -23,13 +25,16 @@ export function Rate({ measure }: { measure: Measure }) {
   );
 }
 
-export function Rates({ run }: { run: ExperimentRun }) {
+export function Rates({ run, targets }: { run: ExperimentRun; targets: TargetsById }) {
   return (
     <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
       {run.measures.map((measure) => (
         <div key={measure.id} className="contents">
           <dt className="text-gray-700">{measure.title}</dt>
-          <dd className="mb-1 text-gray-800 sm:mb-0"><Rate measure={measure} /></dd>
+          <dd className="mb-2 text-gray-800">
+            <Rate measure={measure} />
+            <Against run={run} measure={measure} targets={targets[measure.id]} />
+          </dd>
         </div>
       ))}
     </dl>

@@ -6,6 +6,7 @@ import { About, NotCounted, Rates, RunBadges, RunningNotice } from './experiment
 import { PACE } from './experimentFormat';
 import { money, seconds, time } from './format';
 import { experimentRunHref, experimentsHref } from './route';
+import { targetsOf, valuesText, type TargetsById } from './targets';
 import type { ExperimentRun } from './types';
 import { Back, ErrorNote, Loading, Notice, Panel } from './ui';
 import useLoad from './useLoad';
@@ -13,7 +14,7 @@ import useLoad from './useLoad';
 const prompt = (run: ExperimentRun): string =>
   run.versions.prompt === null ? run.versions.prompt_fingerprint : `${run.versions.prompt} (${run.versions.prompt_fingerprint})`;
 
-function Run({ run }: { run: ExperimentRun }) {
+function Run({ run, targets }: { run: ExperimentRun; targets: TargetsById }) {
   const { versions } = run;
   return (
     <li className="min-w-0 space-y-2 rounded-lg border border-gray-200 p-4">
@@ -23,7 +24,7 @@ function Run({ run }: { run: ExperimentRun }) {
       </h4>
       <RunBadges run={run} />
       <NotCounted run={run} />
-      <Rates run={run} />
+      <Rates run={run} targets={targets} />
       <p className="break-words text-sm text-gray-600">
         {run.sessions_planned} sessions. Model {run.real_model ? versions.model : 'none (a script)'}, prompt {prompt(run)}, app {versions.app},
         questions version {versions.questions}, judging version {versions.judge}.
@@ -63,6 +64,7 @@ export default function ExperimentPage({ id }: { id: string }) {
                 <div key={m.id}>
                   <dt className="font-semibold text-gray-900">{m.title}</dt>
                   <dd className="text-gray-700">{m.success}. Judged by {m.judged_by === 'code' ? 'code' : 'a model'}.</dd>
+                  {m.targets && <dd className="text-gray-700">{valuesText(m.targets)}.</dd>}
                 </div>
               ))}
             </dl>
@@ -73,7 +75,7 @@ export default function ExperimentPage({ id }: { id: string }) {
           <Panel heading="h3" id="runs" title="Runs">
             {data.runs.length === 0
               ? <Notice tone="plain">It hasn’t run yet, so there are no numbers.</Notice>
-              : <ol aria-label="Runs, newest first" className="space-y-3">{data.runs.map((run) => <Run key={run.id} run={run} />)}</ol>}
+              : <ol aria-label="Runs, newest first" className="space-y-3">{data.runs.map((run) => <Run key={run.id} run={run} targets={targetsOf(data.experiment.measures)} />)}</ol>}
           </Panel>
         </>
       )}

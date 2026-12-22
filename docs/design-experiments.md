@@ -1,7 +1,7 @@
 # Design: experiments
 
-**Status:** the base ([#120](https://github.com/joeflack4/CarePath/issues/120)) and two experiments ([#121](https://github.com/joeflack4/CarePath/issues/121)) are built. The pages ([#122](https://github.com/joeflack4/CarePath/issues/122), [#123](https://github.com/joeflack4/CarePath/issues/123))
-and the first runs on the live site ([#124](https://github.com/joeflack4/CarePath/issues/124)) come next.
+**Status:** the base ([#120](https://github.com/joeflack4/CarePath/issues/120)), two experiments ([#121](https://github.com/joeflack4/CarePath/issues/121)) and the pages with their chart over time ([#122](https://github.com/joeflack4/CarePath/issues/122),
+[#123](https://github.com/joeflack4/CarePath/issues/123)) are built. The first runs on the live site ([#124](https://github.com/joeflack4/CarePath/issues/124)) come next.
 **Tracks:** [#119](https://github.com/joeflack4/CarePath/issues/119)
 
 An experiment asks the live chat a fixed set of questions, judges every answer, and keeps everything: the numbers, and each conversation behind them.
@@ -118,8 +118,13 @@ the file is wrong or a measure of an experiment has no entry. To compare a run, 
 python scripts/check_metrics.py run.json
 ```
 
-A miss is "poor" only with 30 samples or more, except for the measures marked `critical`. The pages don't show the targets yet: a run shows its
-rate and range.
+A miss is "poor" only with 30 samples or more, except for the measures marked `critical`.
+
+**On the pages,** each result of a run stands beside its acceptable value and target: *below acceptable*, *acceptable* or *target reached*. A miss
+says so when chance could explain it (the likely range includes the acceptable value), or when there were too few questions. A run that doesn't
+count, or a mock run, isn't judged. The chart draws the acceptable value when one measure is shown alone. The API reads the file when the app
+starts and adds `targets` to each of an experiment's measures; nothing about asking or judging depends on it. A change of the file alone doesn't
+deploy the app, so deploy it by hand (`gh workflow run deploy.yml`).
 
 ## The experiments
 
@@ -261,7 +266,15 @@ interface Experiment {
   last_run: Run | null          // The newest one, whether or not it counts
 }
 
-interface MeasureInfo { id: string; title: string; success: string; judged_by: 'code' | 'model' }
+interface MeasureInfo {
+  id: string; title: string; success: string; judged_by: 'code' | 'model'
+  targets?: {                   // From agent-metrics.yaml. Only on an experiment's measures, null without an entry
+    acceptable: number; target: number | null; better: 'higher' | 'lower'
+    proposed: boolean           // Not approved yet
+    min_samples: number         // With fewer, a miss isn't called poor
+    critical: boolean
+  } | null
+}
 
 interface Measure extends MeasureInfo {
   successes: number; failures: number; not_judged: number

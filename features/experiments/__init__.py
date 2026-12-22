@@ -1,0 +1,162 @@
+"""Experiments: what was tested, when, every conversation, how it was judged. See docs/design-experiments.md."""
+import logging
+from contextlib import asynccontextmanager
+from typing import Any, Dict, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from pydantic_settings import BaseSettings
+
+from carepath_common.access import require_admin
+from features.base import Feature
+from features.experiments import chat_facts
+from features.experiments.base import Experiment
+from features.experiments.budget import Budget
+from features.experiments.chat import open_chat
+from features.experiments.runner import Limits, NotNow, Runner
+
+logger = logging.getLogger(__name__)
+router = APIRouter(dependencies=[Depends(require_admin)])
+
+EXPERIMENTS = (chat_facts.EXPERIMENT,)
+
+
+class Settings(BaseSettings):
+    # Anyone can be the admin, so these are for everyone together. Ask Joe before raising them
+    EXPERIMENT_DAILY_USD: float = 0.05
+    EXPERIMENT_RUNS_PER_DAY: int = 12
+    EXPERIMENT_MAX_SESSIONS: int = 200  # For one run
+    EXPERIMENT_AT_ONCE: int = 4  # Questions in one step
+    EXPERIMENT_KEEP_RUNS: int = 300  # After that no run starts. Nothing is deleted by itself
+    K_REVISION: str = "local"  # Cloud Run sets it. It names one deploy
+
+    class Config:
+        env_file = ".env"
+        case_sensitive = True
+        extra = "ignore"
+
+
+settings = Settings()
+
+
+def _describe(runner: Runner, experiment: Experiment, runs) -> Dict[str, Any]:
+    """An experiment, with its newest run and its newest numbers for each part."""
+    mine = [run for run in runs if run["experiment"] == experiment.id]
+    return {
+        "id": experiment.id, "title": experiment.title, "question": experiment.question, "subject": experiment.subject,
+        "about": experiment.about, "limits": experiment.limits,
+        "questions_version": experiment.questions_version, "judge_version": experiment.judge_version,
+        "measures": [{"id": m.id, "title": m.title, "success": m.success, "judged_by": m.judged_by} for m in experiment.measures],
+        "parts": [{
+            "id": part.id, "title": part.title, "about": part.about, "purpose": part.purpose, "sessions": len(part.questions),
+            "expected_usd": runner.expected_usd(experiment, part.id, runs),
+            "latest": next((run for run in mine if run["part"] == part.id and run["counted"]), None),
+        } for part in experiment.parts],
+        "runs": len(mine), "last_run": mine[0] if mine else None,
+    }
+
+
+async def _status(runner: Runner) -> Dict[str, Any]:
+    why_not = runner.why_not()
+    return {
+        "can_run": why_not is None, "why_not": why_not,
+        "real_model": bool(runner.chat and runner.chat.costs_money),
+        "model": runner.chat.versions()["model"] if runner.chat else None,
+        "survives_restart": runner.store.name != "memory",
+        "limits": {**await runner.budget.status(), "sessions_per_run": runner.limits.sessions},
+    }
+
+
+def _experiment(runner: Runner, id: str) -> Experiment:
+    if id not in runner.experiments:
+        raise HTTPException(status_code=404, detail="There is no such experiment")
+    return runner.experiments[id]
+
+
+async def _run(runner: Runner, id: str) -> Dict[str, Any]:
+    run = await runner.run(id)
+    if not run:
+        raise HTTPException(status_code=404, detail="There is no such run")
+    return run
+
+
+@router.get("")
+async def list_experiments(request: Request):
+    runner = request.app.state.experiments
+    runs = await runner.runs()
+    return {"items": [_describe(runner, e, runs) for e in runner.experiments.values()], **await _status(runner)}
+
+
+@router.get("/{id}")
+async def get_experiment(id: str, request: Request):
+    """One experiment with all its runs, newest first. A chart over time needs nothing else."""
+    runner = request.app.state.experiments
+    experiment = _experiment(runner, id)
+    runs = await runner.runs(id)
+    return {"experiment": _describe(runner, experiment, runs), "runs": runs, **await _status(runner)}
+
+
+class Start(BaseModel):
+    experiment: str = Field(max_length=50)
+    part: str = Field(max_length=50)
+    started_by: Literal["page", "script"] = "page"
+
+
+def _refuse(error: NotNow) -> HTTPException:
+    return HTTPException(status_code=429 if error.over_limit else 409, detail=str(error))
+
+
+@router.post("/runs", status_code=201)
+async def start_run(body: Start, request: Request):
+    """Start a run from the fixed list. It asks nothing yet: ask for its steps."""
+    runner = request.app.state.experiments
+    experiment = _experiment(runner, body.experiment)
+    if not experiment.part(body.part):
+        raise HTTPException(status_code=404, detail="There is no such part")
+    try:
+        return runner.view(await runner.start(experiment, body.part, body.started_by))
+    except NotNow as error:
+        raise _refuse(error)
+
+
+@router.post("/runs/{id}/step")
+async def step(id: str, request: Request):
+    """Ask the next few questions of a run. Repeat until its state is "finished" or there is a problem."""
+    runner = request.app.state.experiments
+    try:
+        return await runner.step(await _run(runner, id))
+    except NotNow as error:
+        raise _refuse(error)
+
+
+@router.get("/runs/{id}")
+async def get_run(id: str, request: Request):
+    """A run and its sessions, without their conversations."""
+    runner = request.app.state.experiments
+    run = await _run(runner, id)
+    return {"run": runner.view(run), "sessions": await runner.sessions(id)}
+
+
+@router.get("/runs/{id}/sessions/{n}")
+async def get_session(id: str, n: int, request: Request):
+    """One conversation, how it was judged, and the record that the chat had."""
+    session = await request.app.state.experiments.session(id, n)
+    if not session:
+        raise HTTPException(status_code=404, detail="There is no such session")
+    return session
+
+
+@asynccontextmanager
+async def lifespan(app):
+    store = app.state.agents.store  # The agents' database, or memory if there is none
+    live = settings.K_REVISION != "local"
+    app.state.experiments = Runner(
+        store, open_chat(app), EXPERIMENTS, Budget(store, settings.EXPERIMENT_DAILY_USD, settings.EXPERIMENT_RUNS_PER_DAY),
+        Limits(settings.EXPERIMENT_MAX_SESSIONS, settings.EXPERIMENT_AT_ONCE, settings.EXPERIMENT_KEEP_RUNS),
+        app_version=settings.K_REVISION, live=live,
+    )
+    logger.info("Experiments keep their results in %s", store.name)
+    yield
+
+
+feature = Feature("experiments", router, lifespan)

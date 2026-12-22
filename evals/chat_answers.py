@@ -28,12 +28,11 @@ import httpx  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from evals.tool_calling import URL, named  # noqa: E402
-from features.agents.wording import CLAIMS, NAMES, numbers_not_in, tests_in, wrong_directions  # noqa: E402
+from features.agents.wording import CLAIMS, NAMES, tests_in  # noqa: E402
+from features.experiments.chat_facts import NOT_THERE, not_in_record, side  # noqa: E402
 from service_chat.config import settings  # noqa: E402
 from service_chat.services.rag_service import build_prompt  # noqa: E402
 from service_db_api.app import create_app  # noqa: E402
-
-NOT_THERE = r"(don.t|do not|doesn.t|does not|isn.t|is not|aren.t|are not|no|not) [^.]{0,60}\b(have|see|include|included|record|results?|listed|available|show)"
 
 
 def patients():
@@ -42,12 +41,6 @@ def patients():
         app.post("/auth/login", json={"role": "admin"})
         mrns = [p["mrn"] for p in app.get("/auth/options").json()["patients"]]
         return {mrn: app.get(f"/patients/{mrn}/summary").json() for mrn in mrns}
-
-
-def side(result):
-    if result["value"] is None or result["low"] is None:
-        return None
-    return "low" if result["value"] < result["low"] else "high" if result["value"] > result["high"] else "within"
 
 
 def questions(summary):
@@ -72,16 +65,6 @@ def questions(summary):
         asked.append(("How have my lab results changed lately?", lambda a: len(tests_in(a)) >= 2))
     asked.append(("What was my last cholesterol result?", lambda a: re.search(NOT_THERE, a.lower())))
     return asked
-
-
-def judge(answer, prompt, summary):
-    """What the answer says that the record doesn't."""
-    text = re.sub(r"^\s*\d+\.\s", "", answer, flags=re.M)  # Numbered lists
-    ever = {t["test"]: {side(r) for r in t["results"][-3:]} for t in summary.get("recent_labs", [])}
-    wrong_words = wrong_directions(text, ever)
-    if re.search(r"\bliver\b", text.lower()):
-        wrong_words.append("mentions the liver: none of these tests is about it")
-    return numbers_not_in(text, prompt), wrong_words
 
 
 async def ask(client, spec, prompt, temperature):
@@ -122,7 +105,7 @@ async def main():
                         got = await ask(client, spec, prompt, args.temperature)
                     except httpx.HTTPError as error:
                         return {"model": spec, "patient": mrn, "question": question, "failed": type(error).__name__}
-                numbers, words = judge(got["answer"], prompt, summaries[mrn])
+                numbers, words = not_in_record(got["answer"], prompt, summaries[mrn])
                 return {"model": spec, "temperature": args.temperature, "patient": mrn, "question": question,
                         "right": bool(right(got["answer"])), "wrong_numbers": numbers, "wrong_words": words, **got}
 

@@ -4,11 +4,11 @@ A feature listed in FEATURES is served in every deployment: by service_combined 
 and by service_db_api on AWS.
 """
 from features import auth, fhir_server, growth_chart, lab_feed, patient_record  # auth goes first: the others need it
-from features import agents, inbox  # Last: they use the others
+from features import agents, experiments, inbox  # Last: they use the others
 from features.base import Feature
 
 # In startup order: the lab feed adds results to the patients that patient_record loads
 FEATURES: tuple[Feature, ...] = (
     auth.feature, patient_record.feature, lab_feed.feature, fhir_server.feature, growth_chart.feature,
-    agents.feature, inbox.feature,
+    agents.feature, inbox.feature, experiments.feature,
 )

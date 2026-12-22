@@ -1,8 +1,9 @@
 """
 The lab review agent: looks at new results, and decides what the patient hears and what a person sees first.
 
-Fixed rules find what is unusual. A routine result gets fixed wording in the patient's inbox at once. For an unusual one a model
-writes an explanation, code checks its words, and a person decides. The model never decides, and it doesn't diagnose.
+Fixed rules find what is unusual. When they find nothing, Jev may still ask for a person (second_opinion.py). Otherwise the patient gets
+fixed wording at once. When a person is asked, a model writes an explanation, code checks its words, and the person decides. The model
+never decides, and it doesn't diagnose.
 """
 import asyncio
 import logging
@@ -44,6 +45,7 @@ class Finding(NamedTuple):
     flags: List[str]
     urgent: bool
     corrected_from: Optional[str] = None
+    earlier: Tuple[float, ...] = ()  # Newest first, for the person who looks
 
 
 def _value(resource: Dict[str, Any]) -> Optional[float]:
@@ -159,45 +161,52 @@ class Reviewer:
         name = patient_name(patient) if patient else mrn
         history = [r for order in compare_with for r in await self.record.order(order)] if compare_with \
             else await self.record.observations(mrn, "laboratory")
-        findings = [look_at(r, (_same_test(r, history) or [None])[-1]) for r in added]
+        findings = []
+        for r in added:
+            before = _same_test(r, history)
+            numbers = [v for b in reversed(before) if (v := _value(b["resource"])) is not None]
+            findings.append(look_at(r, before[-1] if before else None)._replace(earlier=tuple(numbers[:5])))
         findings.sort(key=lambda f: (not f.urgent, not f.flags, f.test))
         unusual = [f for f in findings if f.flags]
-        tests = ", ".join(f.test for f in unusual)
+        tests = ", ".join(f.test for f in unusual or findings)
 
         async def second_opinion() -> Optional[Dict[str, Any]]:
-            """Asked only after the rules' decision is saved."""
             if not self.second or not may_ask_second:
                 return None
             try:
                 numbers = numbers_of(added, history)
                 return await self.second.result(bool(unusual), result_facts(numbers, _age(patient))) if numbers else None
-            except Exception:  # The rules have decided, and that stands
+            except Exception:  # Then the rules' decision stands
                 logger.exception("New results got no second opinion")
                 return None
 
-        if not unusual:
+        said = None if unusual else await second_opinion()  # It takes 2 seconds at most, and usually a tenth of one
+        by_jev = bool(said and said["needs_person"])
+        if not unusual and not by_jev:
             await tell_patient(self.store, visitor, mrn, "A new lab result is in", self.routine(findings), "standard", f"lab:{control_id}")
-            return {"sent": True, "mrn": mrn, "patient_name": name, "queue_id": None, "second_opinion": await second_opinion()}
+            return {"sent": True, "mrn": mrn, "patient_name": name, "queue_id": None, "second_opinion": said}
 
         standard = (f"New lab results are in your record, with {tests}. Someone at the clinic has looked at them. Open Home to see "
                     "them, and ask your care team what they mean for you.")
         review: Dict[str, Any] = {
             "id": uuid.uuid4().hex, "standard": standard, "control_id": control_id,
-            "results": [{"test": f.test, "shown": f.shown, "range": f.range, "flags": f.flags} for f in findings],
+            "results": [{"test": f.test, "shown": f.shown, "range": f.range, "flags": f.flags, "earlier": list(f.earlier)}
+                        for f in findings],
             "draft": None, "checks": [], "attempts": 0, "model": self.model.name, "cost_usd": 0.0, "failed": [],
-            "second_opinion": None,
+            "second_opinion": said,
         }
         # A person is asked first. If the model is slow or the app stops meanwhile, only the model's words are missing
         queue_id = await ask_person(
             self.store, visitor, "result", f"lab:{control_id}", mrn=mrn, patient_name=name, review=review,
-            urgency="urgent" if any(f.urgent for f in unusual) else "soon", title=f"Unusual result: {tests}",
-            reason="; ".join(f"{f.test}: {', '.join(x[0].lower() + x[1:] for x in f.flags)}" for f in unusual) + ".",
+            urgency="urgent" if any(f.urgent for f in unusual) else "soon", title=f"{'Routine by the rules' if by_jev else 'Unusual result'}: {tests}",
+            reason="The fixed rules find nothing unusual, but Jev asks for a person. Compare each value with the earlier ones." if by_jev else
+            "; ".join(f"{f.test}: {', '.join(x[0].lower() + x[1:] for x in f.flags)}" for f in unusual) + ".",
         )
-        opinion = asyncio.create_task(second_opinion())  # Meanwhile. The draft doesn't wait for it
+        opinion = asyncio.create_task(second_opinion()) if unusual else None  # Meanwhile. The draft doesn't wait for it
         if may_use_model():
-            await self._explain(unusual, review)
+            await self._explain(unusual or findings, review)
             await add_draft(self.store, visitor, queue_id, review)
-        if said := await opinion:
+        if opinion and (said := await opinion):
             review["second_opinion"] = said
             await add_draft(self.store, visitor, queue_id, review)
         logger.info("Lab review: %s unusual of %s, %s tries", len(unusual), len(findings), review["attempts"])

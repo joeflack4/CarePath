@@ -6,7 +6,7 @@ import { EvidenceList } from './CaseView';
 import { count, modelName, money, time } from './format';
 import { caseHref } from './route';
 import { SecondOpinion } from './SecondOpinion';
-import type { CloseHow, QueueItem, QueueKind, Review, ReviewOutcome, Urgency } from './types';
+import type { CloseHow, QueueItem, QueueKind, Review, ReviewOutcome, SecondOpinion as Opinion, Urgency } from './types';
 import { Badge, ErrorNote, Loading, Notice, Panel } from './ui';
 import useLoad from './useLoad';
 
@@ -34,6 +34,7 @@ function ResultReview({ review, busy, onClose }: { review: Review; busy: boolean
             <span className="min-w-0">
               <span className="font-medium text-gray-900">{r.test}: {r.shown}</span>
               <span className="block text-gray-600">{r.range ? `Range ${r.range}` : 'No range came with it'}</span>
+              {!!r.earlier?.length && <span className="block text-gray-600">Before, newest first: {r.earlier.join(', ')}</span>}
             </span>
             <span className="flex flex-wrap gap-1">
               {r.flags.length === 0 ? <Badge>Not flagged</Badge> : r.flags.map((f) => <Badge key={f} tone="warn">{f}</Badge>)}
@@ -60,7 +61,7 @@ function ResultReview({ review, busy, onClose }: { review: Review; busy: boolean
         <p className={part}>The standard wording</p>
         <p className={quote}>{review.standard}</p>
       </div>
-      {review.second_opinion && <SecondOpinion opinion={review.second_opinion} about="a nurse should see these results first" />}
+      {review.second_opinion && <ResultOpinion opinion={review.second_opinion} />}
       <p className="text-sm break-words text-gray-600">
         Model: {modelName(review.model)}. {count(review.attempts, 'try', 'tries')}, cost {money(review.cost_usd)}.
       </p>
@@ -74,6 +75,12 @@ function ResultReview({ review, busy, onClose }: { review: Review; busy: boolean
       </div>
     </div>
   );
+}
+
+function ResultOpinion({ opinion }: { opinion: Opinion }) {
+  const effect = opinion.rules ? 'The fixed rules had asked for a person already.'
+    : opinion.needs_person ? 'So these results wait for you, and the patient hasn’t heard yet.' : 'So the patient heard at once.';
+  return <SecondOpinion opinion={opinion} about="a nurse should see these results first" effect={effect} />;
 }
 
 function OpenItem({ item, busy, onClose }: { item: QueueItem; busy: boolean; onClose: (how: CloseHow) => void }) {
@@ -160,11 +167,14 @@ function TryIt({ onRan }: { onRan: () => void }) {
             <a className={linkButton} href={`#inbox/${encodeURIComponent(outcome.mrn)}`}>See the inbox</a>
           </Notice>
         ) : (
-          <Notice tone="warn">Unusual, so it waits in the list below. Nothing has been sent to {outcome.patient_name} yet.</Notice>
+          <Notice tone="warn">
+            {outcome.second_opinion && !outcome.second_opinion.rules ? 'The fixed rules call it routine, but Jev asks for a person' : 'Unusual'}, so
+            it waits in the list below. Nothing has been sent to {outcome.patient_name} yet.
+          </Notice>
         ))}
         {outcome?.sent && outcome.second_opinion && (
           <div className="mt-3 rounded-lg border border-gray-200 p-3">
-            <SecondOpinion opinion={outcome.second_opinion} about="a nurse should see these results first" />
+            <ResultOpinion opinion={outcome.second_opinion} />
           </div>
         )}
       </div>

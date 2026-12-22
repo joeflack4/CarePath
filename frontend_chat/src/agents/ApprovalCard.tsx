@@ -28,7 +28,7 @@ export default function ApprovalCard({ action, onDecide }: { action: PendingActi
           <EvidenceList evidence={action.evidence} />
         </div>
       )}
-      {action.second_opinion && <SecondOpinion opinion={action.second_opinion} about="these aren’t the same test" />}
+      {action.second_opinion && <SecondOpinion opinion={action.second_opinion} about="these aren’t the same test" effect="It’s on trial here, so this changes nothing." />}
       <div>
         <h5 className="mb-1 text-sm font-semibold text-gray-900">If you approve</h5>
         <p className="text-sm text-gray-800">{action.risk}</p>

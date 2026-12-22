@@ -19,8 +19,8 @@ An agent can say "fixed" when nothing changed. So after every case, code compare
 
 These are recordings of real runs, with the date and the model. A script played the person who approves.
 
-**A second opinion, on trial** is at the end of the page. Fixed rules decide when a person must look. Jev, a small decision model, answers the same
-question beside them, and the page compares the two. You also see its answer when you approve a change or review a result. It changes nothing.
+**A second opinion** is at the end of the page. Fixed rules decide when a person must look. Jev, a small decision model, answers the same question
+beside them, and the page compares the two. You also see its answer when you approve a change or review a result.
 
 ## Queue: what waits for a person
 
@@ -33,8 +33,8 @@ For an unusual result, the page shows why it was flagged, what a model wrote for
 choose: send them, send the standard wording, or close it. Until then the patient hears nothing. To try it, pick a result at the top of
 the page and choose **Have the lab send it**.
 
-The model explains what a test measures and where the value lies. It doesn't diagnose, and a result that is inside its range never waits
-here: the patient gets standard wording at once.
+The model explains what a test measures and where the value lies. It doesn't diagnose. When the rules find nothing unusual, the patient gets standard
+wording at once, unless Jev asks for a person. To see that, have the lab send **Inside its range, but falling every time**.
 
 ## Try it
 

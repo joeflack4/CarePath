@@ -19,7 +19,7 @@ lists the decisions and the open issues. The full design, with its measurements,
 | 7 | **A version covers the prompt, model, rules and help pages together** | Changing any one can break the others | Built. Releasing in steps: [#95](https://github.com/joeflack4/CarePath/issues/95) |
 | 8 | **One pinned, low-cost model for each agent,** changed only after a test | Automatic model choice [did no better than chance](https://arxiv.org/abs/2610.02762) in one comparison | [DeepSeek V4.1 Flash](design-agents.md#which-model) |
 | 9 | **Cost is counted for each confirmed result,** with failed runs included | A cheap run that fixes nothing isn't cheap | [Built](design-agents.md#evaluation) |
-| 10 | **Jev, a decision model, will help with routing and with spotting cases that need a person.** It can only make things stricter | It's fast and cheap, but hostile text can sway it | [Tested for routing](design-agents.md#decisions-and-routing): it got every request right. Not switched on: [to decide](https://github.com/joeflack4/CarePath/issues/101). [On trial for spotting cases](design-agents.md#a-second-opinion-on-trial), without effect |
+| 10 | **Jev, a decision model, will help with routing and with spotting cases that need a person.** It can only make things stricter | It's fast and cheap, but hostile text can sway it | [Tested for routing](design-agents.md#decisions-and-routing): it got every request right. [Left off](https://github.com/joeflack4/CarePath/issues/101), so patients' words don't go to one more company. [It may ask for a person](design-agents.md#a-second-opinion) about new lab results. For code matches it's on trial |
 | 11 | **Agents don't talk to each other.** One leaves a case for another | Each handover can be seen and checked | [Built](design-agents.md#decisions-and-routing) |
 | 12 | **Synthetic data only** | It's a public demo | In place |
 | 13 | **Search by meaning runs in Postgres,** with pgvector | No second service, and a search can be limited to one patient | Next: [#9](https://github.com/joeflack4/CarePath/issues/9), [#10](https://github.com/joeflack4/CarePath/issues/10). Pinecone if it falls short: [#102](https://github.com/joeflack4/CarePath/issues/102) |
@@ -37,8 +37,6 @@ lists the decisions and the open issues. The full design, with its measurements,
 
 ## Still to decide
 
-- Jev for routing. It would send what a patient typed to one more company: [#101](https://github.com/joeflack4/CarePath/issues/101)
-- Whether Jev's second opinion may ask for a person: [#77](https://github.com/joeflack4/CarePath/issues/77)
 - Keep or remove the self-hosted models: [#30](https://github.com/joeflack4/CarePath/issues/30)
 
 ## Paused
@@ -60,6 +58,6 @@ CarePath's agent works for a clinic. Mission Control watches the coding agents t
 | Proof of work | The patient's record | [GitHub, git, the web page or the disk](https://github.com/joeflack4/mission-control/blob/main/docs/agent-ops.md#decided) |
 | Stopping an agent | Tool switches and pause | Off switch and limits, [#18](https://github.com/joeflack4/mission-control/issues/18) |
 | Approvals | One exact change | By risk, [#19](https://github.com/joeflack4/mission-control/issues/19) |
-| Jev | Tested for routing, [#101](https://github.com/joeflack4/CarePath/issues/101) | Risky tool calls, [#40](https://github.com/joeflack4/mission-control/issues/40) |
+| Jev | [New lab results](design-agents.md#a-second-opinion) | Risky tool calls, [#40](https://github.com/joeflack4/mission-control/issues/40) |
 | Failures into tests | [#82](https://github.com/joeflack4/CarePath/issues/82) | [#20](https://github.com/joeflack4/mission-control/issues/20) |
 | Cost of a confirmed result | Built | [#39](https://github.com/joeflack4/mission-control/issues/39) |

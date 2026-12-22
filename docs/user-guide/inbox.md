@@ -10,7 +10,7 @@ Messages from the clinic about new lab results. They stay inside the app: nothin
 
 The number on the tab is how many you haven't read. Choose a message to open it. Each one says who wrote it:
 
-- **Standard wording:** the same words for everyone. You get these at once when all new results are inside their ranges.
+- **Standard wording:** the same words for everyone. You get these at once when nothing in the new results needs a person's look first.
 - **Written by an AI model and approved by a person:** an explanation of an unusual result. Somebody at the clinic has read it before you do.
 
 To get a message, choose **Send a sample lab result** on [Home](home.md). One value in each sample is outside its range, so it goes to

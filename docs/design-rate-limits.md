@@ -1,8 +1,8 @@
 # Design: limits for each account in the chat
 
-**Status:** the policy, storage and API are built ([#144](https://github.com/joeflack4/CarePath/issues/144)). The chat's counter
-([#145](https://github.com/joeflack4/CarePath/issues/145)), the admin's page ([#146](https://github.com/joeflack4/CarePath/issues/146)) and
-the measure ([#147](https://github.com/joeflack4/CarePath/issues/147)) are next. **Tracks:** [#142](https://github.com/joeflack4/CarePath/issues/142)
+**Status:** the policy, storage and API are built ([#144](https://github.com/joeflack4/CarePath/issues/144)). the measure ([#147](https://github.com/joeflack4/CarePath/issues/147)) is
+[built](#measuring-it). The chat's counter ([#145](https://github.com/joeflack4/CarePath/issues/145)) and the admin's page
+([#146](https://github.com/joeflack4/CarePath/issues/146)) are next. **Tracks:** [#142](https://github.com/joeflack4/CarePath/issues/142)
 
 An account may ask the chat 20 questions an hour. Asking more is an offense, and blocks the chat for longer each time:
 
@@ -79,3 +79,26 @@ Paths are under `/api` on Cloud Run.
 
 `state` is `ok`, `blocked` or `paused`. `resets_in` and `blocked_for` are seconds. `resets_at` is null before the first question.
 `offense` is the last step reached, and 0 again after a calm period. With the limit off, or while it can't be checked, `usage` is null.
+
+## Measuring it
+
+`rate_limit_enforced` in [`agent-metrics.yaml`](../agent-metrics.yaml) is the share of requests handled as the settings say:
+
+```bash
+python evals/rate_limits.py --save evals/results/rate-limits.json
+python scripts/check_metrics.py evals/results/rate-limits.json
+```
+
+[`evals/rate_limits.py`](../evals/rate_limits.py) has generated visitors ask the real app (mock model, memory store), with a clock that
+only it moves: under the limits, at once, over them again and again, a second before, at and after each boundary, with accounts
+unblocked, and under ten sets of settings, including the limits per minute and per day. It takes about a minute and a half, costs
+nothing, and `--seed` repeats a run.
+
+- **What should happen** is stated again in the script, from this page, not taken from the app's own code.
+- **A request is right** if it's let through or refused as stated, and the time the app tells is right. The mistakes are counted as let
+  through, refused wrongly and wrong time.
+- **First result,** 2026-12-22: 11536 of 11536 ([`evals/results`](../evals/results/rate-limits-2026-12-22.json)). Policies broken on
+  purpose got 86% to 99%.
+- **The range** treats the requests as independent, which they aren't: one mistake in a rule shows up in many of them.
+- **Not covered:** the AWS shape (the same rules, reached through `/limits/questions`), a restart with Postgres (`tests/test_limits.py`),
+  and the limits for sign-ins and agent cases.

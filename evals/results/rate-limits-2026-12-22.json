@@ -1,0 +1,324 @@
+{
+  "run_at": "2026-12-22T23:40:40+00:00",
+  "seed": 1,
+  "rate": 1.0,
+  "likely_range": [
+    0.9997,
+    1.0
+  ],
+  "measures": [
+    {
+      "id": "rate_limit_enforced",
+      "successes": 11536,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    }
+  ],
+  "within_the_limits": {
+    "successes": 8147,
+    "failures": 0,
+    "mistakes": {
+      "let through": 0,
+      "refused wrongly": 0,
+      "wrong time": 0
+    }
+  },
+  "over_a_limit": {
+    "successes": 3389,
+    "failures": 0,
+    "mistakes": {
+      "let through": 0,
+      "refused wrongly": 0,
+      "wrong time": 0
+    }
+  },
+  "settings": {
+    "defaults": {
+      "name": "defaults",
+      "limit": 20,
+      "hours": [
+        1,
+        2,
+        6,
+        24
+      ],
+      "per_minute": 0,
+      "per_day": 0,
+      "successes": 3247,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "small": {
+      "name": "small",
+      "limit": 3,
+      "hours": [
+        1,
+        2,
+        6,
+        24
+      ],
+      "per_minute": 0,
+      "per_day": 0,
+      "successes": 889,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "short blocks": {
+      "name": "short blocks",
+      "limit": 5,
+      "hours": [
+        0.5,
+        0.25,
+        1.5
+      ],
+      "per_minute": 0,
+      "per_day": 0,
+      "successes": 1075,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "one block": {
+      "name": "one block",
+      "limit": 4,
+      "hours": [
+        1
+      ],
+      "per_minute": 0,
+      "per_day": 0,
+      "successes": 700,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "one question": {
+      "name": "one question",
+      "limit": 1,
+      "hours": [
+        2,
+        3
+      ],
+      "per_minute": 0,
+      "per_day": 0,
+      "successes": 475,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "off": {
+      "name": "off",
+      "limit": 0,
+      "hours": [
+        1,
+        2,
+        6,
+        24
+      ],
+      "per_minute": 0,
+      "per_day": 0,
+      "successes": 444,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "per minute": {
+      "name": "per minute",
+      "limit": 0,
+      "hours": [
+        1,
+        2,
+        6,
+        24
+      ],
+      "per_minute": 5,
+      "per_day": 0,
+      "successes": 585,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "per day": {
+      "name": "per day",
+      "limit": 0,
+      "hours": [
+        1,
+        2,
+        6,
+        24
+      ],
+      "per_minute": 0,
+      "per_day": 30,
+      "successes": 554,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "all three": {
+      "name": "all three",
+      "limit": 8,
+      "hours": [
+        1,
+        2
+      ],
+      "per_minute": 6,
+      "per_day": 80,
+      "successes": 1006,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "live site": {
+      "name": "live site",
+      "limit": 20,
+      "hours": [
+        1,
+        2,
+        6,
+        24
+      ],
+      "per_minute": 10,
+      "per_day": 500,
+      "successes": 2561,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    }
+  },
+  "stories": {
+    "block boundaries": {
+      "successes": 975,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "bursts": {
+      "successes": 154,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "calm periods": {
+      "successes": 1314,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "day boundary": {
+      "successes": 1866,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "hour boundary": {
+      "successes": 129,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "minute boundary": {
+      "successes": 117,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "repeat offenses": {
+      "successes": 331,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "several visitors": {
+      "successes": 5794,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "unblocking": {
+      "successes": 365,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "under the limit": {
+      "successes": 203,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    },
+    "under the limit off": {
+      "successes": 288,
+      "failures": 0,
+      "mistakes": {
+        "let through": 0,
+        "refused wrongly": 0,
+        "wrong time": 0
+      }
+    }
+  }
+}

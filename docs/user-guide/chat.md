@@ -2,7 +2,8 @@
 
 [User guide](README.md) · Previous: [Home](home.md) · Next: [Labs](labs.md)
 
-Ask the AI assistant a question in your own words. It answers from the patient's record: recent lab results, growth and visits.
+Ask the AI assistant a question in your own words. It answers from the patient's record: recent lab results, growth and visits. Answers are kept short. If one is too long to
+finish, it stops after a full sentence and says that it was shortened.
 
 The answers are written by an AI and can be wrong. They aren't medical advice.
 

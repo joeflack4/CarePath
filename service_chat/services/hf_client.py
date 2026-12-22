@@ -1,5 +1,6 @@
 """Hugging Face Inference API clients for LLM generation."""
 import logging
+import re
 import time
 from typing import Dict, Any
 
@@ -9,6 +10,23 @@ from service_chat.config import settings
 from service_chat.services.rag_service import build_prompt
 
 logger = logging.getLogger(__name__)
+
+SHORTENED_NOTE = "*This answer was shortened. Ask about one part of it to hear more.*"
+
+# The end of a sentence: not the dot of a list number or of "e.g.", and followed by a space or the end
+_SENTENCE_END = re.compile(r"(?<!^\d)(?<!^\d\d)(?<!e\.g)(?<!i\.e)(?<!\bDr)[.!?][\"'”’)*_]*(?=\s|$)", re.MULTILINE)
+# A whole list item. It counts as an ending without punctuation, as long as another line follows it
+_LIST_ITEM = re.compile(r"^[ \t]*(?:[-*+]|\d+\.)[ \t]+\S.*[^:\s](?=[ \t]*\n)", re.MULTILINE)
+
+
+def shorten_to_last_sentence(text: str) -> str:
+    """For an answer that reached the length limit: drop the unfinished end, and say that it was shortened."""
+    end = max((m.end() for pattern in (_SENTENCE_END, _LIST_ITEM) for m in pattern.finditer(text)), default=0)
+    # With no full sentence at all, stop at the last whole word
+    kept = text[:end].rstrip() if end else text.rsplit(None, 1)[0] + "…"
+    if kept.count("**") % 2:
+        kept += "**"
+    return f"{kept}\n\n{SHORTENED_NOTE}"
 
 
 async def generate_response_hf_smollm2(
@@ -192,6 +210,7 @@ async def generate_response_hf_qwen(
         # OpenAI format: response["choices"][0]["message"]["content"]
         if "choices" in result and len(result["choices"]) > 0:
             generated_text = result["choices"][0]["message"]["content"]
+            finish_reason = result["choices"][0].get("finish_reason")
         else:
             # Unexpected format
             logger.warning(f"Unexpected HF Router API response format: {type(result)}")
@@ -201,8 +220,15 @@ async def generate_response_hf_qwen(
             raise Exception("Empty response from Hugging Face Router API")
 
         elapsed = time.time() - start_time
-        logger.info(f"HF Router API response received in {elapsed:.1f}s (length={len(generated_text)} chars)")
+        usage = result.get("usage") or {}
+        logger.info(
+            f"HF Router API response received in {elapsed:.1f}s (length={len(generated_text)} chars, "
+            f"finish_reason={finish_reason}, prompt_tokens={usage.get('prompt_tokens')}, "
+            f"completion_tokens={usage.get('completion_tokens')})"
+        )
 
+        if finish_reason == "length":
+            return shorten_to_last_sentence(generated_text.strip())
         return generated_text.strip()
 
     except Exception as e:

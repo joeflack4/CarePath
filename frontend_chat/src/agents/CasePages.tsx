@@ -1,0 +1,85 @@
+// A recorded run is shown as it is. A live case is asked for again until it ends or waits for a person.
+import { useState } from 'react';
+import { linkButton, plainButton } from '../components/patient/Panel';
+import { decide, fetchCase, fetchRun } from './api';
+import ApprovalCard from './ApprovalCard';
+import CaseView from './CaseView';
+import { resultsHref, runsHref, tryHref } from './route';
+import { Back, ErrorNote, Loading, Notice } from './ui';
+import useLoad from './useLoad';
+
+export function RunPage({ id }: { id: string }) {
+  const { data, error, reload } = useLoad(`run/${id}`, () => fetchRun(id));
+  return (
+    <>
+      <p className="flex flex-wrap gap-x-5 gap-y-1">
+        <a className={linkButton} href={resultsHref}><span aria-hidden="true">← </span>All results</a>
+        {data && <a className={linkButton} href={runsHref(data.scenario, data.version)}>Other runs of this test case</a>}
+      </p>
+      {!data && (error ? <ErrorNote error={error} onRetry={reload} /> : <Loading what="the run" />)}
+      {data && (
+        <>
+          <Notice tone="plain">A recorded run. A script played the person approving, and approved only the right change.</Notice>
+          <CaseView detail={data} />
+        </>
+      )}
+    </>
+  );
+}
+
+export function LiveCasePage({ id }: { id: string }) {
+  const [deciding, setDeciding] = useState<{ action: string; approve: boolean } | null>(null);
+  const [problem, setProblem] = useState<unknown>(null);
+  // While an answer is on its way the case carries on, whatever it said last
+  const { data, error, stalled, reload } = useLoad(`case/${id}`, () => fetchCase(id), (c) => deciding !== null || c === null || c.state === 'running');
+
+  async function answer(action: string, approve: boolean) {
+    setDeciding({ action, approve });
+    setProblem(null);
+    reload(); // Ask again while the answer is on its way, so the next steps show as they happen
+    try {
+      await decide(id, action, approve);
+    } catch (e) {
+      setProblem(e);
+    }
+    setDeciding(null);
+    reload();
+  }
+
+  if (!data) {
+    return (
+      <>
+        <Back href={tryHref}>Try it</Back>
+        {error ? <ErrorNote error={error} onRetry={reload} /> : <Loading what="the case" />}
+      </>
+    );
+  }
+
+  const waiting = data.state === 'waiting' && data.pending && data.pending.id !== deciding?.action;
+  let status = '';
+  if (deciding) status = `${deciding.approve ? 'Approved' : 'Refused'}. The agent is carrying on…`;
+  else if (data.state === 'running') status = 'The agent is working. Steps appear below as they happen.';
+  else if (data.state === 'waiting') status = 'The agent has stopped, and waits for your answer.';
+  else if (data.state === 'stopped') status = 'The case was stopped before it finished.';
+  else status = data.confirmed ? 'The case has ended, and the record confirms the result.' : 'The case has ended.';
+
+  return (
+    <>
+      <Back href={tryHref}>Try it</Back>
+      <Notice role="status" tone={data.state === 'waiting' && !deciding ? 'warn' : 'info'}>{status}</Notice>
+      {problem !== null && <ErrorNote error={problem} doing="decide" />}
+      {error && <ErrorNote error={error} onRetry={reload} />}
+      {stalled && (
+        <Notice tone="warn" role="alert">
+          This is taking much longer than it should. <button type="button" className={linkButton} onClick={reload}>Check again</button>
+        </Notice>
+      )}
+      <CaseView detail={data}>
+        {waiting && <ApprovalCard action={data.pending!} onDecide={(approve) => void answer(data.pending!.id, approve)} />}
+        {data.state === 'done' && data.confirmed && data.mrn && (
+          <p><a className={plainButton} href={`#home/${encodeURIComponent(data.mrn)}`}>See it on {data.patient_name ? `${data.patient_name}’s` : 'the patient’s'} page</a></p>
+        )}
+      </CaseView>
+    </>
+  );
+}

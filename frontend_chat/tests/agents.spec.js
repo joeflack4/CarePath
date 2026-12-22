@@ -1,0 +1,225 @@
+import { mockAgents } from './agents.fixtures'
+import { expect, overflow, signIn, test } from './fixtures'
+
+// The Agents tab, against a made-up /agents API. The sign-in and the patient pages are the real app's.
+const tabs = (page) => page.getByRole('navigation', { name: 'Pages' })
+const sections = (page) => page.getByRole('navigation', { name: 'Agent pages' })
+const version = (page, n) => page.getByRole('region', { name: `Version ${n}`, exact: true })
+
+async function open(page, address = 'agents', options) {
+  await signIn(page)
+  const api = await mockAgents(page, options)
+  await page.goto(`/#${address}`)
+  return api
+}
+
+test('the results show the gap between what the agent said and what the record confirms', async ({ page }) => {
+  await open(page)
+  await expect(tabs(page).getByRole('button', { name: 'Agents' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('button', { name: /^Patient:/ })).toHaveCount(0)
+  await expect(version(page, 1)).toContainText('The agent said it fixed 24.The record confirms 17.')
+  await expect(version(page, 1)).toContainText('7 false successes')
+  await expect(version(page, 2)).toContainText('The agent said it fixed 23.The record confirms 19.')
+  await expect(version(page, 2)).toContainText('No false successes')
+  await expect(version(page, 2)).toContainText('The server refused 4 claims')
+  await expect(page.getByText('These are recorded runs, not live ones. A script played the person approving')).toBeVisible()
+  await expect(page.getByText('Version 1: 40 runs, recorded Dec 21, 2026 with Qwen3-30B-A3B:nebius.')).toBeVisible()
+  const compare = page.getByRole('table', { name: 'Versions compared' })
+  await expect(compare.getByRole('row', { name: /Cost for each confirmed fix/ })).toContainText('$0.0013')
+  await expect(compare.getByRole('row', { name: /Cost for each confirmed fix/ })).toContainText('$0.00098')
+  await expect(page.getByRole('table', { name: 'Test cases by version' })).toContainText('Planted fault: The replay says ok and does nothing')
+})
+
+test('a false success opens, with the step that went wrong, and the address survives a reload and back', async ({ page }) => {
+  await open(page)
+  await version(page, 1).getByRole('link', { name: /^A replay that did nothing/ }).click()
+  await expect(page).toHaveURL(/#agents\/run\/run-false$/)
+  await expect(page.getByText('False success: it said fixed, but the record doesn’t have it')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'What the agent said' })).toContainText('I fixed it.')
+  await expect(page.getByRole('region', { name: 'What the record shows' })).toContainText('The result is not there')
+  const steps = page.getByRole('list', { name: 'Every step, in order' }).getByRole('listitem').filter({ hasText: /^Step \d/ })
+  await expect(steps).toHaveCount(6)
+  await expect(steps.nth(2)).toContainText('Approved by the script')
+  await expect(steps.nth(3)).toContainText('This is where it went wrong')
+  await expect(steps.nth(3)).toContainText('Planted fault')
+  await expect(steps.nth(4)).toContainText('Refused by the server')
+  await expect(steps.nth(0).locator('pre')).toBeHidden()
+  await steps.nth(0).getByText('What came back').click()
+  await expect(steps.nth(0).locator('pre')).toContainText('Unknown code HGB')
+
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'A replay that did nothing' })).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(/#agents$/)
+  await expect(version(page, 1)).toBeVisible()
+})
+
+test('a test case opens its runs on one version', async ({ page }) => {
+  await open(page)
+  await page.getByRole('link', { name: /0 of 5 runs right, A replay that did nothing, version 1/ }).click()
+  await expect(page).toHaveURL(/#agents\/runs\/silent-replay\/1$/)
+  await expect(page.getByRole('heading', { name: 'A replay that did nothing' })).toBeVisible()
+  await page.getByRole('link', { name: /^Run 1/ }).click()
+  await expect(page).toHaveURL(/#agents\/run\/run-false$/)
+})
+
+async function start(page) {
+  await sections(page).getByRole('link', { name: 'Try it' }).click()
+  await expect(page.getByText('Your cases are kept only while the app runs')).toBeVisible()
+  await expect(page.getByText('You haven’t started a case yet.')).toBeVisible()
+  await page.getByLabel('Test case').selectOption('own-code')
+  await page.getByRole('button', { name: 'Start the case' }).click()
+  // The start hasn't been answered, so the page finds the new case in the list and follows it
+  await expect(page).toHaveURL(/#agents\/case\/case-new$/)
+  await expect(page.getByRole('heading', { name: 'Your approval is needed' })).toBeFocused()
+  const card = page.getByRole('region', { name: 'Your approval is needed' })
+  await expect(card).toContainText('718-7')
+  await expect(card).toContainText('The unit fits')
+  await expect(card).toContainText('in your cases only')
+  return card
+}
+
+test('start a case, approve the change, and see it confirmed', async ({ page }) => {
+  const api = await open(page)
+  const card = await start(page)
+  await card.getByRole('button', { name: 'Approve' }).click()
+  await expect(page.getByText('Approved. The agent is carrying on…')).toBeVisible()
+  await expect(page.getByText('The case has ended, and the record confirms the result.')).toBeVisible()
+  await expect(page.getByText('Fixed, and the record confirms it')).toBeVisible()
+  await expect(page.getByText('Approved by you')).toBeVisible()
+  expect(api.sent).toEqual([
+    { method: 'POST', path: '/cases', body: { scenario: 'own-code', version: 2 } },
+    { method: 'POST', path: '/cases/case-new/decision', body: { action_id: 'action-1', approve: true } },
+  ])
+  await page.getByRole('link', { name: 'See it on Mateo Rivera’s page' }).click()
+  await expect(page).toHaveURL(/#home\/MRN1001$/)
+  await expect(page.getByRole('heading', { name: 'Mateo Rivera' })).toBeVisible()
+})
+
+test('refuse the change, and the case goes to a person', async ({ page }) => {
+  const api = await open(page)
+  const card = await start(page)
+  await card.getByRole('button', { name: 'Refuse' }).click()
+  await expect(page.getByText('The case has ended.')).toBeVisible()
+  await expect(page.getByText('Handed to a person', { exact: true })).toBeVisible()
+  await expect(page.getByText('Refused by you')).toBeVisible()
+  await expect(page.getByRole('link', { name: /^See it on/ })).toHaveCount(0)
+  expect(api.sent.at(-1).body).toEqual({ action_id: 'action-1', approve: false })
+  await sections(page).getByRole('link', { name: 'Try it' }).click()
+  await expect(page.getByRole('list', { name: 'Your earlier cases' }).getByRole('listitem')).toHaveCount(1)
+})
+
+test('a tool can be switched off, the agent paused, and everything put back', async ({ page }) => {
+  const api = await open(page, 'agents/controls')
+  await expect(page.getByText('These switches affect only your own cases')).toBeVisible()
+  const replay = page.getByRole('group', { name: 'Run a lab message again' })
+  await expect(replay.getByRole('radio', { name: 'On' })).toBeChecked()
+  await replay.getByText('Off').click()
+  await expect(replay.getByRole('radio', { name: 'Off' })).toBeChecked()
+  await expect(page.getByRole('status').filter({ hasText: 'Replay a rejected message: off.' })).toBeVisible()
+  await page.getByRole('button', { name: 'Pause my cases' }).click()
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back to normal' }).click()
+  await expect(replay.getByRole('radio', { name: 'On' })).toBeChecked()
+  await expect(page.getByRole('button', { name: 'Pause my cases' })).toBeVisible()
+  expect(api.sent.map((s) => s.body)).toEqual([
+    { tools: { replay_message: 'off' } },
+    { paused: true },
+    { paused: false, tools: { read_message: 'on', replay_message: 'on', add_code_match: 'ask' } },
+  ])
+})
+
+test.describe('when the server says no', () => {
+  test.use({ expectedErrors: /status of (404|409|429)/ })
+
+  for (const [status, detail, words] of [
+    [409, 'Your agent is paused', 'This can’t start now (Your agent is paused)'],
+    [429, 'At most 5 cases a minute', 'The limit has been reached (At most 5 cases a minute)'],
+  ]) {
+    test(`a start refused with ${status} is explained`, async ({ page }) => {
+      await open(page, 'agents/try', { fail: { 'POST /cases': { status, detail } } })
+      await page.getByRole('button', { name: 'Start the case' }).click()
+      await expect(page.getByRole('alert')).toContainText(words)
+      await expect(page.getByRole('button', { name: 'Start the case' })).toBeEnabled()
+    })
+  }
+
+  test('a case that is not there is explained', async ({ page }) => {
+    await open(page, 'agents/case/someone-elses')
+    await expect(page.getByRole('alert')).toContainText('Not found. It may belong to another visitor')
+  })
+})
+
+test('a patient has no Agents tab and can’t reach it by its address', async ({ page }) => {
+  await signIn(page, 'MRN1002')
+  const api = await mockAgents(page)
+  for (const address of ['agents', 'agents/try', 'agents/run/run-false', 'agents/controls']) {
+    await page.goto(`/#${address}`)
+    await expect(page).toHaveURL(/#home$/)
+    await expect(page.getByRole('heading', { name: 'Chidi Okafor' })).toBeVisible()
+    await expect(tabs(page).getByRole('button', { name: 'Agents' })).toHaveCount(0)
+  }
+  expect(api.asked).toEqual([])
+})
+
+test('the chosen patient is still chosen after a visit to Agents', async ({ page }) => {
+  await signIn(page)
+  await mockAgents(page)
+  await page.goto('/#labs/MRN1002')
+  await expect(page.getByRole('button', { name: 'Patient: Chidi Okafor' })).toBeVisible()
+  await tabs(page).getByRole('button', { name: 'Agents' }).click()
+  await sections(page).getByRole('link', { name: 'Controls' }).click()
+  await tabs(page).getByRole('button', { name: 'Home' }).click()
+  await expect(page).toHaveURL(/#home\/MRN1002$/)
+  await expect(page.getByRole('button', { name: 'Patient: Chidi Okafor' })).toBeVisible()
+})
+
+test('every page fits a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
+  await open(page)
+  const fits = async () => expect(await overflow(page)).toBeLessThanOrEqual(0)
+  await expect(version(page, 1)).toBeVisible()
+  await fits()
+  for (const [address, heading] of [
+    ['agents/runs/silent-replay/1', 'A replay that did nothing'],
+    ['agents/run/run-false', 'A replay that did nothing'],
+    ['agents/try', 'Try it'],
+    ['agents/controls', 'Controls'],
+  ]) {
+    await page.goto(`/#${address}`)
+    await expect(page.getByRole('heading', { name: heading, level: 3 })).toBeVisible()
+    await fits()
+  }
+  await page.goto('/#agents/try')
+  await page.getByRole('button', { name: 'Start the case' }).click()
+  await expect(page.getByRole('heading', { name: 'Your approval is needed' })).toBeVisible()
+  await fits()
+})
+
+// Without the mock: the real server, with a script in place of a model
+test('with the real server, a case is approved and its result reaches the patient’s page', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/#agents/try')
+  await expect(page.getByText('a script stands in for it')).toBeVisible()
+  await page.getByLabel('Test case').selectOption('hemoglobin-code')
+  await page.getByRole('button', { name: 'Start the case' }).click()
+  const card = page.getByRole('region', { name: 'Your approval is needed' })
+  await expect(card).toContainText('718-7')
+  await expect(card.getByText('Passed')).toHaveCount(4)
+  await card.getByRole('button', { name: 'Approve' }).click()
+  await expect(page.getByText('Fixed, and the record confirms it')).toBeVisible()
+  await expect(page.getByRole('table', { name: 'Results checked in the record' })).toContainText('13.1 g/dL')
+  await page.getByRole('link', { name: /See it on Mateo Rivera’s page/ }).click()
+  await expect(page).toHaveURL(/#home\/MRN1001$/)
+  await expect(page.getByRole('region', { name: 'Lab results' })).toContainText('13.1')
+})
+
+test('with the real server, the recorded results load and a false success opens', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/#agents')
+  await expect(version(page, 1)).toContainText('false success')
+  await version(page, 1).getByRole('link', { name: /false success 1$/ }).click()
+  await expect(page.getByText('False success: it said fixed, but the record doesn’t have it')).toBeVisible()
+  await expect(page.getByText('This is where it went wrong').first()).toBeVisible()
+  await expect(page.getByText('Planted fault').first()).toBeVisible()
+})

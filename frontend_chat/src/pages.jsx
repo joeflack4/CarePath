@@ -1,5 +1,7 @@
 // Every page of the app, in tab order. To add one, add an entry here and its id in services/navigate.js.
 // Each gets `patient` ({mrn, name, age}: the signed-in patient, or the one the admin chose) and the address's options.
+// `adminOnly` hides a page from patients. `noPatient` is for a page that isn't about one patient.
+import AgentsPage from './agents/AgentsPage';
 import LabFeed from './components/LabFeed';
 import ChartsPage from './components/ChartsPage';
 import PatientPage from './components/patient/PatientPage';
@@ -23,6 +25,7 @@ export const PAGES = [
   { id: 'charts', label: 'Charts', render: ({ admin, patient, outside, growth, onAsk }) => (
     <ChartsPage admin={admin} patient={patient} firstName={firstName(patient)} outside={outside} result={growth} onAsk={onAsk} />
   ) },
+  { id: 'agents', label: 'Agents', adminOnly: true, noPatient: true, render: ({ sub }) => <AgentsPage path={sub} /> },
 ];
 
 const firstName = (patient) => patient.name?.split(' ')[0] || 'this patient';

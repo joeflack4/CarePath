@@ -85,12 +85,13 @@ export function verdict(c: CaseSummary): { tone: Tone; text: string } {
 }
 
 /** What a failed request means here */
-export function explain(error: unknown, doing: 'load' | 'start' | 'decide' | 'save' = 'load'): string {
+export function explain(error: unknown, doing: 'load' | 'start' | 'decide' | 'save' | 'find' = 'load'): string {
   const { status, message } = error as { status?: number; message?: string };
   const detail = message && message !== 'The server had a problem' ? ` (${message.replace(/\.$/, '')})` : '';
   if (status === 409 && doing === 'start') return `This can’t start now${detail}. If your agent is paused, turn the pause off under Controls.`;
   if (status === 409 && doing === 'decide') return `That change is no longer waiting for an answer${detail}. The case shown here is the latest.`;
   if (status === 429) return `The limit has been reached${detail}. Wait a minute and try again, or look at the recorded runs under Results.`;
+  if (status === 404 && doing === 'find') return `${(message || 'Not found').replace(/\.$/, '')}. It may have been lost when the app restarted.`;
   if (status === 404) return 'Not found. It may belong to another visitor, or have been lost when the app restarted.';
   return `${(message || 'The server had a problem').replace(/\.$/, '')}.`;
 }

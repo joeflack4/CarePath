@@ -65,3 +65,33 @@ and starting the first case again: the agent has to hand it to a person.
 ![The switches for each tool](../media/user-guide/agents-controls.png)
 
 Your switches and cases are yours alone. Other visitors don't see them.
+
+## Experiments: what the chat answers
+
+An **experiment** asks the chat a fixed set of questions, judges every answer, and keeps the numbers and the conversations. All questions
+and patients are synthetic. *The numbers in the pictures below are made up, to show the pages.*
+
+![All experiments, with their latest rates](../media/user-guide/agents-experiments.png)
+
+- **All experiments** shows each question, when it last ran, and its latest rates. A rate comes with its counts and a likely range, such
+  as "57 of 60 (95%, likely 86% to 98%)". Small sets have wide ranges.
+- **One experiment** lists its runs, newest first, with the model, versions, cost and time. Runs that don't count, and **mock runs**
+  (answered by a script, not a model), are marked.
+- **One run** has the totals and every conversation. Show only the failures, or only those that failed one measure.
+
+![One run: the totals for each measure, and its conversations](../media/user-guide/agents-experiment-run.png)
+
+- **One conversation** shows the question, the answer, what was expected, and why each measure passed or failed. **What the chat knew**
+  is the record that the model saw, so you can check the answer yourself.
+
+![One conversation, and how it was judged](../media/user-guide/agents-experiment-session.png)
+
+<details>
+<summary>Video</summary>
+
+![From the list of experiments to one failed conversation](../media/user-guide/agents-experiments-video.gif)
+
+</details>
+
+There is no button to start a run, because each one costs money and anyone can sign in as the admin. Only the owner can start one,
+[with a workflow on GitHub](../design-experiments.md#who-may-start-a-run). A run that is going on shows how far it is.

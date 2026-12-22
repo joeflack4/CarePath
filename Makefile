@@ -155,7 +155,7 @@ target-on target-off:
 		open(p, "w").write(json.dumps(d, indent=2) + "\n")'
 	@$(MAKE) --no-print-directory targets
 	@case "$(t)-$@" in \
-		cloudrun-*) echo "Merge this change to main to apply it.";; \
+		cloudrun-*|staging-*) echo "Merge this change to main to apply it.";; \
 		aws-target-on) echo "Run 'make aws-up' to deploy. This costs money while it runs.";; \
 		aws-target-off) echo "If AWS is running, run 'make aws-down' to take it down.";; \
 	esac

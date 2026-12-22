@@ -1,6 +1,7 @@
 // One experiment: what it asks, what its numbers can't show, and all its runs, newest first.
 import { linkButton } from '../components/patient/Panel';
 import { fetchExperiment } from './api';
+import ExperimentChart from './ExperimentChart';
 import { About, NotCounted, Rates, RunBadges, RunningNotice } from './experimentBits';
 import { PACE } from './experimentFormat';
 import { money, seconds, time } from './format';
@@ -66,6 +67,8 @@ export default function ExperimentPage({ id }: { id: string }) {
               ))}
             </dl>
           </Panel>
+
+          <ExperimentChart experiment={data.experiment} runs={data.runs} />
 
           <Panel heading="h3" id="runs" title="Runs">
             {data.runs.length === 0

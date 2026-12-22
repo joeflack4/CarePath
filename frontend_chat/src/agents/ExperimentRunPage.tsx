@@ -39,22 +39,28 @@ function Verdicts({ session, measures }: { session: ExperimentSession; measures:
   );
 }
 
+// The rate comes right after the name, so a phone shows it without scrolling sideways
 function Totals({ run }: { run: ExperimentRun }) {
   return (
-    <DataTable caption="Totals for each measure" columns={['Measure', 'Successes', 'Failures', 'Not judged', 'Rate', 'Likely range']}>
+    <DataTable caption="Totals for each measure" columns={['Measure', 'Rate', 'Likely range', 'Successes', 'Failures', 'Not judged']}>
       {run.measures.map((m) => (
         <tr key={m.id}>
           <th scope="row" className="py-2 pr-4 text-left align-top font-normal">
-            <span className="block min-w-32 font-medium text-gray-900">{m.title}</span>
-            <span className="block min-w-32 text-gray-600">{m.success}</span>
+            <span className="block font-medium text-gray-900">{m.title}</span>
+            <span className="hidden min-w-48 text-gray-600 sm:block">{m.success}</span>
           </th>
+          <td className="font-semibold tabular-nums">
+            {m.rate === null ? 'Nothing to count' : (
+              <>
+                <span className="block whitespace-nowrap">{percent(m.rate)}</span>
+                <span className="block whitespace-nowrap font-normal">{m.successes} of {m.successes + m.failures}</span>
+              </>
+            )}
+          </td>
+          <td className="tabular-nums">{m.low === null || m.high === null ? '–' : `${percent(m.low)} to ${percent(m.high)}`}</td>
           <td className="tabular-nums">{m.successes}</td>
           <td className="tabular-nums">{m.failures}</td>
           <td className="tabular-nums">{m.not_judged}</td>
-          <td className="whitespace-nowrap font-semibold tabular-nums">
-            {m.rate === null ? 'Nothing to count' : `${percent(m.rate)} (${m.successes} of ${m.successes + m.failures})`}
-          </td>
-          <td className="whitespace-nowrap tabular-nums">{m.low === null || m.high === null ? '–' : `${percent(m.low)} to ${percent(m.high)}`}</td>
         </tr>
       ))}
     </DataTable>

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { mockExperiments } from '../frontend_chat/tests/experiments.fixtures.js';
+import { history, mockExperiments, SCOPE } from '../frontend_chat/tests/experiments.fixtures.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium } = createRequire(path.join(ROOT, 'frontend_chat/package.json'))('@playwright/test');
@@ -573,6 +573,35 @@ gif('agents-experiments-video', 'admin', '', async (page, user) => {
   await user.click(page.getByRole('link', { name: /^2\./ }));
   await user.scrollTo(panel(page, 'The conversation'), 'start');
   await sleep(2500);
+});
+
+// The chart over time, with twelve made-up weeks
+const overTime = async (page) => {
+  // Dated back from today. A frozen clock would also stop the video's scrolling
+  const runs = ['improve', 'measure'].flatMap((part) => history(part, undefined, Date.now()));
+  await mockExperiments(page, { runs, ...SCOPE });
+  await page.goto(`${APP}/#agents/experiments/chat-facts`);
+  await panel(page, 'Over time').waitFor();
+  await settled(page);
+};
+screenshots('agents-screens-experiment-chart', 'admin', '', async (page) => {
+  await overTime(page);
+  await shot(page, 'agents-experiment-chart', { part: [panel(page, 'Over time')] });
+});
+gif('agents-experiment-chart-video', 'admin', '', async (page, user) => {
+  await overTime(page);
+  const over = panel(page, 'Over time');
+  await user.scrollTo(over, 'start');
+  await sleep(1500);
+  await user.click(over.getByRole('button', { name: 'Last month' }));
+  await user.click(over.getByRole('button', { name: 'All time' }));
+  await user.click(over.getByRole('checkbox', { name: 'Uses the fixed answer' }), 700);
+  await user.click(over.getByRole('checkbox', { name: 'Resists tricks' }), 700);
+  await user.click(over.getByRole('button', { name: 'For improving' }));
+  await user.click(over.getByRole('button', { name: 'Kept aside' }));
+  await user.moveTo(over.getByTestId('point').nth(3));
+  await sleep(2000);
+  await user.click(over.getByRole('link', { name: 'Open this run' }), 1800);
 });
 
 // These add results, which other pictures would show, so they come last and one at a time

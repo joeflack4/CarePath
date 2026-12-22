@@ -77,6 +77,7 @@ and patients are synthetic. *The numbers in the pictures below are made up, to s
   as "57 of 60 (95%, likely 86% to 98%)". Small sets have wide ranges.
 - **One experiment** lists its runs, newest first, with the model, versions, cost and time. Runs that don't count, and **mock runs**
   (answered by a script, not a model), are marked.
+- **Over time**, on an experiment's page, draws one line for each measure: see below.
 - **One run** has the totals and every conversation. Show only the failures, or only those that failed one measure.
 
 ![One run: the totals for each measure, and its conversations](../media/user-guide/agents-experiment-run.png)
@@ -90,6 +91,28 @@ and patients are synthetic. *The numbers in the pictures below are made up, to s
 <summary>Video</summary>
 
 ![From the list of experiments to one failed conversation](../media/user-guide/agents-experiments-video.gif)
+
+</details>
+
+### Over time
+
+The chart shows whether a change made things better or worse. *The numbers in this picture are made up.*
+
+![A line for each measure, with marks where the prompt and the questions changed](../media/user-guide/agents-experiment-chart.png)
+
+- **Each point is one run.** Only runs that count are drawn, and runs are never added together.
+- **Choose the questions** where there are two sets. Those kept aside are shown first, because the others are used while changing the
+  chat.
+- **Choose the time:** the last 7 days, last month, last 3 months or all time. Switch lines on and off with the boxes.
+- **Numbered marks** show where the prompt, model, app or questions changed, and the list below says what. A line isn't joined across a
+  new version of the questions or the judging.
+- **Point at a run** to read its numbers, and click to open it. On a phone, tap it and choose **Open this run**. The arrow keys work
+  too, and **The numbers as a table** has everything in words.
+
+<details>
+<summary>Video</summary>
+
+![Choosing the time and the lines, and opening a run](../media/user-guide/agents-experiment-chart-video.gif)
 
 </details>
 

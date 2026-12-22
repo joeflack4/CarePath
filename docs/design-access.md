@@ -6,7 +6,8 @@ The app opens on a sign-in page. A person signs in as one synthetic patient, or 
 may see, on every request. The page only decides what to show.
 
 **This is a demo sign-in.** There are no passwords, so anyone can choose to be the admin or any patient. What is real is what
-happens next: a session signed in as one patient can't get another patient's data, whatever request it makes.
+happens next: a session signed in as one patient can't get another patient's data, whatever request it makes. It also means that a visitor who
+is blocked from the chat ([design-rate-limits.md](design-rate-limits.md)) can sign in as the admin and unblock themselves.
 
 ## Who can do what
 
@@ -21,6 +22,8 @@ happens next: a session signed in as one patient can't get another patient's dat
 | Send sample lab results | For themselves | For any child, or a mixed batch | No |
 | Growth chart | Own only | Any | No |
 | Pick the language model | No | Yes, from the allowed ones | No |
+| See their own limit in the chat | Yes | Yes | No |
+| See blocked and paused accounts, and unblock them | No | Yes | No |
 | Store chat logs through the DB API | Only the chat service, with its service token | | |
 
 ## How it works

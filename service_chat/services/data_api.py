@@ -5,7 +5,7 @@ When both run in one process (service_combined), the client is given a transport
 straight to the DB API app.
 """
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
 import httpx
@@ -53,6 +53,19 @@ class DataApiClient:
         if not answer["signed_in"]:
             return None
         return User(answer["role"], answer["patient"]["mrn"] if answer["patient"] else None)
+
+    async def ask(self, user: User, address: str) -> Tuple[bool, Optional[Dict[str, Any]]]:
+        """Have the DB API count a question: (may it be answered, where the account stands). Allowed if it can't tell."""
+        try:
+            async with self._http(timeout=10.0) as client:
+                response = await client.post(
+                    "/limits/questions", json={"role": user.role, "mrn": user.mrn, "address": address})
+            response.raise_for_status()
+            answer = response.json()
+            return answer["allowed"], answer["usage"]
+        except Exception as e:
+            logger.error("The limit for each account can't be checked: %s", type(e).__name__)
+            return True, None
 
     async def get_patient_summary(self, mrn: str) -> Dict[str, Any]:
         """

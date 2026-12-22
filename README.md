@@ -152,6 +152,7 @@ See `notes/mvp-ig/` for detailed implementation guides.
 - **[Signing in and access](docs/design-access.md)** - Who can see what, and how it's checked
 - **[One patient record](docs/patient-record.md)** - How growth, labs and chat share one FHIR record
 - **[Agent operations](docs/agent-ops.md)** - What we decided about running agents, and what's still open
+- **[Limits in the chat](docs/design-rate-limits.md)** - How many questions an account may ask, and what happens beyond that
 - **[Design: agents](docs/design-agents.md)** - What agents may do, how their work is checked, and what isn't built yet
 - **[Design: experiments](docs/design-experiments.md)** - Tests of the chat on the live site: what a run is, how it's judged, its limits, and the API
 - **[Databases](docs/databases.md)** - What MongoDB and Postgres are each used for, and why

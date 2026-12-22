@@ -7,7 +7,7 @@
     "service": "carepath",
     "env": {
       "DATA_STORE": "memory",
-      "DEFAULT_LLM_MODE": "hf-qwen2.5",
+      "DEFAULT_LLM_MODE": "hosted",
       "TRIAGE_MAX_PER_MINUTE": "10",
       "TRIAGE_MAX_PER_DAY": "500",
       "TRUST_X_FORWARDED_FOR": "true"

@@ -36,7 +36,8 @@ def test_prompt_has_the_question_and_the_patient():
 
 
 @pytest.mark.parametrize("default, allowed, expected", [
-    ("hf-qwen2.5", "", ["mock", "hf-qwen2.5"]),
+    ("hosted", "", ["mock", "hosted"]),
+    ("hf-qwen2.5", "", ["mock", "hosted"]),  # Its old name
     ("mock", "gguf", ["mock", "gguf"]),
     ("mock", "*", list(LLM_MODES)),
 ])

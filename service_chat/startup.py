@@ -20,7 +20,7 @@ def load_default_model() -> None:
     elif mode in ("qwen", "Qwen3-4B-Thinking-2507"):
         from service_chat.services.llm_client import _load_model_cached
         _load_model_cached()
-    elif mode == "hf-qwen2.5":
+    elif mode == "hosted":
         from service_chat.services.hf_client import warmup_hf_model
         warmup_hf_model()
 

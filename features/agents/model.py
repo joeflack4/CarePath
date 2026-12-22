@@ -47,15 +47,16 @@ class Model(Protocol):
 
 
 class HostedModel:
-    def __init__(self, name: str, token: str, timeout: float = 40):
+    def __init__(self, name: str, token: str, reasoning_effort: str = "", timeout: float = 40):
         self.name = name
+        self._extra = {"reasoning_effort": reasoning_effort} if reasoning_effort else {}
         self._client = httpx.AsyncClient(timeout=timeout, headers={"Authorization": f"Bearer {token}"})
 
     async def close(self) -> None:
         await self._client.aclose()
 
     async def reply(self, messages: List[Dict[str, Any]], tools: List[Dict[str, Any]]) -> Reply:
-        body = {"model": self.name, "messages": messages, "tools": tools, "tool_choice": "required",
+        body = {"model": self.name, **self._extra, "messages": messages, "tools": tools, "tool_choice": "required",
                 "temperature": 0.2, "max_tokens": 800}
         for wait in (1, 3, None):
             try:

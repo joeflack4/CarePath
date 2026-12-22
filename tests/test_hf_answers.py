@@ -19,7 +19,7 @@ def ask(monkeypatch, content, finish_reason):
         return httpx.Response(200, json={"choices": [choice]}, request=httpx.Request("POST", url))
 
     monkeypatch.setattr(httpx.AsyncClient, "post", post)
-    return asyncio.run(hf_client.generate_response_hf_qwen("Hi", {})), sent
+    return asyncio.run(hf_client.generate_response_hosted("Hi", {})), sent
 
 
 def test_the_limit_stays_small():
@@ -34,6 +34,13 @@ def test_a_finished_answer_is_left_alone(monkeypatch):
     answer, sent = ask(monkeypatch, "All good. Ask your care team", "stop")
     assert answer == "All good. Ask your care team"
     assert sent["max_tokens"] == hf_client.settings.HF_MAX_NEW_TOKENS
+
+
+def test_hidden_thinking_is_off_unless_the_model_needs_it(monkeypatch):
+    monkeypatch.setattr(hf_client.settings, "HF_REASONING_EFFORT", "none")
+    assert ask(monkeypatch, "Fine.", "stop")[1]["reasoning_effort"] == "none"
+    monkeypatch.setattr(hf_client.settings, "HF_REASONING_EFFORT", "")
+    assert "reasoning_effort" not in ask(monkeypatch, "Fine.", "stop")[1]
 
 
 def test_an_answer_at_the_limit_is_trimmed(monkeypatch):

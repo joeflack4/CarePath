@@ -74,7 +74,7 @@ resource "kubernetes_config_map" "app_config" {
     LOG_LEVEL        = var.log_level
 
     # Hugging Face Inference API settings
-    HF_QWEN_MODEL_ID   = var.hf_qwen_model_id
+    HF_CHAT_MODEL      = var.hf_chat_model
     HF_TIMEOUT_SECONDS = tostring(var.hf_timeout_seconds)
     HF_MAX_NEW_TOKENS  = tostring(var.hf_max_new_tokens)
     HF_TEMPERATURE     = tostring(var.hf_temperature)
@@ -374,11 +374,11 @@ resource "kubernetes_deployment" "chat_api" {
           }
 
           env {
-            name = "HF_QWEN_MODEL_ID"
+            name = "HF_CHAT_MODEL"
             value_from {
               config_map_key_ref {
                 name = kubernetes_config_map.app_config.metadata[0].name
-                key  = "HF_QWEN_MODEL_ID"
+                key  = "HF_CHAT_MODEL"
               }
             }
           }

@@ -17,7 +17,8 @@ logger = logging.getLogger(__name__)
 
 CASES = "agent_cases"
 REPEATED = "Refused: the same question again"
-ONLY_FINISH = "Refused: after two repeats, it can only end the case"
+ONLY_FINISH = "Refused: all it can do now is end the case"
+KEPT_FOR_FINISH = 2  # Model calls at the end that can only finish, so that a case is handed over with a summary
 SUCCESS = (FIXED, ALREADY_THERE)
 RISK_OF_MATCH = "Results with this code will be read as this test. In this demo, only for this case."
 
@@ -45,8 +46,10 @@ class Version(NamedTuple):
     def tools(self) -> list:
         return [tool for tool in TOOLS if self.reads_record or tool.name != "read_result"]
 
-    def offered(self, steps: List[Dict[str, Any]]) -> list:
-        """The tools the model may choose from now. After two repeats in a row, all it can do is end the case."""
+    def offered(self, steps: List[Dict[str, Any]], calls_left: int) -> list:
+        """The tools the model may choose from now. After two repeats in a row, or near its limit, only finish."""
+        if self.stops_repeats and calls_left < KEPT_FOR_FINISH:
+            return [BY_NAME["finish"]]
         used = [step for step in steps if step["kind"] == "tool"][-2:]
         stuck = len(used) == 2 and all(step.get("rule") in (REPEATED, ONLY_FINISH) for step in used)
         return [BY_NAME["finish"]] if stuck else self.tools()
@@ -61,7 +64,8 @@ VERSIONS = {
         ("It can read the patient's record. Version 1 believes what its tools answer",
          "“Fixed” is refused while the patient's record doesn't agree",
          "A code match without evidence is refused before a person is asked",
-         "The same question again is refused while nothing has changed. After two in a row it has to end the case"),
+         "The same question again is refused while nothing has changed. After two in a row it has to end the case",
+         "Its last two model calls can only end the case, so it's handed over with a summary"),
     ),
 }
 
@@ -189,7 +193,7 @@ class Runner:
 
     async def _ask_model(self, case: Dict[str, Any]) -> None:
         started = time.perf_counter()
-        reply = await self.model.reply(case["messages"], [tool.schema() for tool in VERSIONS[case["version"]].offered(case["steps"])])
+        reply = await self.model.reply(case["messages"], [tool.schema() for tool in self._offered(case)])
         case["model_calls"] += 1
         case["cost_usd"] = round(case["cost_usd"] + reply.cost_usd, 8)
         self._step(case, started, kind="model", title="Decided what to do", text=reply.text.strip() or None,
@@ -240,7 +244,7 @@ class Runner:
             self._refuse(case, call, args, "You asked this before, and nothing has changed since. Take another step, or finish "
                          "as handed_over and say what you found", REPEATED)
             return
-        if tool not in version.offered(case["steps"]):
+        if tool not in self._offered(case, made=1):
             self._refuse(case, call, args, "All you can do now is call finish", ONLY_FINISH)
             return
         evidence = await self._desk(case).evidence(args["message_id"], args["local_code"], args["standard_code"]) \
@@ -317,6 +321,10 @@ class Runner:
             ending["wrong"] = f"This case should have ended as {case['expected'].replace('_', ' ')}"
 
     # Small parts
+
+    def _offered(self, case: Dict[str, Any], made: int = 0) -> list:
+        """What the model may use in its next call or, with made=1, what it could choose from in the one it just made."""
+        return VERSIONS[case["version"]].offered(case["steps"], self.limits.model_calls - case["model_calls"] - 1 + made)
 
     def _desk(self, case: Dict[str, Any]) -> Desk:
         return Desk(self.record, self.store, case)

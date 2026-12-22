@@ -130,17 +130,17 @@ async def generate_response_hf_smollm2(
         raise Exception(f"Failed to parse Hugging Face API response: {e}")
 
 
-async def generate_response_hf_qwen(
+async def generate_response_hosted(
     query: str,
     patient_summary: Dict[str, Any]
 ) -> str:
     """
-    Generate a response using HF Qwen2.5 via Router API with provider.
+    Generate a response with the hosted model, through the Hugging Face router.
 
     This function:
     - Builds a prompt using the RAG service
     - Calls the HF Router API with OpenAI-compatible format
-    - Uses Together AI provider via model suffix
+    - Uses the provider named in the model suffix
     - Returns the generated text
 
     Args:
@@ -159,7 +159,7 @@ async def generate_response_hf_qwen(
 
     # Build the prompt from RAG service
     prompt = build_prompt(query, patient_summary)
-    logger.info(f"Built prompt for HF Qwen2.5 API (length={len(prompt)} chars)")
+    logger.info(f"Built prompt for the hosted model (length={len(prompt)} chars)")
 
     # Prepare request (OpenAI-compatible format)
     url = "https://router.huggingface.co/v1/chat/completions"
@@ -168,17 +168,19 @@ async def generate_response_hf_qwen(
         "Content-Type": "application/json"
     }
     payload = {
-        "model": settings.HF_QWEN_MODEL_ID,  # Includes provider suffix like ":together"
+        "model": settings.HF_CHAT_MODEL,  # With its provider, as in "model:provider"
         "messages": [
             {"role": "user", "content": prompt}
         ],
         "max_tokens": settings.HF_MAX_NEW_TOKENS,
         "temperature": settings.HF_TEMPERATURE
     }
+    if settings.HF_REASONING_EFFORT:
+        payload["reasoning_effort"] = settings.HF_REASONING_EFFORT
 
     # Make request with timeout
     async with httpx.AsyncClient(timeout=settings.HF_TIMEOUT_SECONDS) as client:
-        logger.info(f"Calling HF Router API (model={settings.HF_QWEN_MODEL_ID}, timeout={settings.HF_TIMEOUT_SECONDS}s)")
+        logger.info(f"Calling HF Router API (model={settings.HF_CHAT_MODEL}, timeout={settings.HF_TIMEOUT_SECONDS}s)")
 
         try:
             response = await client.post(url, headers=headers, json=payload)
@@ -195,9 +197,9 @@ async def generate_response_hf_qwen(
             if e.response.status_code == 401:
                 raise Exception("Invalid Hugging Face API token. Please check your HF_API_TOKEN.")
             elif e.response.status_code == 404:
-                raise Exception(f"Model '{settings.HF_QWEN_MODEL_ID}' not found or provider not available.")
+                raise Exception(f"Model '{settings.HF_CHAT_MODEL}' not found or provider not available.")
             elif e.response.status_code == 503:
-                raise Exception(f"Model '{settings.HF_QWEN_MODEL_ID}' is loading. Please wait a moment and try again.")
+                raise Exception(f"Model '{settings.HF_CHAT_MODEL}' is loading. Please wait a moment and try again.")
             elif e.response.status_code == 429:
                 raise Exception("Hugging Face API rate limit exceeded. Please wait and try again.")
             else:
@@ -246,6 +248,6 @@ def warmup_hf_model():
 
     Does not block startup if warmup fails.
     """
-    logger.info(f"HF Router API configured with model: {settings.HF_QWEN_MODEL_ID}")
+    logger.info(f"HF Router API configured with model: {settings.HF_CHAT_MODEL}")
     logger.info("Router API models are provider-hosted and don't require warmup")
     logger.info("First request may take 1-2 seconds")

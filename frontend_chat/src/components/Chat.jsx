@@ -8,7 +8,7 @@ const LLM_MODE_LABELS = {
   'gguf': 'GGUF (Qwen 1.5B)',
   'qwen': 'Qwen (Transformers)',
   'Qwen3-4B-Thinking-2507': 'Qwen3 4B Thinking',
-  'hf-qwen2.5': 'Qwen3 30B (Hosted)',
+  'hosted': 'DeepSeek V4.1 Flash (Hosted)',
 };
 
 // Milliseconds as "1m 5s"

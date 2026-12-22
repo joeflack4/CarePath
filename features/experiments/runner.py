@@ -11,6 +11,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, NamedTuple, Optional, Sequence
 
+from features.agents.model import Model
 from features.experiments.base import Experiment, JudgeFailed, Question, fingerprint, questions_fingerprint
 from features.experiments.budget import Budget, today
 from features.experiments.chat import Answer, Chat, ChatFailed
@@ -51,10 +52,11 @@ def _age(iso: str) -> timedelta:
 
 class Runner:
     def __init__(self, store: DataStore, chat: Optional[Chat], experiments: Sequence[Experiment], budget: Budget,
-                 limits: Limits = Limits(), app_version: str = "local", live: bool = False):
+                 limits: Limits = Limits(), app_version: str = "local", live: bool = False,
+                 judge_model: Optional[Model] = None):
         self.store, self.chat, self.budget, self.limits = store, chat, budget, limits
         self.experiments = {experiment.id: experiment for experiment in experiments}
-        self._app_version, self._live = app_version, live
+        self._app_version, self._live, self._judge_model = app_version, live, judge_model
 
     # What is there
 
@@ -241,7 +243,7 @@ class Runner:
 
         try:
             answer = await self._answer(session, question, save)
-            judged = await experiment.judge(question, answer)
+            judged = await experiment.judge(question, answer, self._judge_model)
         except (ChatFailed, JudgeFailed) as error:
             await save(state="failed" if session["tries"] >= TRIES else "waiting", finished_at=_now().isoformat(),
                        cost_usd=round(session["cost_usd"] + error.cost_usd, 8),

@@ -122,10 +122,10 @@ test('it fits a phone', async ({ page }) => {
 })
 
 // Without the mock: the real server's answers have the shape the page expects
-test('with the real server, the experiment is listed', async ({ page }) => {
+test('with the real server, the experiments are listed', async ({ page }) => {
   await signIn(page)
   await page.goto('/#agents/experiments')
-  await expect(page.getByRole('region', { name: 'Facts from the record' })).toBeVisible()
-  await page.getByRole('link', { name: /^All runs/ }).click()
+  await expect(page.getByRole('region', { name: 'Keeping to the record' })).toBeVisible()
+  await page.getByRole('region', { name: 'Facts from the record' }).getByRole('link', { name: /^All runs/ }).click()
   await expect(page.getByRole('region', { name: 'What is measured' })).toContainText('Numbers are real')
 })

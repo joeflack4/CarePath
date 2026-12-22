@@ -34,7 +34,7 @@ listed in [What the admin can do](docs/user-guide/admin.md).
 CarePath AI is a multi-service healthcare demo built with Python and FastAPI, demonstrating:
 - **Data API** backed by MongoDB, or by memory for the demo, for healthcare data (patients, encounters, claims, documents)
 - **AI chat service** with RAG (Retrieval Augmented Generation) capabilities
-- **LLM integration** with hosted Qwen3-30B, or models run locally
+- **LLM integration** with DeepSeek V4.1 Flash hosted by Hugging Face, or models run locally
 - **An AI agent with tools** that fixes missing lab results with a person's approval, checked against the record and measured on recorded runs
 - **Mock LLM mode** for testing and development. Questions about labs and growth get fixed wording filled in from the record
 - **One patient record** in FHIR R4, shared by a pediatric growth chart (SMART on FHIR) and an HL7 v2 lab feed
@@ -169,6 +169,6 @@ Run `make help` for every command.
 - **HTTP Client:** httpx
 - **Configuration:** pydantic-settings
 - **Frontend:** React, Vite, Tailwind
-- **LLM:** Qwen3-30B (hosted by Hugging Face); optional local Qwen models
+- **LLM:** DeepSeek V4.1 Flash (hosted by Hugging Face); optional local Qwen models
 - **Vector DB (Future):** Pinecone
 - **Infrastructure:** Docker, GitHub Actions, GCP Cloud Run, AWS EKS, Terraform

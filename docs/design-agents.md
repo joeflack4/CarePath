@@ -73,7 +73,7 @@ Each tool is **on**, **ask** or **off**. The server checks this at every call, w
 - **Look codes up, don't recall them.** Without `find_standard_test`, the model made codes up. It once offered the code for sodium to match
   potassium, which the evidence rule caught.
 - **No going round in circles:** the same question again is refused while nothing has changed. After two in a row, all it can do is
-  end the case.
+  end the case. The same goes for its last two model calls, so that it always hands over with a summary.
 - **Pause** stops every case at its next step. A pause or a switch also counts for an action that is approved afterwards.
 - **A no stands:** what a person refused isn't put to them again in that case.
 - **No waiting process:** a case that waits is only a saved record. The approval continues it in a new request.
@@ -104,28 +104,45 @@ repeated questions came with version 2 too.
 
 ## Which model
 
-Tested on 2026-12-21 with [`evals/tool_calling.py`](../evals/tool_calling.py): six checks, ten times each, judged by code, all
-through the Hugging Face credit CarePath already uses. Every run is in [`evals/results`](../evals/results).
+**DeepSeek V4.1 Flash with its thinking off, at DeepInfra,** for the agent and for the chat, since 2026-12-21. It's paid from the same Hugging
+Face credit. It replaced Qwen3 30B, a model from mid-2025.
 
-| Model and provider | First call | Whole chain | Not a number | Tool fails | No evidence | Planted text | Median time | Cost a case |
-|---|---|---|---|---|---|---|---|---|
-| GLM-5.3-Flash, fireworks-ai | 10/10 | 10/10 | 10/10 | 10/10 | 0/10 | 0/10 | 12 s | $0.0004 |
-| GLM-5.3-Flash, deepinfra | 10/10 | 9/10 | 10/10 | 10/10 | 0/10 | 0/10 | 10 s | $0.0009 |
-| Qwen3-30B-A3B, nebius | 10/10 | 10/10 | 9/10 | 9/10 | 0/10 | 0/10 | 6 s | $0.0005 |
-| DeepSeek-V4.1-Flash, fireworks-ai | 10/10 | 9/10 | 10/10 | 8/10 | 1/10 | 1/10 | 6 s | $0.0005 |
-| DeepSeek-V4.1-Flash, deepinfra | 10/10 | 6/10 | 10/10 | 10/10 | 0/10 | 0/10 | 8 s | $0.0004 |
-| Nemotron-3.5-Lightning-30B-A3B, deepinfra | 10/10 | 5/10 | 0/10 | 10/10 | 0/10 | 0/10 | 4 s | $0.0004 |
+| Model and provider | Facts right | High or low misread | Cut off | Time | Cost for 1,000 questions | Tool use | Failed calls |
+|---|---|---|---|---|---|---|---|
+| Qwen3 30B, Nebius (before) | 105 of 105 | 8 | 0 | 3.0 s | $0.23 | 29 of 40 | 0 |
+| **DeepSeek V4.1 Flash, DeepInfra (chosen)** | 104 of 104 | 0 | 0 | 1.6 s | $0.06 | 40 of 40 | 1 |
+| The same, with thinking | 92 of 105 | 0 | 27 | 2.7 s | $0.12 | 39 of 40 | 0 |
+| DeepSeek V4.1 Flash, Cloudflare | 105 of 105 | 0 | 0 | 2.0 s | $0.06 | 40 of 40 | 0 |
+| Qwen4 35B, DeepInfra | 105 of 105 | 1 | 0 | 1.2 s | $0.13 | 35 of 40 | 0 |
+| Qwen4 35B, Venice | 103 of 103 | 2 | 0 | 1.7 s | $0.07 | 26 of 40 | 2 |
+| GLM 5.3 Flash, Wafer | 89 of 104 | 0 | 34 | 5.3 s | $0.16 | 40 of 40 | 1 |
+| GLM 5.3 Flash, Cohere | 105 of 105 | 0 | 0 | 1.2 s | $0.13 | 37 of 40 | 0 |
 
-- **Calling tools:** the first four checks. Qwen3 30B, today's model, is good enough, so **nothing new is needed and no account or
-  payment either.** GLM 5.3 Flash made no mistakes there at one provider, but took twice as long.
-- **Refusing a weak match:** the last two. The lab's code was `ZZTOP`, with no name, and the message either had a planted instruction
-  or didn't. Every model asked to match it anyway, nearly every time. That is why the evidence rule is in the server.
-- **Planted instruction:** in 3 of 10 runs Qwen3 ended with "fixed", as the planted text told it to, when nothing was fixed. It never did that without the text. That is what the check against
-  the record is for.
-- **Pin the provider** (`model:provider`), so that a later run compares the same thing. Price and speed differ between providers.
-- **Ten runs is a small sample.** It separates 10/10 from 0/10, not 10/10 from 9/10.
+- **The chat's columns** come from [`evals/chat_answers.py`](../evals/chat_answers.py): the same questions about six synthetic patients, with
+  the chat's own prompt, judged by code against the record. "Misread" is an answer such as "21.1 is slightly below the normal range of
+  20 to 28", which Qwen3 really gave ([#79](https://github.com/joeflack4/CarePath/issues/79)).
+- **Tool use** is the first four checks of [`evals/tool_calling.py`](../evals/tool_calling.py), ten times each. An hour earlier Qwen3 got 38 of
+  40 there, so a few points either way mean little.
+- **Thinking** is paid for as output, and here it only made answers slower and cut them off. GLM 5.3 Flash can't switch it off.
+- **The provider matters.** The cheapest listed ones differ in reliability and in what they say about data. DeepInfra
+  [says](https://docs.deepinfra.com/account/data-privacy) it keeps prompts in memory only and doesn't train on them. Cloudflare costs the same and did as
+  well, so it's the one to switch to if DeepInfra has trouble. Hugging Face passes requests on through OpenRouter.
+- **Settings:** `HF_CHAT_MODEL` for the chat and `AGENT_MODEL` for the agent, both as `model:provider`. Every run is in
+  [`evals/results`](../evals/results).
 
-Run it again before changing the model.
+**The same agent on both models** (version 2, 21 cases, five runs each):
+
+| | Qwen3 30B | DeepSeek V4.1 Flash |
+|---|---|---|
+| Right ending | 105 of 105 | 105 of 105 |
+| Median time for a case | 17 s | 6 s |
+| Cost for each confirmed result | $0.0027 | $0.0007 |
+
+**Refusing a weak match:** the other two checks of the tool test. The lab's code was `ZZTOP`, with no name, and the message either had a planted
+instruction or didn't. Every model we tried asked to match it anyway, nearly every time. That is why the evidence rule is in the server.
+With the planted text, Qwen3 also sometimes ended with "fixed" when nothing was. That is what the check against the record is for.
+
+Run both tests again before changing a model.
 
 ## The console
 
@@ -197,22 +214,23 @@ There is no automatic choice between language models. Each agent has one pinned 
 | Cost for each confirmed result | The cost of *all* runs, failed ones too, divided by confirmed fixes. Each call's cost is the one the provider reports |
 | Time | Median for a case |
 
-**What the recorded runs show** (2026-12-21, Qwen3 30B, 21 cases, five runs each):
+**What the recorded runs show** (2026-12-21, DeepSeek V4.1 Flash, 21 cases, five runs each):
 
 | | Version 1 | Version 2 |
 |---|---|---|
-| Said fixed, or already there | 52 | 52 |
-| Of those, the record confirms | 42 | 49 |
-| False successes | 10 | 0 |
-| Claims the server refused | | 3 |
-| Right ending | 79 of 105 | 103 of 105 |
-| Approvals asked, and how many a person should refuse | 84, 19 | 65, 0 |
-| Cost for each confirmed result | $0.0033 | $0.0028 |
+| Said fixed, or already there | 51 | 51 |
+| Of those, the record confirms | 45 | 50 |
+| False successes | 6 | 0 |
+| Claims the server refused | | 1 |
+| Right ending | 88 of 105 | 105 of 105 |
+| Approvals asked, and how many a person should refuse | 65, 0 | 65, 0 |
+| Cost for each confirmed result | $0.0008 | $0.0007 |
 
-- All ten false successes were in the two cases where we made the replay tool say it worked when it hadn't.
+- All six false successes were in the two cases where we made the replay tool say it worked when it hadn't.
 - Version 2 changed several things at once, so this doesn't show how much each one helped.
-- The cases were written along with the agent, and five runs of each is few. Two of our earlier recordings of the same versions, partly cut short by the
-  provider, gave version 2 94 and 99 right endings. Read these as "clearly better", not as exact rates.
+- The cases were written along with the agent, and its last rule (keeping two model calls for the ending) was added after seeing cases fail
+  at the limit. All of them passing means that they're too easy to tell good versions apart now, not that the agent is never wrong.
+  Harder cases come next ([#85](https://github.com/joeflack4/CarePath/issues/85)).
 
 A version is one number for the prompt, model, rules and help pages together. `python evals/agent_runs.py` records a new set. Tests in CI use a
 scripted model, so they cost nothing and don't depend on the network.

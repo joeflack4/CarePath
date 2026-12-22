@@ -10,12 +10,29 @@ between models, and rollback procedures.
 CarePath AI's chat service (`service_chat`) supports multiple LLM modes:
 
 - **mock**: Returns hardcoded responses (for testing, MVP)
-- **hf-qwen2.5** (default): A model hosted by Hugging Face, set by `HF_QWEN_MODEL_ID`. Now Qwen3-30B; the name is from the first model, which is no longer hosted. Needs `HF_API_TOKEN`
+- **hosted** (default): A model hosted by Hugging Face, set by `HF_CHAT_MODEL`. Now DeepSeek V4.1 Flash at DeepInfra. Needs `HF_API_TOKEN`. How it was chosen: [Choosing the hosted model](#choosing-the-hosted-model)
 - **gguf**: A quantized Qwen model run with llama.cpp
 - **qwen** / **Qwen3-4B-Thinking-2507**: Uses Qwen3-4B-Thinking-2507 model from Hugging Face
 
 The active mode is controlled via the `DEFAULT_LLM_MODE` environment variable. Callers may only pick that mode or `mock`, unless
 `ALLOWED_LLM_MODES` lists others (`*` for all). `gguf` and `qwen` need an image built with `LOCAL_LLM=true`.
+
+---
+
+## Choosing the hosted model
+
+DeepSeek V4.1 Flash at DeepInfra, with thinking off, was chosen on 2026-12-21 from tests of eight combinations of model and provider. The table and the
+reasons are in [design-agents.md](design-agents.md#which-model).
+
+To try another, find it with its providers and prices in https://router.huggingface.co/v1/models, then compare it with today's:
+
+```bash
+HF_API_TOKEN=... python evals/chat_answers.py --model deepseek-ai/DeepSeek-V4.1-Flash-1214:deepinfra@none --model other/model:provider
+```
+
+- `@none` switches hidden thinking off. In the app that is `HF_REASONING_EFFORT`. Leave it empty for a model that has to think.
+- Always name the provider. Otherwise another one may answer, at another price and with other rules about data.
+- Then set `HF_CHAT_MODEL`, and for the agent run `evals/tool_calling.py` and `evals/agent_runs.py` and set `AGENT_MODEL`.
 
 ---
 

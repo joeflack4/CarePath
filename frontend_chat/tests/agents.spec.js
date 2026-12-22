@@ -211,7 +211,10 @@ test('with the real server, a case is approved and its result reaches the patien
   await expect(page.getByRole('table', { name: 'Results checked in the record' })).toContainText('13.1 g/dL')
   await page.getByRole('link', { name: /See it on Mateo Rivera’s page/ }).click()
   await expect(page).toHaveURL(/#home\/MRN1001$/)
-  await expect(page.getByRole('region', { name: 'Lab results' })).toContainText('13.1')
+  // In its history: another test may have sent a newer one meanwhile
+  const labs = page.getByRole('region', { name: 'Lab results' })
+  await labs.getByRole('button', { name: /^Hemoglobin/ }).click()
+  await expect(labs).toContainText('13.1 g/dL')
 })
 
 test('with the real server, the recorded results load and a false success opens', async ({ page }) => {

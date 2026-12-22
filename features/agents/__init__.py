@@ -1,33 +1,36 @@
 """Agents that work on a patient's record, and the admin's console for them. See docs/design-agents.md."""
-import hashlib
+import asyncio
 import logging
-import secrets
+import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Literal, Optional
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings
 
-from carepath_common.access import require_admin, session_id
+from carepath_common.access import require_admin
 from carepath_common.limits import RateLimiter, client_address
+from features.agents import messages
 from features.agents.desk import ACTIONS, FAULTS, TOOLS
 from features.agents.model import HostedModel, ScriptedModel
 from features.agents.results import find_run, public, recorded, results
+from features.agents.review import Reviewer, control_id_of
+from features.agents.review_cases import BY_ID as REVIEW_BY_ID
+from features.agents.review_cases import REVIEW_CASES
 from features.agents.runner import CASES, VERSIONS, Limits, NotWaiting, Runner, normal_controls
 from features.agents.scenarios import BY_ID, SCENARIOS
 from features.base import Feature
+from features.lab_feed.ingest import Ingest
 from features.patient_record.record import PatientRecord
+from features.visitors import visitor
 from service_db_api.db.base import DataStore, DuplicateRecordError
 
 logger = logging.getLogger(__name__)
 router = APIRouter(dependencies=[Depends(require_admin)])
 
 CONTROLS = "agent_controls"
-VISITOR_COOKIE = "carepath_visitor"
-VISITOR_SECONDS = 30 * 86400
-STUCK_AFTER = timedelta(minutes=3)
 
 
 class Settings(BaseSettings):
@@ -40,6 +43,7 @@ class Settings(BaseSettings):
     AGENT_MAX_COST_USD: float = 0.01  # For one case
     AGENT_CASES_PER_MINUTE: int = 5  # Per client address
     AGENT_CASES_PER_DAY: int = 100  # All clients together
+    AGENT_REVIEWS_PER_DAY: int = 200  # New results whose explanation a model writes. After that, fixed wording only
     AGENT_KEEP_CASES: int = 500  # The oldest go first
     AGENT_KEEP_CONTROLS: int = 2000  # Visitors whose switches are remembered, if they aren't the normal ones
     AGENT_CONTROLS_PER_MINUTE: int = 30  # Changes to the switches, per client address
@@ -53,20 +57,6 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-
-
-def visitor(request: Request, response: Response) -> str:
-    """
-    Whose cases these are. Anyone can be the admin, so each browser gets a random id of its own.
-
-    A page at another address can't keep the cookie. There the session decides.
-    """
-    if request.headers.get("authorization"):
-        return hashlib.sha256(session_id(request).encode()).hexdigest()
-    id = request.cookies.get(VISITOR_COOKIE) or secrets.token_urlsafe(24)
-    secure = "https" in (request.url.scheme, request.headers.get("x-forwarded-proto"))
-    response.set_cookie(VISITOR_COOKIE, id, max_age=VISITOR_SECONDS, path="/", httponly=True, samesite="lax", secure=secure)
-    return hashlib.sha256(id.encode()).hexdigest()
 
 
 # Recorded runs, the same for everyone
@@ -155,7 +145,7 @@ class Decision(BaseModel):
 
 def _settled(case: Dict[str, Any]) -> Dict[str, Any]:
     """A case whose request died, for example with the app, isn't running any more."""
-    if case["state"] == "running" and datetime.now(timezone.utc) - datetime.fromisoformat(case["updated_at"]) > STUCK_AFTER:
+    if case["state"] == "running" and datetime.now(timezone.utc) - datetime.fromisoformat(case["updated_at"]) > messages.STUCK_AFTER:
         return {**case, "state": "stopped", "summary": "It stopped because the app restarted."}
     return case
 
@@ -221,6 +211,102 @@ async def decide(id: str, body: Decision, request: Request, who: str = Depends(v
         raise HTTPException(status_code=409, detail="This was decided already, or is no longer waiting")
 
 
+# The admin's queue
+
+@router.get("/queue")
+async def get_queue(request: Request, who: str = Depends(visitor)):
+    return await messages.queue(request.app.state.agents.store, who)
+
+
+class Close(BaseModel):
+    how: Literal["done", "send_draft", "send_standard", "dont_send"]
+
+
+RESOLUTIONS = {"done": "Marked as done", "send_draft": "You sent the model's words to the patient",
+               "send_standard": "You sent the standard wording to the patient", "dont_send": "Closed without telling the patient"}
+
+
+@router.post("/queue/{id}/close")
+async def close_item(id: str, body: Close, request: Request, who: str = Depends(visitor)):
+    """Decide about an item. What reaches the patient is what the server saved, never words from the browser."""
+    store = request.app.state.agents.store
+    item = await store.find_one(messages.QUEUE, {"id": id, "visitor": who})
+    if not item:
+        raise HTTPException(status_code=404, detail="There is no such item")
+    review = item["review"]
+    if item["kind"] == "approval" or (body.how == "done") == (item["kind"] == "result"):
+        raise HTTPException(status_code=400, detail="This item can't be closed that way")
+    if body.how == "send_draft" and not review["draft"]:
+        raise HTTPException(status_code=400, detail="There are no words of the model that passed the checks")
+    if not await messages.close(store, who, id, RESOLUTIONS[body.how]):
+        raise HTTPException(status_code=409, detail="This was closed already")
+    if body.how in ("send_draft", "send_standard"):
+        draft = body.how == "send_draft"
+        try:
+            await messages.tell_patient(store, who, item["mrn"], "About your new lab results", review["draft" if draft else "standard"],
+                                        "model" if draft else "standard", f"lab:{review['control_id']}")
+        except Exception:
+            await messages.reopen(store, who, id)  # It must not say "sent" if it wasn't
+            raise
+    return await messages.queue(store, who)
+
+
+# Lab review
+
+@router.get("/reviews/scenarios")
+async def review_scenarios():
+    return {"items": [{"id": c.id, "title": c.title, "patient_name": f"{c.child.given} {c.child.family}"} for c in REVIEW_CASES]}
+
+
+class StartReview(BaseModel):
+    scenario: str = Field(max_length=50)
+
+
+@router.post("/reviews")
+async def start_review(body: StartReview, request: Request, who: str = Depends(visitor)):
+    """Have the lab send new results from the fixed list, and the agent review them."""
+    if body.scenario not in REVIEW_BY_ID:
+        raise HTTPException(status_code=400, detail="Choose one of the listed results")
+    request.app.state.agent_limiter.check(
+        client_address(request, settings.TRUST_X_FORWARDED_FOR),
+        settings.AGENT_CASES_PER_MINUTE, settings.AGENT_CASES_PER_DAY,
+    )
+    case, stem = REVIEW_BY_ID[body.scenario], uuid.uuid4().hex[:8].upper()
+    sent = case.messages(stem, datetime.now(timezone.utc))
+    feed = Ingest(PatientRecord(request.app.state.store))
+    for raw in sent:
+        await feed.process(raw)
+    done = await request.app.state.new_results(who, sent[-1:], case.compare_with(stem))
+    if not done:
+        raise HTTPException(status_code=500, detail="The lab's message could not be stored")
+    return done[0]
+
+
+def _on_new_results(app, reviewer: Reviewer):
+    """What the lab feed calls with the messages that a visitor had the lab send."""
+    def may_use_model() -> bool:
+        """Asked only when there is something to explain. Without a model a person still sees every unusual result."""
+        try:
+            app.state.review_limiter.check("all", 0, settings.AGENT_REVIEWS_PER_DAY)
+            return True
+        except HTTPException:
+            return False
+
+    async def look(who: str, raw_messages: List[str], compare_with: Optional[str] = None) -> List[Dict[str, Any]]:
+        paused = (await _controls(reviewer.store, who))["paused"]
+
+        async def one(control_id: str) -> Optional[Dict[str, Any]]:
+            try:
+                return await reviewer.review(control_id, who, (lambda: False) if paused else may_use_model, compare_with)
+            except Exception:  # The results are stored, and the other messages still count
+                logger.exception("A new result could not be reviewed")
+                return None
+
+        ids = dict.fromkeys(filter(None, map(control_id_of, raw_messages)))
+        return [found for found in await asyncio.gather(*map(one, ids)) if found]
+    return look
+
+
 @asynccontextmanager
 async def _open_store(app_store: DataStore):
     """The agents' own database if there is one. The app must start without it, so then cases go where the rest is."""
@@ -245,20 +331,28 @@ async def _open_store(app_store: DataStore):
 @asynccontextmanager
 async def lifespan(app):
     real = settings.HF_API_TOKEN and settings.DEFAULT_LLM_MODE != "mock"
-    model = HostedModel(settings.AGENT_MODEL, settings.HF_API_TOKEN, settings.AGENT_REASONING_EFFORT) if real else ScriptedModel()
+    about = (settings.AGENT_MODEL, settings.HF_API_TOKEN, settings.AGENT_REASONING_EFFORT)
+    model = HostedModel(*about) if real else ScriptedModel()
+    # For short texts that somebody waits for, and can do without
+    quick = HostedModel(*about, timeout=8, patient=False) if real else model
     app.state.agent_limiter = RateLimiter("Too many cases. Please wait a minute and try again.")
     app.state.agent_controls_limiter = RateLimiter("Too many changes. Please wait a minute and try again.")
     async with _open_store(app.state.store) as store:
         app.state.agents = Runner(
             PatientRecord(app.state.store), store, model,
             Limits(settings.AGENT_MAX_MODEL_CALLS, settings.AGENT_MAX_COST_USD),
+            on_rest=lambda case: messages.follow_case(store, case),
         )
+        app.state.review_limiter = RateLimiter()
+        app.state.new_results = _on_new_results(app, Reviewer(PatientRecord(app.state.store), store, quick))
+        app.state.quick_model = quick if real else None
         logger.info("Agents use the model %s, and keep their cases in %s", model.name, store.name)
         try:
             yield
         finally:
             if real:
                 await model.close()
+                await quick.close()
 
 
 feature = Feature("agents", router, lifespan)

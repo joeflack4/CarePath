@@ -47,18 +47,20 @@ class Model(Protocol):
 
 
 class HostedModel:
-    def __init__(self, name: str, token: str, reasoning_effort: str = "", timeout: float = 40):
+    def __init__(self, name: str, token: str, reasoning_effort: str = "", timeout: float = 40, patient: bool = True):
         self.name = name
         self._extra = {"reasoning_effort": reasoning_effort} if reasoning_effort else {}
+        self._waits = (1, 3, None) if patient else (None,)  # Seconds before each new try
         self._client = httpx.AsyncClient(timeout=timeout, headers={"Authorization": f"Bearer {token}"})
 
     async def close(self) -> None:
         await self._client.aclose()
 
     async def reply(self, messages: List[Dict[str, Any]], tools: List[Dict[str, Any]]) -> Reply:
-        body = {"model": self.name, **self._extra, "messages": messages, "tools": tools, "tool_choice": "required",
-                "temperature": 0.2, "max_tokens": 800}
-        for wait in (1, 3, None):
+        body = {"model": self.name, **self._extra, "messages": messages, "temperature": 0.2, "max_tokens": 800}
+        if tools:  # Without tools, it writes
+            body.update(tools=tools, tool_choice="required")
+        for wait in self._waits:
             try:
                 response = await self._client.post(URL, json=body)
             except httpx.HTTPError as error:
@@ -94,6 +96,9 @@ class ScriptedModel:
     name = "scripted"
 
     async def reply(self, messages: List[Dict[str, Any]], tools: List[Dict[str, Any]]) -> Reply:
+        if not tools:
+            return Reply(f"This text comes from a script, not from a model. {messages[1]['content'].splitlines()[0][2:]} "
+                         "Your care team can explain what it means for you.", [])
         asked = {c["id"]: c["function"]["name"] for m in messages for c in m.get("tool_calls") or []}
         answers = [(asked[m["tool_call_id"]], json.loads(m["content"])) for m in messages if m["role"] == "tool"]
         order = re.search(r"\bF[0-9A-F]{6}\b", messages[1]["content"])

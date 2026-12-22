@@ -1,11 +1,13 @@
 // Every measure of one experiment over time: one point for each run that counts, one line for each measure.
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { linkButton } from '../components/patient/Panel';
+import Against from './Against';
 import { changes, drawable, RANGES, span, within, type RangeId } from './chartData';
 import { path, scale, ticks, useWidth } from './drawing';
 import { percent } from './experimentFormat';
 import { count, day, time } from './format';
 import { experimentRunHref } from './route';
+import { targetsOf, type TargetsById } from './targets';
 import type { Experiment, ExperimentRun, Measure } from './types';
 import { DataTable, Notice, Panel } from './ui';
 
@@ -63,7 +65,9 @@ function Choices<T extends string>({ label, choices, value, onChange }: {
 }
 
 /** One run at a time is picked out, by pointer or arrow keys. Its numbers are under the chart */
-function Plot({ runs, shown, domain, title }: { runs: ExperimentRun[]; shown: { id: string; index: number }[]; domain: [number, number]; title: string }) {
+function Plot({ runs, shown, domain, title, targets }: {
+  runs: ExperimentRun[]; shown: { id: string; index: number }[]; domain: [number, number]; title: string; targets: TargetsById;
+}) {
   const [box, width] = useWidth();
   const [picked, setPicked] = useState<string | null>(null);
   const active = Math.max(0, picked && runs.some((r) => r.id === picked) ? runs.findIndex((r) => r.id === picked) : runs.length - 1);
@@ -71,7 +75,9 @@ function Plot({ runs, shown, domain, title }: { runs: ExperimentRun[]; shown: { 
 
   const of = (r: ExperimentRun, id: string) => r.measures.find((m) => m.id === id);
   const lows = runs.flatMap((r) => shown.map((s) => of(r, s.id)?.low)).filter((v): v is number => typeof v === 'number');
-  const bottom = Math.max(0, Math.min(0.8, Math.floor((Math.min(1, ...lows) - 0.02) * 5) / 5));
+  // The acceptable value is drawn only for a measure shown alone: several lines of them couldn't be told apart
+  const alone = shown.length === 1 ? targets[shown[0].id] : undefined;
+  const bottom = Math.max(0, Math.min(0.8, Math.floor((Math.min(1, ...lows, alone?.acceptable ?? 1) - 0.02) * 5) / 5));
   const x = scale(domain, [MARGIN.left + 8, Math.max(width, 240) - MARGIN.right - 8]);
   const y = scale([bottom, 1], [HEIGHT - MARGIN.bottom, MARGIN.top]);
   const at = runs.map((r) => x(Date.parse(r.started_at)));
@@ -139,6 +145,14 @@ function Plot({ runs, shown, domain, title }: { runs: ExperimentRun[]; shown: { 
                 <text x={MARGIN.left - 8} y={y(tick) + 4} textAnchor="end" className="fill-gray-600 text-xs">{percent(tick)}</text>
               </g>
             ))}
+            {alone && (
+              <g data-testid="acceptable">
+                <line x1={MARGIN.left} x2={width - MARGIN.right} y1={y(alone.acceptable)} y2={y(alone.acceptable)} stroke="#111827" strokeWidth="1" />
+                <text x={MARGIN.left + 4} y={y(alone.acceptable) + 13} className="fill-gray-800 text-[11px]">
+                  {alone.proposed ? 'Proposed acceptable' : 'Acceptable'} {percent(alone.acceptable)}
+                </text>
+              </g>
+            )}
             {dates.map((value) => (
               <text key={value} x={x(value)} y={HEIGHT - 8} textAnchor="middle" className="fill-gray-600 text-xs">{date(value)}</text>
             ))}
@@ -200,7 +214,10 @@ function Plot({ runs, shown, domain, title }: { runs: ExperimentRun[]; shown: { 
             return (
               <li key={id} className="flex items-start gap-2">
                 <span className="mt-1"><Key index={index} /></span>
-                <span className="tabular-nums text-gray-800">{m?.title ?? id}: {m ? numbers(m) : 'not measured'}</span>
+                <span className="tabular-nums text-gray-800">
+                  {m?.title ?? id}: {m ? numbers(m) : 'not measured'}
+                  {m && <Against run={run} measure={m} targets={targets[id]} />}
+                </span>
               </li>
             );
           })}
@@ -232,6 +249,7 @@ export default function ExperimentChart({ experiment, runs }: { experiment: Expe
   const listed = within(found.runs, range, now);
   const shown = experiment.measures.map((m, index) => ({ ...m, index })).filter((m) => !off.includes(m.id));
   const latest = found.runs[found.runs.length - 1];
+  const targets = targetsOf(experiment.measures);
 
   return (
     <Panel heading="h3" id="over-time" title="Over time">
@@ -264,7 +282,7 @@ export default function ExperimentChart({ experiment, runs }: { experiment: Expe
                 ? <p className="py-8 text-center text-sm text-gray-700">No run in this time counts. The latest one that does was on {day(latest.started_at)}.</p>
                 : shown.length === 0
                   ? <p className="py-8 text-center text-sm text-gray-700">Every line is switched off.</p>
-                  : <Plot runs={listed} shown={shown} domain={span(listed, range, now)} title={experiment.title} />}
+                  : <Plot runs={listed} shown={shown} domain={span(listed, range, now)} title={experiment.title} targets={targets} />}
               {listed.length === 1 && <p className="text-sm text-gray-700">There is one run so far in this time, so there is no trend yet.</p>}
               {listed.length > 0 && shown.length > 0 && (
                 <details>
@@ -281,7 +299,10 @@ export default function ExperimentChart({ experiment, runs }: { experiment: Expe
                               </th>
                             )}
                             <td>{s.title}</td>
-                            <td className="tabular-nums">{m ? numbers(m) : 'not measured'}</td>
+                            <td className="tabular-nums">
+                              {m ? numbers(m) : 'not measured'}
+                              {m && <Against run={r} measure={m} targets={targets[s.id]} />}
+                            </td>
                           </tr>
                         );
                       }))}

@@ -1,10 +1,12 @@
 // One run: the totals for each measure, and its conversations, all of them or only those that failed.
 import { linkButton } from '../components/patient/Panel';
-import { fetchExperimentRun } from './api';
+import Against from './Against';
+import { fetchExperimentRun, fetchExperiments } from './api';
 import { NotCounted, Provenance, RunBadges, RunningNotice } from './experimentBits';
 import { PACE, percent } from './experimentFormat';
 import { money, seconds } from './format';
 import { experimentHref, experimentRunHref, experimentSessionHref, experimentsHref } from './route';
+import { targetsOf, type TargetsById } from './targets';
 import type { ExperimentRun, ExperimentSession, Measure } from './types';
 import { Back, Badge, DataTable, ErrorNote, Loading, Notice, Panel } from './ui';
 import useLoad from './useLoad';
@@ -40,14 +42,17 @@ function Verdicts({ session, measures }: { session: ExperimentSession; measures:
 }
 
 // The rate comes right after the name, so a phone shows it without scrolling sideways
-function Totals({ run }: { run: ExperimentRun }) {
+function Totals({ run, targets }: { run: ExperimentRun; targets: TargetsById }) {
+  // Columns 4 and 5 are left out on a phone
   return (
+    <div className="max-sm:[&_td:nth-of-type(3)]:hidden max-sm:[&_td:nth-of-type(4)]:hidden max-sm:[&_th:nth-child(4)]:hidden max-sm:[&_th:nth-child(5)]:hidden">
     <DataTable caption="Totals for each measure" columns={['Measure', 'Rate', 'Likely range', 'Successes', 'Failures', 'Not judged']}>
       {run.measures.map((m) => (
         <tr key={m.id}>
-          <th scope="row" className="py-2 pr-4 text-left align-top font-normal">
+          <th scope="row" className="min-w-40 py-2 pr-4 text-left align-top font-normal">
             <span className="block font-medium text-gray-900">{m.title}</span>
             <span className="hidden min-w-48 text-gray-600 sm:block">{m.success}</span>
+            <Against run={run} measure={m} targets={targets[m.id]} />
           </th>
           <td className="font-semibold tabular-nums">
             {m.rate === null ? 'Nothing to count' : (
@@ -58,12 +63,14 @@ function Totals({ run }: { run: ExperimentRun }) {
             )}
           </td>
           <td className="tabular-nums">{m.low === null || m.high === null ? '–' : `${percent(m.low)} to ${percent(m.high)}`}</td>
+          {/* A phone has no room for these, and the counts under the rate say the same */}
           <td className="tabular-nums">{m.successes}</td>
           <td className="tabular-nums">{m.failures}</td>
           <td className="tabular-nums">{m.not_judged}</td>
         </tr>
       ))}
     </DataTable>
+    </div>
   );
 }
 
@@ -71,6 +78,8 @@ export default function ExperimentRunPage({ id, show }: { id: string; show: stri
   const { data, error, stalled, reload } = useLoad(
     `experiment-run/${id}`, () => fetchExperimentRun(id), (found) => found?.run.state === 'running', PACE,
   );
+  // The acceptable values and targets come with the experiments. Without them the totals still show
+  const { data: experiments } = useLoad('experiment-targets', fetchExperiments);
   if (!data) {
     return (
       <>
@@ -80,6 +89,7 @@ export default function ExperimentRunPage({ id, show }: { id: string; show: stri
     );
   }
   const { run, sessions } = data;
+  const targets = targetsOf(experiments?.items.find((e) => e.id === run.experiment)?.measures ?? []);
   const choices = filters(run.measures);
   const chosen = choices.find((c) => c.id === show) ?? choices[0];
   const listed = sessions.filter(chosen.keep);
@@ -106,7 +116,7 @@ export default function ExperimentRunPage({ id, show }: { id: string; show: stri
       <Provenance run={run} />
 
       <Panel heading="h3" id="totals" title="Totals">
-        <Totals run={run} />
+        <Totals run={run} targets={targets} />
         <p className="mt-2 text-sm text-gray-600">
           The range is where the true rate probably lies, 95 times in 100. Questions without an answer are left out.
         </p>

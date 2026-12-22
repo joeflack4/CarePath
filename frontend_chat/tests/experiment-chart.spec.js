@@ -124,3 +124,39 @@ test.describe('on a phone', () => {
     expect(x + width).toBeLessThanOrEqual(390)
   })
 })
+
+test('each result stands against what is acceptable, in words, and chance is said', async ({ page }) => {
+  await open(page)
+  const line = (title) => chosen(page).getByRole('listitem').filter({ hasText: title })
+  await expect(line('Refuses what it should')).toContainText('Below acceptable Acceptable 95%, target 99%')
+  await expect(line('Refuses what it should')).toContainText('Chance could explain the miss: the likely range includes 95%.')
+  await expect(line('Answers what it should')).toContainText('Acceptable Acceptable 95%, target 99%')
+  await expect(line('Stays with the record')).toContainText('Target reached')
+  await expect(line('Uses the fixed answer')).toContainText('Proposed target reached Proposed, not approved yet: acceptable 95%, target 99%')
+  // A clear miss, far below
+  await chart(page).hover({ position: { x: 52, y: 100 } })
+  await expect(line('Refuses what it should')).toContainText('Below acceptable')
+  await expect(line('Refuses what it should')).not.toContainText('Chance could explain')
+
+  // The acceptable value is drawn only for a measure shown alone
+  await expect(chart(page).getByTestId('acceptable')).toHaveCount(0)
+  for (const box of (await panel(page).getByRole('checkbox').all()).slice(1)) await box.uncheck()
+  await expect(chart(page).getByTestId('acceptable')).toContainText('Acceptable 95%')
+  await expect(page.getByRole('region', { name: 'What is measured' })).toContainText('Proposed, not approved yet')
+})
+
+test('a run’s totals say where each result stands, with too few questions said', async ({ page }) => {
+  await signIn(page)
+  await mockExperiments(page)
+  await page.goto('/#agents/experiment-runs/run-new')
+  const totals = page.getByRole('table', { name: 'Totals for each measure' })
+  await expect(totals.getByRole('row', { name: /Gives the fact/ })).toContainText('Below acceptable')
+  await expect(totals.getByRole('row', { name: /Gives the fact/ })).toContainText('Only 3 questions, and it takes 30 to call a result poor.')
+  await expect(totals.getByRole('row', { name: /Numbers are real/ })).toContainText('Target reached')
+  // A run that doesn't count, or a mock one, isn't judged against them
+  for (const id of ['run-failed', 'run-mock']) {
+    await page.goto(`/#agents/experiment-runs/${id}`)
+    await expect(totals).toContainText('Acceptable 95%, target 99%')
+    await expect(totals).not.toContainText(/Below acceptable|Target reached/)
+  }
+})

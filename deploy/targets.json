@@ -18,6 +18,26 @@
       "GATE_PASSWORD": "carepath-staging-password:latest"
     }
   },
+  "uat": {
+    "enabled": false,
+    "service": "carepath-uat",
+    "copy_from": "carepath-live-readonly-database-url",
+    "env": {
+      "ENVIRONMENT": "uat",
+      "DATA_STORE": "memory",
+      "DEFAULT_LLM_MODE": "hosted",
+      "TRUST_X_FORWARDED_FOR": "true",
+      "TRIAGE_MAX_PER_MINUTE": "10",
+      "TRIAGE_MAX_PER_DAY": "50",
+      "AGENT_CASES_PER_DAY": "20",
+      "AGENT_REVIEWS_PER_DAY": "20"
+    },
+    "secrets": {
+      "GATE_PASSWORD": "carepath-uat-password:latest",
+      "HF_API_TOKEN": "carepath-uat-hf-api-token:latest",
+      "AGENTS_DATABASE_URL": "carepath-uat-database-url:latest"
+    }
+  },
   "cloudrun": {
     "enabled": true,
     "service": "carepath",

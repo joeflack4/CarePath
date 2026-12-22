@@ -1,6 +1,6 @@
 # Deploying to Cloud Run
 
-CarePath runs on Google Cloud Run as one service. Merging to `main` deploys it to [staging](#staging), and then to the live site;
+CarePath runs on Google Cloud Run as one service. Merging to `main` deploys it to [staging](#staging), then to [UAT](#uat), and then to the live site;
 nothing is run by hand.
 
 **Live:** https://jf4.dev/carepath (https://carepath-358109219573.us-central1.run.app)
@@ -11,8 +11,11 @@ Settings and the on/off switch are in [`deploy/targets.json`](../deploy/targets.
 | To | Do this |
 |---|---|
 | Deploy a change | Merge it to `main` |
-| Switch it off or on | `make target-off t=cloudrun` or `make target-on t=cloudrun` (`t=staging` for staging), then merge |
-| Deploy without staging, when staging is broken | `gh workflow run deploy.yml -f skip_staging=true` |
+| Switch it off or on | `make target-off t=cloudrun` or `make target-on t=cloudrun` (or `t=staging`, `t=uat`), then merge |
+| Deploy without staging and UAT, when staging is broken | `gh workflow run deploy.yml -f skip_staging=true` |
+| Deploy without UAT, when UAT is broken | `gh workflow run deploy.yml -f skip_uat=true` |
+| Go back to the version before, without a build | `gh workflow run rollback.yml`, then revert the bad change too |
+| See which version is where | The summary on the deploy run's page |
 | Redeploy without a change | `gh workflow run deploy.yml` |
 | Undo a bad deploy | Revert its pull request and merge |
 | Watch a deploy | `gh run watch` |
@@ -45,6 +48,38 @@ site then runs the same image.
 
 The password is asked for only when `ENVIRONMENT` is `staging` or `uat`. With either, the app doesn't start without
 `GATE_PASSWORD`, and any other value but empty or `production` stops it too.
+
+## UAT
+
+`carepath-uat` (https://carepath-uat-358109219573.us-central1.run.app) is for a person to try a change with real-looking data. It's deployed after staging,
+with the same image, and the live site follows only if it works. It has a password of its own, `carepath-uat-password`, which works as staging's does.
+**It's switched off until the four secrets below exist.**
+
+- **Data:** the agents' cases and the experiments, copied from the live database into UAT's own at every deploy
+  ([`copy_to_uat.py`](../scripts/copy_to_uat.py)). Whatever was done in UAT before is replaced. The patient record and chats are sample data in memory, as on the live site.
+- **One way only:** the copy refuses a user that could change the live database. UAT itself never gets that address, or any secret of the live site.
+- **All or nothing:** if the copy fails, UAT keeps its old data and version, and the live site isn't deployed.
+- **What visitors typed:** the live database holds none of it. So that this stays true of the copy, only listed fields are copied, and a test fails when a new one
+  appears. Rate limits and their address key are left out. Browsers' ids are replaced, so cases made on the live site are in UAT's database but in nobody's list there.
+- **Model:** the real one, with its own token and small limits: 50 questions, 20 cases and 20 reviews a day.
+- **Tests after a deploy:** closed without the password, one real question, the database and copied experiments are there, and the whole visits in `journeys.spec.js`.
+
+**Setting it up,** once, by the owner of the accounts:
+
+1. In [Neon](https://console.neon.tech), check that the account is on the Free plan. Make a new project, `carepath-uat`. A project of its own has its own free allowance
+   ([limits](https://neon.com/docs/introduction/plans)) and can't slow the live one down.
+2. Save its pooled connection string: `python3 scripts/set_secrets.py uat-neon`.
+3. In the live project's SQL editor, make a user that can only read, with a long password of its own:
+
+   ```sql
+   CREATE ROLE carepath_reader LOGIN PASSWORD '...';
+   GRANT SELECT ON agent_records TO carepath_reader;
+   ```
+
+   Save the live pooled connection string with this user and password: `python3 scripts/set_secrets.py live-readonly`.
+4. Create the secrets `carepath-uat-password` (as for staging: readable by the app's and the workflow's accounts, 16 characters or more) and
+   `carepath-uat-hf-api-token` (a new token that can only call Inference Providers, readable by the app's account).
+5. `make target-on t=uat`, then merge.
 
 ## Limits to know about
 

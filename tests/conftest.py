@@ -91,6 +91,34 @@ class Target:
         return self._db.post(self.prefix + path, **options)
 
 
+@pytest.fixture(autouse=True)
+def every_field_is_known_to_the_copy_for_uat(monkeypatch):
+    """What the agents and experiments keep is copied to UAT field by field. A new field needs a decision first."""
+    from scripts.copy_to_uat import COPIED, LEFT_OUT
+    from service_db_api.db.memory import MemoryStore
+
+    new, insert, update_one = set(), MemoryStore.insert, MemoryStore.update_one
+
+    def look(collection, record):
+        if collection in COPIED:
+            new.update(f"{collection}.{field}" for field in set(record) - COPIED[collection])
+        elif collection.startswith(("agent_", "experiment_", "chat_limit")) and collection not in LEFT_OUT:
+            new.add(collection)
+
+    async def looking_insert(self, collection, record):
+        look(collection, record)
+        return await insert(self, collection, record)
+
+    async def looking_update(self, collection, filters, changes):
+        look(collection, changes)
+        return await update_one(self, collection, filters, changes)
+
+    monkeypatch.setattr(MemoryStore, "insert", looking_insert)
+    monkeypatch.setattr(MemoryStore, "update_one", looking_update)
+    yield
+    assert not new, "Decide in scripts/copy_to_uat.py whether UAT gets these. Never copy what a visitor typed"
+
+
 @pytest.fixture
 def db_client():
     """The DB API, signed in as the admin."""

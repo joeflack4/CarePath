@@ -11,6 +11,7 @@
       "DEFAULT_LLM_MODE": "mock",
       "TRUST_X_FORWARDED_FOR": "true",
       "TRIAGE_MAX_PER_MINUTE": "120",
+      "CHAT_MAX_PER_HOUR": "0",
       "AGENT_CASES_PER_MINUTE": "120"
     },
     "secrets": {

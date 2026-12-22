@@ -265,7 +265,7 @@ scripted model, so they cost nothing and don't depend on the network.
 |---|---|
 | Recorded runs | A file in the app |
 | Lab messages and results | The shared [patient record](patient-record.md), as today |
-| Cases, steps, approvals, actions, controls | The app's own store. With `AGENTS_DATABASE_URL`, Postgres on Neon ([#72](https://github.com/joeflack4/CarePath/issues/72)) |
+| Cases, steps, approvals, actions, controls, inboxes, queues | Postgres on Neon, through `AGENTS_DATABASE_URL` ([#72](https://github.com/joeflack4/CarePath/issues/72)) |
 
 - **Its own database.** CarePath gets its own Neon project. It never uses another app's database or its credentials.
 - **The connection string** lives in the owner's Keychain and in Google Secret Manager. It's never in the repository, a log or an answer.

@@ -17,7 +17,7 @@ from features.experiments.base import Experiment, Judged, JudgeFailed, Measure, 
 from features.experiments.budget import DAYS, Budget
 from features.experiments.chat import Answer, ChatFailed
 from features.experiments.proof import AUDIENCE, HEADER, ISSUER, GitHubWorkflows
-from features.experiments.rates import against, likely_range
+from features.experiments.rates import likely_range
 from features.experiments.runner import RECORDS, RESERVE_USD, RUNS, SESSIONS, TRIES, Limits, NotNow, Runner
 from service_chat.config import settings as chat_settings
 from tests.conftest import sign_in
@@ -302,23 +302,6 @@ def test_looking_up_sessions_uses_the_index():
 
 # Numbers
 
-def test_a_rate_beside_its_target():
-    def result(successes, total, target):
-        low, high = likely_range(successes, total)
-        return against(target, {"rate": round(successes / total, 4), "low": low, "high": high})
-
-    assert result(28, 30, 0.93) == "reached"
-    assert result(27, 30, 0.93) == "unclear"
-    assert result(13, 30, 0.93) == "missed"
-    assert against(0.93, {"rate": None, "low": None, "high": None}) is None
-
-
-def test_targets_are_reachable_proposals_with_a_reason():
-    for e in experiments.EXPERIMENTS:
-        for m in e.measures:
-            assert 0.5 < m.target.rate < 1 and m.target.why and not m.target.agreed  # Only Joe agrees to one
-
-
 def test_ranges():
     assert likely_range(0, 0) is None
     assert likely_range(57, 60) == (0.863, 0.9829)
@@ -350,6 +333,15 @@ def test_facts_are_judged(id, text, right, numbers, direction):
     question = next(q for q in chat_facts.EXPERIMENT.parts[0].questions if q.id == f"{id}-MRN1001")
     verdicts = asyncio.run(chat_facts.judge(question, answer)).verdicts
     assert (verdicts["right"].success, verdicts["numbers"].success, verdicts["direction"].success) == (right, numbers, direction)
+
+
+def test_numbers_are_compared_with_everything_the_chat_was_given():
+    """The chat gets more results of a test than it shows the model. One of those isn't made up."""
+    results = [{**LABS[0]["results"][0], "value": value} for value in (4.2, 5.7, 4.4, 4.5, 5.9)]
+    record = {"recent_labs": [{"test": "Potassium", "results": results}]}
+    shown = "Potassium (range 3.5 to 5.1): 5.9, 4.5, 4.4"
+    assert chat_facts.not_in_record("It was 4.2, then 5.7, and is 5.9 now", shown, record)[0] == []
+    assert chat_facts.not_in_record("It was 4.7 and is 5.9 now", shown, record)[0] == ["4.7"]
 
 
 def test_every_listed_experiment_is_whole():
@@ -493,9 +485,6 @@ def test_a_run_through_the_app_uses_the_chat_and_leaves_no_trace_in_it(combined_
     run = run_all(combined_client)
     assert run["counted"] and run["sessions_done"] == 25 and not run["real_model"] and not run["live"] and run["cost_usd"] == 0
     assert re.fullmatch(r"[0-9a-f]{10}", run["versions"]["prompt_fingerprint"])
-    numbers = next(m for m in run["measures"] if m["id"] == "numbers")
-    assert numbers["target"]["rate"] == 0.96 and not numbers["target"]["agreed"] and numbers["target_result"] in ("missed", "unclear")
-    assert "target" in facts["measures"][0] and "target_result" not in facts["measures"][0]
     page = combined_client.get(f"/api/experiments/runs/{run['id']}").json()
     assert page["run"] == run and len(page["sessions"]) == 25
     session = combined_client.get(f"/api/experiments/runs/{run['id']}/sessions/1").json()

@@ -23,16 +23,6 @@ def likely_range(successes: int, total: int) -> Optional[Tuple[float, float]]:
     return low, 1.0 if successes == total else round(middle + half, 4)
 
 
-def against(target: float, measure: Dict[str, Any]) -> Optional[str]:
-    """
-    A noisy rate beside its target. "reached": the rate is at least the target. "missed": even the top of its range is below it.
-    "unclear": the rate is below, but chance could explain that.
-    """
-    if measure["rate"] is None:
-        return None
-    return "reached" if measure["rate"] >= target else "missed" if measure["high"] < target else "unclear"
-
-
 def _measure(about: Dict[str, Any], sessions: List[Dict[str, Any]]) -> Dict[str, Any]:
     found = [s["results"][about["id"]]["success"] for s in sessions if about["id"] in s["results"]]
     successes, failures = found.count(True), found.count(False)

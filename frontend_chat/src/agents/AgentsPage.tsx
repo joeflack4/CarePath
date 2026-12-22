@@ -3,11 +3,15 @@ import { useEffect, useRef } from 'react';
 import { fetchQueue } from './api';
 import { RunPage, LiveCasePage } from './CasePages';
 import ControlsPage from './ControlsPage';
+import ExperimentPage from './ExperimentPage';
+import ExperimentRunPage from './ExperimentRunPage';
+import ExperimentSessionPage from './ExperimentSessionPage';
+import ExperimentsPage from './ExperimentsPage';
 import QueuePage from './QueuePage';
 import ResultsPage from './ResultsPage';
 import RunsPage from './RunsPage';
 import TryPage from './TryPage';
-import { controlsHref, queueHref, readRoute, resultsHref, tryHref, type Route } from './route';
+import { controlsHref, experimentsHref, queueHref, readRoute, resultsHref, tryHref, type Route } from './route';
 import useLoad from './useLoad';
 
 const SECTIONS: { href: string; label: string; pages: Route['page'][] }[] = [
@@ -15,6 +19,7 @@ const SECTIONS: { href: string; label: string; pages: Route['page'][] }[] = [
   { href: queueHref, label: 'Queue', pages: ['queue'] },
   { href: tryHref, label: 'Try it', pages: ['try', 'case'] },
   { href: controlsHref, label: 'Controls', pages: ['controls'] },
+  { href: experimentsHref, label: 'Experiments', pages: ['experiments', 'experiment', 'experiment-run', 'experiment-session'] },
 ];
 
 function content(route: Exclude<Route, { page: 'queue' }>) {
@@ -25,6 +30,10 @@ function content(route: Exclude<Route, { page: 'queue' }>) {
     case 'try': return <TryPage />;
     case 'controls': return <ControlsPage />;
     case 'results': return <ResultsPage />;
+    case 'experiments': return <ExperimentsPage />;
+    case 'experiment': return <ExperimentPage key={route.id} id={route.id} />;
+    case 'experiment-run': return <ExperimentRunPage key={route.id} id={route.id} show={route.show} />;
+    case 'experiment-session': return <ExperimentSessionPage key={`${route.id}/${route.n}`} id={route.id} n={route.n} />;
   }
 }
 
@@ -40,7 +49,9 @@ export default function AgentsPage({ path }: { path: string }) {
   // Another page inside the tab: start at its top, and tell a screen reader
   useEffect(() => {
     if (shown.current === path) return;
+    const [before, now] = [readRoute(shown.current), readRoute(path)];
     shown.current = path;
+    if (before.page === 'experiment-run' && now.page === 'experiment-run' && before.id === now.id) return;
     window.scrollTo(0, 0);
     box.current?.focus({ preventScroll: true });
     reload();
@@ -54,7 +65,7 @@ export default function AgentsPage({ path }: { path: string }) {
         <h2 className="text-2xl font-bold text-gray-900">Agents</h2>
         <p className="mt-1 max-w-prose text-gray-700">
           One agent, an AI model that can use a few tools, finds out why a lab result never arrived and tries to fix it. Another looks at new
-          results before patients hear about unusual ones. What matters needs a person’s approval.
+          results before patients hear about unusual ones. What matters needs a person’s approval. Experiments test what the chat answers.
         </p>
       </header>
       <nav aria-label="Agent pages" className="flex flex-wrap gap-2">

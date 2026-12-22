@@ -58,6 +58,28 @@ To replace the token, add a new version of the secret in the
 [console](https://console.cloud.google.com/security/secret-manager?project=portfolio-demos-517703), then run
 `gh workflow run deploy.yml`.
 
+## When the live check fails
+
+The live chat is asked one real question after every deploy ([deploy.yml](../.github/workflows/deploy.yml)) and once a day
+([live-check.yml](../.github/workflows/live-check.yml)). Either one fails only if a second try fails too. GitHub emails about a
+failed run. To run it yourself, with any copy's address:
+
+```bash
+python scripts/live_check.py https://jf4.dev/carepath
+```
+
+- **"no model provider answered":** the app is fine, and every provider is in trouble. The log names each one and what it answered.
+- **"NOT OFFERED", in the daily run's second job:** a provider that we name has dropped the model. The chat may still answer through
+  another one. Choose a replacement as in [models.md](models.md#choosing-the-hosted-model), then set `HF_CHAT_MODEL`,
+  `HF_FALLBACK_PROVIDERS` or `AGENT_MODEL`.
+- **Anything else:** read the log.
+
+The log of the questions and the providers from the last day:
+
+```bash
+gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="carepath" AND (textPayload:"/api/triage" OR textPayload:"carepath_common.providers" OR textPayload:"No provider answered")' --project portfolio-demos-517703 --freshness=1d --limit=50 --format='value(timestamp,textPayload)'
+```
+
 ## The agents
 
 - **Cost:** a case takes about 7 model calls and costs about $0.0004. `AGENT_CASES_PER_DAY` (100) and `AGENT_MAX_COST_USD` ($0.01 a case) keep a day

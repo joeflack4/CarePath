@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { mockExperiments } from '../frontend_chat/tests/experiments.fixtures.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium } = createRequire(path.join(ROOT, 'frontend_chat/package.json'))('@playwright/test');
@@ -538,6 +539,40 @@ screenshots('agents-screens', 'admin', '#agents', async (page) => {
   await page.getByRole('link', { name: 'Controls' }).click();
   await panel(page, 'What the agent may do').waitFor();
   await shot(page, 'agents-controls', { part: [panel(page, 'What the agent may do')], mark: [page.getByRole('group').last()] });
+});
+
+// Experiments show made-up runs, the browser tests' own, and their model's name says so
+const experiments = async (page, address) => {
+  await mockExperiments(page);
+  await page.goto(`${APP}/#agents/${address}`);
+  await settled(page);
+};
+screenshots('agents-screens-experiments', 'admin', '', async (page) => {
+  await experiments(page, 'experiments');
+  const card = panel(page, 'Facts from the record');
+  await card.waitFor();
+  await shot(page, 'agents-experiments', { part: [page.getByRole('navigation', { name: 'Agent pages' }), card] });
+  await page.goto(`${APP}/#agents/experiment-runs/run-new`);
+  await panel(page, 'Sessions').waitFor();
+  await shot(page, 'agents-experiment-run', { part: [panel(page, 'Totals'), panel(page, 'Sessions')] });
+  await page.goto(`${APP}/#agents/experiment-runs/run-new/2`);
+  await panel(page, 'How it was judged').waitFor();
+  await shot(page, 'agents-experiment-session', { part: [panel(page, 'The conversation'), panel(page, 'How it was judged')] });
+});
+gif('agents-experiments-video', 'admin', '', async (page, user) => {
+  await experiments(page, 'experiments');
+  await sleep(1500);
+  await user.click(page.getByRole('link', { name: /^All runs/ }));
+  await user.scrollTo(panel(page, 'Runs'), 'start');
+  await sleep(2000);
+  await user.click(page.getByRole('link', { name: /^Run of/ }).first());
+  await user.scrollTo(panel(page, 'Totals'));
+  await sleep(2000);
+  await user.scrollTo(panel(page, 'Sessions'));
+  await user.click(page.getByRole('link', { name: /^Any failure/ }));
+  await user.click(page.getByRole('link', { name: /^2\./ }));
+  await user.scrollTo(panel(page, 'The conversation'), 'start');
+  await sleep(2500);
 });
 
 // These add results, which other pictures would show, so they come last and one at a time

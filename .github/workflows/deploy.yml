@@ -113,3 +113,28 @@ jobs:
           curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "$URL/api/health"
           curl -fsS "$URL/" | grep -i "synthetic data" > /dev/null
           echo "Live at $URL" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "LIVE_URL=$URL" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: needs.switches.outputs.cloudrun == 'true'
+        with:
+          python-version: "3.11"
+
+      # One real question, about $0.00006. With the mock model there is nothing to ask a provider
+      - name: Ask the live chat a question
+        if: needs.switches.outputs.cloudrun == 'true'
+        run: |
+          set -euo pipefail
+          MODE="$(jq -r .cloudrun.env.DEFAULT_LLM_MODE deploy/targets.json)"
+          if [ "$MODE" != "hosted" ]; then echo "The chat is in $MODE mode, so no question was asked" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          pip install --quiet httpx==0.28.1
+          python -u scripts/live_check.py "$LIVE_URL" --tries 2 --wait 90 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Only a warning here. The daily check fails on it
+      - name: Check that the providers still offer the model
+        if: needs.switches.outputs.cloudrun == 'true'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          pip install --quiet -r requirements-dev.txt
+          python scripts/check_providers.py

@@ -17,7 +17,7 @@ async function open(page, address = 'agents/queue', options) {
 
 test('the section link counts what is open, after Results', async ({ page }) => {
   await open(page, 'agents')
-  await expect(sections(page).getByRole('link')).toHaveText([/^Results/, /^Queue/, 'Try it', 'Controls'])
+  await expect(sections(page).getByRole('link')).toHaveText([/^Results/, /^Queue/, 'Try it', 'Controls', 'Experiments'])
   await sections(page).getByRole('link', { name: 'Queue, 3 open' }).click()
   await expect(page).toHaveURL(/#agents\/queue$/)
   await expect(page.getByText('This queue is only yours')).toBeVisible()

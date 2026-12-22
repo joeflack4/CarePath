@@ -66,7 +66,7 @@ Signing in needs no password, so anyone can be the admin. Limit what a caller ca
 ## 2. Storage
 
 - **Shared store:** `Depends(get_store)` from `service_db_api.db.base` gives the current `DataStore`. Any collection name
-  works, in MongoDB and in memory. List unique fields and indexes in `INDEXES` there. `update_one` and `delete_one` each
+  works, in every store ([databases.md](databases.md)). List unique fields and indexes in `INDEXES` there. `update_one` and `delete_one` each
   happen in a single step, so they're safe when several copies run.
 - **Patient data:** use the shared record, `PatientRecord` in `features/patient_record/record.py`. It has locks and one-time
   loading that hold between copies too. See [patient-record.md](patient-record.md).

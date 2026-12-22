@@ -1,5 +1,5 @@
 """The interface every data store implements."""
-from typing import Any, Dict, List, Optional, Protocol
+from typing import Any, Dict, List, Optional, Protocol, Sequence
 
 from fastapi import Request
 
@@ -25,6 +25,7 @@ INDEXES = (
     ("fhir_observations", "order", False),
     ("fhir_observations", "message_key", False),
     ("hl7_messages", "message_key", True),
+    ("hl7_messages", "order_number", False),
     ("record_locks", "key", True),
     ("record_seeds", "key", True),
     # The agents' cases, what they did, and each visitor's switches (features/agents)
@@ -73,8 +74,9 @@ class DataStore(Protocol):
         sort_desc: Optional[str] = None,
         skip: int = 0,
         limit: int = 0,
+        leave_out: Sequence[str] = (),
     ) -> List[Record]:
-        """Return records whose fields equal the filters. A limit of 0 means no limit."""
+        """Return records whose fields equal the filters. A limit of 0 means no limit. `leave_out` names big fields not to send."""
         ...
 
     async def find_one(self, collection: str, filters: Record) -> Optional[Record]: ...

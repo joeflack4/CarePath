@@ -12,7 +12,7 @@ import ssl
 import time
 import uuid
 from contextlib import suppress
-from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import asyncpg
@@ -205,6 +205,7 @@ class PostgresStore:
         sort_desc: Optional[str] = None,
         skip: int = 0,
         limit: int = 0,
+        leave_out: Sequence[str] = (),
     ) -> List[Record]:
         where, values = self._where(collection, filters)
         order = "seq"
@@ -217,9 +218,10 @@ class PostgresStore:
                 f"""nullif(doc ->> {key}, '') COLLATE "C" DESC NULLS LAST, seq"""
             )
         values += [limit or None, skip]
+        values.append([_name(field) for field in leave_out])
         query = (
-            f"SELECT doc FROM {self._table} WHERE {where} ORDER BY {order} "
-            f"LIMIT ${len(values) - 1}::bigint OFFSET ${len(values)}::bigint"
+            f"SELECT doc - ${len(values)}::text[] AS doc FROM {self._table} WHERE {where} ORDER BY {order} "
+            f"LIMIT ${len(values) - 2}::bigint OFFSET ${len(values) - 1}::bigint"
         )
         rows = await self._run(lambda connection: connection.fetch(query, *values))
         return [json.loads(row["doc"]) for row in rows]

@@ -61,14 +61,13 @@ To replace the token, add a new version of the secret in the
   the secret `carepath-agents-database-url`. To replace it, save the new pooled string and run the script, then `gh workflow run deploy.yml`:
 
   ```bash
-  security add-generic-password -U -s carepath-neon-url -a "$USER" -w && python3 scripts/set_secrets.py
+  security add-generic-password -U -s carepath-neon-url -a "$USER" -w && python3 scripts/set_secrets.py neon
   ```
 
   If the database can't be reached at the start, the app uses memory, and says so in its log and on the page. To switch it off, take
   `AGENTS_DATABASE_URL` out of `secrets` in `deploy/targets.json` and merge.
 - **Recorded runs** come with the app. `python evals/agent_runs.py --repeat 5 --save` records a new set.
 
-## Using MongoDB instead of memory
+## MongoDB and Postgres
 
-Store the connection string as a secret in the same way (`carepath-mongodb-uri`), then set `"DATA_STORE": "mongo"` and add
-`"MONGODB_URI": "carepath-mongodb-uri:latest"` to `secrets`.
+What is kept where, and how to switch each on or off: [databases.md](databases.md).

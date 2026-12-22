@@ -21,6 +21,7 @@ from features.patient_record.synthetic import CHILDREN, seed_record
 from service_db_api.config import settings
 from service_db_api.db.base import DuplicateRecordError
 from service_db_api.db.expiring import ExpiringRecords
+from service_db_api.db.fallback import StoreOrMemory
 from service_db_api.db.memory import MemoryStore
 
 
@@ -28,10 +29,10 @@ def memory_store():
     return MemoryStore(settings.SYNTHETIC_DATA_DIR, max_chat_logs=3)
 
 
-def mongo_store():
+def mongo_store(**options):
     from service_db_api.db.mongo import MongoStore
 
-    return MongoStore(os.environ["TEST_MONGODB_URI"], f"test_{uuid.uuid4().hex}", settings.SYNTHETIC_DATA_DIR)
+    return MongoStore(os.environ["TEST_MONGODB_URI"], f"test_{uuid.uuid4().hex}", settings.SYNTHETIC_DATA_DIR, **options)
 
 
 POSTGRES_SCHEMAS = []  # Made by the test that is running
@@ -455,5 +456,111 @@ def test_postgres_refuses_odd_names(name):
         for options in ({"schema": name}, {"unique": [(name, "a")]}, {"unique": [("a", name)]}):
             with pytest.raises(ValueError):
                 PostgresStore("postgresql://localhost/db", **options)
+
+    asyncio.run(check())
+
+
+# What a live database needs
+
+def test_big_fields_can_be_left_out():
+    async def check():
+        store = memory_store()
+        await store.insert("notes", {"id": "a", "raw": "long", "n": 1})
+        assert [sorted(r) for r in await store.find("notes", leave_out=("raw",))] == [["_id", "id", "n"]]
+        assert (await store.find("notes"))[0]["raw"] == "long"
+    asyncio.run(check())
+
+
+@pytest.mark.parametrize("make_store", [
+    pytest.param(mongo_store, marks=pytest.mark.skipif("TEST_MONGODB_URI" not in os.environ, reason="TEST_MONGODB_URI is not set")),
+    pytest.param(postgres_store, marks=pytest.mark.skipif("TEST_POSTGRES_URL" not in os.environ, reason="TEST_POSTGRES_URL is not set")),
+])
+def test_databases_leave_big_fields_out_too(make_store):
+    async def check():
+        store = make_store()
+        await store.connect()
+        try:
+            await store.insert("hl7_messages", {"message_key": "a", "raw": "long", "n": 1})
+            assert [sorted(r) for r in await store.find("hl7_messages", {"n": 1}, sort_desc="n", limit=5, leave_out=("raw",))] \
+                == [["_id", "message_key", "n"]]
+        finally:
+            await clean_up(store)
+    asyncio.run(check())
+
+
+class Unreachable(MemoryStore):
+    name = "mongodb"
+
+    async def connect(self):
+        raise ConnectionError("mongodb+srv://user:hidden-word@somewhere")
+
+
+class Silent(MemoryStore):
+    name = "mongodb"
+
+    async def ping(self):
+        return {"success": False, "error": "x", "latency_ms": 0}
+
+
+@pytest.mark.parametrize("database, used", [(Unreachable, "memory"), (Silent, "memory"), (MemoryStore, "database")])
+def test_memory_stands_in_for_a_database_that_is_not_there(database, used, caplog):
+    async def check():
+        broken, memory = database(settings.SYNTHETIC_DATA_DIR), memory_store()
+        store = StoreOrMemory(broken, memory)
+        await store.connect()
+        await store.insert("notes", {"id": "a"})
+        assert await (memory if used == "memory" else broken).count("notes") == 1
+        await store.close()
+    asyncio.run(check())
+    assert "hidden-word" not in caplog.text and ("can't be used" in caplog.text) == (used == "memory")
+
+
+needs_mongo = pytest.mark.skipif("TEST_MONGODB_URI" not in os.environ, reason="TEST_MONGODB_URI is not set")
+
+
+@needs_mongo
+def test_mongodb_deletes_what_has_expired():
+    async def check():
+        store = mongo_store(chat_log_days=7)
+        await store.connect()
+        try:
+            await store.insert("chat_logs", {"conversation_id": "a", "started_at": "2026-12-21T00:00:00Z"})
+            assert "_expires" not in await store.find_one("chat_logs", {"conversation_id": "a"})
+            raw = await store._db.chat_logs.find_one({"conversation_id": "a"})
+            days = (raw["_expires"].replace(tzinfo=timezone.utc) - datetime.now(timezone.utc)).total_seconds() / 86400
+            assert 6.9 < days <= 7
+            sessions = ExpiringRecords(store, "sessions", 60)
+            await sessions.put("s", {"role": "admin"})
+            first = (await store._db.sessions.find_one({}))["_expires"]
+            await sessions.put("s", {"role": "admin"}, ttl=3600)  # A longer life moves the date
+            assert (await store._db.sessions.find_one({}))["_expires"] > first
+            for collection in ("chat_logs", "sessions"):
+                indexes = await store._db[collection].index_information()
+                assert indexes["_expires_1"]["expireAfterSeconds"] == 0
+        finally:
+            await clean_up(store)
+    asyncio.run(check())
+
+
+@needs_mongo
+def test_old_synthetic_data_is_loaded_again_and_chats_stay():
+    async def check():
+        store = mongo_store(refresh_days=7)
+        await store.connect()
+        try:
+            record = PatientRecord(store)
+            await seed_record(record)
+            await store.insert("chat_logs", {"conversation_id": "mine"})
+            await store.insert("fhir_patients", {"id": "VISITOR"})
+            await store.connect()  # Fresh, so nothing happens
+            assert await store.find_one("fhir_patients", {"id": "VISITOR"})
+            await store.update_one("record_seeds", {"key": "patient-record"}, {"done_at": "2026-01-01T00:00:00+00:00"})
+            await store.connect()
+            assert not await store.find_one("fhir_patients", {"id": "VISITOR"})
+            assert await store.find_one("patients", {"mrn": "P000123"}) and await store.find_one("chat_logs", {"conversation_id": "mine"})
+            await seed_record(record)  # As a feature does at every start
+            assert await store.find_one("fhir_patients", {"id": "MRN1001"})
+        finally:
+            await clean_up(store)
 
     asyncio.run(check())

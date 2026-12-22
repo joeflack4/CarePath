@@ -8,6 +8,7 @@ import random
 import time
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Iterable, List, Optional
 
 from features.patient_record.resources import Resource, problems
@@ -162,5 +163,6 @@ class PatientRecord:
             if not await self.store.update_one("record_seeds", {"key": name, "owner": current["owner"]}, claim):
                 return False
         await seed()
-        await self.store.update_one("record_seeds", {"key": name, "owner": claim["owner"]}, {"state": "done"})
+        await self.store.update_one("record_seeds", {"key": name, "owner": claim["owner"]},
+                                    {"state": "done", "done_at": datetime.now(timezone.utc).isoformat()})
         return True

@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     MONGODB_URI: str = "mongodb://localhost:27017"
     MONGODB_DB_NAME: str = "carepath"
     MONGODB_SEED_IF_EMPTY: bool = False  # Load the synthetic data when there are no patients
+    MONGODB_REFRESH_DAYS: int = 0  # At a start, load it again if it's older than this, so that "last week" stays true. 0: never
+    MONGODB_CHAT_LOG_DAYS: int = 0  # Chats that visitors had are deleted after this. 0: never
+    FALL_BACK_TO_MEMORY: bool = False  # Start with memory if the database can't be reached. Only for a single copy of the app
 
     # What the chat service sends to show who it is. Required, and the same for both. Not used by service_combined
     SERVICE_TOKEN: str = ""

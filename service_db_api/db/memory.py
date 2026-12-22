@@ -2,7 +2,7 @@
 import copy
 import uuid
 from collections import defaultdict
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 from service_db_api.db.base import INDEXES, DuplicateRecordError, Record
 from service_db_api.db.seed import read_synthetic_data
@@ -43,12 +43,13 @@ class MemoryStore:
         sort_desc: Optional[str] = None,
         skip: int = 0,
         limit: int = 0,
+        leave_out: Sequence[str] = (),
     ) -> List[Record]:
         records = self._matching(collection, filters)
         if sort_desc:
             records = sorted(records, key=lambda r: r.get(sort_desc) or "", reverse=True)
         end = skip + limit if limit else None
-        return copy.deepcopy(records[skip:end])
+        return copy.deepcopy([{k: v for k, v in r.items() if k not in leave_out} for r in records[skip:end]])
 
     async def find_one(self, collection: str, filters: Record) -> Optional[Record]:
         records = await self.find(collection, filters, limit=1)

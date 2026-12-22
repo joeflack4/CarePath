@@ -134,3 +134,21 @@ def test_a_copy_that_breaks_off_leaves_uat_as_it_was(databases, monkeypatch):
     with pytest.raises(ValueError):
         asyncio.run(copy(databases["reader"], databases["uat"]))
     assert [doc["id"] for _, doc in rows(databases["uat"])] == ["made in UAT"]
+
+
+def test_the_owners_script_makes_a_user_that_can_only_read(databases, monkeypatch):
+    from scripts import set_secrets
+    reader = f"reader_{uuid.uuid4().hex[:8]}"
+    monkeypatch.setattr(set_secrets, "READER", reader)
+    before = rows(databases["owner"])
+    try:
+        asyncio.run(set_secrets.read_only(databases["owner"]))
+        made = asyncio.run(set_secrets.read_only(databases["owner"]))  # Again: a new password for the same user
+        assert urlsplit(made).username == reader and asyncio.run(copy(made, databases["uat"])) == {"agent_queue": 1, "experiment_runs": 1}
+        assert rows(databases["owner"]) == before
+    finally:
+        async def drop():
+            connection = await asyncpg.connect(**_connect_options(databases["owner"]))
+            await connection.execute(f"DROP OWNED BY {reader}; DROP ROLE {reader}")
+            await connection.close()
+        asyncio.run(drop())

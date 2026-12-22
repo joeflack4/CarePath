@@ -2,14 +2,14 @@
 import time
 from datetime import datetime
 from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from carepath_common.access import User, check_patient, require_admin, require_user
 from service_chat.config import settings
 from service_chat.tracing import start_trace, log_span
 from service_chat.scrub_phi import scrub
-from service_chat.limits import limit_triage
+from service_chat.limits import count_question, limit_triage
 from service_chat.services.answer import NoAnswer, answer_question
 from service_chat.services.data_api import DataApiClient, DBAPIError, PatientNotFoundError, get_data_api
 
@@ -39,6 +39,7 @@ class TriageResponse(BaseModel):
     reason: Optional[str] = None  # Why it was refused, or why there is a notice
     provider: Optional[str] = None  # Who served the model
     prompt_version: int
+    usage: Optional[Dict[str, Any]] = None  # Where the account stands with its limit. None if there is none
 
 
 @router.get("/llm-modes", dependencies=[Depends(require_admin)])
@@ -49,7 +50,7 @@ async def llm_modes():
 
 @router.post("/triage", response_model=TriageResponse, dependencies=[Depends(require_user), Depends(limit_triage)])
 async def triage(
-    request: TriageRequest, user: User = Depends(require_user), data_api: DataApiClient = Depends(get_data_api)
+    request: TriageRequest, http: Request, user: User = Depends(require_user), data_api: DataApiClient = Depends(get_data_api)
 ):
     """
     AI-powered triage endpoint.
@@ -78,6 +79,8 @@ async def triage(
     llm_mode = request.llm_mode if request.llm_mode is not None else settings.DEFAULT_LLM_MODE
     if llm_mode not in settings.allowed_llm_modes():
         raise HTTPException(status_code=400, detail=f"LLM mode '{llm_mode}' is not available here")
+
+    usage = await count_question(http, user)
 
     # Start trace
     trace_id = start_trace()
@@ -213,7 +216,8 @@ async def triage(
             notice=answer.notice,
             reason=answer.reason,
             provider=answer.provider,
-            prompt_version=answer.prompt_version
+            prompt_version=answer.prompt_version,
+            usage=usage
         )
 
     except HTTPException:

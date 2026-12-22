@@ -1,9 +1,16 @@
-"""Every data store must behave the same. MongoDB runs only when TEST_MONGODB_URI is set (as in CI)."""
+"""
+Every data store must behave the same. MongoDB runs only when TEST_MONGODB_URI is set, and Postgres only when
+TEST_POSTGRES_URL is set (both as in CI).
+"""
 import asyncio
+import logging
 import os
+import ssl
 import time
+import traceback
 import uuid
 from datetime import datetime, timezone
+from urllib.parse import urlsplit, urlunsplit
 
 import pytest
 
@@ -27,17 +34,65 @@ def mongo_store():
     return MongoStore(os.environ["TEST_MONGODB_URI"], f"test_{uuid.uuid4().hex}", settings.SYNTHETIC_DATA_DIR)
 
 
+POSTGRES_SCHEMAS = []  # Made by the test that is running
+
+
+def postgres_schema():
+    POSTGRES_SCHEMAS.append(f"test_{uuid.uuid4().hex}")
+    return POSTGRES_SCHEMAS[-1]
+
+
+def postgres_store(schema=None):
+    from service_db_api.db.postgres import PostgresStore
+
+    return PostgresStore(os.environ["TEST_POSTGRES_URL"], schema=schema or postgres_schema())
+
+
+@pytest.fixture(autouse=True)
+def remove_postgres_schemas():
+    """After each test, whether or not it passed."""
+    yield
+
+    async def remove():
+        import asyncpg
+
+        connection = await asyncpg.connect(os.environ["TEST_POSTGRES_URL"])
+        for schema in POSTGRES_SCHEMAS:
+            await connection.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
+        await connection.close()
+
+    if POSTGRES_SCHEMAS:
+        asyncio.run(remove())
+        POSTGRES_SCHEMAS.clear()
+
+
 async def clean_up(store):
     if store.name == "mongodb":
         await store._client.drop_database(store._db_name)
     await store.close()
 
 
-every_store = pytest.mark.parametrize("make_store", [
-    memory_store,
-    pytest.param(mongo_store, marks=pytest.mark.skipif(
-        "TEST_MONGODB_URI" not in os.environ, reason="TEST_MONGODB_URI is not set")),
-])
+needs_postgres = pytest.mark.skipif("TEST_POSTGRES_URL" not in os.environ, reason="TEST_POSTGRES_URL is not set")
+with_mongo = pytest.param(mongo_store, marks=pytest.mark.skipif(
+    "TEST_MONGODB_URI" not in os.environ, reason="TEST_MONGODB_URI is not set"))
+with_postgres = pytest.param(postgres_store, marks=needs_postgres)
+
+every_store = pytest.mark.parametrize("make_store", [memory_store, with_mongo, with_postgres])
+# Postgres is for the agents' own records, so it doesn't load the synthetic data
+seeded_store = pytest.mark.parametrize("make_store", [memory_store, with_mongo])
+
+
+@seeded_store
+def test_store_starts_with_the_synthetic_data(make_store):
+    async def check():
+        store = make_store()
+        await store.connect()
+        patient = await store.find_one("patients", {"mrn": "P000123"})
+        assert patient["_id"] == "675000000000000000000001"
+        assert await store.count("claims") == 1
+        await clean_up(store)
+
+    asyncio.run(check())
 
 
 @every_store
@@ -47,10 +102,8 @@ def test_store_contract(make_store):
         await store.connect()
         assert (await store.ping())["success"]
 
-        # Loaded with the synthetic data
-        patient = await store.find_one("patients", {"mrn": "P000123"})
-        assert patient["_id"] == "675000000000000000000001"
         assert await store.find_one("patients", {"mrn": "nope"}) is None
+        loaded = await store.count("claims")  # Synthetic ones, in the stores that load them
 
         # Inserting doesn't change the caller's record, and changing a result doesn't change the store
         for n in (1, 3, 2):
@@ -69,7 +122,7 @@ def test_store_contract(make_store):
         assert await ids(sort_desc="service_date") == ["C3", "C2", "C1"]
         assert await ids(skip=1, limit=1) == ["C3"]
         assert await store.count("claims", {"patient_mrn": "P1"}) == 3
-        assert await store.count("claims") == 4
+        assert await store.count("claims") == loaded + 3
 
         # Unique fields are enforced
         with pytest.raises(DuplicateRecordError):
@@ -85,7 +138,7 @@ def test_store_contract(make_store):
         # Deleting returns the record, once
         assert (await store.delete_one("claims", {"claim_id": "C1"}))["amount"] == 5
         assert await store.delete_one("claims", {"claim_id": "C1"}) is None
-        assert await store.count("claims") == 3
+        assert await store.count("claims") == loaded + 2
         await clean_up(store)
 
     asyncio.run(check())
@@ -193,5 +246,214 @@ def test_secrets_expire_are_capped_and_can_be_taken_once(make_store):
         kept = [await codes.add({"n": n}) for n in range(4)]
         assert [bool(await codes.get(secret)) for secret in kept] == [False, False, True, True]
         await clean_up(store)
+
+    asyncio.run(check())
+
+
+@every_store
+def test_only_one_of_many_callers_changes_a_record(make_store):
+    async def check():
+        store = make_store()
+        await store.connect()
+
+        async def together(make):
+            return await asyncio.gather(*(make(n) for n in range(12)), return_exceptions=True)
+
+        results = await together(lambda n: store.insert("record_locks", {"key": "a", "owner": n}))
+        assert sorted(type(r).__name__ for r in results) == ["DuplicateRecordError"] * 11 + ["str"]
+
+        await store.update_one("record_locks", {"key": "a"}, {"version": 1})
+        results = await together(
+            lambda n: store.update_one("record_locks", {"key": "a", "version": 1}, {"version": 2, "owner": n}))
+        [won] = [r for r in results if r]
+        assert await store.find_one("record_locks", {"key": "a"}) == won
+
+        # Callers after the same kind of record each get a different one
+        for n in range(8):
+            await store.insert("jobs", {"n": n, "state": "new"})
+        results = await together(lambda n: store.update_one("jobs", {"state": "new"}, {"state": "taken"}))
+        assert sorted(r["n"] for r in results if r) == list(range(8))
+        results = await together(lambda n: store.delete_one("jobs", {"state": "taken"}))
+        assert sorted(r["n"] for r in results if r) == list(range(8))
+        assert await store.count("jobs") == 0
+        await clean_up(store)
+
+    asyncio.run(check())
+
+
+# MongoDB differs in small ways here, such as the order of records that sort the same
+@pytest.mark.parametrize("make_store", [memory_store, with_postgres])
+def test_filters_and_sorting(make_store):
+    async def check():
+        store = make_store()
+        await store.connect()
+        records = [
+            {"k": "a", "n": 2, "s": "b", "flag": True, "tags": ["x"]},
+            {"k": "b", "n": 10, "s": "B", "flag": False},
+            {"k": "c", "n": 2.5, "s": "", "flag": None},
+            {"k": "d", "s": None},
+            {"k": "e", "n": -1, "s": "a' OR 1=1 --"},
+            {"k": "f", "n": 3, "s": "\u00e9"},
+        ]
+        for record in records:
+            await store.insert("things", record)
+
+        async def keys(filters=None, **options):
+            return "".join(r["k"] for r in await store.find("things", filters, **options))
+
+        assert await keys() == "abcdef"
+        assert await keys({"s": "a' OR 1=1 --"}) == "e"
+        assert await keys({"n": 2}) == await keys({"n": 2.0}) == "a"
+        assert await keys({"n": "2"}) == ""
+        assert await keys({"flag": True}) == "a" and await keys({"flag": False}) == "b"
+        assert await keys({"flag": None}) == "cdef"  # Missing counts as null
+        assert await keys({"tags": ["x"]}) == "a"
+        assert await keys({"s": "b", "n": 2}) == "a"
+        # By code point, with missing, null and "" last, in the order they were added
+        assert await keys(sort_desc="s") == "faebcd"
+        assert await keys({"n": 2}, sort_desc="s") == "a"
+        assert await keys(sort_desc="nothing") == "abcdef"
+        assert await keys(sort_desc="s", skip=1, limit=2) == "ae"
+        assert await keys(skip=4) == "ef"
+        assert await keys(skip=9, limit=1) == ""
+        await store.delete_one("things", {"k": "d"})
+        await store.delete_one("things", {"k": "c"})
+        assert await keys(sort_desc="n") == "bfae"  # Numbers by value, not as text
+
+        # What comes back is a copy, with the same types
+        [first] = await store.find("things", {"k": "a"})
+        first["tags"].append("y")
+        changes = {"nested": {"list": [1, 1.5, None, True]}}
+        updated = await store.update_one("things", {"_id": first["_id"]}, changes)
+        changes["nested"]["list"].append(2)
+        assert updated == {**records[0], "_id": first["_id"], "nested": {"list": [1, 1.5, None, True]}}
+        assert await keys() == "abef"  # An updated record keeps its place
+        await clean_up(store)
+
+    asyncio.run(check())
+
+
+@needs_postgres
+def test_postgres_keeps_records_and_copies_can_start_together():
+    async def check():
+        schema = postgres_schema()
+        stores = [postgres_store(schema) for _ in range(5)]
+        await asyncio.gather(*(store.connect() for store in stores))
+        await stores[0].insert("claims", {"claim_id": "C1"})
+        for store in stores[1:]:
+            await store.close()
+        await stores[0].close()
+
+        store = postgres_store(schema)
+        await store.connect()
+        assert await store.count("claims") == 1
+        with pytest.raises(DuplicateRecordError, match="claims.claim_id 'C1' is already taken"):
+            await store.insert("claims", {"claim_id": "C1"})
+        await store.insert("claims", {"claim_id": "C2"})
+        with pytest.raises(DuplicateRecordError):
+            await store.update_one("claims", {"claim_id": "C2"}, {"claim_id": "C1"})
+        await clean_up(store)
+
+    asyncio.run(check())
+
+
+@needs_postgres
+def test_postgres_replaces_dropped_connections():
+    """A server, or a Neon database going to sleep, drops connections that the app still thinks are open."""
+    from service_db_api.db.postgres import PostgresStore
+
+    target = urlsplit(os.environ["TEST_POSTGRES_URL"])
+
+    async def check():
+        connections = []  # One for each connection through here. Setting an event marks it as dropped
+
+        async def forward(reader, writer, dropped, other):
+            while (data := await reader.read(65536)) and not dropped.is_set():
+                writer.write(data)
+            writer.close()
+            other.close()  # Not noticed until the app next sends something
+
+        async def relay(client_reader, client_writer):
+            server_reader, server_writer = await asyncio.open_connection(target.hostname, target.port or 5432)
+            dropped = asyncio.Event()
+            connections.append(dropped)
+            await asyncio.gather(forward(client_reader, server_writer, dropped, client_writer),
+                                 forward(server_reader, client_writer, dropped, server_writer))
+
+        proxy = await asyncio.start_server(relay, "127.0.0.1", 0)
+        login = target.netloc.rpartition("@")[0]
+        address = f"{login}@127.0.0.1:{proxy.sockets[0].getsockname()[1]}"
+        store = PostgresStore(urlunsplit(target._replace(netloc=address)), schema=postgres_schema())
+        await store.connect()
+
+        async def drop_them_all():
+            await asyncio.gather(*(store.count("things") for _ in range(3)))  # Fill the pool
+            for dropped in connections:
+                dropped.set()
+
+        await drop_them_all()
+        assert await store.insert("things", {"n": 1})
+        await drop_them_all()
+        assert await store.count("things") == 1
+        assert len(connections) > 3
+        await clean_up(store)
+        proxy.close()
+
+    asyncio.run(check())
+
+
+@pytest.mark.parametrize("url", [
+    "postgresql://owner:s3cret-password@127.0.0.1:1/carepath",  # Nothing listens there
+    "postgresql://owner:s3cret-password@db.invalid/carepath?sslmode=require&channel_binding=require",
+    "postgresql://owner:s3cret-password@127.0.0.1:s3cret-password/carepath",
+    "postgresql://owner:s3cret/password@127.0.0.1/carepath",  # A password that should have been escaped
+    "s3cret-password",
+])
+def test_postgres_never_shows_the_connection_string(url, caplog):
+    from service_db_api.db.postgres import PostgresStore, PostgresStoreError
+
+    caplog.set_level(logging.DEBUG)
+
+    async def check():
+        store = PostgresStore(url)
+        with pytest.raises(PostgresStoreError) as caught:
+            await store.connect()
+        assert caught.value.__context__ is None and caught.value.__cause__ is None
+        assert not (await store.ping())["success"]
+        shown = "".join([
+            repr(store), str(store), str(await store.ping()), repr(caught.value),
+            "".join(traceback.format_exception(caught.type, caught.value, caught.tb)), caplog.text,
+        ])
+        for secret in ("s3cret", "owner:", "db.invalid"):
+            # The traceback quotes this file's own lines, but never the URL
+            assert secret not in shown
+
+    asyncio.run(check())
+
+
+def test_postgres_connection_options():
+    from service_db_api.db.postgres import _connect_options
+
+    neon = _connect_options("postgresql://u:p@ep-x-pooler.aws.neon.tech/db?sslmode=require&channel_binding=require")
+    assert neon["dsn"] == "postgresql://u:p@ep-x-pooler.aws.neon.tech/db?sslmode=require"
+    assert neon["ssl"].verify_mode == ssl.CERT_REQUIRED and neon["ssl"].check_hostname
+    assert "ssl" in _connect_options("postgresql://u:p@db.example.com/db")
+    assert "ssl" not in _connect_options("postgresql://u:p@db.example.com/db?sslmode=disable")
+    assert "ssl" not in _connect_options("postgresql://u:p@localhost:5432/db")
+
+
+@pytest.mark.parametrize("name", ["", "a b", 'a"b', "a'b", "a.b", "$where", "1a", "a" * 64, "a\n"])
+def test_postgres_refuses_odd_names(name):
+    from service_db_api.db.postgres import PostgresStore
+
+    async def check():
+        store = PostgresStore("postgresql://localhost/db")  # Names are checked before anything connects
+        for call in (store.find(name), store.find("a", {name: 1}), store.find("a", sort_desc=name or "a b"),
+                     store.insert(name, {})):
+            with pytest.raises(ValueError):
+                await call
+        for options in ({"schema": name}, {"unique": [(name, "a")]}, {"unique": [("a", name)]}):
+            with pytest.raises(ValueError):
+                PostgresStore("postgresql://localhost/db", **options)
 
     asyncio.run(check())

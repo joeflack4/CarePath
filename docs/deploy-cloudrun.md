@@ -30,7 +30,8 @@ site then runs the same image.
 
 - **Data:** the sample data, in memory, the same at every deploy, with no database. These follow from the day it starts: the dates of the
   sample lab results, the children's growth measurements up to today and their ages, and the dates of chat logs.
-- **No cost, no other secrets:** the chat answers with the mock model and the agents are scripted. Limits are Cloud Run's, as for the live site.
+- **No cost, no other secrets:** the chat answers with the mock model and the agents are scripted. Limits are Cloud Run's, as for the live site, but the
+  chat's hourly limit for each account is off, because the browser tests ask more than that.
 - **Browser tests:** after each deploy, all of `frontend_chat/tests` runs against staging in headless Chromium, and a failure stops the live site's
   deploy. It includes whole visits with nothing stubbed (`journeys.spec.js`), on a computer and a phone. A failed run keeps traces, videos and
   screenshots for 14 days on its page, with the password taken out first. To run them yourself:

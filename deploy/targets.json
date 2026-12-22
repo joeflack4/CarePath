@@ -10,7 +10,8 @@
       "DEFAULT_LLM_MODE": "hosted",
       "TRIAGE_MAX_PER_MINUTE": "10",
       "TRIAGE_MAX_PER_DAY": "500",
-      "TRUST_X_FORWARDED_FOR": "true"
+      "TRUST_X_FORWARDED_FOR": "true",
+      "EXPERIMENT_WORKFLOWS": "joeflack4/CarePath/.github/workflows/experiments.yml@refs/heads/main"
     },
     "secrets": {
       "HF_API_TOKEN": "carepath-hf-api-token:latest",

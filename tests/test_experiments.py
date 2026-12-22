@@ -1,20 +1,27 @@
 """Experiments: runs in steps, what counts, the limit for a day, and who may see them. No real model is used here."""
 import asyncio
+import json
 import re
+import time
 from datetime import datetime, timedelta, timezone
 
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 from features import experiments
 from features.experiments import chat_facts
 from features.experiments.base import Experiment, Judged, JudgeFailed, Measure, Part, Question, Verdict
 from features.experiments.budget import DAYS, Budget
 from features.experiments.chat import Answer, ChatFailed
+from features.experiments.proof import AUDIENCE, HEADER, ISSUER, GitHubWorkflows
 from features.experiments.rates import likely_range
 from features.experiments.runner import RECORDS, RESERVE_USD, RUNS, SESSIONS, TRIES, Limits, NotNow, Runner
 from service_chat.config import settings as chat_settings
+from tests.conftest import sign_in
 from tests.test_store import clean_up, every_store, memory_store, needs_postgres, postgres_store, remove_postgres_schemas  # noqa: F401
 
+FACTS = {"experiment": "chat-facts", "part": "all"}
 LONG_AGO = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
 
 
@@ -53,7 +60,7 @@ def runner(store, chat, texts=("a", "b", "bad", "c", "odd"), daily=0.05, runs_pe
 
 
 async def start(r):
-    return await r.start(r.experiments["test"], "all", "script")
+    return await r.start(r.experiments["test"], "all", {"kind": "local"})
 
 
 async def finish(r, run, most=50):
@@ -88,7 +95,7 @@ def test_a_full_run(make_store):
         [measure] = run["measures"]
         assert (measure["successes"], measure["failures"], measure["not_judged"], measure["rate"]) == (3, 1, 1, 0.75)
         assert measure["low"] < 0.75 < measure["high"]
-        assert run["counted"] and run["finished_at"] and run["started_by"] == "script" and run["providers"] == {"FakeProvider": 5}
+        assert run["counted"] and run["finished_at"] and run["started_by"] == {"kind": "local"} and run["providers"] == {"FakeProvider": 5}
         assert run["versions"]["prompt"] == 1 and run["versions"]["model"] == "fake" and run["versions"]["questions"] == 1
         assert sorted(chat.asked) == sorted(("a", "b", "bad", "c", "odd"))  # Each once
 
@@ -339,8 +346,14 @@ def test_every_listed_experiment_is_whole():
 
 # Through the app, with the chat's own code in mock mode
 
-def run_all(client, **body):
-    run = client.post("/api/experiments/runs", json={"experiment": "chat-facts", "part": "all", **body})
+@pytest.fixture
+def open_copy(monkeypatch):
+    """A copy of the app on somebody's own computer, where the admin may start runs."""
+    monkeypatch.setattr(experiments.settings, "EXPERIMENT_OPEN", True)
+
+
+def run_all(client):
+    run = client.post("/api/experiments/runs", json=FACTS)
     assert run.status_code == 201, run.text
     run = run.json()
     while run["state"] != "finished":
@@ -348,7 +361,7 @@ def run_all(client, **body):
     return run
 
 
-def test_a_run_through_the_app_uses_the_chat_and_leaves_no_trace_in_it(combined_client, monkeypatch):
+def test_a_run_through_the_app_uses_the_chat_and_leaves_no_trace_in_it(combined_client, open_copy, monkeypatch):
     monkeypatch.setattr(chat_settings, "TRIAGE_MAX_PER_DAY", 1)
     before = combined_client.get("/api/chat-logs").json()["total"]
     empty = combined_client.get("/api/experiments").json()
@@ -375,18 +388,16 @@ def test_a_run_through_the_app_uses_the_chat_and_leaves_no_trace_in_it(combined_
     assert one["limits"]["runs_left_today"] == experiments.settings.EXPERIMENT_RUNS_PER_DAY - 1
 
 
-def test_unknown_things(combined_client):
+def test_unknown_things(combined_client, open_copy):
     for path in ("nothing", "runs/nothing", "runs/nothing/sessions/1"):
         assert combined_client.get(f"/api/experiments/{path}").status_code == 404
     post = combined_client.post
     assert post("/api/experiments/runs/nothing/step").status_code == 404
     assert post("/api/experiments/runs", json={"experiment": "nothing", "part": "all"}).status_code == 404
     assert post("/api/experiments/runs", json={"experiment": "chat-facts", "part": "nothing"}).status_code == 404
-    # Nobody can write their own question, or a name for who started it
-    assert post("/api/experiments/runs", json={"experiment": "chat-facts", "part": "all", "started_by": "me"}).status_code == 422
 
 
-def test_only_the_admin(target):
+def test_a_patient_sees_nothing(target, open_copy):
     target.sign_in("MRN1001")
     for path in ("", "/chat-facts", "/runs/x", "/runs/x/sessions/1"):
         assert target.db(f"/experiments{path}").status_code == 403
@@ -394,7 +405,82 @@ def test_only_the_admin(target):
         assert target.send(f"/experiments{path}", json={"experiment": "chat-facts", "part": "all"}).status_code == 403
 
 
-def test_on_aws_results_show_but_nothing_runs(db_client):
+def test_on_aws_results_show_but_nothing_runs(db_client, open_copy):
     status = db_client.get("/experiments").json()
     assert not status["can_run"] and "separate service" in status["why_not"]
-    assert db_client.post("/experiments/runs", json={"experiment": "chat-facts", "part": "all"}).status_code == 409
+    assert db_client.post("/experiments/runs", json=FACTS).status_code == 409
+
+
+# Who may start a run
+
+OURS = "joeflack4/CarePath/.github/workflows/experiments.yml@refs/heads/main"
+KEY, OTHER_KEY = (rsa.generate_private_key(public_exponent=65537, key_size=2048) for _ in range(2))
+
+
+def token(key=KEY, kid="k1", algorithm="RS256", **changes):
+    claims = {"iss": ISSUER, "aud": AUDIENCE, "iat": time.time(), "exp": time.time() + 300, "workflow_ref": OURS,
+              "repository": "joeflack4/CarePath", "run_id": "42", "event_name": "workflow_dispatch", **changes}
+    return jwt.encode({k: v for k, v in claims.items() if v is not None}, key, algorithm=algorithm, headers={"kid": kid})
+
+
+@pytest.fixture
+def github(monkeypatch):
+    """GitHub's public keys, without the network. Returns how often they were asked for."""
+    asked = []
+
+    async def keys(self):
+        asked.append(1)
+        return {"keys": [{**json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(KEY.public_key())), "kid": "k1", "alg": "RS256", "use": "sig"}]}
+
+    monkeypatch.setattr(GitHubWorkflows, "_fetch_keys", keys)
+    monkeypatch.setattr(experiments.settings, "EXPERIMENT_WORKFLOWS", OURS)
+    return asked
+
+
+def test_our_workflow_can_run_one(github, combined_client):
+    proof = {"headers": {HEADER: token()}}
+    run = combined_client.post("/api/experiments/runs", json=FACTS, **proof)
+    assert run.status_code == 201
+    assert run.json()["started_by"] == {
+        "kind": "workflow", "event": "workflow_dispatch", "url": "https://github.com/joeflack4/CarePath/actions/runs/42"}
+    step = f"/api/experiments/runs/{run.json()['id']}/step"
+    assert combined_client.post(step, **proof).json()["run"]["sessions_done"] == 4
+    assert combined_client.post(step).status_code == 403  # The admin can't go on with it either
+    assert combined_client.get("/api/experiments/chat-facts").json()["runs"][0]["sessions_done"] == 4  # But can see it
+
+
+@pytest.mark.parametrize("make", [
+    lambda: "",
+    lambda: "made-up",
+    lambda: token(key=OTHER_KEY),
+    lambda: token(kid="k2"),
+    lambda: token(key="secret-that-is-long-enough-for-hs256-use", algorithm="HS256"),
+    lambda: token(key=None, algorithm="none"),
+    lambda: token(exp=time.time() - 60),
+    lambda: token(exp=None),
+    lambda: token(aud="another-service"),
+    lambda: token(iss="https://example.com"),
+    lambda: token(workflow_ref=None),
+    lambda: token(workflow_ref=OURS.replace("joeflack4", "somebody")),  # A fork
+    lambda: token(workflow_ref=OURS.replace("heads/main", "pull/7/merge")),  # A pull request that changes the file
+    lambda: token(workflow_ref=OURS.replace("experiments", "ci")),
+])
+def test_the_admin_cannot_start_a_run(github, combined_client, make):
+    for path in ("/runs", "/runs/x/step"):
+        for _ in range(2):
+            answer = combined_client.post(f"/api/experiments{path}", json=FACTS, headers={HEADER: make()})
+            assert answer.status_code == 403 and "Only the owner" in answer.json()["detail"]
+    assert len(github) <= 1  # Made-up tokens don't make the app ask again and again
+    assert combined_client.get("/api/experiments").json()["items"][0]["runs"] == 0
+
+
+def test_proof_does_not_replace_signing_in(github, combined_client):
+    sign_in(combined_client, "MRN1001", "/api")
+    assert combined_client.post("/api/experiments/runs", json=FACTS, headers={HEADER: token()}).status_code == 403
+    combined_client.cookies.clear()
+    assert combined_client.post("/api/experiments/runs", json=FACTS, headers={HEADER: token()}).status_code == 401
+
+
+def test_the_setting_for_own_computers_has_no_effect_on_cloud_run(combined_client, open_copy, monkeypatch):
+    monkeypatch.setattr(experiments.settings, "K_REVISION", "carepath-00042-abc")
+    assert combined_client.post("/api/experiments/runs", json=FACTS).status_code == 403

@@ -149,9 +149,10 @@ jobs:
         run: |
           set -euo pipefail
           jq -r '.cloudrun.env | to_entries[] | "\(.key)=\(.value)"' deploy/targets.json > cloudrun.env
-          # The tests use the mock model and no database, whatever is configured
+          # The tests use the mock model and no database, whatever is configured. They also ask more in a minute than one visitor may
           docker run -d --name carepath -p 8080:8080 --memory 512m --env-file cloudrun.env \
-            -e DEFAULT_LLM_MODE=mock -e DATA_STORE=memory carepath
+            -e DEFAULT_LLM_MODE=mock -e DATA_STORE=memory \
+            -e TRIAGE_MAX_PER_MINUTE=100 -e AGENT_CASES_PER_MINUTE=100 carepath
           curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8080/api/health
           curl -fsS http://localhost:8080/ | grep -i "synthetic data" > /dev/null
           test "$(docker exec carepath id -u)" != "0"

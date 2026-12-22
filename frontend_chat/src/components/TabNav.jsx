@@ -3,7 +3,7 @@
 export default function TabNav({ tabs, activeTab, onTabChange, children }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-gray-200">
-      <nav aria-label="Pages" className="-mb-px flex max-w-full gap-x-3 overflow-x-auto sm:gap-x-8">
+      <nav aria-label="Pages" className="-mb-px flex max-w-full gap-x-1.5 overflow-x-auto min-[400px]:gap-x-3 sm:gap-x-8">
         {tabs.map((tab) => (
           <button
             key={tab.id}

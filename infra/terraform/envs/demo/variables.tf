@@ -220,10 +220,10 @@ variable "hf_api_token" {
   sensitive   = true
 }
 
-variable "hf_qwen_model_id" {
-  description = "HF model ID with provider (e.g., Qwen/Qwen3-30B-A3B-Instruct-2507)"
+variable "hf_chat_model" {
+  description = "Hosted model with its provider, as in model:provider"
   type        = string
-  default     = "Qwen/Qwen3-30B-A3B-Instruct-2507"
+  default     = "deepseek-ai/DeepSeek-V4.1-Flash-1214:deepinfra"
 }
 
 variable "hf_timeout_seconds" {

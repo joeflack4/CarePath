@@ -27,7 +27,7 @@ def test_cloudrun_settings():
     # Secrets are named here ("secret-name:version"), never written here
     assert not {"HF_API_TOKEN", "MONGODB_URI", "PINECONE_API_KEY"} & set(env)
     assert all(re.fullmatch(r"[\w-]+:(latest|\d+)", ref) for ref in secrets.values())
-    if env["DEFAULT_LLM_MODE"] == "hf-qwen2.5":
+    if env["DEFAULT_LLM_MODE"] == "hosted":
         assert "HF_API_TOKEN" in secrets
     if env["DATA_STORE"] == "mongo":
         assert "MONGODB_URI" in secrets

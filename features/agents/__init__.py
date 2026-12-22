@@ -31,9 +31,11 @@ STUCK_AFTER = timedelta(minutes=3)
 
 
 class Settings(BaseSettings):
-    DEFAULT_LLM_MODE: str = "hf-qwen2.5"  # The chat's setting. With "mock" the agents are scripted too
+    DEFAULT_LLM_MODE: str = "hosted"  # The chat's setting. With "mock" the agents are scripted too
     HF_API_TOKEN: str = ""  # Without it, the agents are scripted
-    AGENT_MODEL: str = "Qwen/Qwen3-30B-A3B-Instruct-2507:nebius"  # Run evals/tool_calling.py before changing it
+    # Pinned to a provider. Run evals/tool_calling.py and evals/agent_runs.py before changing it
+    AGENT_MODEL: str = "deepseek-ai/DeepSeek-V4.1-Flash-1214:deepinfra"
+    AGENT_REASONING_EFFORT: str = "none"  # Hidden thinking is paid for too. Empty for a model that can't switch it off
     AGENT_MAX_MODEL_CALLS: int = 12  # For one case
     AGENT_MAX_COST_USD: float = 0.01  # For one case
     AGENT_CASES_PER_MINUTE: int = 5  # Per client address
@@ -243,7 +245,7 @@ async def _open_store(app_store: DataStore):
 @asynccontextmanager
 async def lifespan(app):
     real = settings.HF_API_TOKEN and settings.DEFAULT_LLM_MODE != "mock"
-    model = HostedModel(settings.AGENT_MODEL, settings.HF_API_TOKEN) if real else ScriptedModel()
+    model = HostedModel(settings.AGENT_MODEL, settings.HF_API_TOKEN, settings.AGENT_REASONING_EFFORT) if real else ScriptedModel()
     app.state.agent_limiter = RateLimiter("Too many cases. Please wait a minute and try again.")
     app.state.agent_controls_limiter = RateLimiter("Too many changes. Please wait a minute and try again.")
     async with _open_store(app.state.store) as store:

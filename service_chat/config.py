@@ -1,7 +1,8 @@
 """Configuration for service_chat using pydantic-settings."""
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
 
-LLM_MODES = ("mock", "gguf", "qwen", "Qwen3-4B-Thinking-2507", "hf-qwen2.5")
+LLM_MODES = ("mock", "gguf", "qwen", "Qwen3-4B-Thinking-2507", "hosted")
 
 
 class Settings(BaseSettings):
@@ -22,7 +23,7 @@ class Settings(BaseSettings):
 
     # LLM settings
     ALLOWED_LLM_MODES: str = ""  # Comma-separated modes callers may pick, "*" for all, empty for default + mock
-    DEFAULT_LLM_MODE: str = "hf-qwen2.5"  # "mock", "gguf", "qwen", "Qwen3-4B-Thinking-2507", or "hf-qwen2.5"
+    DEFAULT_LLM_MODE: str = "hosted"  # "mock", "gguf", "qwen", "Qwen3-4B-Thinking-2507", or "hosted"
     LLM_BACKEND: str = "auto"  # "auto", "transformers", or "gguf" (auto infers from DEFAULT_LLM_MODE)
     MODEL_CACHE_DIR: str = "./models"  # Directory for downloaded models
 
@@ -33,12 +34,14 @@ class Settings(BaseSettings):
     GGUF_N_THREADS: int = 4  # Number of CPU threads
     GGUF_MAX_TOKENS: int = 256  # Max tokens to generate
 
-    # Hugging Face Inference API settings (for DEFAULT_LLM_MODE=hf-qwen2.5)
+    # Hugging Face Inference Providers settings (for DEFAULT_LLM_MODE=hosted)
     HF_API_TOKEN: str = ""  # HuggingFace API token
-    HF_QWEN_MODEL_ID: str = "Qwen/Qwen3-30B-A3B-Instruct-2507"  # Any chat model on the HF router
+    # Any chat model on the HF router, pinned to a provider. Run evals/chat_answers.py before changing it
+    HF_CHAT_MODEL: str = "deepseek-ai/DeepSeek-V4.1-Flash-1214:deepinfra"
+    HF_REASONING_EFFORT: str = "none"  # Hidden thinking is paid for too. Empty for a model that can't switch it off
     HF_TIMEOUT_SECONDS: int = 30  # Request timeout
     HF_MAX_NEW_TOKENS: int = 500  # Max tokens to generate. The prompt asks for less, so this is headroom
-    HF_TEMPERATURE: float = 0.7  # Sampling temperature
+    HF_TEMPERATURE: float = 0.3  # Low, because answers are about facts in the record
 
     # Vector DB settings
     VECTOR_MODE: str = "mock"  # "mock" or "pinecone"
@@ -55,6 +58,12 @@ class Settings(BaseSettings):
         env_file = ".env"
         case_sensitive = True
         extra = "ignore"  # Ignore extra env vars from shared .env file
+
+    @field_validator("DEFAULT_LLM_MODE")
+    @classmethod
+    def rename_old_mode(cls, mode: str) -> str:
+        """The hosted mode used to have the name of its first model. Older .env files still say so."""
+        return "hosted" if mode == "hf-qwen2.5" else mode
 
     def allowed_llm_modes(self) -> list[str]:
         """The modes callers may pick. The default mode is always allowed."""

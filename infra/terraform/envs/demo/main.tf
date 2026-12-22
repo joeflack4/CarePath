@@ -100,7 +100,7 @@ module "app" {
 
   # Hugging Face Inference API Configuration
   hf_api_token       = var.hf_api_token
-  hf_qwen_model_id   = var.hf_qwen_model_id
+  hf_chat_model      = var.hf_chat_model
   hf_timeout_seconds = var.hf_timeout_seconds
   hf_max_new_tokens  = var.hf_max_new_tokens
   hf_temperature     = var.hf_temperature

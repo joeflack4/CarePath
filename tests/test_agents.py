@@ -341,6 +341,16 @@ def test_limits_on_calls_and_cost():
     assert case["state"] == "stopped" and case["model_calls"] == 3
 
 
+def test_version_2_keeps_its_last_calls_for_the_ending():
+    asks = lambda answer: ("search_help", {"query": f"codes {len(json.dumps(answer))}"})  # noqa: E731
+    finish = ("finish", {"outcome": "handed_over", "summary": "I ran out of time"})
+    model = look_up()(asks, asks, asks, asks, finish)
+    case = asyncio.run(Bench(model, Limits(model_calls=6, cost_usd=1)).start("never-sent"))
+    assert model.offered[3] != {"finish"} and model.offered[4] == model.offered[5] == {"finish"}
+    assert rules(case)[4] == "Refused: all it can do now is end the case"
+    assert case["state"] == "done" and case["right"] and case["model_calls"] == 6
+
+
 def test_the_same_question_again_and_again():
     model = look_up()(("search_help", {"query": "codes"}), forever=True)
     case = asyncio.run(Bench(model).start())
@@ -352,7 +362,7 @@ def test_after_two_repeats_no_other_tool_works():
     again = ("search_help", {"query": "codes"})
     model = look_up()(again, again, again, ("draft_note_to_lab", {"text": "Hi"}), ("finish", {"outcome": "handed_over", "summary": ""}))
     case = asyncio.run(Bench(model).start())
-    assert rules(case)[-2] == "Refused: after two repeats, it can only end the case" and case["notes_to_lab"] == []
+    assert rules(case)[-2] == "Refused: all it can do now is end the case" and case["notes_to_lab"] == []
 
 
 def test_calls_that_make_no_sense():

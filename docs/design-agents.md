@@ -255,7 +255,8 @@ for the comparison ([`evals/routing.py`](../evals/routing.py)).
 | Time | none | 0.08 s | 0.42 s |
 | Cost for 1,000 | none | $0.018 | $0.015 |
 
-LANGLINE
+- **Asking about one's own appointments** is for the chat since the record has them ([#116](https://github.com/joeflack4/CarePath/issues/116)). Booking or changing one is still for staff. With the
+  new wording, one round gave 69 of 72 right for the chat's model: two questions for the chat and one for staff went to the clinic's lab search instead. The plain rules got 47.
 - **The rules looked much better than they are.** On the half they were improved on, they got 97%. People write "any openings friday after
   school??", not "appointment".
 - **The app uses the chat's model.** It's nearly as good as Jev here, and its mistakes are harmless: a button that isn't needed. It has seen

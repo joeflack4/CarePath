@@ -71,6 +71,14 @@ def test_the_growth_chart_still_reaches_its_own_server(staging):
     assert chart["open"] is True, chart
 
 
+def test_the_app_never_sees_the_password(staging):
+    """With the header, the app would tell visitors apart by session, and a patient would miss what the admin just sent."""
+    staging.auth = AUTH
+    sign_in(staging, "MRN1001", "/api")
+    assert staging.get("/api/inbox", params={"patient": "MRN1001"}).status_code == 200
+    assert "carepath_visitor" in staging.cookies
+
+
 def test_wrong_passwords_are_limited(staging, monkeypatch):
     now = [1000.0]
     monkeypatch.setattr(gate.time, "monotonic", lambda: now[0])

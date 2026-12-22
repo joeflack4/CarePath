@@ -52,7 +52,7 @@ def _describe(runner: Runner, experiment: Experiment, runs) -> Dict[str, Any]:
         "id": experiment.id, "title": experiment.title, "question": experiment.question, "subject": experiment.subject,
         "about": experiment.about, "limits": experiment.limits,
         "questions_version": experiment.questions_version, "judge_version": experiment.judge_version,
-        "measures": [{"id": m.id, "title": m.title, "success": m.success, "judged_by": m.judged_by} for m in experiment.measures],
+        "measures": [m.describe() for m in experiment.measures],
         "parts": [{
             "id": part.id, "title": part.title, "about": part.about, "purpose": part.purpose, "sessions": len(part.questions),
             "expected_usd": runner.expected_usd(experiment, part.id, runs),

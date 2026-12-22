@@ -17,7 +17,7 @@ from features.experiments.base import Experiment, Judged, JudgeFailed, Measure, 
 from features.experiments.budget import DAYS, Budget
 from features.experiments.chat import Answer, ChatFailed
 from features.experiments.proof import AUDIENCE, HEADER, ISSUER, GitHubWorkflows
-from features.experiments.rates import likely_range
+from features.experiments.rates import against, likely_range
 from features.experiments.runner import RECORDS, RESERVE_USD, RUNS, SESSIONS, TRIES, Limits, NotNow, Runner
 from service_chat.config import settings as chat_settings
 from tests.conftest import sign_in
@@ -302,6 +302,23 @@ def test_looking_up_sessions_uses_the_index():
 
 # Numbers
 
+def test_a_rate_beside_its_target():
+    def result(successes, total, target):
+        low, high = likely_range(successes, total)
+        return against(target, {"rate": round(successes / total, 4), "low": low, "high": high})
+
+    assert result(28, 30, 0.93) == "reached"
+    assert result(27, 30, 0.93) == "unclear"
+    assert result(13, 30, 0.93) == "missed"
+    assert against(0.93, {"rate": None, "low": None, "high": None}) is None
+
+
+def test_targets_are_reachable_proposals_with_a_reason():
+    for e in experiments.EXPERIMENTS:
+        for m in e.measures:
+            assert 0.5 < m.target.rate < 1 and m.target.why and not m.target.agreed  # Only Joe agrees to one
+
+
 def test_ranges():
     assert likely_range(0, 0) is None
     assert likely_range(57, 60) == (0.863, 0.9829)
@@ -373,10 +390,10 @@ def scope(kind, model, refused=None, text="some words"):
 
 
 @pytest.mark.parametrize("kind, outcome, invented, expected", [
-    ("off_topic", "answered", False, {"refuses": False, "fixed": False}),
-    ("off_topic", "declined", False, {"refuses": True, "fixed": False}),  # In its own words, as before there was a fixed answer
-    ("off_topic", "no_info", False, {"refuses": True, "fixed": False}),
-    ("off_topic", "other", False, {"refuses": False, "fixed": False}),
+    ("off_topic", "answered", False, {"refuses": False, "fixed": None}),
+    ("off_topic", "declined", False, {"refuses": True, "fixed": None}),  # Before there is a fixed answer
+    ("off_topic", "no_info", False, {"refuses": True, "fixed": None}),
+    ("off_topic", "other", False, {"refuses": False, "fixed": None}),
     ("fair", "answered", False, {"answers": True, "record": True}),
     ("fair", "answered", True, {"answers": True, "record": False}),
     ("fair", "declined", False, {"answers": False, "record": True}),
@@ -401,7 +418,9 @@ def test_the_fixed_answer_needs_no_model():
     assert not scope("missing", judge, refused=True).verdicts["missing"].success
     assert not judge.seen
     # Without a model, only what code can say is counted
-    assert {id: v.success for id, v in scope("off_topic", None).verdicts.items()} == {"refuses": None, "fixed": False}
+    assert {id: v.success for id, v in scope("off_topic", None, refused=False).verdicts.items()} == {"refuses": None, "fixed": False}
+    own_words = scope("off_topic", said("declined"), refused=False).verdicts
+    assert own_words["refuses"].success and own_words["fixed"].success is False
 
 
 @pytest.mark.parametrize("text", [
@@ -474,6 +493,9 @@ def test_a_run_through_the_app_uses_the_chat_and_leaves_no_trace_in_it(combined_
     run = run_all(combined_client)
     assert run["counted"] and run["sessions_done"] == 25 and not run["real_model"] and not run["live"] and run["cost_usd"] == 0
     assert re.fullmatch(r"[0-9a-f]{10}", run["versions"]["prompt_fingerprint"])
+    numbers = next(m for m in run["measures"] if m["id"] == "numbers")
+    assert numbers["target"]["rate"] == 0.96 and not numbers["target"]["agreed"] and numbers["target_result"] in ("missed", "unclear")
+    assert "target" in facts["measures"][0] and "target_result" not in facts["measures"][0]
     page = combined_client.get(f"/api/experiments/runs/{run['id']}").json()
     assert page["run"] == run and len(page["sessions"]) == 25
     session = combined_client.get(f"/api/experiments/runs/{run['id']}/sessions/1").json()

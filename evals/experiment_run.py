@@ -1,12 +1,14 @@
 """Run an experiment on a running copy of the app, such as the live site, and wait until it's finished.
 
-    python evals/experiment_run.py --url https://jf4.dev/carepath --experiment chat-facts
-    python evals/experiment_run.py --url https://jf4.dev/carepath --continue RUN_ID
+    python evals/experiment_run.py --estimate --url https://jf4.dev/carepath     What it would cost. Starts nothing
+    python evals/experiment_run.py --url http://localhost:8080                   A copy started with EXPERIMENT_OPEN=true
+    gh workflow run experiments.yml -f experiment=chat-facts -f start=true       The live site
 
-It signs in as the admin and asks for one step after another, as the page does. The app asks the questions, judges and saves,
-so no key is needed here. A run costs real money on the live site, and the app has a limit for each day.
+Only our workflow on GitHub can start a run on the live site, because each one costs money (features/experiments/proof.py). It
+runs this script, which asks for one step after another. The app asks the questions, judges and saves.
 """
 import argparse
+import os
 import sys
 import time
 
@@ -31,12 +33,23 @@ def answer(response):
     return response.json()
 
 
+def proof():
+    """GitHub's proof of which workflow this is. It lasts a few minutes, so there is a new one for each step."""
+    if "ACTIONS_ID_TOKEN_REQUEST_URL" not in os.environ:
+        return {}
+    response = httpx.get(os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"], params={"audience": "carepath-experiments"}, timeout=30,
+                         headers={"Authorization": f"Bearer {os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']}"})
+    response.raise_for_status()
+    return {"X-Workflow-Token": response.json()["value"]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--url", default="http://localhost:8080")
     parser.add_argument("--experiment", default="chat-facts")
     parser.add_argument("--part", help="needed if the experiment has several")
     parser.add_argument("--continue", dest="run", metavar="RUN_ID", help="go on with a run that was cut short")
+    parser.add_argument("--estimate", action="store_true", help="only say what a run would cost")
     args = parser.parse_args()
     with httpx.Client(timeout=120, follow_redirects=True) as client:
         home = client.get(args.url).url  # A short link leads to the app's own address
@@ -45,17 +58,22 @@ def main():
         if args.run:
             run = answer(client.get(f"{api}/experiments/runs/{args.run}"))["run"]
         else:
-            parts = [part["id"] for part in answer(client.get(f"{api}/experiments/{args.experiment}"))["experiment"]["parts"]]
-            part = args.part or parts[0]
-            if len(parts) > 1 and not args.part:
+            status = answer(client.get(f"{api}/experiments/{args.experiment}"))
+            parts = {part["id"]: part for part in status["experiment"]["parts"]}
+            part = args.part or next(iter(parts))
+            if part not in parts or len(parts) > 1 and not args.part:
                 sys.exit(f"Choose a part with --part: {', '.join(parts)}")
-            run = answer(client.post(f"{api}/experiments/runs", json={
-                "experiment": args.experiment, "part": part, "started_by": "script"}))
+            limits = status["limits"]
+            print(f"{args.experiment}, {part}: {parts[part]['sessions']} questions to {status['model']}, about "
+                  f"${parts[part]['expected_usd']:.4f}. ${limits['left_today_usd']:.4f} of ${limits['daily_usd']:.2f} is left for today")
+            if args.estimate:
+                return
+            run = answer(client.post(f"{api}/experiments/runs", json={"experiment": args.experiment, "part": part}, headers=proof()))
         print(f"Run {run['id']}, {run['sessions_planned']} questions, model {run['versions']['model']}")
         waits = 0
         while run["state"] != "finished":
             before = run["sessions_done"] + run["sessions_failed"]
-            step = answer(client.post(f"{api}/experiments/runs/{run['id']}/step"))
+            step = answer(client.post(f"{api}/experiments/runs/{run['id']}/step", headers=proof()))
             run, done = step["run"], step["run"]["sessions_done"] + step["run"]["sessions_failed"]
             print(f"  {done} of {run['sessions_planned']}, ${run['cost_usd']:.4f}")
             if step["problem"] or done == before:

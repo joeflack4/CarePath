@@ -24,6 +24,8 @@ os.environ.update(
     MLLP_PORT="0",
     SAMPLE_PAUSE_SECONDS="0",
     AGENT_CASES_PER_MINUTE="0",
+    EXPERIMENT_OPEN="false",
+    EXPERIMENT_WORKFLOWS="",
     AGENTS_DATABASE_URL="",
     TYPESAFE_API_KEY="",
 )

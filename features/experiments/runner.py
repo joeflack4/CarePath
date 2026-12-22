@@ -1,7 +1,7 @@
 """
 Runs experiments in small steps, each inside one request, because Cloud Run works only while it handles one.
 
-Whoever started a run asks for its next step until it's finished: the page or evals/experiment_run.py. Everything is saved
+Whoever started a run asks for its next step until it's finished (evals/experiment_run.py). Everything is saved
 after each question, so a run that was cut short can go on, or stays as it is and is shown as incomplete.
 """
 import asyncio
@@ -133,7 +133,7 @@ class Runner:
 
     # Running
 
-    async def start(self, experiment: Experiment, part_id: str, how: str) -> Record:
+    async def start(self, experiment: Experiment, part_id: str, started_by: Dict[str, str]) -> Record:
         part = experiment.part(part_id)
         if why := self.why_not():
             raise NotNow(why)
@@ -154,7 +154,7 @@ class Runner:
         measures = [{"id": m.id, "title": m.title, "success": m.success, "judged_by": m.judged_by} for m in experiment.measures]
         run = {
             "id": uuid.uuid4().hex, "revision": 0, "experiment": experiment.id, "part": part.id, "part_title": part.title,
-            "purpose": part.purpose, "state": "running", "started_by": how, "started_at": now, "updated_at": now,
+            "purpose": part.purpose, "state": "running", "started_by": started_by, "started_at": now, "updated_at": now,
             "finished_at": None, "live": self._live, "real_model": self.chat.costs_money,
             "versions": self._versions(experiment, part.id), "sessions_planned": len(part.questions), "working_seconds": 0.0,
             **totals(measures, []),

@@ -32,13 +32,13 @@ Cloud Run works only while it handles a request. So nothing runs in the backgrou
 
 1. `POST /experiments/runs` saves an empty run. It asks nothing yet.
 2. `POST /experiments/runs/{id}/step` asks the next four questions at the same time, judges them, saves them and answers with the new totals. It takes a few seconds.
-3. The page, or [`evals/experiment_run.py`](../evals/experiment_run.py), repeats that until the run is finished.
+3. [`evals/experiment_run.py`](../evals/experiment_run.py) repeats that until the run is finished. On GitHub, a workflow does so for the live site.
 
 What can go wrong:
 
 | | What happens |
 |---|---|
-| The page is closed, or the app stops | After two minutes without a step, the run is shown as `incomplete`. It can go on for two days, if the app hasn't been deployed again and nothing else has changed. Otherwise it stays incomplete |
+| The script or the app stops | After two minutes without a step, the run is shown as `incomplete`. It can go on for two days, if the app hasn't been deployed again and nothing else has changed. Otherwise it stays incomplete |
 | The app stops in the middle of a question | After two minutes, the next step asks that question again |
 | A question gets no answer | It's tried again after all the others, three times at most. Then the session is `failed`, with the reasons |
 | Every question of a step fails | The answer has a `problem`. Whoever runs it should wait a little, or stop |
@@ -46,6 +46,25 @@ What can go wrong:
 | Two steps at the same time | Each question is still asked once. Totals are always counted from the saved sessions |
 
 **No trace in the chat:** a run doesn't use the visitors' daily limit, and its questions never appear in anyone's chat history.
+
+## Who may start a run
+
+**Any admin can read the results. Only the owner can start or continue a run,** because it costs money and anyone can sign in to the demo as the admin.
+
+```bash
+gh workflow run experiments.yml -f experiment=chat-facts                 # What it would cost. Starts nothing
+```
+
+```bash
+gh workflow run experiments.yml -f experiment=chat-facts -f start=true   # A real run
+```
+
+- **The proof:** GitHub gives a running workflow a signed token that names the repository, the workflow file and the branch, and lasts a few minutes. The app checks GitHub's signature, the
+  audience `carepath-experiments`, and that it's [`experiments.yml`](../.github/workflows/experiments.yml) on `main` ([`proof.py`](../features/experiments/proof.py)).
+- **Why that's enough:** only somebody who can write to this repository can start a workflow, or change that file on `main`. A fork or a pull request gets a token with other names.
+- **Why not a Google identity:** it would need a list of accounts, or a new service account with permission to act as it. This needs neither, and no key or email address is kept anywhere.
+- **Other workflows,** such as one after a deploy: add them to `EXPERIMENT_WORKFLOWS` in `deploy/targets.json`. If it's empty, nobody can start a run.
+- **On your own computer:** start the app with `EXPERIMENT_OPEN=true`, and then the admin may. It has no effect on Cloud Run.
 
 ## Limits
 
@@ -58,7 +77,7 @@ What can go wrong:
 | Runs kept | 300. Then no new one starts. Nothing is deleted by itself | `EXPERIMENT_KEEP_RUNS` |
 | Runs at the same time | One | |
 
-- **Anyone can be the admin,** so these are for everyone together. Visitors choose from the list and can't write a question.
+- **These come on top of the proof above,** in case of a mistake such as a workflow that starts again and again.
 - **The day's cost is in the database,** so a restart doesn't reset it. Money is set aside before each question ($0.001, more than one can cost) and corrected
   afterwards. Questions asked at the same time therefore can't pass the limit together.
 - **A run that needs more than is left today** doesn't start. One that reaches the limit on the way can go on the next day.
@@ -121,27 +140,28 @@ conversation, and `null` for what wasn't recorded.
 
 ## API
 
-Under `/experiments`, for the admin only: 401 when not signed in, 403 for a patient. On Cloud Run the paths start with `/api`. Times are ISO 8601 in UTC, money is in US dollars, rates are from 0 to 1.
+Under `/experiments`, for the admin only: 401 when not signed in, 403 for a patient. The two `POST` routes also need the header `X-Workflow-Token`, and answer 403 without it. On Cloud Run the paths start with `/api`. Times are ISO 8601 in UTC, money is in US dollars, rates are from 0 to 1.
 On AWS the results can be read, but no run can start, because the chat is a separate service there.
 
 | Route | Answer |
 |---|---|
 | `GET /experiments` | `{"items": [Experiment], ...Status}` |
 | `GET /experiments/{id}` | `{"experiment": Experiment, "runs": [Run], ...Status}`. Newest first, all of them. Enough for the chart over time |
-| `POST /experiments/runs` | Body `{"experiment", "part", "started_by"}`, where `started_by` is `"page"` (default) or `"script"`. 201 with a `Run` |
+| `POST /experiments/runs` | Body `{"experiment", "part"}`. 201 with a `Run` |
 | `POST /experiments/runs/{id}/step` | `{"run": Run, "problem": string or null}`. Repeat until `run.state` is `"finished"` |
 | `GET /experiments/runs/{id}` | `{"run": Run, "sessions": [Session]}`, in the order of the questions, without the conversations |
 | `GET /experiments/runs/{id}/sessions/{n}` | One `Session` with everything. `n` counts from 1 |
 
 Errors are `{"detail": "words to show"}`: 404 for something unknown, 409 if a run can't start or go on now, 429 if a limit is reached.
 
-**A page that runs one:** start it, then call `step` again and again. Stop when there is a `problem`, show it, and offer to go on. If a step changed nothing and there is no problem, somebody else
-is asking the last questions: wait a few seconds. Show `limits` and `expected_usd` before starting.
+**The page has no button to start a run.** It says how runs are started, and can show one that is going on by reading it again every few seconds.
+
+**A script that runs one** calls `step` again and again. It stops when there is a `problem`. If a step changed nothing and there is no problem, somebody else is asking the last questions: wait a few seconds.
 
 ```ts
 interface Status {
-  can_run: boolean
-  why_not: string | null        // Why no run can start here at all. Limits aren't included
+  can_run: boolean              // Whether the owner could start one here, not whether this visitor may
+  why_not: string | null        // Why not. Limits aren't included
   real_model: boolean           // false: answers come from a script (mock mode). Say so
   model: string | null
   survives_restart: boolean     // false: results are only in memory
@@ -181,7 +201,7 @@ interface Run {
   counted: boolean; why_not_counted: string | null      // Only counted runs belong in a chart
   can_continue: boolean; why_not_continue: string | null
   series: string                // Compare only runs with the same one
-  started_by: 'page' | 'script' // As the caller said
+  started_by: { kind: 'workflow'; event: string; url: string } | { kind: 'local' }   // The url is the workflow's page on GitHub
   started_at: string; updated_at: string; finished_at: string | null
   live: boolean                 // Ran on Cloud Run
   real_model: boolean

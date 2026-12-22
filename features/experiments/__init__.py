@@ -1,7 +1,7 @@
 """Experiments: what was tested, when, every conversation, how it was judged. See docs/design-experiments.md."""
 import logging
 from contextlib import asynccontextmanager
-from typing import Any, Dict, Literal
+from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -13,6 +13,7 @@ from features.experiments import chat_facts
 from features.experiments.base import Experiment
 from features.experiments.budget import Budget
 from features.experiments.chat import open_chat
+from features.experiments.proof import HEADER, GitHubWorkflows, NotAllowed
 from features.experiments.runner import Limits, NotNow, Runner
 
 logger = logging.getLogger(__name__)
@@ -22,7 +23,10 @@ EXPERIMENTS = (chat_facts.EXPERIMENT,)
 
 
 class Settings(BaseSettings):
-    # Anyone can be the admin, so these are for everyone together. Ask Joe before raising them
+    # Who may start and continue runs: workflow files on GitHub with their branch, comma-separated. Empty: nobody
+    EXPERIMENT_WORKFLOWS: str = ""
+    EXPERIMENT_OPEN: bool = False  # Any admin may, for a copy on your own computer. Has no effect on Cloud Run
+    # For all runs together. Ask Joe before raising them
     EXPERIMENT_DAILY_USD: float = 0.05
     EXPERIMENT_RUNS_PER_DAY: int = 12
     EXPERIMENT_MAX_SESSIONS: int = 200  # For one run
@@ -99,7 +103,17 @@ async def get_experiment(id: str, request: Request):
 class Start(BaseModel):
     experiment: str = Field(max_length=50)
     part: str = Field(max_length=50)
-    started_by: Literal["page", "script"] = "page"
+
+
+async def may_run(request: Request) -> Dict[str, str]:
+    """FastAPI dependency: what starts or continues a run. Being signed in as the admin isn't enough, because anyone can be."""
+    if settings.EXPERIMENT_OPEN and settings.K_REVISION == "local":
+        return {"kind": "local"}
+    try:
+        return await request.app.state.experiment_workflows.check(request.headers.get(HEADER, ""))
+    except NotAllowed as error:
+        logger.warning("Somebody without permission tried to run an experiment: %s", error)
+        raise HTTPException(status_code=403, detail="Only the owner of this app can start or continue a run")
 
 
 def _refuse(error: NotNow) -> HTTPException:
@@ -107,19 +121,19 @@ def _refuse(error: NotNow) -> HTTPException:
 
 
 @router.post("/runs", status_code=201)
-async def start_run(body: Start, request: Request):
+async def start_run(body: Start, request: Request, started_by: Dict[str, str] = Depends(may_run)):
     """Start a run from the fixed list. It asks nothing yet: ask for its steps."""
     runner = request.app.state.experiments
     experiment = _experiment(runner, body.experiment)
     if not experiment.part(body.part):
         raise HTTPException(status_code=404, detail="There is no such part")
     try:
-        return runner.view(await runner.start(experiment, body.part, body.started_by))
+        return runner.view(await runner.start(experiment, body.part, started_by))
     except NotNow as error:
         raise _refuse(error)
 
 
-@router.post("/runs/{id}/step")
+@router.post("/runs/{id}/step", dependencies=[Depends(may_run)])
 async def step(id: str, request: Request):
     """Ask the next few questions of a run. Repeat until its state is "finished" or there is a problem."""
     runner = request.app.state.experiments
@@ -149,6 +163,7 @@ async def get_session(id: str, n: int, request: Request):
 @asynccontextmanager
 async def lifespan(app):
     store = app.state.agents.store  # The agents' database, or memory if there is none
+    app.state.experiment_workflows = GitHubWorkflows([w.strip() for w in settings.EXPERIMENT_WORKFLOWS.split(",") if w.strip()])
     live = settings.K_REVISION != "local"
     app.state.experiments = Runner(
         store, open_chat(app), EXPERIMENTS, Budget(store, settings.EXPERIMENT_DAILY_USD, settings.EXPERIMENT_RUNS_PER_DAY),

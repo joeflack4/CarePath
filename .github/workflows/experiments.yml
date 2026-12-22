@@ -1,0 +1,56 @@
+# Runs an experiment on the live site and keeps the results there. Only somebody who can write to this repository can start it.
+# The app recognises this file on main by GitHub's signed token, so no key is stored. See docs/design-experiments.md.
+#   gh workflow run experiments.yml -f experiment=chat-facts                  what it would cost
+#   gh workflow run experiments.yml -f experiment=chat-facts -f start=true    a real run
+name: Experiments
+
+on:
+  workflow_dispatch:
+    inputs:
+      experiment:
+        description: Its id, as on the Experiments page
+        default: chat-facts
+      part:
+        description: Which part, if it has several
+        default: ""
+      continue:
+        description: Id of a run that was cut short, to go on with it
+        default: ""
+      start:
+        description: Really start. Without this, it only says what a run would cost
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: experiments
+
+jobs:
+  run:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: pip install httpx==0.28.1
+      - name: Run it
+        env:
+          EXPERIMENT: ${{ inputs.experiment }}
+          PART: ${{ inputs.part }}
+          CONTINUE: ${{ inputs.continue }}
+          START: ${{ inputs.start }}
+        run: |
+          set -euo pipefail
+          ARGS=(--url https://jf4.dev/carepath --experiment "$EXPERIMENT")
+          if [ -n "$PART" ]; then ARGS+=(--part "$PART"); fi
+          if [ "$START" != "true" ]; then ARGS+=(--estimate)
+          elif [ -n "$CONTINUE" ]; then ARGS+=(--continue "$CONTINUE"); fi
+          python -u evals/experiment_run.py "${ARGS[@]}" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"

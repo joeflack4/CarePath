@@ -136,7 +136,7 @@ async function settled(page) {
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const panel = (page, name) => page.getByRole('region', { name, exact: true }).first(); // Some hold a table of the same name
 const tabBar = (page) => page.getByRole('navigation', { name: 'Pages' }).locator('..');
-const patientSelect = (page) => page.getByRole('combobox', { name: 'Patient' });
+const patientSelect = (page) => page.getByRole('button', { name: /^Patient:/ });
 const parents = (page) => page.getByRole('heading', { name: /^For parents/ }).locator('..');
 const historyPanel = (page) => page.getByRole('complementary', { name: 'Chat history' });
 
@@ -200,12 +200,6 @@ function hand(page) {
       await page.mouse.down();
       await sleep(130);
       await page.mouse.up();
-      await sleep(wait);
-    },
-    // The browser draws an open dropdown outside the page, so only the choice itself is recorded
-    async choose(target, option, wait = 1700) {
-      await moveTo(target);
-      await target.selectOption(option);
       await sleep(wait);
     },
     async type(target, text) {
@@ -421,7 +415,8 @@ screenshots('labs-screens-everyone', 'admin', `#labs/${MATEO}?show=everyone`, as
   await shot(page, 'labs-everyone-patient', { part: [recent], mark: [recent.getByRole('row').nth(5).getByRole('link')] });
 });
 gif('labs-everyone-video', 'admin', `#labs/${MATEO}`, async (page, user) => {
-  await user.choose(patientSelect(page), 'Everyone');
+  await user.click(patientSelect(page));
+  await user.click(page.getByRole('option', { name: /^Everyone/ }), 1700);
   await user.scrollTo(panel(page, 'Recent messages'), 'top');
   await sleep(700);
   await user.click(panel(page, 'Recent messages').getByRole('link', { name: LINH }).first(), 600);
@@ -503,15 +498,22 @@ gif('charts-outside-video', 'admin', `#charts/${MATEO}`, async (page, user) => {
 
 screenshots('admin-screens', 'admin', `#home/${MATEO}`, async (page) => {
   await shot(page, 'admin-full');
-  await shot(page, 'admin-dropdown', { part: [page.getByRole('banner'), page.locator('main header')], mark: [patientSelect(page)], pad: 0 });
+  await patientSelect(page).click();
+  await sleep(400); // Its arrow turns
+  const list = page.getByRole('listbox').locator('..');
+  await shot(page, 'admin-dropdown', { part: [page.getByRole('banner'), list], mark: [patientSelect(page), list], pad: 16 });
 });
 screenshots('admin-screens-everyone', 'admin', `#labs/${MATEO}?show=everyone`, async (page) => {
   await shot(page, 'admin-everyone', { part: [page.getByRole('banner'), health(page)], mark: [patientSelect(page)], pad: 0 });
 });
 gif('admin-dropdown-video', 'admin', `#home/${MATEO}`, async (page, user) => {
-  await user.choose(patientSelect(page), LINH);
+  await user.click(patientSelect(page));
+  await user.click(page.getByRole('option', { name: /^Linh Nguyen/ }), 1700);
   await user.click(button(page, 'Charts'), 1700);
-  await user.choose(patientSelect(page), CHIDI);
+  await user.click(patientSelect(page), 700);
+  await page.keyboard.type('chi', { delay: 160 });
+  await sleep(900);
+  await user.click(page.getByRole('option', { name: /^Chidi Okafor/ }), 1700);
 });
 
 // These add results, which other pictures would show, so they come last and one at a time

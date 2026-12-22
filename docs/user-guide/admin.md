@@ -9,10 +9,12 @@ The admin uses the same four pages as a patient, but can open every patient's re
 
 ## Choosing a patient
 
-The dropdown at the right end of the tabs says whose record you're looking at. You start on the first patient in the list. Choose
-another name and the page changes at once.
+The dropdown at the right end of the tabs says whose record you're looking at. You start on the first patient in the list.
 
-![The patient dropdown at the right end of the tabs, outlined](../media/user-guide/admin-dropdown.png)
+1. Choose the dropdown. The list opens, with a tick beside the current patient.
+2. Choose a name, or type part of one in **Search patients** to shorten the list. The page changes at once.
+
+![The patient dropdown at the right end of the tabs, with its open list, outlined](../media/user-guide/admin-dropdown.png)
 
 Your choice stays as you move between Home, Chat, Labs and Charts, so you can follow one patient through all of them.
 

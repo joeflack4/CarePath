@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, Query
 
 from carepath_common.access import User, check_patient, require_admin, require_user
-from features.patient_record.overview import as_chat_patient, chat_context
+from features.patient_record.overview import as_chat_patient, care_context, chat_context
 from features.patient_record.record import PatientRecord
 from service_db_api.db.base import DataStore, Record, get_store
 from service_db_api.routers._listing import get_or_404, list_page
@@ -47,13 +47,15 @@ async def get_patient_summary(
     - Recent claims
     - Key documents (care plans, etc.)
     - Recent lab results and growth, from the shared record
+    - Doctors seen at any visit, and upcoming appointments
 
     This summary is designed to be used by service_chat for RAG context.
     """
     check_patient(user, mrn)
     patient = await find_patient(store, mrn)
     by_mrn = {"patient_mrn": mrn}
-    encounters = await store.find("encounters", by_mrn, sort_desc="start", limit=10)
+    visits = await store.find("encounters", by_mrn, sort_desc="start")
+    encounters = visits[:10]
     claims = await store.find("claims", by_mrn, sort_desc="service_date", limit=10)
     documents = await store.find("documents", by_mrn, limit=20)
 
@@ -63,6 +65,7 @@ async def get_patient_summary(
         "recent_claims": claims,
         "documents": documents,
         **await chat_context(PatientRecord(store), mrn),
+        **await care_context(PatientRecord(store), mrn, visits),
         "summary_metadata": {
             "mrn": mrn,
             "encounter_count": len(encounters),

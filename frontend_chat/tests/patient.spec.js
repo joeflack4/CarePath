@@ -168,3 +168,28 @@ for (const [screen, width] of [['a desktop', 1280], ['a phone', 390]]) {
     }
   })
 }
+
+const timeline = (page) => page.getByRole('region', { name: 'Timeline' })
+
+for (const [device, width, height] of [['a desktop', 1280, 720], ['a phone', 390, 844]]) {
+  test(`Home shows what is booked and which doctor was seen, on ${device}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await signIn(page, 'MRN1002')
+    await page.goto('/#home')
+    const booked = timeline(page).getByRole('list', { name: 'Upcoming' }).getByRole('listitem')
+    await expect(booked).toHaveCount(2)
+    await expect(booked.filter({ hasText: 'Eye exam' })).toContainText(/2:15 PM.*Dr\. Elena Marsh, CarePath Eye Clinic/s)
+    await expect(timeline(page).getByText(/^Dr\. (Daniel Osei|Maya Lindqvist), CarePath Pediatrics$/).first()).toBeVisible()
+    expect(await overflow(page)).toBeLessThanOrEqual(0)
+  })
+}
+
+test('without an appointment, Home and the chat say that nothing is booked', async ({ page }) => {
+  await signIn(page, 'MRN1005')
+  await page.goto('/#home')
+  await expect(timeline(page).getByText('Nothing is booked.')).toBeVisible()
+  await page.goto('/#chat')
+  await page.getByLabel('Your Question').fill('When is my next appointment?')
+  await page.getByRole('button', { name: 'Submit' }).click()
+  await expect(page.getByTestId('answer')).toContainText('Nothing is booked.')
+})

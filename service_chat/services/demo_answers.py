@@ -1,11 +1,11 @@
-"""Answers for mock mode about labs and growth: fixed wording, filled in from the patient's record.
+"""Answers for mock mode about labs, growth, doctors and appointments: fixed wording, filled in from the patient's record.
 
 Nothing here is generated, and none of it is medical advice. The chat page shows answers as Markdown.
 """
 import re
 from typing import Any, Dict, List, Optional
 
-from service_chat.services.record_facts import amount, compared, day
+from service_chat.services.record_facts import amount, compared, day, moment
 
 INTRO = "Demo answer: fixed wording filled in from this patient's record. No AI model wrote it."
 ADVICE = "This describes the record and isn't medical advice. The care team can explain what it means for this patient."
@@ -16,11 +16,13 @@ GROWTH_WORDS = {
     "weight": re.compile(r"\b(weight|weigh(?:s|ed)?)\b", re.I),
     "bmi": re.compile(r"\b(bmi|body mass index)\b", re.I),
 }
+DOCTOR_WORDS = re.compile(r"\b(?:doctors?|who (?:did|have) (?:i|we|he|she) see[n]?|pediatrician|physician)\b", re.I)
+APPOINTMENT_WORDS = re.compile(r"\b(?:appointments?|appts?|next visit|upcoming|booked|scheduled)\b", re.I)
 GROWTH_ANY = re.compile(r"\b(growth|growing|grown|percentiles?)\b", re.I)
 
 
 def demo_answer(query: str, summary: Dict[str, Any]) -> Optional[str]:
-    """An answer about labs or growth, or None if the question isn't about them."""
+    """An answer about labs, growth, doctors or appointments, or None if the question isn't about them."""
     labs, growth = summary.get("recent_labs") or [], summary.get("growth") or []
     named = [test for test in labs if re.search(rf"\b{re.escape(test['test'])}\b", query, re.I)]
     measures = [measure for measure, words in GROWTH_WORDS.items() if words.search(query)]
@@ -32,7 +34,25 @@ def demo_answer(query: str, summary: Dict[str, Any]) -> Optional[str]:
         parts.append("\n\n".join(_one_test(test) for test in named) if named else _all_labs(labs))
     if about_growth:
         parts.append(_growth(growth, measures))
+    if DOCTOR_WORDS.search(query):
+        parts.append(_doctors(summary.get("doctors_seen") or []))
+    if APPOINTMENT_WORDS.search(query):
+        parts.append(_appointments(summary.get("appointments") or []))
     return "\n\n".join([INTRO, *parts, ADVICE]) if parts else None
+
+
+def _doctors(doctors: List[Dict[str, Any]]) -> str:
+    if not doctors:
+        return "This record names no doctors."
+    return "Doctors seen:\n" + "\n".join(
+        f"- {d['doctor']}, {d['specialty']}, {d['place']}: latest visit on {day(d['visits'][0])}" for d in doctors)
+
+
+def _appointments(appointments: List[Dict[str, Any]]) -> str:
+    if not appointments:
+        return "Nothing is booked."
+    return "Upcoming appointments:\n" + "\n".join(
+        f"- {moment(a['at'])}: {a['reason']} with {a['doctor']}, {a['place']}" for a in appointments)
 
 
 def _one_test(test: Dict[str, Any]) -> str:

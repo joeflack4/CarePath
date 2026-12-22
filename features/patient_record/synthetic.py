@@ -17,14 +17,16 @@ class Child(NamedTuple):
     sex: str  # M or F
     height_z: float  # Where they sit on the growth curves
     weight_z: float
+    doctor: str  # Who they usually see: a provider_id in data/synthetic/providers.jsonl
+    other_doctor: str  # Who they see now and then
 
 
 CHILDREN = (
-    Child("MRN1001", "Rivera", "Mateo", "2019-03-14", "M", 0.35, 0.45),
-    Child("MRN1002", "Okafor", "Chidi", "2012-07-30", "M", -0.2, -0.1),
-    Child("MRN1003", "Nguyen", "Linh", "2016-01-02", "F", -0.9, -0.6),
-    Child("MRN1004", "Ross-Wu", "Harper", "2021-05-21", "F", 1.2, 1.0),
-    Child("MRN1005", "O'Neil", "Sam", "2010-09-09", "M", 0.5, 1.5),
+    Child("MRN1001", "Rivera", "Mateo", "2019-03-14", "M", 0.35, 0.45, "PROV-1002", "PROV-1003"),
+    Child("MRN1002", "Okafor", "Chidi", "2012-07-30", "M", -0.2, -0.1, "PROV-1003", "PROV-1002"),
+    Child("MRN1003", "Nguyen", "Linh", "2016-01-02", "F", -0.9, -0.6, "PROV-1002", "PROV-1003"),
+    Child("MRN1004", "Ross-Wu", "Harper", "2021-05-21", "F", 1.2, 1.0, "PROV-1002", "PROV-1003"),
+    Child("MRN1005", "O'Neil", "Sam", "2010-09-09", "M", 0.5, 1.5, "PROV-1003", "PROV-1002"),
 )
 
 HEIGHT = ("8302-2", "Body height")
@@ -87,6 +89,8 @@ async def seed_children(record: PatientRecord, now: datetime) -> None:
                 "encounter_id": f"ENC-{child.mrn}-{when:%Y%m%d}",
                 "patient_mrn": child.mrn,
                 "type": "outpatient",
+                # By the day, so it's the same every time
+                "provider_id": child.other_doctor if when.toordinal() % 4 == 0 else child.doctor,
                 "location": "CarePath Pediatrics",
                 "start": iso(when),
                 "end": iso(when + timedelta(minutes=30)),

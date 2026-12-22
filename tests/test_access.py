@@ -214,6 +214,15 @@ def test_a_patient_does_not_see_what_the_admin_asked_about_them(patient):
     assert patient.db(f"/chat-logs/{theirs}").status_code == 404
 
 
+def test_appointments_and_doctors_are_their_own(patient):
+    booked = patient.db(f"/patient-record/patients/{MINE}").json()["appointments"]
+    assert booked and patient.db(f"/patients/{MINE}/summary").json()["appointments"] == booked
+    for path in (f"/patient-record/patients/{OTHER}", f"/patients/{OTHER}/summary"):
+        response = patient.db(path)
+        assert (response.status_code, response.json()) == (403, SAME_WORDS)
+    assert patient.db("/providers").status_code == 404  # There is no list of them
+
+
 def test_the_chat_answers_only_about_them(patient):
     mine = patient.ask(patient_mrn=None, query="What do my labs show?").json()
     assert mine["patient_mrn"] == MINE and "11 lab tests" in mine["response"]

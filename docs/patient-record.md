@@ -28,6 +28,16 @@ CarePath's own patients and visits ──▶ patient_record (DataStore) ──�
 - The log keeps the newest 300 messages that arrive after startup (`MAX_LIVE_MESSAGES`). Older ones go, along with the results
   they added. A repeat of a dropped message is then no longer recognised.
 
+## Doctors and appointments
+
+- **Doctors:** four synthetic ones in `data/synthetic/providers.jsonl`, with a specialty and a place. Each visit has a `provider_id`. A child mostly sees the
+  same pediatrician, and now and then the other one. Which visits those are follows from the date, so it's the same every time the data is made.
+- **Appointments** aren't stored, because a stored date would soon be in the past. [`care.py`](../features/patient_record/care.py) works them out when somebody reads
+  the record: each comes round again after a fixed number of weeks. So a date stays the same until its day comes. Times are the clinic's own, without a time zone.
+- **Sam O'Neil (`MRN1005`) has nothing booked,** so that this can be tried too.
+- **Read only.** Nobody can book, move or cancel anything in the app. In the chat, such a request can be passed on to staff.
+- **Who sees them:** they come only with a patient's own record (`/patient-record/patients/{mrn}` and `/patients/{mrn}/summary`), under the same rule. There is no list of doctors or appointments to ask for.
+
 ## The growth chart's sign-in
 
 The growth chart is a separate app as far as the record is concerned: it only gets data through the FHIR server, with a token.
@@ -54,14 +64,14 @@ choose to be any patient or the admin. See [design-access.md](design-access.md).
 
 ## The chat assistant
 
-"Ask about this" opens the chat with the patient and a question filled in. The patient summary includes recent labs and growth,
-which go into the prompt as plain lines. To keep the live model cheap, a prompt has at most 15 tests with their 3 newest
-results, the latest growth, and the 3 newest visits.
+"Ask about this" opens the chat with the patient and a question filled in. The patient summary includes recent labs, growth, the doctors seen and booked appointments,
+which go into the prompt as plain lines, with today's date. To keep the live model cheap, a prompt has at most 15 tests with their 3 newest
+results, the latest growth, the 3 newest visits, and the 6 newest days with each doctor.
 
 Text in a lab message can't instruct the model, because no free text from messages is passed on: only numbers, dates, known
 flags, and test names and units from our own catalog. Names of patients that a lab message created are left out too.
 
-In mock mode, questions about labs or growth get fixed wording filled in from the record, marked as a demo answer.
+In mock mode, questions about labs, growth, doctors or appointments get fixed wording filled in from the record, marked as a demo answer.
 
 ## On AWS
 

@@ -1,14 +1,17 @@
 """The shared record, the patient page's data, and what the chat assistant sees of it."""
 import asyncio
+from datetime import date, timedelta
 
 import pytest
 
 from features.lab_feed.ingest import Ingest
 from features.lab_feed.synthetic import build_oru, sample_batch
+from features.patient_record import care
 from features.patient_record.overview import as_chat_patient, chat_context
 from features.patient_record.record import PatientRecord
-from features.patient_record.synthetic import CHILDREN
+from features.patient_record.synthetic import CHILDREN, seed_children
 from service_chat.services.rag_service import RULES, build_prompt
+from service_chat.services.record_facts import moment
 from service_db_api.config import settings
 from service_db_api.db.memory import MemoryStore
 from tests.test_lab_feed import WHEN
@@ -104,3 +107,81 @@ def test_the_prompt_stays_short_however_long_the_record_is(target):
 def test_samples_include_a_correction_a_repeat_and_a_bad_message():
     messages = sample_batch()
     assert len(messages) == 5 and messages[1] == messages[2] and "|pending|" in messages[4]
+
+
+# Doctors and appointments
+
+NOBODY_BOOKED = "MRN1005"
+EVERYONE = [*(c.mrn for c in CHILDREN), "P000123"]
+
+
+def test_every_visit_says_who_was_seen_and_the_chat_gets_it(target):
+    for mrn in EVERYONE:
+        summary = target.db(f"/patients/{mrn}/summary").json()
+        visits = target.db(f"/patients/{mrn}/encounters").json()["encounters"]
+        seen = summary["doctors_seen"]
+        assert sorted(d for doctor in seen for d in doctor["visits"]) == sorted(v["start"][:10] for v in visits)
+        events = [e for e in target.db(f"/patient-record/patients/{mrn}").json()["timeline"] if e["kind"] == "visit"]
+        assert events and all(e["detail"].startswith("Dr. ") for e in events)
+        prompt = build_prompt("Which doctors have I seen?", summary)
+        assert all(f"- {d['doctor']}, {d['specialty']}, {d['place']}: {len(d['visits'])} visit" in prompt for d in seen)
+    assert len(target.db("/patients/MRN1001/summary").json()["doctors_seen"]) == 2
+
+
+def test_the_same_doctors_every_time_the_data_is_made():
+    async def visits():
+        store = MemoryStore(settings.SYNTHETIC_DATA_DIR)
+        await store.connect()
+        await seed_children(PatientRecord(store), WHEN)
+        return {v["encounter_id"]: v["provider_id"] for v in await store.find("encounters")}
+
+    first = asyncio.run(visits())
+    assert first == asyncio.run(visits()) and len(first) > 20
+
+
+def test_upcoming_appointments_on_the_page_and_in_the_chat(target):
+    for mrn in EVERYONE:
+        summary, page = target.db(f"/patients/{mrn}/summary").json(), target.db(f"/patient-record/patients/{mrn}").json()
+        booked = page["appointments"]
+        assert booked == summary["appointments"] and len(booked) == (0 if mrn == NOBODY_BOOKED else len(care.SLOTS[mrn]))
+        assert all(a["at"][:10] > summary["today"] for a in booked) and booked == sorted(booked, key=lambda a: a["at"])
+        prompt = build_prompt("When is my next appointment?", summary)
+        assert ("None booked" in prompt) == (mrn == NOBODY_BOOKED)
+        for a in booked:
+            assert f"{moment(a['at'])}: {a['reason']} with {a['doctor']}" in prompt
+
+
+def test_appointments_never_grow_old_and_stay_put_until_their_day():
+    doctors = asyncio.run(_providers())
+    for mrn, slots in care.SLOTS.items():
+        for n in range(0, 1500):
+            now = date(2025, 6, 1) + timedelta(days=n)
+            booked = care.appointments(mrn, doctors, now)
+            assert len(booked) == len(slots) and all(a["at"][:10] > now.isoformat() for a in booked)
+            following = care.appointments(mrn, doctors, now + timedelta(days=1))
+            assert all(a in following or a["at"][:10] == (now + timedelta(days=1)).isoformat() for a in booked)
+    assert all(slot.first.weekday() < 5 for slots in care.SLOTS.values() for slot in slots)
+
+
+async def _providers():
+    store = MemoryStore(settings.SYNTHETIC_DATA_DIR)
+    await store.connect()
+    return await care.providers(store)
+
+
+def test_a_time_is_written_as_on_the_clinics_clock():
+    assert [moment(f"2027-01-05T{time}") for time in ("15:30", "08:05", "12:00")] == [
+        "Tuesday, Jan 5, 2027 at 3:30 PM", "Tuesday, Jan 5, 2027 at 8:05 AM", "Tuesday, Jan 5, 2027 at 12:00 PM"]
+
+
+@pytest.mark.parametrize("mrn", EVERYONE)
+def test_mock_answers_about_doctors_and_appointments(target, mrn):
+    page = target.db(f"/patient-record/patients/{mrn}").json()
+    answer = target.ask(patient_mrn=mrn, query="Which doctors have I seen?").json()["response"]
+    assert page["timeline"] and next(e for e in page["timeline"] if e["kind"] == "visit")["detail"].split(",")[0] in answer
+    answer = target.ask(patient_mrn=mrn, query="When is my next appointment?").json()["response"]
+    assert (moment(page["appointments"][0]["at"]) if page["appointments"] else "Nothing is booked.") in answer
+
+
+def test_the_prompts_fingerprint_does_not_change_with_the_day():
+    assert "today is" not in build_prompt("", {})

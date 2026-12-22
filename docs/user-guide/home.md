@@ -83,7 +83,10 @@ The list on the left has every lab test with its newest result. Choose a test to
 
 ## Timeline
 
-The timeline lists what has happened to the patient, newest first: visits, measurements and lab results. Anything outside its
+**Upcoming** has the booked appointments, soonest first: the day and time, what it's for, the doctor and the place. If there are none, it says "Nothing is booked."
+You can't book or change an appointment here. Ask in [Chat](chat.md), and you can pass the request on to the clinic's staff.
+
+**Past** lists what has happened to the patient, newest first: visits with the doctor who was seen, measurements and lab results. Anything outside its
 range is spelled out. It starts with the newest few; choose **Show all** for the rest.
 
 ![The timeline at the right of Home, outlined](../media/user-guide/home-timeline.png)

@@ -374,3 +374,11 @@ def test_when_the_daily_limit_is_reached_the_rules_still_work(combined_client, m
         combined_client.post("/api/agents/reviews", json={"scenario": "far-high"})
     newest, oldest = sorted(combined_client.get("/api/agents/queue").json()["items"], key=lambda i: i["created_at"], reverse=True)
     assert oldest["review"]["draft"] and newest["review"]["draft"] is None and newest["review"]["attempts"] == 0
+
+
+@pytest.mark.parametrize("text, to", [
+    ("When is my next appointment?", "chat"), ("do i have any appointments", "chat"), ("which doctors have i seen", "chat"),
+    ("I need an appointment", "person"), ("when can i cancel my appointment", "person"), ("I have to move my appointment", "person"),
+])
+def test_asking_about_an_appointment_is_for_the_chat_and_changing_it_for_staff(text, to):
+    assert route(text).to == to

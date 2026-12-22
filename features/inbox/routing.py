@@ -12,9 +12,9 @@ from features.agents.model import Model, ModelError
 from features.agents.wording import NAMES
 
 OPTIONS = {
-    "chat": "A question that can be answered from the patient's own record, or about what a test measures",
+    "chat": "A question that can be answered from the patient's own record, such as which doctor they saw or when their next appointment is, or about what a test measures",
     "clinic": "A lab result they expected isn't there or hasn't arrived, so somebody should look for it",
-    "person": "Only staff can deal with it: appointments, prescriptions, billing, wrong personal details, complaints, forms, or asking for a human",
+    "person": "Only staff can deal with it: booking, moving or cancelling appointments, prescriptions, billing, wrong personal details, complaints, forms, or asking for a human",
     "emergency": "Somebody may be in danger now or needs medical help at once",
 }
 QUESTION = "A patient or parent wrote this message in the app of a pediatric clinic. Who should handle it?"
@@ -51,6 +51,7 @@ PERSON = (
     r"\b(?:form|note|letter|copy|records?) (?:\w+ ){0,4}?(?:school|camp|work|daycare)|(?:to|for) (?:\w+ )?(?:school|camp|daycare)|referral\w*|"
     r"waited|rude|not ok\b"
 )
+OWN_APPOINTMENT = r"\b(?:when(?:.?s| is| are|)|do i have|what(?:.?s| is| are)|is there) (?:\w+ ){0,3}?(?:appointments?|appt|visit)\b(?!\w* (?:open|free|available))"
 OFFERS = {"clinic": "Ask the clinic to look for this result", "person": "Pass this on to the clinic's staff"}
 REASONS = {
     "chat": "It's a question about the record", "clinic": "It's about a result that hasn't arrived",
@@ -79,7 +80,8 @@ def by_rules(text: str) -> str:
     about_result = re.search(rf"\b(?:{RESULT})\b", words) or any(re.search(p, words) for p in NAMES.values())
     if re.search(MISSING, words) and about_result and not re.search(FOUND, words):
         return "clinic"
-    if re.search(PERSON, words) and not re.search(NOT_ASKING, words):
+    asks_when = re.search(OWN_APPOINTMENT, words) and not re.search(r"\b(?:book|make|move|change|cancel|need|schedule|reschedule|free|open)\b", words)
+    if re.search(PERSON, words) and not asks_when and not re.search(NOT_ASKING, words):
         return "person"
     return "chat"
 

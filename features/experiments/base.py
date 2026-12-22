@@ -1,17 +1,8 @@
 """What an experiment is made of. See docs/design-experiments.md."""
 import hashlib
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, NamedTuple, Optional, Tuple
-
-
-@dataclass(frozen=True)
-class Target:
-    """What we want a rate to be. Set before the first run on the live site, so that it can't be fitted to the results."""
-
-    rate: float
-    why: str
-    agreed: bool = False  # False: a proposal. Only Joe can agree to it
 
 
 @dataclass(frozen=True)
@@ -20,11 +11,6 @@ class Measure:
     title: str
     success: str  # What counts as a success, in words for the page
     judged_by: str = "code"  # Or "model"
-    target: Optional[Target] = None
-
-    def describe(self) -> Dict[str, Any]:
-        return {"id": self.id, "title": self.title, "success": self.success, "judged_by": self.judged_by,
-                **({"target": asdict(self.target)} if self.target else {})}
 
 
 @dataclass(frozen=True)

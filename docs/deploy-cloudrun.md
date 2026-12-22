@@ -31,9 +31,9 @@ A second service, `carepath-staging` (https://carepath-staging-358109219573.us-c
 The live site is deployed only if staging starts, is closed to everyone without its password, and answers a question. The live
 site then runs the same image.
 
-- **Data:** the sample data, in memory, the same at every deploy, with no database. These follow from the day it starts: the dates of the
+- **Data:** the sample data, in memory, the same at every deploy. The agents' cases are kept in a Neon database of staging's own. These follow from the day it starts: the dates of the
   sample lab results, the children's growth measurements up to today and their ages, and the dates of chat logs.
-- **No cost, no other secrets:** the chat answers with the mock model and the agents are scripted. Limits are Cloud Run's, as for the live site, but the
+- **No cost:** its secrets are its password and its database's address (`carepath-staging-database-url`). The chat answers with the mock model and the agents are scripted. Limits are Cloud Run's, as for the live site, but the
   chat's hourly limit for each account is off, because the browser tests ask more than that.
 - **Browser tests:** after each deploy, all of `frontend_chat/tests` runs against staging in headless Chromium, and a failure stops the live site's
   deploy. It includes whole visits with nothing stubbed (`journeys.spec.js`), on a computer and a phone. A failed run keeps traces, videos and
@@ -53,7 +53,6 @@ The password is asked for only when `ENVIRONMENT` is `staging` or `uat`. With ei
 
 `carepath-uat` (https://carepath-uat-358109219573.us-central1.run.app) is for a person to try a change with real-looking data. It's deployed after staging,
 with the same image, and the live site follows only if it works. It has a password of its own, `carepath-uat-password`, which works as staging's does.
-**It's switched off until the four secrets below exist.**
 
 - **Data:** the agents' cases and the experiments, copied from the live database into UAT's own at every deploy
   ([`copy_to_uat.py`](../scripts/copy_to_uat.py)). Whatever was done in UAT before is replaced. The patient record and chats are sample data in memory, as on the live site.
@@ -64,7 +63,7 @@ with the same image, and the live site follows only if it works. It has a passwo
 - **Model:** the real one, with its own token and small limits: 50 questions, 20 cases and 20 reviews a day.
 - **Tests after a deploy:** closed without the password, one real question, the database and copied experiments are there, and the whole visits in `journeys.spec.js`.
 
-**Setting it up,** once, by the owner of the accounts:
+**How it was set up,** once, by the owner of the accounts:
 
 1. In [Neon](https://console.neon.tech), check that the account is on the Free plan. Make a new project, `carepath-uat`. A project of its own has its own free allowance
    ([limits](https://neon.com/docs/introduction/plans)) and can't slow the live one down.

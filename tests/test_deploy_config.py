@@ -49,8 +49,9 @@ def test_staging_is_closed_and_reaches_nothing_of_the_live_site():
     env = staging["env"]
     assert staging["service"] != live["service"]
     assert env["ENVIRONMENT"] == "staging" and env["DATA_STORE"] == "memory" and env["DEFAULT_LLM_MODE"] == "mock"
-    # Its password is its only secret, and it is named, never written
-    assert staging["secrets"] == {"GATE_PASSWORD": "carepath-staging-password:latest"}
+    # Its password and its own database, named and never written
+    assert staging["secrets"] == {"GATE_PASSWORD": "carepath-staging-password:latest",
+                                  "AGENTS_DATABASE_URL": "carepath-staging-database-url:latest"}
     known = set(ChatSettings.model_fields) | set(DbSettings.model_fields) | set(AgentSettings.model_fields) \
         | set(CombinedSettings.model_fields) | set(LimitSettings.model_fields)
     assert set(env) <= known, "misspelled setting"

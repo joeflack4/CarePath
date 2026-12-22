@@ -69,16 +69,9 @@ with the same image, and the live site follows only if it works. It has a passwo
 1. In [Neon](https://console.neon.tech), check that the account is on the Free plan. Make a new project, `carepath-uat`. A project of its own has its own free allowance
    ([limits](https://neon.com/docs/introduction/plans)) and can't slow the live one down.
 2. Save its pooled connection string: `python3 scripts/set_secrets.py uat-neon`.
-3. In the live project's SQL editor, make a user that can only read, with a long password of its own:
-
-   ```sql
-   CREATE ROLE carepath_reader LOGIN PASSWORD '...';
-   GRANT SELECT ON agent_records TO carepath_reader;
-   ```
-
-   Save the live pooled connection string with this user and password: `python3 scripts/set_secrets.py live-readonly`.
-4. Create the secrets `carepath-uat-password` (as for staging: readable by the app's and the workflow's accounts, 16 characters or more) and
-   `carepath-uat-hf-api-token` (a new token that can only call Inference Providers, readable by the app's account).
+3. Make a user that can only read the live database, and save its address: `python scripts/set_secrets.py live-readonly`, with the app's Python.
+4. Make a Hugging Face token that can only call Inference Providers, and save it: `python3 scripts/set_secrets.py uat-hf`.
+   Create `carepath-uat-password` as for staging (readable by the app's and the workflow's accounts, 16 characters or more).
 5. `make target-on t=uat`, then merge.
 
 ## Limits to know about

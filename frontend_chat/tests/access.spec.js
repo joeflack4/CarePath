@@ -4,7 +4,11 @@ import { expect, overflow, signIn, test } from './fixtures'
 const NAME = 'AI Powered Health Record App'
 const patientButton = (page) => page.getByRole('button', { name: 'Sign in as a patient' })
 const tab = (page, name) => page.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name })
-const picker = (page) => page.getByRole('combobox', { name: 'Patient' })
+const picker = (page) => page.getByRole('button', { name: /^Patient:/ })
+const choose = async (page, name) => {
+  await picker(page).click()
+  await page.getByRole('option', { name }).click()
+}
 const recentMessages = (page) => page.getByRole('table', { name: 'Recent messages' })
 
 test('choosing a patient signs in at once, and only their own data shows', async ({ page }) => {
@@ -77,25 +81,29 @@ test('the admin starts on the first patient, and the dropdown choice carries ove
   await expect(page.getByText('Signed in as admin')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Mateo Rivera' })).toBeVisible()
   await expect(page).toHaveURL(/#home\/MRN1001$/)
-  await expect(picker(page)).toHaveValue('MRN1001')
+  await expect(picker(page)).toHaveAccessibleName('Patient: Mateo Rivera')
   await expect(page.getByRole('link', { name: 'Linh Nguyen' })).toHaveCount(0)
 
-  await picker(page).selectOption('MRN1003')
+  await choose(page, /Linh Nguyen/)
   await expect(page.getByRole('heading', { name: 'Linh Nguyen' })).toBeVisible()
   await tab(page, 'Labs').click()
   await expect(page.getByText('HL7 v2 messages about Linh')).toBeVisible()
   await page.reload()
   await expect(page.getByText('HL7 v2 messages about Linh')).toBeVisible()
-  await expect(picker(page)).toHaveValue('MRN1003')
+  await expect(picker(page)).toHaveAccessibleName('Patient: Linh Nguyen')
 
   // Everyone is a choice for Labs only, and is never the default
-  await expect(picker(page).getByRole('option', { name: 'Everyone' })).toHaveCount(1)
-  await picker(page).selectOption({ label: 'Everyone' })
+  await picker(page).click()
+  await expect(page.getByRole('option', { name: /Everyone/ })).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await choose(page, /Everyone/)
   await expect(recentMessages(page).getByRole('link', { name: 'MRN1001' }).first()).toBeVisible()
   await tab(page, 'Charts').click()
   await expect(page).toHaveURL(/#charts\/MRN1003$/)
-  await expect(picker(page)).toHaveValue('MRN1003')
-  await expect(picker(page).getByRole('option', { name: 'Everyone' })).toHaveCount(0)
+  await expect(picker(page)).toHaveAccessibleName('Patient: Linh Nguyen')
+  await picker(page).click()
+  await expect(page.getByRole('option', { name: /Everyone/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
   await tab(page, 'Chat').click()
   await expect(page.getByRole('heading', { name: 'Ask about Linh Nguyen' })).toBeVisible()
   await tab(page, 'Labs').click()
@@ -105,17 +113,17 @@ test('the admin starts on the first patient, and the dropdown choice carries ove
 test('a page address that names a patient is kept, and the back button returns to the last choice', async ({ page }) => {
   await signIn(page, 'admin')
   await page.goto('/#charts/MRN1002')
-  await expect(picker(page)).toHaveValue('MRN1002')
+  await expect(picker(page)).toHaveAccessibleName('Patient: Chidi Okafor')
   await page.goto('/#labs/MRN1004')
-  await expect(picker(page)).toHaveValue('MRN1004')
-  await picker(page).selectOption('MRN1002')
+  await expect(picker(page)).toHaveAccessibleName('Patient: Harper Ross-Wu')
+  await choose(page, /Chidi Okafor/)
   await expect(page).toHaveURL(/#labs\/MRN1002$/)
   await page.goBack()
   await expect(page).toHaveURL(/#labs\/MRN1004$/)
-  await expect(picker(page)).toHaveValue('MRN1004')
+  await expect(picker(page)).toHaveAccessibleName('Patient: Harper Ross-Wu')
 })
 
-test('the patient dropdown is focusable and the tab bar fits a phone', async ({ page }) => {
+test('the patient dropdown works by keyboard, can be searched, and the tab bar fits a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await signIn(page, 'admin')
   await page.goto('/')
@@ -123,7 +131,14 @@ test('the patient dropdown is focusable and the tab bar fits a phone', async ({ 
   await expect(picker(page)).toBeInViewport({ ratio: 1 })
   await expect(tab(page, 'Charts')).toBeInViewport({ ratio: 1 })
   await picker(page).focus()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('combobox', { name: 'Search patients' })).toBeFocused()
+  await page.keyboard.type('sam')
+  await expect(page.getByRole('option')).toHaveCount(1)
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/#home\/MRN1005$/)
   await expect(picker(page)).toBeFocused()
+  await expect(picker(page)).toHaveAccessibleName("Patient: Sam O'Neil")
   expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
 

@@ -103,12 +103,12 @@ export function PastConversation({ log, who, isAdmin }) {
   );
 }
 
-export default function Chat({ chat, name, isAdmin, modes, mode, onModeChange, onDraft, onSend, onRetry, onPass }) {
+export default function Chat({ chat, name, blockedBy, isAdmin, modes, mode, onModeChange, onDraft, onSend, onRetry, onPass }) {
   const { draft, asked, response, error, isLoading, startedAt, finishedAt } = chat;
 
   function handleSubmit(e) {
     e.preventDefault();
-    if (isLoading || !draft.trim()) return;
+    if (blockedBy || isLoading || !draft.trim()) return;
     onSend(draft, isAdmin ? mode : null);
   }
 
@@ -140,7 +140,8 @@ export default function Chat({ chat, name, isAdmin, modes, mode, onModeChange, o
         <div className="flex flex-wrap items-center gap-4">
           <button
             type="submit"
-            disabled={isLoading || !draft.trim()}
+            disabled={!!blockedBy || isLoading || !draft.trim()}
+            aria-describedby={blockedBy || undefined}
             className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
           >
             {isLoading && (

@@ -1,7 +1,7 @@
 # Design: limits for each account in the chat
 
-**Status:** the policy, storage and API are built ([#144](https://github.com/joeflack4/CarePath/issues/144)). The chat's counter
-([#145](https://github.com/joeflack4/CarePath/issues/145)), the admin's page ([#146](https://github.com/joeflack4/CarePath/issues/146)) and
+**Status:** the policy, storage and API are built ([#144](https://github.com/joeflack4/CarePath/issues/144)), and so is the chat's counter and block notice
+([#145](https://github.com/joeflack4/CarePath/issues/145)). The admin's page ([#146](https://github.com/joeflack4/CarePath/issues/146)) and
 the measure ([#147](https://github.com/joeflack4/CarePath/issues/147)) are next. **Tracks:** [#142](https://github.com/joeflack4/CarePath/issues/142)
 
 An account may ask the chat 20 questions an hour. Asking more is an offense, and blocks the chat for longer each time:

@@ -368,6 +368,22 @@ screenshots('chat-screens', MATEO, '#chat', async (page) => {
   await historyPanel(page).getByRole('listitem').first().waitFor();
   await shot(page, 'chat-history', { part: [button(page, 'New chat').locator('../..'), form, historyPanel(page)], mark: [button(page, 'History'), historyPanel(page)] });
 });
+// The limit on questions. The page is told where the account stands, instead of asking 20 times
+screenshots('chat-screens-limit', MATEO, '#chat', async (page) => {
+  const ok = { limit: 20, used: 12, left: 8, warn_at: 10, resets_in: 1860, state: 'ok' };
+  let usage = ok;
+  await page.route('**/api/limits/me', (route) => route.fulfill({ json: { usage } }));
+  const take = async (name, question) => {
+    await page.reload();
+    await settled(page);
+    await page.getByLabel('Your Question').fill(question);
+    const notice = page.getByRole('region', { name: 'Question limit' });
+    await shot(page, name, { part: [notice, page.locator('form')], pad: 10 });
+  };
+  await take('chat-limit', LABS_QUESTION);
+  usage = { ...ok, used: 20, left: 0, state: 'blocked', resets_in: 3600, blocked_for: 3600, blocked_until: new Date(Date.now() + 3600_000).toISOString() };
+  await take('chat-blocked', POTASSIUM_QUESTION);
+});
 screenshots('chat-screens-admin', 'admin', `#chat/${LINH}`, async (page) => {
   await askInScreens(page, HEIGHT_QUESTION);
   await shot(page, 'chat-admin-full');

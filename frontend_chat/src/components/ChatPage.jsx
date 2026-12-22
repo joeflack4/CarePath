@@ -3,6 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import Chat, { PastConversation } from './Chat';
 import ChatHistory from './ChatHistory';
 import useChats from './chatStore';
+import LimitNotice from '../limits/LimitNotice';
+import { stopped } from '../limits/words';
 import { fetchLlmModes } from '../services/api';
 
 const button = 'px-3 py-1.5 text-sm font-medium border border-gray-300 rounded-lg bg-white text-gray-700 hover:bg-gray-50';
@@ -50,7 +52,7 @@ function Panel({ narrow, onClose, children }) {
 export default function ChatPage({ role, patient, patients = [], ask, onAskDone }) {
   const isAdmin = role === 'admin';
   const mrn = patient?.mrn || null;
-  const { read, update, newChat, send, pass, answered } = useChats();
+  const { read, update, newChat, send, pass, answered, limit } = useChats();
   const chat = read(mrn);
   const narrow = useSyncExternalStore(watchWidth, isNarrow);
   const [showHistory, setShowHistory] = useState(false);
@@ -109,11 +111,14 @@ export default function ChatPage({ role, patient, patients = [], ask, onAskDone 
           </div>
         </div>
 
+        <LimitNotice id="chat-limit" limit={limit} />
+
         {chat.past ? (
           <PastConversation log={chat.past} isAdmin={isAdmin}
             who={isAdmin ? nameOf(chat.past.patient_mrn) : null} />
         ) : mrn ? (
           <Chat chat={chat} name={isAdmin ? patient?.name || mrn : null}
+            blockedBy={stopped(limit) ? 'chat-limit' : null}
             onDraft={(draft) => update(mrn, { draft })} onSend={(question, llmMode) => send(mrn, question, llmMode, !isAdmin)}
             onPass={() => pass(mrn, chat)}
             onRetry={() => newChat(mrn, chat.asked)} isAdmin={isAdmin}

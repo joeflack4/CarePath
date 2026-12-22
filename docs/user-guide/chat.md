@@ -53,6 +53,23 @@ If your question sounds like an emergency, a red box tells you to call your loca
 
 If a fair question is refused, try it in other words.
 
+## How many questions you can ask
+
+You can ask 20 questions an hour. The hour starts with your first question. Until your 10th, nothing extra shows. From then on, a yellow
+box above the question box says how many you've used and how long until the count starts again.
+
+![The counter above the question box: 12 of 20 questions used this hour](../media/user-guide/chat-limit.png)
+
+Asking more than 20 blocks the chat. A red box says how long to wait, and until what time. **Submit** is switched off, what you typed
+stays in the box, and you can still read your history. It switches on again by itself when the time is over.
+
+![The box that says the chat is blocked, with Submit switched off](../media/user-guide/chat-blocked.png)
+
+The block is longer each time it happens again soon after: 1 hour, then 2, 6 and 24. After that the chat is **paused**, and only an admin
+can switch it on again. In an emergency, don't wait: call 911.
+
+The limit is for the account you're signed in as, on your network, whichever patient the admin picks.
+
 ## Start a new chat
 
 Choose **New chat**, above the question box, to clear the page. The old question and answer stay in the history.

@@ -59,7 +59,8 @@ export async function request(url, { json, headers, ...options } = {}) {
   // The assistant says in plain words that its model is busy (503) or that the account has to wait (429)
   const words = typeof detail === 'string' ? detail : [429, 503].includes(status) && detail?.error;
   const message = words || FALLBACKS[status] || 'The server had a problem';
-  throw Object.assign(new Error(message), { status });
+  // The account's limit also says where it stands. The limits per minute and per day don't
+  throw Object.assign(new Error(message), { status, usage: detail?.usage });
 }
 
 /** Full address of a feature's API route (see docs/adding-a-feature.md), such as "/lab-feed/report" */
@@ -130,6 +131,11 @@ export function fetchChatLogs({ patientMrn, skip = 0, limit = 10 } = {}) {
  */
 export function fetchLlmModes() {
   return request(`${CHAT_API_URL}/llm-modes`);
+}
+
+/** Where the account stands with its limit on questions: {usage}, which is null if there is none */
+export function fetchLimits() {
+  return request(featureUrl('/limits/me'));
 }
 
 /**

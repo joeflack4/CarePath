@@ -1,0 +1,58 @@
+# Once a day: does the live chat answer, and do the providers we name still offer the model?
+# A failure sends GitHub's usual email. See "When the live check fails" in docs/deploy-cloudrun.md.
+# The question costs about $0.00006. GitHub stops schedules after 60 days without a commit.
+name: Live check
+
+on:
+  schedule:
+    - cron: "17 13 * * *"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Where the app is
+        default: https://jf4.dev/carepath
+
+permissions:
+  contents: read
+
+jobs:
+  chat:
+    name: The chat answers
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: pip install httpx==0.28.1
+      - name: Ask one question
+        env:
+          URL: ${{ inputs.url || 'https://jf4.dev/carepath' }}
+        run: |
+          set -euo pipefail
+          if [ "$(jq -r .cloudrun.enabled deploy/targets.json)" != "true" ] ||
+             [ "$(jq -r .cloudrun.env.DEFAULT_LLM_MODE deploy/targets.json)" != "hosted" ]; then
+            echo "The site is switched off or uses the mock model, so there is nothing to check" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # A second try five minutes later, so that one busy minute sends no email
+          python -u scripts/live_check.py "$URL" --tries 2 --wait 300 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  providers:
+    name: The providers offer the model
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: "**/requirements*.txt"
+      - run: pip install -r requirements-dev.txt
+      - run: python scripts/check_providers.py

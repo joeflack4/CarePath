@@ -20,6 +20,7 @@ import asyncpg
 from service_db_api.db.base import INDEXES, DuplicateRecordError, Record
 
 UNIQUE: Tuple[Tuple[str, str], ...] = tuple((c, f) for c, f, unique in INDEXES if unique)
+INDEXED = frozenset((c, f) for c, f, _ in INDEXES)
 
 TABLE = "agent_records"
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}")
@@ -129,6 +130,12 @@ class PostgresStore:
                     f"CREATE UNIQUE INDEX IF NOT EXISTS {index} ON {self._table} ((doc -> '{field}')) "
                     f"WHERE collection = '{collection}' AND doc ? '{field}'"
                 )
+            for collection, field in sorted(INDEXED - set(self._unique.values())):
+                name = f"{TABLE}_by_{hashlib.sha256(f'{collection}.{field}'.encode()).hexdigest()[:16]}"
+                await connection.execute(
+                    f"CREATE INDEX IF NOT EXISTS {name} ON {self._table} ((doc -> '{field}'), seq) "
+                    f"WHERE collection = '{collection}' AND doc ? '{field}'"
+                )
 
     async def close(self) -> None:
         pool, self._pool = self._pool, None
@@ -185,6 +192,12 @@ class PostgresStore:
     def _where(self, collection: str, filters: Optional[Record]) -> Tuple[str, List[Any]]:
         conditions, values = ["collection = $1"], [_name(collection)]
         for field, value in (filters or {}).items():
+            if value is not None and (collection, field) in INDEXED:
+                # Written as the index is, or Postgres would read the whole collection. These names come from INDEXES
+                values.append(_json(value))
+                conditions.append(
+                    f"collection = '{collection}' AND doc ? '{field}' AND (doc -> '{field}') = ${len(values)}::jsonb")
+                continue
             values += [_name(field), _json(value)]
             # As in MemoryStore, a missing field equals null
             conditions.append(f"coalesce(doc -> ${len(values) - 1}::text, 'null') = ${len(values)}::jsonb")

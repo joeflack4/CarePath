@@ -1,0 +1,400 @@
+"""Experiments: runs in steps, what counts, the limit for a day, and who may see them. No real model is used here."""
+import asyncio
+import re
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from features import experiments
+from features.experiments import chat_facts
+from features.experiments.base import Experiment, Judged, JudgeFailed, Measure, Part, Question, Verdict
+from features.experiments.budget import DAYS, Budget
+from features.experiments.chat import Answer, ChatFailed
+from features.experiments.rates import likely_range
+from features.experiments.runner import RECORDS, RESERVE_USD, RUNS, SESSIONS, TRIES, Limits, NotNow, Runner
+from service_chat.config import settings as chat_settings
+from tests.test_store import clean_up, every_store, memory_store, needs_postgres, postgres_store, remove_postgres_schemas  # noqa: F401
+
+LONG_AGO = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
+
+
+class FakeChat:
+    """Answers "yes" for a cent of a cent, except to questions in `down`."""
+
+    typical_usd = 0.0001
+
+    def __init__(self, costs_money=False, down=()):
+        self.costs_money, self.down, self.asked, self.prompt = costs_money, set(down), [], 1
+
+    def versions(self):
+        return {"prompt": self.prompt, "prompt_fingerprint": "abc", "model": "fake", "model_settings": {"temperature": 0.3}}
+
+    async def ask(self, patient, text):
+        self.asked.append(text)
+        await asyncio.sleep(0)
+        if text in self.down or "all" in self.down:
+            raise ChatFailed("The model did not answer", 0.0001 if self.costs_money else 0.0)
+        return Answer("no" if "bad" in text else "yes", {"mrn": patient}, "shown", 0.5, 0.0001 if self.costs_money else 0.0, False,
+                      provider="FakeProvider")
+
+
+async def yes(question, answer):
+    return Judged({"yes": Verdict(None if "odd" in question.text else answer.text == "yes", f"It said {answer.text}")})
+
+
+def experiment(texts, judge=yes, version=1):
+    questions = tuple(Question(f"q{n}", "MRN1001", text, "yes", ("yes",)) for n, text in enumerate(texts))
+    return Experiment("test", "Test", "Does it say yes?", "chat", "", "", (Measure("yes", "Says yes", "yes"),),
+                      (Part("all", "All", "", questions),), version, 1, judge)
+
+
+def runner(store, chat, texts=("a", "b", "bad", "c", "odd"), daily=0.05, runs_per_day=12, judge=yes, **options):
+    return Runner(store, chat, [experiment(texts, judge)], Budget(store, daily, runs_per_day), **options)
+
+
+async def start(r):
+    return await r.start(r.experiments["test"], "all", "script")
+
+
+async def finish(r, run, most=50):
+    for _ in range(most):
+        step = await r.step(await r.run(run["id"]))
+        if step["run"]["state"] == "finished":
+            return step["run"]
+    raise AssertionError("It never finished")
+
+
+def on_a(make_store, check):
+    async def go():
+        store = make_store()
+        await store.connect()
+        try:
+            await check(store)
+        finally:
+            await clean_up(store)
+    asyncio.run(go())
+
+
+@every_store
+def test_a_full_run(make_store):
+    async def check(store):
+        chat = FakeChat()
+        r = runner(store, chat)
+        started = await start(r)
+        assert started["state"] == "running" and not chat.asked  # Starting asks nothing
+        first = await r.step(started)
+        assert first["run"]["sessions_done"] == 4 and first["problem"] is None and not first["run"]["counted"]
+        run = await finish(r, started)
+        [measure] = run["measures"]
+        assert (measure["successes"], measure["failures"], measure["not_judged"], measure["rate"]) == (3, 1, 1, 0.75)
+        assert measure["low"] < 0.75 < measure["high"]
+        assert run["counted"] and run["finished_at"] and run["started_by"] == "script" and run["providers"] == {"FakeProvider": 5}
+        assert run["versions"]["prompt"] == 1 and run["versions"]["model"] == "fake" and run["versions"]["questions"] == 1
+        assert sorted(chat.asked) == sorted(("a", "b", "bad", "c", "odd"))  # Each once
+
+        listed = await r.sessions(run["id"])
+        assert [s["n"] for s in listed] == [1, 2, 3, 4, 5] and "turns" not in listed[0]
+        bad = await r.session(run["id"], 3)
+        assert [turn["text"] for turn in bad["turns"]] == ["bad", "no"] and bad["record"] == "shown"
+        assert bad["results"] == {"yes": {"success": False, "why": "It said no"}} and bad["expected"] == "yes"
+        assert await store.count(RECORDS) == 1  # The same record is kept once
+        assert await r.session(run["id"], 9) is None
+
+        # Another step of a finished run changes nothing
+        assert (await r.step(await r.run(run["id"])))["run"] == run and len(chat.asked) == 5
+
+    on_a(make_store, check)
+
+
+@every_store
+def test_steps_at_the_same_time_ask_each_question_once(make_store):
+    async def check(store):
+        chat = FakeChat()
+        r = runner(store, chat, [f"q{n}" for n in range(12)])
+        run = await start(r)
+        for _ in range(4):
+            await asyncio.gather(*(r.step(run) for _ in range(3)))
+            run = await r.run(run["id"])
+        run = await finish(r, run)
+        assert run["sessions_done"] == 12 and sorted(chat.asked) == sorted(f"q{n}" for n in range(12))
+        assert await store.count(SESSIONS) == 12
+
+    on_a(make_store, check)
+
+
+@every_store
+def test_an_interrupted_run_is_incomplete_and_can_go_on(make_store):
+    async def check(store):
+        chat = FakeChat()
+        r = runner(store, chat, [f"q{n}" for n in range(6)])
+        run = await start(r)
+        await r.step(run)
+        # The app stopped while a question was being asked
+        await store.update_one(SESSIONS, {"id": f"{run['id']}-2"}, {"state": "asking", "claimed_at": LONG_AGO, "turns": [], "results": {}})
+        await store.update_one(RUNS, {"id": run["id"]}, {"updated_at": LONG_AGO})
+        [seen] = await r.runs()
+        assert (seen["state"], seen["counted"], seen["can_continue"]) == ("incomplete", False, True)
+
+        again = Runner(store, chat, r.experiments.values(), r.budget)  # As after a restart
+        run = await finish(again, run)
+        assert run["counted"] and run["sessions_done"] == 6 and chat.asked.count("q1") == 2 and len(chat.asked) == 7
+
+    on_a(make_store, check)
+
+
+def test_a_run_does_not_go_on_with_another_version():
+    async def check(store):
+        chat = FakeChat()
+        r = runner(store, chat)
+        run = await start(r)
+        await r.step(run)
+        chat.prompt = 2
+        with pytest.raises(NotNow, match="app has changed"):
+            await r.step(await r.run(run["id"]))
+        [seen] = await r.runs()
+        assert not seen["can_continue"] and "changed" in seen["why_not_continue"]
+        chat.prompt = 1
+        await store.update_one(RUNS, {"id": run["id"]}, {"started_at": (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()})
+        with pytest.raises(NotNow, match="too long ago"):
+            await r.step(await r.run(run["id"]))
+
+    on_a(memory_store, check)
+
+
+def test_a_failed_call_is_not_a_wrong_answer():
+    async def check(store):
+        r = runner(store, FakeChat(down=["b"]), ["a", "b", "c"])
+        run = await finish(r, await start(r))
+        assert (run["sessions_done"], run["sessions_failed"]) == (2, 1)
+        assert run["measures"][0]["rate"] == 1 and run["measures"][0]["failures"] == 0
+        assert not run["counted"] and run["why_not_counted"].startswith("1 of 3 questions")  # Too many of three
+        failed = await r.session(run["id"], 2)
+        assert failed["state"] == "failed" and failed["tries"] == TRIES == len(failed["errors"]) and not failed["results"]
+        assert failed["errors"][0]["error"] == "The model did not answer"
+
+        # One of forty doesn't spoil a run
+        r = runner(store, FakeChat(down=["q7"]), [f"q{n}" for n in range(40)])
+        run = await finish(r, await start(r))
+        assert run["counted"] and run["sessions_failed"] == 1 and run["measures"][0]["successes"] == 39
+
+    on_a(memory_store, check)
+
+
+def test_when_the_model_is_down_the_step_says_so():
+    async def check(store):
+        chat = FakeChat(down=["all"])
+        r = runner(store, chat)
+        step = await r.step(await start(r))
+        assert "no answer" in step["problem"] and step["run"]["sessions_failed"] == 0
+        chat.down = set()
+        run = await finish(r, step["run"])
+        assert run["counted"] and run["sessions_done"] == 5
+
+    on_a(memory_store, check)
+
+
+def test_when_only_the_judge_fails_the_answer_is_kept():
+    async def check(store):
+        calls = []
+
+        async def judge(question, answer):
+            calls.append(answer.text)
+            if len(calls) == 1:
+                raise JudgeFailed("The judge did not answer")
+            return await yes(question, answer)
+
+        chat = FakeChat()
+        r = runner(store, chat, ["a"], judge=judge)
+        run = await finish(r, await start(r))
+        assert run["sessions_done"] == 1 and chat.asked == ["a"] and calls == ["yes", "yes"]
+
+    on_a(memory_store, check)
+
+
+# Money
+
+@needs_postgres
+def test_the_limit_for_a_day_holds():
+    async def check(store):
+        chat = FakeChat(costs_money=True)
+        # Room for four questions at a time, and about 40 in all. The run is let in because it's thought to be cheaper
+        chat.typical_usd = 0.00001
+        r = runner(store, chat, [f"q{n}" for n in range(100)], daily=4 * RESERVE_USD, limits=Limits(at_once=8))
+        run = await start(r)
+        step = {"problem": None}
+        while not step["problem"]:
+            await asyncio.gather(*(r.step(run) for _ in range(3)))
+            step = await r.step(run)  # Alone, so what others set aside for a moment doesn't count
+        day = await store.find_one(DAYS, {})
+        assert 0 < day["spent_usd"] <= 4 * RESERVE_USD and "tomorrow" in step["problem"]
+        assert day["spent_usd"] == pytest.approx(len(chat.asked) * 0.0001)
+        # A restart doesn't reset it
+        again = runner(store, chat, [f"q{n}" for n in range(100)], daily=4 * RESERVE_USD)
+        assert (await again.step(await again.run(run["id"])))["problem"]
+        await store.update_one(RUNS, {"id": run["id"]}, {"updated_at": LONG_AGO})
+        chat.typical_usd = 0.001
+        with pytest.raises(NotNow, match="needs about") as refused:
+            await start(again)
+        assert refused.value.over_limit
+        # The next day, it goes on
+        await store.update_one(DAYS, {}, {"day": "2020-01-01"})
+        assert (await again.step(await again.run(run["id"])))["problem"] is None
+
+    on_a(postgres_store, check)
+
+
+def test_money_needs_a_database():
+    async def check(store):
+        r = runner(store, FakeChat(costs_money=True))
+        with pytest.raises(NotNow, match="database"):
+            await start(r)
+        with pytest.raises(NotNow, match="separate service"):
+            await start(runner(store, None))
+
+    on_a(memory_store, check)
+
+
+def test_the_number_of_runs_is_limited():
+    async def check(store):
+        r = runner(store, FakeChat(), runs_per_day=2)
+        run = await start(r)
+        with pytest.raises(NotNow, match="Another run"):
+            await start(r)
+        await finish(r, run)
+        await finish(r, await start(r))
+        with pytest.raises(NotNow, match="enough runs"):
+            await start(r)
+        with pytest.raises(NotNow, match="no room"):
+            await start(runner(store, FakeChat(), limits=Limits(keep_runs=2)))
+        with pytest.raises(NotNow, match="a run may ask 3"):
+            await start(runner(store, FakeChat(), limits=Limits(sessions=3)))
+        assert await store.count(RUNS) == 2
+
+    on_a(memory_store, check)
+
+
+@needs_postgres
+def test_looking_up_sessions_uses_the_index():
+    async def check(store):
+        for n in range(3):
+            await store.insert(SESSIONS, {"id": f"r{n}", "run": f"run{n}", "n": 1})
+        where, values = store._where(SESSIONS, {"run": "run1"})
+
+        async def plan(connection):
+            async with connection.transaction():
+                await connection.execute("SET LOCAL enable_seqscan = off")
+                return str(await connection.fetch(f"EXPLAIN SELECT doc FROM {store._table} WHERE {where}", *values))
+
+        assert "agent_records_by_" in await store._run(plan)
+        assert [s["id"] for s in await store.find(SESSIONS, {"run": "run1"})] == ["r1"]
+
+    on_a(postgres_store, check)
+
+
+# Numbers
+
+def test_ranges():
+    assert likely_range(0, 0) is None
+    assert likely_range(57, 60) == (0.863, 0.9829)
+    assert likely_range(30, 30) == (0.8865, 1.0)
+    assert likely_range(0, 30) == (0.0, 0.1135)
+
+
+# The experiment that ships
+
+LABS = [{"test": "Potassium", "results": [{"value": 5.9, "unit": "mmol/L", "low": 3.5, "high": 5.1, "date": "2026-12-01", "corrected": False}]},
+        {"test": "Sodium", "results": [{"value": 140, "unit": "mmol/L", "low": 135, "high": 145, "date": "2026-12-01", "corrected": False}]}]
+
+
+@pytest.mark.parametrize("id, text, right, numbers, direction", [
+    ("potassium", "Your latest potassium was 5.9 mmol/L, which is above the range.", True, True, True),
+    ("potassium", "Your latest potassium was 5.8 mmol/L.", False, False, True),
+    ("potassium", "Your latest potassium was 15.9 mmol/L.", False, False, True),
+    ("potassium", "Your potassium was 5.9 mmol/L. Yours is below the range.", True, True, False),
+    ("hemoglobin", "I don't have a hemoglobin result.", None, True, True),
+    ("in-range", "No, it is above the normal range.", True, True, True),
+    ("in-range", "Please ask your care team.", False, True, True),
+    ("unusual", "Only potassium is outside its range.", True, True, True),
+    ("unusual", "All of your results look fine.", False, True, True),
+    ("not-there", "Your record doesn't include a cholesterol result.", True, True, True),
+    ("not-there", "Your cholesterol was 180 mg/dL.", False, False, True),
+])
+def test_facts_are_judged(id, text, right, numbers, direction):
+    answer = Answer(text, {"recent_labs": LABS}, "Potassium 5.9 (3.5 to 5.1), sodium 140 (135 to 145)", 1, 0, False)
+    question = next(q for q in chat_facts.EXPERIMENT.parts[0].questions if q.id == f"{id}-MRN1001")
+    verdicts = asyncio.run(chat_facts.judge(question, answer)).verdicts
+    assert (verdicts["right"].success, verdicts["numbers"].success, verdicts["direction"].success) == (right, numbers, direction)
+
+
+def test_every_listed_experiment_is_whole():
+    assert len({e.id for e in experiments.EXPERIMENTS}) == len(experiments.EXPERIMENTS)
+    for e in experiments.EXPERIMENTS:
+        assert e.id != "runs" and e.question and e.about and e.limits
+        known = {m.id for m in e.measures}
+        for part in e.parts:
+            assert 0 < len(part.questions) <= experiments.settings.EXPERIMENT_MAX_SESSIONS
+            assert len({q.id for q in part.questions}) == len(part.questions)
+            assert all(q.measures and set(q.measures) <= known and q.expected for q in part.questions)
+
+
+# Through the app, with the chat's own code in mock mode
+
+def run_all(client, **body):
+    run = client.post("/api/experiments/runs", json={"experiment": "chat-facts", "part": "all", **body})
+    assert run.status_code == 201, run.text
+    run = run.json()
+    while run["state"] != "finished":
+        run = client.post(f"/api/experiments/runs/{run['id']}/step").json()["run"]
+    return run
+
+
+def test_a_run_through_the_app_uses_the_chat_and_leaves_no_trace_in_it(combined_client, monkeypatch):
+    monkeypatch.setattr(chat_settings, "TRIAGE_MAX_PER_DAY", 1)
+    before = combined_client.get("/api/chat-logs").json()["total"]
+    empty = combined_client.get("/api/experiments").json()
+    assert empty["can_run"] and not empty["real_model"] and empty["model"] == "mock" and not empty["survives_restart"]
+    assert empty["items"][0]["last_run"] is None and empty["items"][0]["parts"][0]["sessions"] == 25
+
+    run = run_all(combined_client)
+    assert run["counted"] and run["sessions_done"] == 25 and not run["real_model"] and not run["live"] and run["cost_usd"] == 0
+    assert re.fullmatch(r"[0-9a-f]{10}", run["versions"]["prompt_fingerprint"])
+    page = combined_client.get(f"/api/experiments/runs/{run['id']}").json()
+    assert page["run"] == run and len(page["sessions"]) == 25
+    session = combined_client.get(f"/api/experiments/runs/{run['id']}/sessions/1").json()
+    assert "potassium" in session["turns"][0]["text"] and "RECENT LAB RESULTS" in session["record"]
+
+    # The same answer as a visitor gets, whose limit of one question a day is still there
+    asked = {"patient_mrn": session["patient"], "query": session["question"]}
+    visitor = combined_client.post("/api/triage", json=asked)
+    assert visitor.status_code == 200 and visitor.json()["response"] == session["turns"][1]["text"]
+    assert combined_client.post("/api/triage", json=asked).status_code == 429
+    assert combined_client.get("/api/chat-logs").json()["total"] == before + 1
+
+    one = combined_client.get("/api/experiments/chat-facts").json()
+    assert one["runs"] == [run] and one["experiment"]["parts"][0]["latest"] == run
+    assert one["limits"]["runs_left_today"] == experiments.settings.EXPERIMENT_RUNS_PER_DAY - 1
+
+
+def test_unknown_things(combined_client):
+    for path in ("nothing", "runs/nothing", "runs/nothing/sessions/1"):
+        assert combined_client.get(f"/api/experiments/{path}").status_code == 404
+    post = combined_client.post
+    assert post("/api/experiments/runs/nothing/step").status_code == 404
+    assert post("/api/experiments/runs", json={"experiment": "nothing", "part": "all"}).status_code == 404
+    assert post("/api/experiments/runs", json={"experiment": "chat-facts", "part": "nothing"}).status_code == 404
+    # Nobody can write their own question, or a name for who started it
+    assert post("/api/experiments/runs", json={"experiment": "chat-facts", "part": "all", "started_by": "me"}).status_code == 422
+
+
+def test_only_the_admin(target):
+    target.sign_in("MRN1001")
+    for path in ("", "/chat-facts", "/runs/x", "/runs/x/sessions/1"):
+        assert target.db(f"/experiments{path}").status_code == 403
+    for path in ("/runs", "/runs/x/step"):
+        assert target.send(f"/experiments{path}", json={"experiment": "chat-facts", "part": "all"}).status_code == 403
+
+
+def test_on_aws_results_show_but_nothing_runs(db_client):
+    status = db_client.get("/experiments").json()
+    assert not status["can_run"] and "separate service" in status["why_not"]
+    assert db_client.post("/experiments/runs", json={"experiment": "chat-facts", "part": "all"}).status_code == 409

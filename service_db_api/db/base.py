@@ -41,6 +41,12 @@ INDEXES = (
     ("agent_queue", "key", True),
     ("agent_queue", "visitor", False),
     ("agent_opinions", "id", True),
+    # Experiments: runs, their conversations, what the chat knew, and what a day has cost (features/experiments)
+    ("experiment_runs", "id", True),
+    ("experiment_sessions", "id", True),
+    ("experiment_sessions", "run", False),
+    ("experiment_records", "key", True),
+    ("experiment_days", "day", True),
     # Short-lived sign-in records (service_db_api/db/expiring.py)
     ("sessions", "key", True),
     ("smart_launches", "key", True),

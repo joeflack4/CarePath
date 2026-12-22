@@ -9,11 +9,12 @@ CarePath uses two databases, each for what suits it. Both are optional: without 
 | Chat history | MongoDB | One document for each conversation. A TTL index deletes it after a week |
 | Visits, claims, documents, sign-ins | MongoDB | They live in the same store |
 | Agents: cases, approvals, actions, queue, inbox, switches | Postgres | Strict rules, such as "one approval counts once", and an audit trail |
+| [Experiments](design-experiments.md): runs, conversations, what each day has cost | Postgres | They must survive a restart, and so must the limit for a day |
 
 **To be fair to both:** either could do all of it. MongoDB also has unique indexes and changes a document in a single step. The agents went to Postgres mainly
 because a Neon account was there already.
 
-**Now live:** Postgres on Neon, for the agents. The rest is in memory until a MongoDB cluster exists ([below](#switching-mongodb-on)).
+**Now live:** Postgres on Neon, for the agents and experiments. The rest is in memory until a MongoDB cluster exists ([below](#switching-mongodb-on)).
 
 ## One interface
 

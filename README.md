@@ -153,6 +153,7 @@ See `notes/mvp-ig/` for detailed implementation guides.
 - **[One patient record](docs/patient-record.md)** - How growth, labs and chat share one FHIR record
 - **[Agent operations](docs/agent-ops.md)** - What we decided about running agents, and what's still open
 - **[Design: agents](docs/design-agents.md)** - What agents may do, how their work is checked, and what isn't built yet
+- **[Design: experiments](docs/design-experiments.md)** - Tests of the chat on the live site: what a run is, how it's judged, its limits, and the API
 - **[Databases](docs/databases.md)** - What MongoDB and Postgres are each used for, and why
 - **[Adding a feature](docs/adding-a-feature.md)** - Where a new page, API and storage go
 - **[User guide pictures](docs/user-guide-media.md)** - Taking the user guide's screenshots and GIFs again

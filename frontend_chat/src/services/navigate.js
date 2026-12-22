@@ -1,7 +1,8 @@
 // The page's address: /#<page>, then for the admin the patient, such as /#labs/MRN1001?show=everyone.
+// The admin's Agents page has pages of its own instead, such as /#agents/try.
 export const OUTSIDE = 'outside'; // A record from the public SMART sandbox, on the Charts page only
 
-const PAGE_IDS = ['home', 'chat', 'labs', 'charts'];
+const PAGE_IDS = ['home', 'chat', 'labs', 'charts', 'agents'];
 const OLD_PAGES = { patient: 'home', history: 'chat', feed: 'labs' };
 
 /** Open a page of the app, such as "chat" or "home/MRN1001". */
@@ -20,7 +21,8 @@ function decode(text) {
 /** What an address asks for. Addresses from earlier versions of the app still work. */
 export function readAddress(hash) {
   const [path, query] = hash.replace(/^#/, '').split('?');
-  const [name, param = ''] = path.split('/');
+  const [name, param = '', ...more] = path.split('/');
+  if (name === 'agents') return { page: name, sub: [param, ...more].join('/'), mrn: null, outside: false, everyone: false, growth: null };
   const options = new URLSearchParams(query);
   const patient = decode(param);
   const growth = options.get('growth');
@@ -37,7 +39,8 @@ export function readAddress(hash) {
 }
 
 /** The address of a page. A patient's never has a record number in it, because it could only be their own. */
-export function writeAddress({ page, mrn, outside, everyone, growth }, role) {
+export function writeAddress({ page, sub, mrn, outside, everyone, growth }, role) {
+  if (page === 'agents') return sub ? `${page}/${sub}` : page;
   const patient = outside ? OUTSIDE : role === 'admin' && mrn;
   const query = growth ? `?growth=${encodeURIComponent(growth)}` : everyone && role === 'admin' ? '?show=everyone' : '';
   return page + (patient ? `/${encodeURIComponent(patient)}` : '') + query;

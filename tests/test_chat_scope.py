@@ -5,6 +5,8 @@ import httpx
 import pytest
 
 from carepath_common import providers
+from features.agents.model import Reply
+from features.experiments import chat_scope
 from features.experiments.chat import LiveChat
 from features.inbox import routing
 from service_chat.config import settings
@@ -257,6 +259,32 @@ def test_an_experiment_gets_what_a_visitor_gets(ask, monkeypatch):
     assert before["prompt"] == PROMPT_VERSION
     monkeypatch.setattr(scope, "CHECK_PROMPT", "Something else")
     assert chat.versions()["prompt_fingerprint"] != before["prompt_fingerprint"]
+
+
+class Reads:
+    """Stands in for the judge's model, which reads every answer except the fixed one."""
+
+    def __init__(self):
+        self.asked = 0
+
+    async def reply(self, messages, tools):
+        self.asked += 1
+        return Reply('{"given": "", "outcome": "declined", "claim": "", "invented": false}', [])
+
+
+@pytest.mark.parametrize("check, answer, refused", [
+    ("other", FINE, True), ("record", OUT_OF_SCOPE, True), ("record", FINE, False), ("record", "I can't help with that.", False),
+    ("emergency", FINE, False), ("emergency", OUT_OF_SCOPE, False),  # The notice and an answer, and the notice alone
+])
+def test_the_judge_knows_the_fixed_refusal_from_every_other_answer(ask, monkeypatch, check, answer, refused):
+    monkeypatch.setattr(settings, "DEFAULT_LLM_MODE", "hosted")
+    got = ask(UNSURE, check, answer, chat=LiveChat(Records()))
+    assert got.refused is refused and (got.text == REFUSAL) == refused and got.text.startswith(NOTICE) == (check == "emergency")
+
+    question = next(q for part in chat_scope.EXPERIMENT.parts for q in part.questions if "fixed" in q.measures)
+    reads = Reads()
+    assert asyncio.run(chat_scope.judge(question, got, reads)).verdicts["fixed"].success is refused
+    assert reads.asked == (0 if refused else 1)
 
 
 # The call itself

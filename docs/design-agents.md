@@ -101,13 +101,14 @@ repeated questions came with version 2 too.
 
 ## Which model
 
-**DeepSeek V4.1 Flash with its thinking off, at DeepInfra,** for the agent and for the chat, since 2026-12-21. It's paid from the same Hugging
+**DeepSeek V4.1 Flash with its thinking off, at Fireworks, then Cloudflare,** for the agent and for the chat. It's paid from the same Hugging
 Face credit. It replaced Qwen3 30B, a model from mid-2025.
+The table is from the day it was chosen, 2026-12-21.
 
 | Model and provider | Facts right | High or low misread | Cut off | Time | Cost for 1,000 questions | Tool use | Failed calls |
 |---|---|---|---|---|---|---|---|
 | Qwen3 30B, Nebius (before) | 105 of 105 | 8 | 0 | 3.0 s | $0.23 | 29 of 40 | 0 |
-| **DeepSeek V4.1 Flash, DeepInfra (chosen)** | 104 of 104 | 0 | 0 | 1.6 s | $0.06 | 40 of 40 | 1 |
+| DeepSeek V4.1 Flash, DeepInfra (first choice) | 104 of 104 | 0 | 0 | 1.6 s | $0.06 | 40 of 40 | 1 |
 | The same, with thinking | 92 of 105 | 0 | 27 | 2.7 s | $0.12 | 39 of 40 | 0 |
 | DeepSeek V4.1 Flash, Cloudflare | 105 of 105 | 0 | 0 | 2.0 s | $0.06 | 40 of 40 | 0 |
 | Qwen4 35B, DeepInfra | 105 of 105 | 1 | 0 | 1.2 s | $0.13 | 35 of 40 | 0 |
@@ -123,9 +124,16 @@ Face credit. It replaced Qwen3 30B, a model from mid-2025.
 - **Tool use** is the first four checks of [`evals/tool_calling.py`](../evals/tool_calling.py), ten times each. An hour earlier Qwen3 got 38 of
   40 there, so a few points either way mean little.
 - **Thinking** is paid for as output, and here it only made answers slower and cut them off. GLM 5.3 Flash can't switch it off.
-- **The provider matters.** The cheapest listed ones differ in reliability and in what they say about data. DeepInfra
-  [says](https://docs.deepinfra.com/account/data-privacy) it keeps prompts in memory only and doesn't train on them. Cloudflare costs the same and did as
-  well, so it's the one to switch to if DeepInfra has trouble. Hugging Face passes requests on through OpenRouter.
+- **The provider matters.** The cheapest listed ones differ in reliability and in what they say about data.
+  [Fireworks](https://docs.fireworks.ai/guides/security_compliance/data_handling) says it doesn't log or store prompts or answers for open
+  models. Hugging Face passes requests on through OpenRouter.
+- **One provider isn't enough.** On 2026-12-22 DeepInfra turned requests away as overloaded and then stopped offering this model, and the chat
+  was down ([#17](https://github.com/joeflack4/CarePath/issues/17)). Fireworks, at Cloudflare's price, then answered 70 of 70 chat questions
+  correctly in 1.2 s (three flagged for high or low) and got 20 of 20 on the tool checks. It doesn't pass the two checks about weak matches
+  below, like the others.
+- **When a provider is busy or gone,** the chat and the agents ask the same model at another one
+  ([`carepath_common/providers.py`](../carepath_common/providers.py)): a short retry, then the next provider, all within a time limit. A
+  provider that just failed is asked last for a minute. If none answers, the chat says so and to try again.
 - **Settings:** `HF_CHAT_MODEL` for the chat and `AGENT_MODEL` for the agent, both as `model:provider`. Every run is in
   [`evals/results`](../evals/results).
 

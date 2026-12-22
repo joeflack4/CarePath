@@ -223,7 +223,7 @@ variable "hf_api_token" {
 variable "hf_chat_model" {
   description = "Hosted model with its provider, as in model:provider"
   type        = string
-  default     = "deepseek-ai/DeepSeek-V4.1-Flash-1214:deepinfra"
+  default     = "deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai"
 }
 
 variable "hf_timeout_seconds" {

@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from features.agents import help as help_pages
 from features.agents import settings as agent_settings
+from carepath_common import providers
 from features.agents.model import URL, Call, HostedModel, ModelError, Reply, ScriptedModel
 from features.agents.results import recorded, results
 from features.agents.runner import Limits, NotWaiting, Runner, normal_controls
@@ -398,9 +399,10 @@ def test_a_broken_model_stops_the_case_with_a_reason():
 # The hosted model
 
 def hosted(handler, monkeypatch):
+    providers._failed_at.clear()
     async def no_wait(_):
         pass
-    monkeypatch.setattr("features.agents.model.asyncio.sleep", no_wait)
+    monkeypatch.setattr("carepath_common.providers.asyncio.sleep", no_wait)
     model = HostedModel("some/model:here", "secret-token")
     model._client = httpx.AsyncClient(transport=httpx.MockTransport(handler), headers=model._client.headers)
     return model

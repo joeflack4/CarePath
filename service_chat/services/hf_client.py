@@ -6,6 +6,7 @@ from typing import Dict, Any
 
 import httpx
 
+from carepath_common import providers
 from service_chat.config import settings
 from service_chat.services.rag_service import build_prompt
 
@@ -17,6 +18,10 @@ SHORTENED_NOTE = "*This answer was shortened. Ask about one part of it to hear m
 _SENTENCE_END = re.compile(r"(?<!^\d)(?<!^\d\d)(?<!e\.g)(?<!i\.e)(?<!\bDr)[.!?][\"'”’)*_]*(?=\s|$)", re.MULTILINE)
 # A whole list item. It counts as an ending without punctuation, as long as another line follows it
 _LIST_ITEM = re.compile(r"^[ \t]*(?:[-*+]|\d+\.)[ \t]+\S.*[^:\s](?=[ \t]*\n)", re.MULTILINE)
+
+
+class ModelUnavailable(Exception):
+    """No provider gave an answer."""
 
 
 def shorten_to_last_sentence(text: str) -> str:
@@ -140,7 +145,7 @@ async def generate_response_hosted(
     This function:
     - Builds a prompt using the RAG service
     - Calls the HF Router API with OpenAI-compatible format
-    - Uses the provider named in the model suffix
+    - Asks the provider named in the model suffix, and others when that one is busy or gone
     - Returns the generated text
 
     Args:
@@ -151,9 +156,8 @@ async def generate_response_hosted(
         str: LLM-generated response
 
     Raises:
-        httpx.TimeoutException: If request times out
-        httpx.HTTPStatusError: If API returns non-2xx status
-        Exception: For other errors
+        ModelUnavailable: If no provider gave an answer
+        Exception: If the answer can't be read
     """
     start_time = time.time()
 
@@ -162,13 +166,11 @@ async def generate_response_hosted(
     logger.info(f"Built prompt for the hosted model (length={len(prompt)} chars)")
 
     # Prepare request (OpenAI-compatible format)
-    url = "https://router.huggingface.co/v1/chat/completions"
     headers = {
         "Authorization": f"Bearer {settings.HF_API_TOKEN}",
         "Content-Type": "application/json"
     }
     payload = {
-        "model": settings.HF_CHAT_MODEL,  # With its provider, as in "model:provider"
         "messages": [
             {"role": "user", "content": prompt}
         ],
@@ -178,32 +180,18 @@ async def generate_response_hosted(
     if settings.HF_REASONING_EFFORT:
         payload["reasoning_effort"] = settings.HF_REASONING_EFFORT
 
-    # Make request with timeout
-    async with httpx.AsyncClient(timeout=settings.HF_TIMEOUT_SECONDS) as client:
-        logger.info(f"Calling HF Router API (model={settings.HF_CHAT_MODEL}, timeout={settings.HF_TIMEOUT_SECONDS}s)")
+    fallbacks = [name.strip() for name in settings.HF_FALLBACK_PROVIDERS.split(",")]
+    models = providers.at_providers(settings.HF_CHAT_MODEL, fallbacks)  # Each with its provider, as in "model:provider"
+    async with httpx.AsyncClient(headers=headers, timeout=settings.HF_ATTEMPT_SECONDS) as client:
+        logger.info(f"Calling HF Router API (models={models}, timeout={settings.HF_TIMEOUT_SECONDS}s)")
+        response = await providers.ask(client, payload, models, waits=(1,),
+                                       attempt_seconds=settings.HF_ATTEMPT_SECONDS,
+                                       total_seconds=settings.HF_TIMEOUT_SECONDS)
 
-        try:
-            response = await client.post(url, headers=headers, json=payload)
-            response.raise_for_status()
-        except httpx.TimeoutException as e:
-            elapsed = time.time() - start_time
-            logger.error(f"HF Router API timeout after {elapsed:.1f}s")
-            raise Exception(f"Hugging Face Router API timed out after {elapsed:.1f}s. Try again or select a different model.")
-        except httpx.HTTPStatusError as e:
-            elapsed = time.time() - start_time
-            logger.error(f"HF Router API returned {e.response.status_code}: {e.response.text}")
-
-            # Provide helpful error messages
-            if e.response.status_code == 401:
-                raise Exception("Invalid Hugging Face API token. Please check your HF_API_TOKEN.")
-            elif e.response.status_code == 404:
-                raise Exception(f"Model '{settings.HF_CHAT_MODEL}' not found or provider not available.")
-            elif e.response.status_code == 503:
-                raise Exception(f"Model '{settings.HF_CHAT_MODEL}' is loading. Please wait a moment and try again.")
-            elif e.response.status_code == 429:
-                raise Exception("Hugging Face API rate limit exceeded. Please wait and try again.")
-            else:
-                raise Exception(f"Hugging Face Router API error ({e.response.status_code}): {e.response.text}")
+    if response is None or response.status_code != 200 or not response.json().get("choices"):
+        status = "no answer" if response is None else f"{response.status_code}: {response.text[:300]}"
+        logger.error(f"No provider answered after {time.time() - start_time:.1f}s. Last: {status}")
+        raise ModelUnavailable(f"No provider answered ({status})")
 
     # Parse OpenAI-compatible response
     try:

@@ -37,9 +37,11 @@ class Settings(BaseSettings):
     # Hugging Face Inference Providers settings (for DEFAULT_LLM_MODE=hosted)
     HF_API_TOKEN: str = ""  # HuggingFace API token
     # Any chat model on the HF router, pinned to a provider. Run evals/chat_answers.py before changing it
-    HF_CHAT_MODEL: str = "deepseek-ai/DeepSeek-V4.1-Flash-1214:deepinfra"
+    HF_CHAT_MODEL: str = "deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai"
+    HF_FALLBACK_PROVIDERS: str = "cloudflare,fireworks-ai"  # Other providers of the same model, tried in this order. Comma-separated
     HF_REASONING_EFFORT: str = "none"  # Hidden thinking is paid for too. Empty for a model that can't switch it off
-    HF_TIMEOUT_SECONDS: int = 30  # Request timeout
+    HF_TIMEOUT_SECONDS: int = 30  # For one question, with every try
+    HF_ATTEMPT_SECONDS: int = 15  # For one try, so that a slow provider leaves time for another
     HF_MAX_NEW_TOKENS: int = 500  # Max tokens to generate. The prompt asks for less, so this is headroom
     HF_TEMPERATURE: float = 0.3  # Low, because answers are about facts in the record
 

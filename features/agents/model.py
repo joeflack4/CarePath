@@ -1,15 +1,13 @@
 """The language model behind the agents: one on Hugging Face, or a scripted stand-in that costs nothing."""
-import asyncio
 import json
 import re
-from typing import Any, Dict, List, NamedTuple, Protocol
+from typing import Any, Dict, List, NamedTuple, Protocol, Sequence
 
 import httpx
 
+from carepath_common import providers
+from carepath_common.providers import TRY_AGAIN, URL
 from features.lab_feed.catalog import TESTS, names_of
-
-URL = "https://router.huggingface.co/v1/chat/completions"
-TRY_AGAIN = (429, 500, 502, 503, 504, 529)
 
 HIGH_PRICE = 1e-6  # Dollars for a token, if the provider names no cost. Too high on purpose: the limit for a case must hold
 
@@ -47,29 +45,29 @@ class Model(Protocol):
 
 
 class HostedModel:
-    def __init__(self, name: str, token: str, reasoning_effort: str = "", timeout: float = 40, patient: bool = True):
+    def __init__(self, name: str, token: str, reasoning_effort: str = "", timeout: float = 40, patient: bool = True,
+                 fallbacks: Sequence[str] = ()):
+        """`fallbacks` are other providers of the same model. Without them, only the one in its name is asked."""
         self.name = name
+        self._models = providers.at_providers(name, fallbacks)
         self._extra = {"reasoning_effort": reasoning_effort} if reasoning_effort else {}
-        self._waits = (1, 3, None) if patient else (None,)  # Seconds before each new try
+        self._waits = (1, 3) if patient else ()  # Seconds before asking the same provider again
+        # Someone is waiting for an impatient one, so all its tries share one limit
+        self._total = timeout * 2 if patient else timeout
+        self._attempt = timeout if patient or len(self._models) == 1 else timeout * 0.6
         self._client = httpx.AsyncClient(timeout=timeout, headers={"Authorization": f"Bearer {token}"})
 
     async def close(self) -> None:
         await self._client.aclose()
 
     async def reply(self, messages: List[Dict[str, Any]], tools: List[Dict[str, Any]]) -> Reply:
-        body = {"model": self.name, **self._extra, "messages": messages, "temperature": 0.2, "max_tokens": 800}
+        body = {**self._extra, "messages": messages, "temperature": 0.2, "max_tokens": 800}
         if tools:  # Without tools, it writes
             body.update(tools=tools, tool_choice="required")
-        for wait in self._waits:
-            try:
-                response = await self._client.post(URL, json=body)
-            except httpx.HTTPError as error:
-                if wait is None:
-                    raise ModelError("The model did not answer", transient=True) from error
-            else:
-                if response.status_code not in TRY_AGAIN or wait is None:
-                    break
-            await asyncio.sleep(wait)
+        response = await providers.ask(self._client, body, self._models, waits=self._waits,
+                                       attempt_seconds=self._attempt, total_seconds=self._total)
+        if response is None:
+            raise ModelError("The model did not answer", transient=True)
         if response.status_code == 402:
             raise ModelError("The model's prepaid credit has run out", transient=True)
         if response.status_code != 200:

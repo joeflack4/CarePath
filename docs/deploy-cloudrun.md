@@ -32,6 +32,9 @@ Answers come from a model hosted by Hugging Face (`HF_CHAT_MODEL`), paid from th
 automatic recharge off: requests then stop when the credit runs out. `TRIAGE_MAX_PER_DAY` limits questions per day, but the
 count restarts with the service.
 
+If one provider of the model is busy or gone, another one is asked, and the chat answers 503 when none of them does. See
+[Which model](design-agents.md#which-model).
+
 To go back to the mock answer, set `"DEFAULT_LLM_MODE": "mock"` in `deploy/targets.json` and merge.
 
 The token is stored in Google Secret Manager, set up once by the account's owner:

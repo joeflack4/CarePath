@@ -2,6 +2,7 @@
 // and an answer is only shown if its number is still the current one.
 import { useCallback, useRef, useState } from 'react';
 import { passOn, routeQuestion } from '../inbox/api';
+import useLimit from '../limits/useLimit';
 import { submitChat } from '../services/api';
 
 const EMPTY = {
@@ -14,6 +15,7 @@ export default function useChats() {
   const [chats, setChats] = useState({});
   const [answered, setAnswered] = useState(0); // How many questions have finished, so the history knows to reload
   const requests = useRef(0);
+  const { limit, track, refresh } = useLimit();
 
   const read = useCallback((mrn) => chats[mrn] || EMPTY, [chats]);
 
@@ -41,17 +43,26 @@ export default function useChats() {
     });
     // Asked beside the question and never waited for. A failure shows nothing: the answer is what was asked for
     if (offer) routeQuestion(question).then((route) => patch(mrn, request, { route })).catch(() => {});
+    const showLimit = track();
+    const sentAt = performance.now();
     let result;
     try {
       result = { response: await submitChat(mrn, question, llmMode || null) };
+      showLimit(result.response.usage, sentAt); // Counted when it arrived, not when the answer was ready
     } catch (err) {
-      result = { error: err.message };
+      if (err.usage) {
+        showLimit(err.usage);
+        result = { startedAt: null }; // The notice says why. What was typed is still in the box
+      } else {
+        result = { error: err.message };
+        refresh(); // It may have been counted before it failed
+      }
     }
     setAnswered((count) => count + 1); // A dropped answer is in the history too
     setChats((old) => (old[mrn]?.request === request
       ? { ...old, [mrn]: { ...old[mrn], ...result, isLoading: false, finishedAt: Date.now() } }
       : old));
-  }, [update, patch]);
+  }, [update, patch, track, refresh]);
 
   const pass = useCallback(async (mrn, { request, route }) => {
     patch(mrn, request, { passed: 'sending' });
@@ -63,5 +74,5 @@ export default function useChats() {
     }
   }, [patch]);
 
-  return { read, update, newChat, send, pass, answered };
+  return { read, update, newChat, send, pass, answered, limit };
 }

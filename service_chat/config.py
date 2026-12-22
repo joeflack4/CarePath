@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     HF_API_TOKEN: str = ""  # HuggingFace API token
     HF_QWEN_MODEL_ID: str = "Qwen/Qwen3-30B-A3B-Instruct-2507"  # Any chat model on the HF router
     HF_TIMEOUT_SECONDS: int = 30  # Request timeout
-    HF_MAX_NEW_TOKENS: int = 256  # Max tokens to generate
+    HF_MAX_NEW_TOKENS: int = 500  # Max tokens to generate. The prompt asks for less, so this is headroom
     HF_TEMPERATURE: float = 0.7  # Sampling temperature
 
     # Vector DB settings

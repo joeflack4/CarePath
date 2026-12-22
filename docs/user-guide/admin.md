@@ -5,17 +5,30 @@
 The admin uses the same four pages as a patient, but can open every patient's record. Choose **Sign in as admin** on the
 [first page](signing-in.md) to try it.
 
+![Home as the admin, with the patient dropdown at the right of the tabs](../media/user-guide/admin-full.png)
+
 ## Choosing a patient
 
 The dropdown at the right end of the tabs says whose record you're looking at. You start on the first patient in the list. Choose
 another name and the page changes at once.
 
+![The patient dropdown at the right end of the tabs, outlined](../media/user-guide/admin-dropdown.png)
+
 Your choice stays as you move between Home, Chat, Labs and Charts, so you can follow one patient through all of them.
+
+<details>
+<summary>Video</summary>
+
+![Choosing another patient, who stays chosen on the Charts page](../media/user-guide/admin-dropdown-video.gif)
+
+</details>
 
 ## Seeing everyone at once
 
 On **Labs**, the dropdown also has **Everyone**, which adds up the messages for all patients. See
 [Everyone's messages](labs.md#everyones-messages-admin-only). The other pages are always about one patient, so they don't have it.
+
+![The Labs page with Everyone chosen in the dropdown, outlined](../media/user-guide/admin-everyone.png)
 
 ## Everything only the admin has
 

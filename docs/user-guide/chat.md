@@ -6,11 +6,15 @@ Ask the AI assistant a question in your own words. It answers from the patient's
 
 The answers are written by an AI and can be wrong. They aren't medical advice.
 
+![The Chat page as a patient, with a question and its answer](../media/user-guide/chat-full.png)
+
 ## Ask a question
 
 1. Type in the **Your Question** box, for example "How have my lab results changed lately?"
 2. Choose **Submit**. A timer shows how long the answer is taking.
 3. Your question and the answer appear below the box.
+
+![The question box and the Submit button, outlined](../media/user-guide/chat-ask.png)
 
 Each question stands on its own: the assistant doesn't remember the one before. So ask "Is my potassium normal now?" and not
 "And now?"
@@ -22,9 +26,25 @@ If something goes wrong, a red message says so. Choose **Try again** to get your
 You can also start from [Home](home.md#ask-about-this) or [Charts](charts.md): **Ask about this** brings you here with a question
 filled in.
 
+<details>
+<summary>Video</summary>
+
+![Typing a question, submitting it and reading the answer](../media/user-guide/chat-ask-video.gif)
+
+</details>
+
 ## Start a new chat
 
 Choose **New chat**, above the question box, to clear the page. The old question and answer stay in the history.
+
+![The New chat button, outlined](../media/user-guide/chat-new.png)
+
+<details>
+<summary>Video</summary>
+
+![Clearing the page with New chat](../media/user-guide/chat-new-video.gif)
+
+</details>
 
 ## Look back at earlier questions
 
@@ -32,10 +52,19 @@ Choose **New chat**, above the question box, to clear the page. The old question
 2. Choose one to read the whole question and answer again, with its date.
 3. Choose **New chat** to go back to asking, or **Close** to put the panel away.
 
+![The History button and the panel it opens, outlined](../media/user-guide/chat-history.png)
+
 If there are more than ten, use **Next** and **Previous** at the bottom.
 
 As a patient, your history has the questions asked while signed in as you. Remember that other visitors can sign in as the same
 patient and see them, and so can the admin.
+
+<details>
+<summary>Video</summary>
+
+![Opening the history, reading an earlier answer and closing the panel](../media/user-guide/chat-history-video.gif)
+
+</details>
 
 ## If you're the admin
 
@@ -45,3 +74,18 @@ patient and see them, and so can the admin.
 - **LLM Mode**, next to Submit, chooses which AI model answers. **Server Default** is right for almost everyone. **Mock
   (Testing)** gives an instant ready-made answer without using an AI.
 - **Details**, under an answer, has reference numbers and how long the answer took. You only need them to report a problem.
+
+![The Chat page as the admin, asking about Linh Nguyen](../media/user-guide/chat-admin-full.png)
+
+<img src="../media/user-guide/chat-admin-history.png" alt="The choice between This patient and Everyone in the history, outlined" width="360">
+
+![The LLM Mode choice next to Submit, outlined](../media/user-guide/chat-admin-model.png)
+
+![The opened Details under an answer, outlined](../media/user-guide/chat-admin-details.png)
+
+<details>
+<summary>Video</summary>
+
+![Reading everyone's history as the admin and opening the details of an answer](../media/user-guide/chat-admin-video.gif)
+
+</details>

@@ -15,11 +15,12 @@
       "AGENT_CASES_PER_MINUTE": "120"
     },
     "secrets": {
-      "GATE_PASSWORD": "carepath-staging-password:latest"
+      "GATE_PASSWORD": "carepath-staging-password:latest",
+      "AGENTS_DATABASE_URL": "carepath-staging-database-url:latest"
     }
   },
   "uat": {
-    "enabled": false,
+    "enabled": true,
     "service": "carepath-uat",
     "copy_from": "carepath-live-readonly-database-url",
     "env": {

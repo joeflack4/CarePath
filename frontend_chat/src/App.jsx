@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { APP_NAME } from './brand';
 import ChatPage from './components/ChatPage';
-import PatientPicker from './components/PatientPicker';
+import PatientSelect from './components/PatientSelect';
 import SignIn from './components/SignIn';
 import TabNav from './components/TabNav';
 import { linkButton, plainButton, primaryButton } from './components/patient/Panel';
@@ -45,17 +45,12 @@ function Starting({ failed, onRetry }) {
   );
 }
 
-const FIRST_PATIENT = 'MRN1001';
-
-/** The current address, made to fit the person: a patient's is always about themselves. */
+/** The current address as typed, made to fit the person: a patient's is always about themselves.
+ *  An admin's may name no patient yet, which the caller fills in. */
 function useAddress(me) {
   const [wanted, setWanted] = useState(() => readAddress(window.location.hash));
-  const [lastMrn, setLastMrn] = useState(wanted.mrn || FIRST_PATIENT);
+  const [lastMrn, setLastMrn] = useState(wanted.mrn);
   const admin = me.role === 'admin';
-  const address = admin
-    ? { ...wanted, mrn: wanted.mrn || lastMrn }
-    : { ...wanted, mrn: me.patient.mrn, everyone: false, outside: false };
-  const text = writeAddress(address, me.role);
 
   useEffect(() => {
     const update = () => {
@@ -67,18 +62,16 @@ function useAddress(me) {
     return () => window.removeEventListener('hashchange', update);
   }, []);
 
-  useEffect(() => {
-    // Doesn't add a step for the back button, or tell the listener above
-    if (window.location.hash !== `#${text}`) window.history.replaceState(null, '', `#${text}`);
-  }, [text, wanted]);
-
-  return address;
+  const address = admin
+    ? { ...wanted, mrn: wanted.mrn || lastMrn }
+    : { ...wanted, mrn: me.patient.mrn, everyone: false, outside: false };
+  return [address, wanted];
 }
 
 /** The admin's list. It's loaded again for an unknown patient, who may be new. */
 function usePatients(admin, mrn) {
   const [state, setState] = useState({ patients: [], failed: false, round: 0 });
-  const known = state.patients.some((p) => p.mrn === mrn);
+  const known = mrn ? state.patients.some((p) => p.mrn === mrn) : state.patients.length > 0;
   useEffect(() => {
     if (!admin || known) return undefined;
     let active = true;
@@ -92,8 +85,11 @@ function usePatients(admin, mrn) {
 
 function SignedIn({ me, takeFocus, onSignOut }) {
   const admin = me.role === 'admin';
-  const address = useAddress(me);
-  const { patients, failed, retry } = usePatients(admin, address.mrn);
+  const [typed, wanted] = useAddress(me);
+  const { patients, failed, retry } = usePatients(admin, typed.mrn);
+  // With no patient in the address, the admin starts on the first one in the list
+  const address = { ...typed, mrn: typed.mrn || patients[0]?.mrn || null };
+  const text = address.mrn || !admin ? writeAddress(address, me.role) : null;
   const [everyone, setEveryone] = useState(address.everyone); // The admin's last choice on the Labs page
   const [ask, setAsk] = useState(null);
   const [chatOpened, setChatOpened] = useState(false);
@@ -103,6 +99,11 @@ function SignedIn({ me, takeFocus, onSignOut }) {
 
   if (address.page === 'labs' && address.everyone !== everyone) setEveryone(address.everyone);
   if (address.page === 'chat' && !chatOpened) setChatOpened(true);
+
+  useEffect(() => {
+    // Doesn't add a step for the back button, or tell the listener in useAddress
+    if (text !== null && window.location.hash !== `#${text}`) window.history.replaceState(null, '', `#${text}`);
+  }, [text, wanted]);
 
   useEffect(() => {
     if (takeFocus) main.current.focus();
@@ -157,7 +158,11 @@ function SignedIn({ me, takeFocus, onSignOut }) {
 
       <main ref={main} tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 outline-none sm:px-6">
         {problem && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{problem}</p>}
-        <TabNav tabs={PAGES} activeTab={page.id} onTabChange={openTab} />
+        <TabNav tabs={PAGES} activeTab={page.id} onTabChange={openTab}>
+          {admin && patients.length > 0 && (
+            <PatientSelect patients={patients} address={address} canShowEveryone={page.id === 'labs'} />
+          )}
+        </TabNav>
 
         <div className="mt-6 space-y-5">
           {admin && failed && (
@@ -165,10 +170,7 @@ function SignedIn({ me, takeFocus, onSignOut }) {
               The patient list could not be loaded. <button type="button" className={linkButton} onClick={retry}>Try again</button>
             </p>
           )}
-          {admin && patients.length > 0 && (
-            <PatientPicker patients={patients} address={address} canShowEveryone={page.id === 'labs'} />
-          )}
-          {page.render?.({ ...address, admin, patient: patient || { mrn: address.mrn }, onAsk: handleAsk })}
+          {address.mrn && page.render?.({ ...address, admin, patient: patient || { mrn: address.mrn }, onAsk: handleAsk })}
           {/* Hidden, not removed, so an answer under way survives a look at another tab */}
           {chatOpened && (
             <div hidden={page.id !== 'chat'}>

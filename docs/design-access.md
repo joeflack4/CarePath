@@ -75,8 +75,8 @@ Paths are under `/api` on Cloud Run. Errors are `{"detail": "..."}`.
   - **Chat:** the assistant and the chat history in one place.
   - **Labs:** the lab feed, as a section.
   - **Charts:** the growth charts.
-- **Admin:** the same tabs with a patient picker at the top. The chosen patient carries over between tabs. Labs and chat history
-  can also show everyone.
+- **Admin:** the same tabs with a patient dropdown at the right end of the tab bar. The first patient is selected at the start,
+  and the chosen patient carries over between tabs. Labs also offers "Everyone" in the dropdown, never selected by default.
 - **Patient:** no picker, no record numbers to type, no model choice, no technical ids.
 - When a session ends, the page returns to sign-in and says so.
 

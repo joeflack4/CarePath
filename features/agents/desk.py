@@ -115,14 +115,7 @@ class Desk:
 
     async def messages(self, order: str) -> List[Dict[str, Any]]:
         """Everything the lab sent for an order, newest first."""
-        found = []
-        for entry in await self.record.store.find(MESSAGES, sort_desc="received_at"):
-            if order and order in entry["raw"]:
-                message = _parse(entry["raw"])
-                obr = message.first("OBR") if message else None
-                if obr and order in (message.component(obr.field(3), 1), message.component(obr.field(2), 1)):
-                    found.append(entry)
-        return found
+        return await self.record.store.find(MESSAGES, {"order_number": order}, sort_desc="received_at") if order else []
 
     async def entry(self, message_id: str) -> Optional[Dict[str, Any]]:
         """The latest log entry for a message of this case's order. Other cases' messages are out of reach."""

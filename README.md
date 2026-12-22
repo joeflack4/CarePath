@@ -109,7 +109,7 @@ make test-e2e    # Browser: needs "make run-combined" running in mock mode
 deploy/targets.json    On/off switch and settings for each deployment
 service_chat/          Chat API: /triage, LLM clients, prompt building, limits
 service_db_api/        Data API: patients, encounters, claims, documents, chat logs
-  db/                  Data stores: MongoDB and in-memory, behind one interface
+  db/                  Data stores: MongoDB, Postgres and memory, behind one interface
 service_combined/      Everything as one service, for Cloud Run
 features/              Self-contained features (see docs/adding-a-feature.md)
   patient_record/      The shared FHIR record, and the patient page's API
@@ -153,6 +153,7 @@ See `notes/mvp-ig/` for detailed implementation guides.
 - **[One patient record](docs/patient-record.md)** - How growth, labs and chat share one FHIR record
 - **[Agent operations](docs/agent-ops.md)** - What we decided about running agents, and what's still open
 - **[Design: agents](docs/design-agents.md)** - What agents may do, how their work is checked, and what isn't built yet
+- **[Databases](docs/databases.md)** - What MongoDB and Postgres are each used for, and why
 - **[Adding a feature](docs/adding-a-feature.md)** - Where a new page, API and storage go
 - **[User guide pictures](docs/user-guide-media.md)** - Taking the user guide's screenshots and GIFs again
 - **[Cloud Run](docs/deploy-cloudrun.md)** - Deploying, switching on the live model
@@ -168,7 +169,7 @@ Run `make help` for every command.
 ### Tech Stack
 
 - **Backend:** Python 3.11+, FastAPI, Uvicorn
-- **Database:** MongoDB (Motor async driver)
+- **Databases:** MongoDB (Motor) for the record and chats, Postgres (asyncpg, on Neon) for the agents, or memory
 - **HTTP Client:** httpx
 - **Configuration:** pydantic-settings
 - **Frontend:** React, Vite, Tailwind

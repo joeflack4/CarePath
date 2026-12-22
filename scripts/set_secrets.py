@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Put the agents' database address into Google Secret Manager, where Cloud Run reads it. For the account's owner.
+"""Put a database's address into Google Secret Manager, where Cloud Run reads it. For the account's owner.
 
-  python3 scripts/set_secrets.py
+  python3 scripts/set_secrets.py neon      # The agents' Postgres (https://console.neon.tech): the pooled connection string
+  python3 scripts/set_secrets.py mongodb   # The patient record and chats (https://cloud.mongodb.com): the string for drivers
 
-First make a Neon project just for CarePath (https://console.neon.tech), and copy its pooled connection string. The script
-takes it from the Mac's Keychain item `carepath-neon-url`, or asks for it without showing it. It travels through standard
-input, so it never shows in the process list, and it's never printed. See docs/deploy-cloudrun.md.
+Make a project just for CarePath first. The script takes the string from the Mac's Keychain, item `carepath-neon-url` or
+`carepath-mongodb-uri`, or asks for it without showing it. It travels through standard input, so it never shows in the
+process list, and it's never printed. See docs/databases.md.
 """
 import argparse
 import getpass
@@ -13,14 +14,16 @@ import re
 import subprocess
 import sys
 
-SECRET = "carepath-agents-database-url"
-KEYCHAIN = "carepath-neon-url"
+KINDS = {  # The secret, the Keychain item, and what the string looks like
+    "neon": ("carepath-agents-database-url", "carepath-neon-url", r"postgres(ql)?://[^\s<>]+"),
+    "mongodb": ("carepath-mongodb-uri", "carepath-mongodb-uri", r"mongodb(\+srv)?://[^\s<>]+"),
+}
 
 
-def keychain() -> str:
+def keychain(item: str) -> str:
     if sys.platform != "darwin":
         return ""
-    done = subprocess.run(["security", "find-generic-password", "-s", KEYCHAIN, "-w"], capture_output=True, text=True)
+    done = subprocess.run(["security", "find-generic-password", "-s", item, "-w"], capture_output=True, text=True)
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
@@ -33,18 +36,20 @@ def gcloud(*args: str, value: str | None = None, may_fail: bool = False) -> bool
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("kind", choices=list(KINDS))
     parser.add_argument("--project", default="portfolio-demos-517703")
     args = parser.parse_args()
-    url = keychain() or getpass.getpass("CarePath's Neon connection string (it stays hidden): ").strip()
-    if not re.fullmatch(r"postgres(ql)?://\S+", url):
-        sys.exit("That doesn't look like a Postgres connection string. Nothing was changed.")
+    secret, item, pattern = KINDS[args.kind]
+    url = keychain(item) or getpass.getpass(f"CarePath's {args.kind} connection string (it stays hidden): ").strip()
+    if not re.fullmatch(pattern, url):
+        sys.exit("That isn't a complete connection string. Is the password filled in? Nothing was changed.")
     where = ("--project", args.project)
-    if not gcloud("secrets", "describe", SECRET, *where, may_fail=True):
-        gcloud("secrets", "create", SECRET, "--replication-policy=automatic", *where)
-    gcloud("secrets", "versions", "add", SECRET, "--data-file=-", *where, value=url)
-    gcloud("secrets", "add-iam-policy-binding", SECRET, *where, "--role=roles/secretmanager.secretAccessor",
+    if not gcloud("secrets", "describe", secret, *where, may_fail=True):
+        gcloud("secrets", "create", secret, "--replication-policy=automatic", *where)
+    gcloud("secrets", "versions", "add", secret, "--data-file=-", *where, value=url)
+    gcloud("secrets", "add-iam-policy-binding", secret, *where, "--role=roles/secretmanager.secretAccessor",
            f"--member=serviceAccount:demo-runtime@{args.project}.iam.gserviceaccount.com")
-    print(f"Saved as {SECRET}. The app uses it once deploy/targets.json lists it.")
+    print(f"Saved as {secret}. The app uses it once deploy/targets.json lists it.")
 
 
 if __name__ == "__main__":

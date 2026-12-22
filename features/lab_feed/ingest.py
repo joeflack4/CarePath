@@ -83,6 +83,13 @@ def _named_patient(message: Message) -> str:
     return message.component(chosen, 1)
 
 
+def _order_number(message: Message) -> Optional[str]:
+    """The order a message says it's about, also when it's rejected."""
+    obr = message.first("OBR")
+    number = obr and (message.component(obr.field(3), 1) or message.component(obr.field(2), 1))
+    return number[:80] if number else None
+
+
 def _is_mrn(text: str) -> bool:
     return re.fullmatch(r"[A-Za-z0-9.-]{1,50}", text) is not None
 
@@ -277,6 +284,7 @@ class Ingest:
             # Unique. Only a processed message takes its control id, which is how duplicates are found.
             "message_key": report.control_id if status == "processed" else f"{status}:{uuid.uuid4().hex}",
             "control_id": header.field(10)[:199] if header else None,
+            "order_number": _order_number(message) if message else None,
             "message_type": header.field(9)[:40] if header else None,
             "mrn": named if _is_mrn(named) else None,  # Also for rejected ones, so a patient sees their own
             "received_at": received.isoformat(timespec="microseconds"),

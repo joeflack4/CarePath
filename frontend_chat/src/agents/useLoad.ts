@@ -13,8 +13,13 @@ const GIVE_UP_MS = 3 * 60 * 1000; // A case takes seconds. Don't ask for ever if
 /**
  * @param key - Names what is loaded. A new key loads again
  * @param again - Ask again a second after an answer? Given the latest answer
+ * @param pace - How often to ask again, and for how long
  */
-export default function useLoad<T>(key: string, load: () => Promise<T>, again?: (data: T | null) => boolean) {
+export default function useLoad<T>(
+  key: string, load: () => Promise<T>, again?: (data: T | null) => boolean, pace?: { everyMs: number; giveUpMs: number },
+) {
+  const everyMs = pace?.everyMs ?? EVERY_MS;
+  const giveUpMs = pace?.giveUpMs ?? GIVE_UP_MS;
   const [state, setState] = useState<State<T>>({ key: null, data: null, error: null });
   const [round, setRound] = useState(0);
   const [stalled, setStalled] = useState(false);
@@ -32,11 +37,11 @@ export default function useLoad<T>(key: string, load: () => Promise<T>, again?: 
 
     function next() {
       if (!latest.current.again?.(data)) return;
-      if (Date.now() - started > GIVE_UP_MS) {
+      if (Date.now() - started > giveUpMs) {
         setStalled(true);
         return;
       }
-      timer = window.setTimeout(() => (document.hidden ? next() : void ask()), EVERY_MS);
+      timer = window.setTimeout(() => (document.hidden ? next() : void ask()), everyMs);
     }
 
     async function ask() {
@@ -58,7 +63,7 @@ export default function useLoad<T>(key: string, load: () => Promise<T>, again?: 
       active = false;
       window.clearTimeout(timer);
     };
-  }, [key, round]);
+  }, [key, round, everyMs, giveUpMs]);
 
   const reload = useCallback(() => {
     setStalled(false);

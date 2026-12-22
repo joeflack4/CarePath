@@ -262,3 +262,124 @@ export interface SecondOpinionTrial {
     asked: number; both: number; neither: number; only_jev: number; only_rules: number; no_answer: number;
   }>;
 }
+
+// What /experiments answers. The server side is features/experiments. See docs/design-experiments.md.
+
+export interface ExperimentStatus {
+  can_run: boolean; // Whether the owner could start one here, not whether this visitor may
+  why_not: string | null;
+  real_model: boolean; // false: answers come from a script (mock mode)
+  model: string | null;
+  survives_restart: boolean; // false: results are only in memory
+  limits: {
+    daily_usd: number; spent_today_usd: number; left_today_usd: number;
+    runs_left_today: number; resets_at: string; sessions_per_run: number;
+  };
+}
+
+export interface MeasureInfo {
+  id: string;
+  title: string;
+  success: string;
+  judged_by: 'code' | 'model';
+}
+
+export interface Measure extends MeasureInfo {
+  successes: number;
+  failures: number;
+  not_judged: number;
+  rate: number | null; // null: nothing to count
+  low: number | null;
+  high: number | null;
+}
+
+export interface ExperimentPart {
+  id: string;
+  title: string;
+  about: string;
+  purpose: 'measure' | 'improve'; // improve: used while changing the chat, so its numbers look better than they are
+  sessions: number;
+  expected_usd: number;
+  latest: ExperimentRun | null; // The newest run that counts
+}
+
+export interface Experiment {
+  id: string;
+  title: string;
+  question: string;
+  subject: string;
+  about: string;
+  limits: string; // What its numbers can't show
+  questions_version: number;
+  judge_version: number;
+  measures: MeasureInfo[];
+  parts: ExperimentPart[];
+  runs: number;
+  last_run: ExperimentRun | null; // The newest one, whether or not it counts
+}
+
+export interface ExperimentRun {
+  id: string;
+  experiment: string;
+  part: string;
+  part_title: string;
+  purpose: 'measure' | 'improve';
+  state: 'running' | 'incomplete' | 'finished';
+  counted: boolean;
+  why_not_counted: string | null;
+  can_continue: boolean;
+  why_not_continue: string | null;
+  series: string; // Compare only runs with the same one
+  started_by: { kind: 'workflow'; event: string; url: string } | { kind: 'local' };
+  started_at: string;
+  updated_at: string;
+  finished_at: string | null;
+  live: boolean; // Ran on Cloud Run
+  real_model: boolean;
+  versions: {
+    app: string; prompt: string | number | null; prompt_fingerprint: string;
+    model: string; model_settings: Record<string, string | number>;
+    questions: number; questions_fingerprint: string; judge: number;
+  };
+  sessions_planned: number;
+  sessions_done: number;
+  sessions_failed: number;
+  measures: Measure[];
+  providers: Record<string, number>;
+  cost_usd: number;
+  cost_estimated: boolean;
+  median_seconds: number | null;
+  working_seconds: number;
+}
+
+export interface ExperimentSession {
+  id: string;
+  run: string;
+  n: number;
+  state: 'asking' | 'waiting' | 'done' | 'failed'; // waiting: it failed, and will be tried again
+  question_id: string;
+  patient: string;
+  question: string;
+  results: Record<string, { success: boolean | null; why: string }>; // By measure. Empty until judged
+  refused: boolean | null;
+  provider: string | null;
+  seconds: number | null;
+  cost_usd: number;
+  cost_estimated: boolean;
+  tries: number;
+  claimed_at: string;
+  started_at: string;
+  finished_at: string | null;
+}
+
+export type ExperimentTurn =
+  | { role: 'user'; text: string; at: string }
+  | { role: 'assistant'; text: string; at: string; seconds: number; provider: string | null; refused: boolean | null; reason: string | null };
+
+/** One session with everything */
+export interface ExperimentConversation extends ExperimentSession {
+  expected?: string;
+  turns?: ExperimentTurn[];
+  errors?: { at: string; error: string }[];
+  record?: string | null; // The rules and the patient's record as the model saw them
+}

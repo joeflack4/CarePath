@@ -2,7 +2,7 @@
 import { featureUrl, request } from '../services/api';
 import type {
   CaseDetail, CaseSummary, CloseHow, Controls, ControlsChange, QueueItem, Results, ReviewOutcome, ReviewScenario, Scenarios,
-  SecondOpinionTrial,
+  SecondOpinionTrial, Experiment, ExperimentConversation, ExperimentRun, ExperimentSession, ExperimentStatus,
 } from './types';
 
 const url = (path: string, params?: Record<string, string | number>): string => featureUrl(`/agents${path}`, params);
@@ -32,3 +32,12 @@ export const fetchQueue = () => get<{ items: QueueItem[]; open: number }>('/queu
 export const closeItem = (id: string, how: CloseHow) => send<unknown>('POST', `/queue/${part(id)}/close`, { how });
 export const fetchReviewScenarios = () => list<ReviewScenario>('/reviews/scenarios');
 export const runReview = (scenario: string) => send<ReviewOutcome>('POST', '/reviews', { scenario });
+
+// Experiments have their own path, beside /agents
+const experiments = async <T>(path: string) => (await request(featureUrl(`/experiments${path}`))) as T;
+export const fetchExperiments = () => experiments<ExperimentStatus & { items: Experiment[] }>('');
+export const fetchExperiment = (id: string) =>
+  experiments<ExperimentStatus & { experiment: Experiment; runs: ExperimentRun[] }>(`/${part(id)}`);
+export const fetchExperimentRun = (id: string) => experiments<{ run: ExperimentRun; sessions: ExperimentSession[] }>(`/runs/${part(id)}`);
+export const fetchExperimentSession = (run: string, n: number) =>
+  experiments<ExperimentConversation>(`/runs/${part(run)}/sessions/${n}`);

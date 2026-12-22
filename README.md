@@ -149,6 +149,7 @@ See `notes/mvp-ig/` for detailed implementation guides.
 - **[Design: two deployments](docs/design-dual-deploy.md)** - How one codebase serves Cloud Run and AWS
 - **[Signing in and access](docs/design-access.md)** - Who can see what, and how it's checked
 - **[One patient record](docs/patient-record.md)** - How growth, labs and chat share one FHIR record
+- **[Agent operations](docs/agent-ops.md)** - What we decided about running agents, and what's still open
 - **[Design: agents](docs/design-agents.md)** - What agents may do, how their work is checked, and what isn't built yet
 - **[Adding a feature](docs/adding-a-feature.md)** - Where a new page, API and storage go
 - **[User guide pictures](docs/user-guide-media.md)** - Taking the user guide's screenshots and GIFs again

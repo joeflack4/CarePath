@@ -31,6 +31,10 @@ site then runs the same image.
 - **Data:** the sample data, in memory, the same at every deploy, with no database. These follow from the day it starts: the dates of the
   sample lab results, the children's growth measurements up to today and their ages, and the dates of chat logs.
 - **No cost, no other secrets:** the chat answers with the mock model and the agents are scripted. Limits are Cloud Run's, as for the live site.
+- **Browser tests:** after each deploy, all of `frontend_chat/tests` runs against staging in headless Chromium, and a failure stops the live site's
+  deploy. It includes whole visits with nothing stubbed (`journeys.spec.js`), on a computer and a phone. A failed run keeps traces, videos and
+  screenshots for 14 days on its page, with the password taken out first. To run them yourself:
+  `cd frontend_chat && BASE_URL=https://carepath-staging-358109219573.us-central1.run.app GATE_PASSWORD=... npm run test:e2e`.
 - **Password:** the browser asks for it before anything is shown. Any user name works. After 10 wrong passwords, an address waits five minutes.
   Scripts send it the same way (`curl -u carepath`), so they can't also send `Authorization: Bearer`; the app's cookie works.
 - **Read the password:** [Secret Manager](https://console.cloud.google.com/security/secret-manager/secret/carepath-staging-password/versions?project=portfolio-demos-517703),

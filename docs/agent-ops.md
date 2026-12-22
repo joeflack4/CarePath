@@ -19,8 +19,8 @@ lists the decisions and the open issues. The full design, with its measurements,
 | 7 | **A version covers the prompt, model, rules and help pages together** | Changing any one can break the others | Built. Releasing in steps: [#95](https://github.com/joeflack4/CarePath/issues/95) |
 | 8 | **One pinned, low-cost model for each agent,** changed only after a test | Automatic model choice [did no better than chance](https://arxiv.org/abs/2610.02762) in one comparison | [DeepSeek V4.1 Flash](design-agents.md#which-model) |
 | 9 | **Cost is counted for each confirmed result,** with failed runs included | A cheap run that fixes nothing isn't cheap | [Built](design-agents.md#evaluation) |
-| 10 | **Jev, a decision model, will help with routing and with spotting cases that need a person.** It can only make things stricter | It's fast and cheap, but hostile text can sway it | Next: [#77](https://github.com/joeflack4/CarePath/issues/77) |
-| 11 | **Agents don't talk to each other.** One leaves a case for another | Each handover can be seen and checked | Designed; routing: [#76](https://github.com/joeflack4/CarePath/issues/76) |
+| 10 | **Jev, a decision model, will help with routing and with spotting cases that need a person.** It can only make things stricter | It's fast and cheap, but hostile text can sway it | [Tested for routing](design-agents.md#decisions-and-routing): it got every request right. Not switched on: [to decide](https://github.com/joeflack4/CarePath/issues/101) |
+| 11 | **Agents don't talk to each other.** One leaves a case for another | Each handover can be seen and checked | [Built](design-agents.md#decisions-and-routing) |
 | 12 | **Synthetic data only** | It's a public demo | In place |
 
 ## What is needed next
@@ -29,7 +29,7 @@ lists the decisions and the open issues. The full design, with its measurements,
 |---|---|
 | **Evaluation** | Harder cases [#85](https://github.com/joeflack4/CarePath/issues/85), failures into test cases [#82](https://github.com/joeflack4/CarePath/issues/82), a check that blocks worse versions [#94](https://github.com/joeflack4/CarePath/issues/94) |
 | **Release** | New versions in steps [#95](https://github.com/joeflack4/CarePath/issues/95), a model or provider going away [#96](https://github.com/joeflack4/CarePath/issues/96) |
-| **Control** | Undo a code match [#97](https://github.com/joeflack4/CarePath/issues/97), a queue for people [#75](https://github.com/joeflack4/CarePath/issues/75) |
+| **Control** | Undo a code match [#97](https://github.com/joeflack4/CarePath/issues/97) |
 | **Access and privacy** | Keep clinics apart [#89](https://github.com/joeflack4/CarePath/issues/89), remove patient details from logs [#15](https://github.com/joeflack4/CarePath/issues/15) |
 | **Audit** | Audit trail in FHIR [#98](https://github.com/joeflack4/CarePath/issues/98), OpenTelemetry [#6](https://github.com/joeflack4/CarePath/issues/6) |
 | **Tools and search** | MCP [#7](https://github.com/joeflack4/CarePath/issues/7), search by meaning [#9](https://github.com/joeflack4/CarePath/issues/9) and [#10](https://github.com/joeflack4/CarePath/issues/10) |
@@ -37,6 +37,7 @@ lists the decisions and the open issues. The full design, with its measurements,
 
 ## Still to decide
 
+- Jev for routing. It would send what a patient typed to one more company: [#101](https://github.com/joeflack4/CarePath/issues/101)
 - Postgres or Pinecone for search by meaning: [#92](https://github.com/joeflack4/CarePath/issues/92)
 - A spending limit for Bedrock and Temporal: [#93](https://github.com/joeflack4/CarePath/issues/93)
 - Keep or remove the self-hosted models: [#30](https://github.com/joeflack4/CarePath/issues/30)
@@ -56,6 +57,6 @@ CarePath's agent works for a clinic. Mission Control watches the coding agents t
 | Proof of work | The patient's record | [GitHub, git, the web page or the disk](https://github.com/joeflack4/mission-control/blob/main/docs/agent-ops.md#decided) |
 | Stopping an agent | Tool switches and pause | Off switch and limits, [#18](https://github.com/joeflack4/mission-control/issues/18) |
 | Approvals | One exact change | By risk, [#19](https://github.com/joeflack4/mission-control/issues/19) |
-| Jev | Routing, and asking for a person, [#77](https://github.com/joeflack4/CarePath/issues/77) | Risky tool calls, [#40](https://github.com/joeflack4/mission-control/issues/40) |
+| Jev | Tested for routing, [#101](https://github.com/joeflack4/CarePath/issues/101) | Risky tool calls, [#40](https://github.com/joeflack4/mission-control/issues/40) |
 | Failures into tests | [#82](https://github.com/joeflack4/CarePath/issues/82) | [#20](https://github.com/joeflack4/mission-control/issues/20) |
 | Cost of a confirmed result | Built | [#39](https://github.com/joeflack4/mission-control/issues/39) |

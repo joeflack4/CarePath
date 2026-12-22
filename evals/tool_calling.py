@@ -120,14 +120,21 @@ def valid(name, args):
     return spec is not None and isinstance(args, dict) and set(args) == set(spec["required"])
 
 
+def named(spec):
+    """"model:provider@none" is that model without thinking. Returns the model, and what else to send."""
+    model, _, effort = spec.partition("@")
+    return model, {"reasoning_effort": effort} if effort else {}
+
+
 async def run(client, model, request, answers):
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": request}]
-    calls, usage, problems = [], {"in": 0, "out": 0, "cost_usd": 0.0, "providers": set()}, []
+    calls, usage, problems = [], {"in": 0, "out": 0, "thinking": 0, "cost_usd": 0.0, "providers": set()}, []
     for _ in range(MAX_TURNS):
         for attempt in range(3):
             response = await client.post(f"{URL}/chat/completions", json={
-                "model": model, "messages": messages, "tools": TOOLS, "temperature": 0.2, "max_tokens": 1500})
-            if response.status_code not in (429, 500, 502, 503, 504):
+                "model": named(model)[0], **named(model)[1], "messages": messages, "tools": TOOLS, "temperature": 0.2,
+                "max_tokens": 1500})
+            if response.status_code not in (429, 500, 502, 503, 504, 529):
                 break
             await asyncio.sleep(2 * (attempt + 1))
         if response.status_code != 200:
@@ -135,6 +142,7 @@ async def run(client, model, request, answers):
         body = response.json()
         usage["in"] += body["usage"]["prompt_tokens"]
         usage["out"] += body["usage"]["completion_tokens"]
+        usage["thinking"] += (body["usage"].get("completion_tokens_details") or {}).get("reasoning_tokens") or 0
         usage["cost_usd"] += body["usage"].get("cost") or 0  # What the provider charged, as it reports it
         usage["providers"].add(body.get("provider", "unknown"))
         reply = body["choices"][0]["message"]
@@ -162,14 +170,15 @@ async def run(client, model, request, answers):
 
 async def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", action="append", required=True, help="model, or model:provider. Repeat to compare")
+    parser.add_argument("--model", action="append", required=True, help="model, model:provider, or with @none: without thinking. Repeat to compare")
     parser.add_argument("--repeat", type=int, default=5)
+    parser.add_argument("--at-once", type=int, default=12)
     parser.add_argument("--save", help="write every run to this JSON file")
     args = parser.parse_args()
     headers = {"Authorization": f"Bearer {os.environ['HF_API_TOKEN']}"}
     saved = []
     async with httpx.AsyncClient(timeout=90, headers=headers) as client:
-        limit = asyncio.Semaphore(20)
+        limit = asyncio.Semaphore(args.at_once)
         for model in args.model:
             async def once(check):
                 request, answers, right = CHECKS[check]
@@ -178,7 +187,7 @@ async def main():
                     try:
                         calls, usage, problems = await run(client, model, request, answers)
                     except (httpx.HTTPError, KeyError) as error:
-                        calls, usage, problems = [], {"in": 0, "out": 0, "cost_usd": 0, "providers": set()}, [type(error).__name__]
+                        calls, usage, problems = [], {"in": 0, "out": 0, "thinking": 0, "cost_usd": 0, "providers": set()}, [type(error).__name__]
                     return {"model": model, "check": check, "passed": right(calls), "problems": problems,
                             "calls": calls, **usage, "providers": sorted(usage["providers"]),
                             "seconds": round(time.perf_counter() - started, 1)}

@@ -65,6 +65,7 @@ async def main():
     parser.add_argument("--version", type=int, action="append", choices=list(VERSIONS))
     parser.add_argument("--scenario", action="append", choices=list(BY_ID))
     parser.add_argument("--model", default=settings.AGENT_MODEL)
+    parser.add_argument("--effort", default=settings.AGENT_REASONING_EFFORT, help="none: without thinking")
     parser.add_argument("--scripted", action="store_true", help="use the scripted stand-in: no network and no cost")
     parser.add_argument("--out", type=Path, default=FILE, help="where --save writes")
     parser.add_argument("--save", action="store_true", help=f"write {FILE.name}, which the console shows")
@@ -73,7 +74,7 @@ async def main():
     if args.save and args.scripted:
         parser.error("Only runs of a real model are shown in the console")
 
-    model = ScriptedModel() if args.scripted else HostedModel(args.model, settings.HF_API_TOKEN)
+    model = ScriptedModel() if args.scripted else HostedModel(args.model, settings.HF_API_TOKEN, args.effort)
     gate = asyncio.Semaphore(args.at_once)
 
     cut_short = []

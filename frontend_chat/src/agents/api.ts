@@ -2,6 +2,7 @@
 import { featureUrl, request } from '../services/api';
 import type {
   CaseDetail, CaseSummary, CloseHow, Controls, ControlsChange, QueueItem, Results, ReviewOutcome, ReviewScenario, Scenarios,
+  SecondOpinionTrial,
 } from './types';
 
 const url = (path: string, params?: Record<string, string | number>): string => featureUrl(`/agents${path}`, params);
@@ -12,6 +13,7 @@ const send = async <T>(method: 'POST' | 'PUT', path: string, json: unknown) => (
 const part = encodeURIComponent;
 
 export const fetchResults = () => get<Results>('/results');
+export const fetchTrial = () => get<SecondOpinionTrial>('/second-opinion');
 export const fetchRuns = (filter: { version: number; scenario?: string }) => list<CaseSummary>('/runs', filter);
 export const fetchRun = (id: string) => get<CaseDetail>(`/runs/${part(id)}`);
 export const fetchScenarios = () => get<Scenarios>('/scenarios');

@@ -19,6 +19,9 @@ An agent can say "fixed" when nothing changed. So after every case, code compare
 
 These are recordings of real runs, with the date and the model. A script played the person who approves.
 
+**A second opinion, on trial** is at the end of the page. Fixed rules decide when a person must look. Jev, a small decision model, answers the same
+question beside them, and the page compares the two. You also see its answer when you approve a change or review a result. It changes nothing.
+
 ## Queue: what waits for a person
 
 One list, most urgent first: changes that need your approval, cases the agent handed over, unusual lab results, and requests that patients

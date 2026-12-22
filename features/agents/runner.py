@@ -9,6 +9,7 @@ from typing import Any, Awaitable, Callable, Dict, List, NamedTuple, Optional
 from features.agents.desk import BY_NAME, FAULTS, OUTCOMES, TOOLS, Desk
 from features.agents.model import Model, ModelError
 from features.agents.scenarios import ALREADY_THERE, BY_ID, FIXED, HANDED_OVER, Scenario
+from features.agents.second_opinion import SecondOpinions
 from features.patient_record.record import PatientRecord
 from features.patient_record.resources import patient_name
 from service_db_api.db.base import DataStore
@@ -98,12 +99,14 @@ class Runner:
     """Works on cases. A waiting case is only a saved record, so any copy of the app can go on with it."""
 
     def __init__(self, record: PatientRecord, store: DataStore, model: Model, limits: Limits = Limits(),
-                 on_rest: Optional[Callable[[Dict[str, Any]], Awaitable[None]]] = None):
+                 on_rest: Optional[Callable[[Dict[str, Any]], Awaitable[None]]] = None,
+                 second: Optional[SecondOpinions] = None):
         self.record = record
         self.store = store
         self.model = model
         self.limits = limits
         self.on_rest = on_rest  # Told when a case waits or has ended
+        self.second = second
 
     async def start(self, scenario: Scenario, version: int, visitor: str, controls: GetControls) -> Dict[str, Any]:
         """Have the lab send its message, then work on the case until it ends or waits for a person."""
@@ -146,7 +149,8 @@ class Runner:
         case["blocked"] |= not approve and all(e["ok"] for e in pending["evidence"])
         self._step(case, kind="approval", title="Approved" if approve else "Refused", tool=pending["tool"],
                    args=pending["args"], evidence=pending["evidence"], by=by, approved=approve,
-                   rule="This tool is set to ask, so a person decides")
+                   rule="This tool is set to ask, so a person decides",
+                   **({"second_opinion": pending["second_opinion"]} if pending.get("second_opinion") else {}))
         if approve:
             # The loop does it next, unless the agents were paused or the tool was switched off meanwhile
             case["queue"][0].update(approved=pending["args"], by=by)
@@ -195,8 +199,23 @@ class Runner:
                 await self.on_rest(case)
             except Exception:  # The case itself is saved
                 logger.exception("Agent case %s could not be put in the queue", case["id"])
+        if case["state"] == "waiting" and case["pending"]["asking_jev"]:
+            try:
+                await self._second_opinion(case)
+            except Exception:  # The case waits already, and a person can decide without it
+                logger.exception("Agent case %s got no second opinion", case["id"])
         logger.info("Agent case %s: %s after %s steps", case["id"], case["state"], len(case["steps"]))
         return case
+
+    async def _second_opinion(self, case: Dict[str, Any]) -> None:
+        """Add what Jev thinks of the match that waits."""
+        pending = case["pending"]
+        facts = await self._desk(case).match_facts(pending["args"])
+        opinion = await self.second.match(not all(e["ok"] for e in pending["evidence"]), facts) if facts else None
+        pending["asking_jev"] = False
+        if opinion:
+            pending["second_opinion"] = opinion
+        await self.store.update_one(CASES, {"id": case["id"], "state": "waiting", "waiting_for": pending["id"]}, {"pending": pending})
 
     async def _ask_model(self, case: Dict[str, Any]) -> None:
         started = time.perf_counter()
@@ -266,6 +285,7 @@ class Runner:
             case.update(state="waiting", waiting_for=(action := uuid.uuid4().hex), approvals=case["approvals"] + 1, pending={
                 "id": action, "tool": name, "args": args, "evidence": evidence,
                 "risk": RISK_OF_MATCH if name == "add_code_match" else f"{tool.what}.",
+                "asking_jev": bool(self.second and name == "add_code_match"),  # So that the page looks again
             })
             return
         case["queue"].pop(0)

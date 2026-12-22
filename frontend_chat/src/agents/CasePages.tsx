@@ -31,7 +31,7 @@ export function LiveCasePage({ id }: { id: string }) {
   const [deciding, setDeciding] = useState<{ action: string; approve: boolean } | null>(null);
   const [problem, setProblem] = useState<unknown>(null);
   // While an answer is on its way the case carries on, whatever it said last
-  const { data, error, stalled, reload } = useLoad(`case/${id}`, () => fetchCase(id), (c) => deciding !== null || c === null || c.state === 'running');
+  const { data, error, stalled, reload } = useLoad(`case/${id}`, () => fetchCase(id), (c) => deciding !== null || c === null || c.state === 'running' || !!c.pending?.asking_jev);
 
   async function answer(action: string, approve: boolean) {
     setDeciding({ action, approve });

@@ -125,3 +125,15 @@ test('the queue fits a phone', async ({ page }) => {
   await page.getByText('Closed (1)').click()
   expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
+
+test('a second opinion shows with a result, and a routine one still goes to the patient', async ({ page }) => {
+  await open(page)
+  const item = itemCalled(page, 'Potassium is above its range')
+  await expect(item).toContainText('% that a nurse should see these results first')
+  await expect(item).not.toContainText('The fixed rules disagree')
+  await page.getByLabel('What the lab sends').selectOption('routine')
+  await page.getByRole('button', { name: 'Have the lab send it' }).click()
+  const tried = page.getByRole('region', { name: 'Try it' })
+  await expect(tried).toContainText('the standard wording went to Chidi Okafor’s inbox at once')
+  await expect(tried).toContainText('The fixed rules disagree')
+})

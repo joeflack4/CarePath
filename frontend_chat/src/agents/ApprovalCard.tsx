@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { plainButton, primaryButton } from '../components/patient/Panel';
 import { Arguments, EvidenceList } from './CaseView';
 import { toolName } from './format';
+import { SecondOpinion } from './SecondOpinion';
 import type { PendingAction } from './types';
 
 export default function ApprovalCard({ action, onDecide }: { action: PendingAction; onDecide: (approve: boolean) => void }) {
@@ -27,6 +28,7 @@ export default function ApprovalCard({ action, onDecide }: { action: PendingActi
           <EvidenceList evidence={action.evidence} />
         </div>
       )}
+      {action.second_opinion && <SecondOpinion opinion={action.second_opinion} about="these aren’t the same test" />}
       <div>
         <h5 className="mb-1 text-sm font-semibold text-gray-900">If you approve</h5>
         <p className="text-sm text-gray-800">{action.risk}</p>

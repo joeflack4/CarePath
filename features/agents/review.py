@@ -4,12 +4,15 @@ The lab review agent: looks at new results, and decides what the patient hears a
 Fixed rules find what is unusual. A routine result gets fixed wording in the patient's inbox at once. For an unusual one a model
 writes an explanation, code checks its words, and a person decides. The model never decides, and it doesn't diagnose.
 """
+import asyncio
 import logging
 import uuid
-from typing import Any, Callable, Dict, List, NamedTuple, Optional, Set, Tuple
+from datetime import date, datetime
+from typing import Any, Callable, Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 from features.agents.messages import add_draft, ask_person, tell_patient
 from features.agents.model import Model, ModelError
+from features.agents.second_opinion import SecondOpinions, result_facts
 from features.agents.wording import check_explanation
 from features.lab_feed.hl7 import Hl7Error, Message
 from features.patient_record.record import OBSERVATIONS, PatientRecord
@@ -52,32 +55,72 @@ def _shown(resource: Dict[str, Any]) -> str:
     return f"{quantity['value']:g} {PLAIN_UNITS.get(quantity['unit'], quantity['unit'])}" if quantity else "Words, not a number"
 
 
+def place_of(value: float, low: float, high: float) -> Tuple[str, List[str], bool]:
+    """The fixed rule for one number: where it lies, whether that is unusual, and whether it's urgent."""
+    side, flags = "low" if value < low else "high" if value > high else "within", []
+    urgent = max(low - value, value - high) > FAR * (high - low)
+    if side != "within":
+        flags.append(f"{'Far ' if urgent else ''}{'below' if side == 'low' else 'above'} its range".capitalize())
+    return side, flags, urgent
+
+
+def big_change(value: float, low: float, high: float, before: Optional[float]) -> bool:
+    """The fixed rule for a change since the last result."""
+    return before is not None and abs(value - before) > JUMP * (high - low)
+
+
 def look_at(record: Record, earlier: Optional[Record]) -> Finding:
     """What is unusual about one result, by fixed rules. Its text, if it has any, stays out: it was written outside."""
     resource, flags, urgent = record["resource"], [], False
     value, side = _value(resource), None
     limits = (resource.get("referenceRange") or [{}])[0]
     low, high = limits.get("low", {}).get("value"), limits.get("high", {}).get("value")
+    before = _value(earlier["resource"]) if earlier else None
     if value is None:
         flags.append("It's text, not a number")
     elif low is not None and high is not None:
-        side = "low" if value < low else "high" if value > high else "within"
-        beyond = max(low - value, value - high)
-        if side != "within":
-            urgent = beyond > FAR * (high - low)
-            flags.append(f"{'Far ' if urgent else ''}{'below' if side == 'low' else 'above'} its range".capitalize())
+        side, flags, urgent = place_of(value, low, high)
     coded = (resource.get("interpretation") or [{}])[0].get("coding", [{}])[0].get("code")
     if coded in ("LL", "HH"):
         urgent = True
         flags.append("The lab marked it as critical")
     if record["version"] > 1:
         flags.append("It corrects an earlier result")
-    corrected_from = _shown(record["previous"][-1]) if record["previous"] and value is not None else None
-    before = _value(earlier["resource"]) if earlier else None
-    if None not in (value, before, low, high) and abs(value - before) > JUMP * (high - low):
+    if None not in (value, low, high) and big_change(value, low, high, before):
         flags.append("A big change since the last one")
+    corrected_from = _shown(record["previous"][-1]) if record["previous"] and value is not None else None
     return Finding(resource["code"]["text"], _shown(resource), None if low is None else f"{low:g} to {high:g}", side,
                    _shown(earlier["resource"]) if earlier and before is not None else None, flags, urgent, corrected_from)
+
+
+def numbers_of(added: List[Record], history: List[Record]) -> Optional[List[Dict[str, Any]]]:
+    """
+    The new results with their earlier ones, newest first, as bare numbers. None if they don't show what the rules know:
+    one isn't a number with a range, or corrects an earlier result.
+    """
+    if any(record["version"] > 1 for record in added):
+        return None
+    found = []
+    for record in added:
+        resource = record["resource"]
+        limits = (resource.get("referenceRange") or [{}])[0]
+        low, high = limits.get("low", {}).get("value"), limits.get("high", {}).get("value")
+        if None in (_value(resource), low, high):
+            return None
+        at = datetime.fromisoformat(resource["effectiveDateTime"])
+        found.append({
+            "test": resource["code"]["text"], "value": _value(resource), "unit": resource["valueQuantity"]["unit"], "low": low, "high": high,
+            "previous": [{"value": _value(r["resource"]), "days_ago": (at - datetime.fromisoformat(r["resource"]["effectiveDateTime"])).total_seconds() / 86400}
+                         for r in reversed(_same_test(record, history)) if _value(r["resource"]) is not None],
+        })
+    return found
+
+
+def _same_test(record: Record, history: List[Record]) -> List[Record]:
+    """The earlier results of the same test, oldest first."""
+    code, at = record["resource"]["code"]["coding"][0]["code"], record["resource"]["effectiveDateTime"]
+    return [r for r in history if r["id"] != record["id"] and r["resource"]["code"]["coding"][0]["code"] == code
+            and r["resource"]["effectiveDateTime"] <= at]
 
 
 def facts_for(findings: List[Finding]) -> Tuple[str, Dict[str, Set[str]]]:
@@ -95,17 +138,18 @@ def facts_for(findings: List[Finding]) -> Tuple[str, Dict[str, Set[str]]]:
 
 
 class Reviewer:
-    def __init__(self, record: PatientRecord, store: DataStore, model: Model):
+    def __init__(self, record: PatientRecord, store: DataStore, model: Model, second: Optional[SecondOpinions] = None):
         self.record = record
         self.store = store
         self.model = model
+        self.second = second
 
     async def review(self, control_id: str, visitor: str, may_use_model: Callable[[], bool] = lambda: True,
-                     compare_with: Optional[str] = None) -> Optional[Dict[str, Any]]:
+                     compare_with: Sequence[str] = (), may_ask_second: bool = True) -> Optional[Dict[str, Any]]:
         """
         Look at the results that one lab message added. Returns what happened, or None if it added none.
 
-        `compare_with` is the order with the earlier results. Without it, those are the patient's last ones.
+        `compare_with` are the orders with the earlier results, oldest first. Without them, those are the patient's last ones.
         """
         added = await self.record.store.find(OBSERVATIONS, {"message_key": control_id})
         if not added:
@@ -113,14 +157,27 @@ class Reviewer:
         mrn = added[0]["mrn"]
         patient = await self.record.patient(mrn)
         name = patient_name(patient) if patient else mrn
-        history = await (self.record.order(compare_with) if compare_with else self.record.observations(mrn, "laboratory"))
-        findings = [look_at(r, self._earlier(r, history)) for r in added]
+        history = [r for order in compare_with for r in await self.record.order(order)] if compare_with \
+            else await self.record.observations(mrn, "laboratory")
+        findings = [look_at(r, (_same_test(r, history) or [None])[-1]) for r in added]
         findings.sort(key=lambda f: (not f.urgent, not f.flags, f.test))
         unusual = [f for f in findings if f.flags]
         tests = ", ".join(f.test for f in unusual)
+
+        async def second_opinion() -> Optional[Dict[str, Any]]:
+            """Asked only after the rules' decision is saved."""
+            if not self.second or not may_ask_second:
+                return None
+            try:
+                numbers = numbers_of(added, history)
+                return await self.second.result(bool(unusual), result_facts(numbers, _age(patient))) if numbers else None
+            except Exception:  # The rules have decided, and that stands
+                logger.exception("New results got no second opinion")
+                return None
+
         if not unusual:
             await tell_patient(self.store, visitor, mrn, "A new lab result is in", self.routine(findings), "standard", f"lab:{control_id}")
-            return {"sent": True, "mrn": mrn, "patient_name": name, "queue_id": None}
+            return {"sent": True, "mrn": mrn, "patient_name": name, "queue_id": None, "second_opinion": await second_opinion()}
 
         standard = (f"New lab results are in your record, with {tests}. Someone at the clinic has looked at them. Open Home to see "
                     "them, and ask your care team what they mean for you.")
@@ -128,6 +185,7 @@ class Reviewer:
             "id": uuid.uuid4().hex, "standard": standard, "control_id": control_id,
             "results": [{"test": f.test, "shown": f.shown, "range": f.range, "flags": f.flags} for f in findings],
             "draft": None, "checks": [], "attempts": 0, "model": self.model.name, "cost_usd": 0.0, "failed": [],
+            "second_opinion": None,
         }
         # A person is asked first. If the model is slow or the app stops meanwhile, only the model's words are missing
         queue_id = await ask_person(
@@ -135,18 +193,15 @@ class Reviewer:
             urgency="urgent" if any(f.urgent for f in unusual) else "soon", title=f"Unusual result: {tests}",
             reason="; ".join(f"{f.test}: {', '.join(x[0].lower() + x[1:] for x in f.flags)}" for f in unusual) + ".",
         )
+        opinion = asyncio.create_task(second_opinion())  # Meanwhile. The draft doesn't wait for it
         if may_use_model():
             await self._explain(unusual, review)
             await add_draft(self.store, visitor, queue_id, review)
+        if said := await opinion:
+            review["second_opinion"] = said
+            await add_draft(self.store, visitor, queue_id, review)
         logger.info("Lab review: %s unusual of %s, %s tries", len(unusual), len(findings), review["attempts"])
-        return {"sent": False, "mrn": mrn, "patient_name": name, "queue_id": queue_id}
-
-    @staticmethod
-    def _earlier(record: Record, history: List[Record]) -> Optional[Record]:
-        code, at = record["resource"]["code"]["coding"][0]["code"], record["resource"]["effectiveDateTime"]
-        same = [r for r in history if r["id"] != record["id"] and r["resource"]["code"]["coding"][0]["code"] == code
-                and r["resource"]["effectiveDateTime"] <= at]
-        return same[-1] if same else None
+        return {"sent": False, "mrn": mrn, "patient_name": name, "queue_id": queue_id, "second_opinion": review["second_opinion"]}
 
     @staticmethod
     def routine(findings: List[Finding]) -> str:
@@ -179,6 +234,11 @@ class Reviewer:
             review["failed"].append("; ".join(f"{c['check']}: no. {c['detail']}" for c in wrong))
             messages += [{"role": "assistant", "content": reply.text},
                          {"role": "user", "content": f"That can't be sent. {review['failed'][-1]}. Write it again."}]
+
+
+def _age(patient: Optional[Dict[str, Any]]) -> Optional[int]:
+    born = (patient or {}).get("birthDate")
+    return (date.today() - date.fromisoformat(born)).days * 100 // 36525 if born else None
 
 
 def control_id_of(raw: str) -> Optional[str]:

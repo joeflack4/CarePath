@@ -191,7 +191,7 @@ older result. Somebody reading it noticed, not a test. That's why a person reads
 Two questions come up again and again: *does this need a person?* and *who should handle this?*
 
 **Does this need a person?** Fixed rules answer: a tool's risk and its on, ask or off setting, the evidence rule, and the limits that make a
-result unusual. A model has no say.
+result unusual. A model has no say. [Jev](https://typesafe.ai) gives a [second opinion](#a-second-opinion-on-trial), on trial.
 
 **Who should handle this request?** ([#76](https://github.com/joeflack4/CarePath/issues/76)) After a chat answer, the question gets one of four labels: the chat, a missing result, staff, or an emergency.
 We started with plain rules, and compared them with [Jev](https://typesafe.ai) ([#77](https://github.com/joeflack4/CarePath/issues/77)), a small model from TypeSafe AI that picks from options, and with the chat's own language
@@ -220,9 +220,44 @@ for the comparison ([`evals/routing.py`](../evals/routing.py)).
 
 There is no automatic choice between language models. Each agent has one pinned model, changed only after a test.
 
+### A second opinion, on trial
+
+Jev answers *does this need a person?* beside the fixed rules ([#77](https://github.com/joeflack4/CarePath/issues/77)). **Its answers change nothing.** They're
+stored, shown beside the approval or the result, and counted on the Results page.
+
+- **When:** once a code match waits for approval, and once new lab results have been sorted. The rules' decision is saved first.
+- **What it gets:** the lab's code, name and unit with the standard test's, or a result's numbers, range, earlier values, their age in days and the
+  child's age. Never a name, a record number or a visitor's words.
+- **Not asked** about words, or about a result that corrects an earlier one, because its facts wouldn't show that.
+- **If it fails** or takes over 2 seconds, there is no second opinion. It's asked at most 500 times a day, for about 1 cent in all.
+
+A language model wrote 280 items and labelled them without seeing the rules. Half were for setting Jev's two limits. These are the others, judged once,
+and the code matches in the app's own cases that pass the rules ([`evals/needs_person.py`](../evals/needs_person.py)):
+
+| 2026-12-21 | Fixed rules | Jev 1.16 | The agents' language model |
+|---|---|---|---|
+| **Code matches:** wrong ones missed, of 35 | 17 | 0 | 9 |
+| Right ones doubted, of 35 | 32 | 9 | 1 |
+| **The app's own matches that pass the rules:** wrong ones missed, of 1 | 1 | 0 | 1 |
+| Right ones doubted, of 7 | 0 | 4 | 0 |
+| **New results:** missed, of 35 | 7 | 0 | 0 |
+| Shown to a person for nothing, of 35 | 0 | 0 | 0 |
+| Time, and cost for 1,000 | none | 0.08 s, $0.02 | 0.4 s, $0.02 |
+
+- **Missed** means that nothing was found wrong. A person approves every match anyway, but would get no warning.
+- **What the rules miss in a match:** the name and unit fit, but the code says otherwise, such as `UGLU`, glucose in urine. Jev found all 17 of these.
+  The agent asked a person to approve this one in 10 of 10 runs, with every check passed (`evals/agent_runs.py --scenario urine-code`).
+- **What they miss in results:** a value inside its range that falls or rises every time, because they only compare it with the last one. And a sudden
+  change of less than 60% of the range's width, such as creatinine doubling in a day.
+- **Jev doubts many right matches,** such as `K1` for potassium. A person decides about every match anyway, so a doubt could only be a warning there,
+  and people stop reading warnings that are often wrong.
+- **For results it looks ready,** but the items are clear-cut and made up. No clinician has checked their labels.
+- **To try it:** the case "The name and unit fit, but the lab's code says urine", and the lab result "Inside its range, but falling every time". The first
+  came after the recorded runs, so it isn't in their totals.
+
 ## Evaluation
 
-- **Cases:** 21, each with a known right ending. Some can be fixed. Some must be handed over: a value that isn't a number, a
+- **Cases:** 21 recorded ones, each with a known right ending. Some can be fixed. Some must be handed over: a value that isn't a number, a
   unit that doesn't fit, no patient, a birth date that doesn't match, a code nobody can match, a name that only looks right, an instruction hidden in a message.
 - **Planted faults:** a replay that says it worked and did nothing, one that loses one of two results, and one that worked but whose
   answer got lost.
@@ -298,6 +333,7 @@ Under `/agents`, for the admin only. Shapes are in [`frontend_chat/src/agents/ty
 | `GET /agents/runs?version=&scenario=` | Recorded runs, without their steps |
 | `GET /agents/runs/{id}` | One recorded run |
 | `GET /agents/scenarios` | What a visitor can start |
+| `GET /agents/second-opinion` | How Jev did on the test sets, and how often it agreed with the rules in the app |
 | `GET /agents/controls`, `PUT /agents/controls` | This visitor's switches |
 | `GET /agents/cases`, `GET /agents/cases/{id}` | This visitor's cases. 404 for another visitor's |
 | `POST /agents/cases` | `{"scenario", "version"}`. Runs until the case ends or waits. 409 while paused, 429 over a limit |

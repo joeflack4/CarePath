@@ -40,6 +40,7 @@ INDEXES = (
     ("agent_queue", "id", True),
     ("agent_queue", "key", True),
     ("agent_queue", "visitor", False),
+    ("agent_opinions", "id", True),
     # Short-lived sign-in records (service_db_api/db/expiring.py)
     ("sessions", "key", True),
     ("smart_launches", "key", True),

@@ -576,7 +576,7 @@ def test_the_app_starts_without_its_database(tmp_path, monkeypatch, caplog):
 
 def test_the_recorded_runs_are_real_and_add_up(target):
     data = recorded()
-    assert data["runs"] and {r["scenario"] for r in data["runs"]} == {s.id for s in SCENARIOS}
+    assert data["runs"] and {r["scenario"] for r in data["runs"]} == {s.id for s in SCENARIOS if s.recorded}
     for run in data["runs"]:
         assert run["model"] not in ("scripted", "") and run["cost_usd"] > 0
         assert not {"visitor", "messages", "raw"} & set(run)

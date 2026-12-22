@@ -14,7 +14,8 @@
     },
     "secrets": {
       "HF_API_TOKEN": "carepath-hf-api-token:latest",
-      "AGENTS_DATABASE_URL": "carepath-agents-database-url:latest"
+      "AGENTS_DATABASE_URL": "carepath-agents-database-url:latest",
+      "TYPESAFE_API_KEY": "carepath-typesafe-api-key:latest"
     }
   }
 }

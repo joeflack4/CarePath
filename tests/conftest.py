@@ -25,6 +25,7 @@ os.environ.update(
     SAMPLE_PAUSE_SECONDS="0",
     AGENT_CASES_PER_MINUTE="0",
     AGENTS_DATABASE_URL="",
+    TYPESAFE_API_KEY="",
 )
 
 import pytest  # noqa: E402

@@ -2,10 +2,11 @@
 import hashlib
 import json
 import re
-from typing import Any, Awaitable, Callable, Dict, List, NamedTuple, Optional
+from typing import Any, Awaitable, Callable, Dict, List, NamedTuple, Optional, Tuple
 
 from features.agents import help as help_pages
-from features.lab_feed.catalog import BY_LOINC, TESTS, names_of
+from features.agents.second_opinion import match_facts
+from features.lab_feed.catalog import BY_LOINC, TESTS, Test, names_of
 from features.lab_feed.hl7 import Hl7Error, Message
 from features.lab_feed.ingest import LOCAL, MESSAGES, Ingest
 from features.patient_record.record import OBSERVATIONS, PatientRecord
@@ -219,21 +220,28 @@ class Desk:
 
     # Judging. None of this uses what the agent says
 
+    async def match_facts(self, args: Args) -> Optional[Dict[str, Any]]:
+        """What the second opinion gets about a match: the lab's words for the test and the standard ones, and nothing else."""
+        read = await self._read_message(args["message_id"])
+        used, test = next((t for t in read.get("tests", []) if t["code"] == args["local_code"]), None), BY_LOINC.get(args["standard_code"])
+        return match_facts(used["code"], used["name"], used["unit"], test.name, test.unit) if used and test else None
+
     async def evidence(self, message_id: str, local_code: str, standard_code: str) -> List[Dict[str, Any]]:
         """Does the lab's own message show that both codes mean the same test?"""
         read = await self._read_message(message_id)
         used = next((t for t in read.get("tests", []) if t["code"] == local_code), None)
         test = BY_LOINC.get(standard_code)
         name, unit = (used["name"], used["unit"] or "(none)") if used else ("", "")
+        name_fits, unit_fits = fits(name, unit, test) if test else (False, False)
         return [
             {"check": "The lab's message uses this code", "ok": bool(used and used["coding_system"] != "LOINC"),
              "detail": f"{local_code} in message {message_id}" if used else f"{local_code} isn't in message {message_id}"},
             {"check": "The standard test exists", "ok": test is not None,
              "detail": test.name if test else f"CarePath has no test {standard_code}"},
             {"check": "The lab's name for the test fits",
-             "ok": bool(test and name.lower() in (n.lower() for n in names_of(test))),
+             "ok": name_fits,
              "detail": f"The lab calls it: {name or 'nothing'}"},
-            {"check": "The unit fits", "ok": bool(test and unit == test.unit),
+            {"check": "The unit fits", "ok": unit_fits,
              "detail": f"The lab uses {unit or 'none'}" + (f", CarePath uses {test.unit}" if test else "")},
         ]
 
@@ -263,6 +271,11 @@ class Desk:
                   else f"The patient's record doesn't have: {', '.join(missing)}." if missing
                   else "The lab's message has no results.")
         return {"confirmed": confirmed, "detail": detail, "results": results}
+
+
+def fits(name: str, unit: str, test: Test) -> Tuple[bool, bool]:
+    """The fixed rule for a match: is the lab's name one that we know for this test, and is its unit the same?"""
+    return name.lower() in (known.lower() for known in names_of(test)), unit == test.unit
 
 
 def _parse(raw: str) -> Optional[Message]:

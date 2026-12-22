@@ -9,6 +9,16 @@ export interface ToolCall {
   args: Record<string, string>;
 }
 
+/** What Jev, a small decision model, thinks beside the fixed rules. It is on trial and changes nothing */
+export interface SecondOpinion {
+  needs_person: boolean;
+  sure: number; // 0 to 1: how likely it finds that a person is needed
+  rules: boolean; // Do the fixed rules want a person?
+  seconds: number;
+  cost_usd: number;
+  model: string;
+}
+
 /** What the server checked about a proposed code match, for the person who decides */
 export interface Evidence {
   check: string; // "The lab's name for the test fits"
@@ -33,6 +43,7 @@ export interface Step {
   by?: string | null; // Who decided an approval: "You" or "Script"
   approved?: boolean;
   evidence?: Evidence[];
+  second_opinion?: SecondOpinion;
   tokens_in?: number;
   tokens_out?: number;
   cost_usd?: number;
@@ -44,6 +55,8 @@ export interface PendingAction {
   args: Record<string, string>;
   evidence: Evidence[];
   risk: string; // One sentence on what approving changes
+  asking_jev?: boolean; // Its second opinion may come in a moment
+  second_opinion?: SecondOpinion; // Only for a code match, and only if Jev answered
 }
 
 export interface Confirmation {
@@ -168,6 +181,7 @@ export interface Review {
   standard: string; // The fixed wording a person can send instead
   checks: Evidence[]; // What the server checked in the draft
   attempts: number; // How often the model tried
+  second_opinion?: SecondOpinion | null;
   model: string;
   cost_usd: number;
 }
@@ -206,6 +220,7 @@ export interface ReviewOutcome {
   mrn: string;
   patient_name: string;
   queue_id: string | null;
+  second_opinion: SecondOpinion | null;
 }
 
 /** GET /inbox answers {items: InboxMessage[], unread: number}, newest first. The admin adds ?patient=<mrn> */
@@ -228,3 +243,21 @@ export interface Route {
 }
 
 /** POST /inbox/requests {to: 'clinic' | 'person', test: string | null}. Puts it in the admin's queue (201) */
+
+/** GET /agents/second-opinion: how Jev did on the test sets, and how often it agreed with the rules in the app */
+export interface SecondOpinionTrial {
+  on: boolean; // Does this copy of the app ask Jev?
+  model: string;
+  compared: {
+    run_at: string;
+    kinds: {
+      kind: 'matches' | 'results' | 'app';
+      needed: number; // Items where a person was needed
+      fine: number;
+      ways: { way: 'rules' | 'jev' | 'language model' | 'rules + jev'; missed: number; needless: number }[];
+    }[];
+  } | null;
+  live: Record<'match' | 'result', {
+    asked: number; both: number; neither: number; only_jev: number; only_rules: number; no_answer: number;
+  }>;
+}

@@ -16,7 +16,7 @@ TARGETS = json.loads((Path(__file__).parent.parent / "deploy" / "targets.json").
 
 
 def test_switches():
-    assert set(TARGETS) == {"aws", "staging", "cloudrun"}
+    assert set(TARGETS) == {"aws", "staging", "uat", "cloudrun"}
     assert all(type(target["enabled"]) is bool for target in TARGETS.values())
 
 
@@ -60,3 +60,21 @@ def test_the_live_site_stays_open():
     live = TARGETS["cloudrun"]
     assert checked_password(live["env"].get("ENVIRONMENT", ""), "") == ""
     assert not {"ENVIRONMENT", "GATE_PASSWORD"} & (set(live["env"]) | set(live["secrets"]))
+
+
+def test_uat_is_closed_and_shares_no_secret_with_the_live_site():
+    uat, live = TARGETS["uat"], TARGETS["cloudrun"]
+    env, names = uat["env"], {ref.split(":")[0] for ref in uat["secrets"].values()}
+    assert uat["service"] not in (live["service"], TARGETS["staging"]["service"]) and env["ENVIRONMENT"] == "uat"
+    assert set(uat["secrets"]) == {"GATE_PASSWORD", "HF_API_TOKEN", "AGENTS_DATABASE_URL"}
+    assert all(name.startswith("carepath-uat-") for name in names)
+    assert not names & {ref.split(":")[0] for ref in live["secrets"].values()}
+    # Only the copy step gets the address of the live database, and it's one that can only read
+    assert uat["copy_from"].endswith("-readonly-database-url") and uat["copy_from"] not in names
+    # It uses the paid model, so with much smaller limits than the live site
+    assert int(env["TRIAGE_MAX_PER_DAY"]) <= int(live["env"]["TRIAGE_MAX_PER_DAY"]) / 10
+    assert int(env["AGENT_CASES_PER_DAY"]) <= AgentSettings.model_fields["AGENT_CASES_PER_DAY"].default / 5
+    assert not {"EXPERIMENT_WORKFLOWS", "EXPERIMENT_OPEN"} & set(env)  # No runs of experiments
+    known = set(ChatSettings.model_fields) | set(DbSettings.model_fields) | set(AgentSettings.model_fields) \
+        | set(CombinedSettings.model_fields) | set(LimitSettings.model_fields)
+    assert set(env) <= known, "misspelled setting"

@@ -49,7 +49,7 @@ LABEL = (
 def labelled(page: str, name: str) -> str:
     """The page with the environment's name in a corner, and a note to search engines to stay away."""
     page = page.replace("</head>", '<meta name="robots" content="noindex, nofollow"></head>')
-    return page.replace("</body>", LABEL.format(name.title()) + "</body>")
+    return page.replace("</body>", LABEL.format("UAT" if name == "uat" else name.title()) + "</body>")
 
 
 def create_app() -> FastAPI:

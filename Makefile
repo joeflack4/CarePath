@@ -1,4 +1,4 @@
-.PHONY: targets target-on target-off require-aws-on install-dev install-features test test-e2e run-combined docker-build-combined docker-run-combined \
+.PHONY: targets target-on target-off require-aws-on install-dev install-features test test-e2e user-guide-media run-combined docker-build-combined docker-run-combined \
 docker-build-all aws-up aws-down help install-db-api install-chat run-db-api run-chat load-synthetic generate-synthetic download-llm-model \
 install-chat-llm test-triage docker-build-db-api docker-build-chat docker-push-db-api docker-push-chat ecr-login \
 aws-login tf-login tf-init tf-plan tf-apply tf-destroy tf-destroy-nuclear shutdown-nodes shutdown-all shutdown-all-nuclear spinup-all deploy-db-api deploy-chat deploy-all mongo-local-start-macos \
@@ -26,6 +26,7 @@ help:
 	@echo "  make install-dev         - Install what the tests need"
 	@echo "  make test                - Run the Python tests (both deployment shapes)"
 	@echo "  make test-e2e            - Run the browser tests against http://localhost:8080"
+	@echo "  make user-guide-media    - Take the user guide's screenshots and GIFs again (only=chat for some)"
 	@echo "  make run-combined        - Run everything as one service on port 8080, no MongoDB needed"
 	@echo "  make docker-run-combined - The same, in the Cloud Run container"
 	@echo ""
@@ -174,6 +175,11 @@ test:
 
 test-e2e:
 	cd frontend_chat && BASE_URL=http://localhost:$(PORT) npm run test:e2e
+
+# Starts its own mock copy of the app on port 8147. Needs ffmpeg. See docs/user-guide-media.md
+user-guide-media:
+	cd frontend_chat && VITE_DB_API_URL=/api VITE_CHAT_API_URL=/api npm run build
+	ONLY=$(only) PORT=8147 node scripts/user-guide-media.mjs
 
 run-combined:
 	cd frontend_chat && VITE_DB_API_URL=/api VITE_CHAT_API_URL=/api npm run build

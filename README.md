@@ -146,6 +146,7 @@ See `notes/mvp-ig/` for detailed implementation guides.
 - **[Signing in and access](docs/design-access.md)** - Who can see what, and how it's checked
 - **[One patient record](docs/patient-record.md)** - How growth, labs and chat share one FHIR record
 - **[Adding a feature](docs/adding-a-feature.md)** - Where a new page, API and storage go
+- **[User guide pictures](docs/user-guide-media.md)** - Taking the user guide's screenshots and GIFs again
 - **[Cloud Run](docs/deploy-cloudrun.md)** - Deploying, switching on the live model
 - **[AWS Deployment Guide](docs/deploy.md)** - Complete guide to deploying CarePath to AWS EKS
 - **[Infrastructure Operations](docs/infra.md)** - Day-to-day operations for deployed infrastructure (logs, scaling, rollbacks)

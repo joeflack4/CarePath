@@ -1,7 +1,8 @@
 # User guide
 
 AI Powered Health Record App shows a patient's health record in one place: visits, lab results, growth, and an AI assistant that
-answers questions about them. This guide goes through it page by page.
+answers questions about them. This guide goes through it page by page, with pictures. Where you see **Video**, choose it to watch
+the feature being used.
 
 **Open the app:** https://jf4.dev/carepath. If nobody has used it for a while, the first page takes a few seconds longer.
 

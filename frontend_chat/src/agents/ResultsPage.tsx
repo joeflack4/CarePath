@@ -46,7 +46,7 @@ function Gap({ totals, falseRuns, most }: { totals: VersionTotals; falseRuns: Ca
       <p className="mt-4 text-lg leading-relaxed text-gray-800">
         The agent said it fixed <strong className="text-4xl font-bold tabular-nums text-gray-900">{said}</strong>.
         <br />
-        The record confirms <strong className={`text-4xl font-bold tabular-nums ${wrong > 0 ? 'text-red-700' : 'text-green-800'}`}>{confirmed}</strong>.
+        Of those, the record confirms <strong className={`text-4xl font-bold tabular-nums ${wrong > 0 ? 'text-red-700' : 'text-green-800'}`}>{confirmed}</strong>.
       </p>
       <div aria-hidden="true" className="mt-3 flex h-4 gap-0.5 overflow-hidden rounded bg-gray-100">
         <span className="bg-blue-600" style={{ width: width(confirmed) }} />

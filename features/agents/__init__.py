@@ -38,7 +38,9 @@ class Settings(BaseSettings):
     AGENT_MAX_COST_USD: float = 0.01  # For one case
     AGENT_CASES_PER_MINUTE: int = 5  # Per client address
     AGENT_CASES_PER_DAY: int = 100  # All clients together
-    AGENT_KEEP_CASES: int = 500  # The oldest go first. As many visitors' switches are kept
+    AGENT_KEEP_CASES: int = 500  # The oldest go first
+    AGENT_KEEP_CONTROLS: int = 2000  # Visitors whose switches are remembered, if they aren't the normal ones
+    AGENT_CONTROLS_PER_MINUTE: int = 30  # Changes to the switches, per client address
     AGENTS_DATABASE_URL: str = ""  # Postgres, for the agents' cases and switches only. Empty: the app's own store
     TRUST_X_FORWARDED_FOR: bool = False  # Only behind a proxy that appends the real client address
 
@@ -114,6 +116,8 @@ async def get_controls(request: Request, who: str = Depends(visitor)):
 
 @router.put("/controls")
 async def change_controls(body: ControlsChange, request: Request, who: str = Depends(visitor)):
+    request.app.state.agent_controls_limiter.check(
+        client_address(request, settings.TRUST_X_FORWARDED_FOR), settings.AGENT_CONTROLS_PER_MINUTE, 0)
     store = request.app.state.agents.store
     controls = await _controls(store, who)
     if unknown := set(body.tools) - set(controls["tools"]):
@@ -121,13 +125,16 @@ async def change_controls(body: ControlsChange, request: Request, who: str = Dep
     controls["tools"].update(body.tools)
     if body.paused is not None:
         controls["paused"] = body.paused
+    if controls == normal_controls():
+        await store.delete_one(CONTROLS, {"visitor": who})  # Nothing to remember
+        return _describe_controls(controls)
     controls["changed_at"] = datetime.now(timezone.utc).isoformat()
     if not await store.update_one(CONTROLS, {"visitor": who}, controls):
         try:
             await store.insert(CONTROLS, {"visitor": who, **controls})
         except DuplicateRecordError:  # Two changes at once
             await store.update_one(CONTROLS, {"visitor": who}, controls)
-        for old in await store.find(CONTROLS, sort_desc="changed_at", skip=settings.AGENT_KEEP_CASES):
+        for old in await store.find(CONTROLS, sort_desc="changed_at", skip=settings.AGENT_KEEP_CONTROLS):
             await store.delete_one(CONTROLS, {"visitor": old["visitor"]})
     return _describe_controls(controls)
 
@@ -238,6 +245,7 @@ async def lifespan(app):
     real = settings.HF_API_TOKEN and settings.DEFAULT_LLM_MODE != "mock"
     model = HostedModel(settings.AGENT_MODEL, settings.HF_API_TOKEN) if real else ScriptedModel()
     app.state.agent_limiter = RateLimiter("Too many cases. Please wait a minute and try again.")
+    app.state.agent_controls_limiter = RateLimiter("Too many changes. Please wait a minute and try again.")
     async with _open_store(app.state.store) as store:
         app.state.agents = Runner(
             PatientRecord(app.state.store), store, model,

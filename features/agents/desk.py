@@ -102,10 +102,14 @@ class Desk:
         earlier = await self.store.find_one(ACTIONS, {"key": self._key(name, args)})
         return bool(earlier and earlier["state"] == "done")
 
+    @staticmethod
+    def what(name: str, args: Args) -> str:
+        """What a call would do. Giving another reason doesn't make it another action."""
+        details = json.dumps({key: value for key, value in args.items() if key != "reason"}, sort_keys=True)
+        return f"{name}:{hashlib.sha256(details.encode()).hexdigest()[:16]}"
+
     def _key(self, name: str, args: Args) -> str:
-        what = {key: value for key, value in args.items() if key != "reason"}  # Other words don't make another action
-        details = hashlib.sha256(json.dumps(what, sort_keys=True).encode()).hexdigest()[:16]
-        return f"{self.case['id']}:{name}:{details}"
+        return f"{self.case['id']}:{self.what(name, args)}"
 
     # Reading
 
@@ -240,8 +244,13 @@ class Desk:
              "detail": f"The lab uses {unit or 'none'}" + (f", CarePath uses {test.unit}" if test else "")},
         ]
 
-    async def confirm(self) -> Dict[str, Any]:
-        """Compare the lab's message with the patient's record: right patient, right test, right value, once."""
+    async def confirm(self, matches: Dict[str, str]) -> Dict[str, Any]:
+        """
+        Compare the lab's message with the patient's record: right patient, right test, right value, once.
+
+        `matches` says what the lab's own codes stand for. To judge a test case these are the known ones, so that a
+        wrong match can't confirm itself.
+        """
         entries = await self.messages(self.case["order"])
         if not entries:
             return {"confirmed": False, "detail": "The lab has sent no message for this order.", "results": []}
@@ -249,8 +258,8 @@ class Desk:
         stored = await self.record.order(self.case["order"])
         results = []
         for sent in read["tests"]:
-            found = [r for r in stored if r["mrn"] == read["mrn"]
-                     and r["resource"]["code"]["coding"][0]["code"] == sent["standard_code"]]
+            code = sent["code"] if sent["coding_system"] == "LOINC" else matches.get(sent["code"])
+            found = [r for r in stored if r["mrn"] == read["mrn"] and r["resource"]["code"]["coding"][0]["code"] == code]
             expected = f"{sent['value']} {sent['unit']}".strip()
             shown = _shown(found[0]["resource"]) if found else None
             results.append({"test": sent["name"].split(" [")[0] if sent["name"] != "(none)" else sent["code"],

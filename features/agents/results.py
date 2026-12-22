@@ -10,7 +10,7 @@ from features.agents.scenarios import SCENARIOS
 
 FILE = Path(__file__).parent / "recorded" / "runs.json"
 HIDDEN = {"visitor", "messages", "queue", "raw", "matches", "nudges", "fault", "order", "waiting_for", "updated_at", "_id",
-          "approvals_refused", "model_failed", "blocked"}
+          "approvals_refused", "model_failed", "blocked", "said_no"}
 DETAILS = {"steps", "request", "expected", "mrn", "patient_name", "summary", "pending", "confirmation", "notes_to_lab"}
 
 
@@ -21,9 +21,9 @@ def public(case: Dict[str, Any], details: bool = True) -> Dict[str, Any]:
 
 @lru_cache(maxsize=1)
 def recorded() -> Dict[str, Any]:
-    """{"recorded_at", "runs"}. The file is made by evals/agent_runs.py."""
+    """{"recorded_at", "cut_short", "runs"}. The file is made by evals/agent_runs.py."""
     if not FILE.exists():
-        return {"recorded_at": None, "runs": []}
+        return {"recorded_at": None, "cut_short": {"runs": 0, "cost_usd": 0}, "runs": []}
     return json.loads(FILE.read_text(encoding="utf-8"))
 
 

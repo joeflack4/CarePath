@@ -74,7 +74,8 @@ Each tool is **on**, **ask** or **off**. The server checks this at every call, w
   potassium, which the evidence rule caught.
 - **No going round in circles:** the same question again is refused while nothing has changed. After two in a row, all it can do is
   end the case.
-- **Pause** stops every case at its next step.
+- **Pause** stops every case at its next step. A pause or a switch also counts for an action that is approved afterwards.
+- **A no stands:** what a person refused isn't put to them again in that case.
 - **No waiting process:** a case that waits is only a saved record. The approval continues it in a new request.
 
 ### Not twice
@@ -88,7 +89,8 @@ message it has already processed.
 ### Checking the result
 
 When a case ends, code reads the lab's message and the patient's record, and looks for each result: right patient, right test,
-right value, exactly once. The outcome is one of:
+right value, exactly once. For the test cases it uses the known meaning of the lab's codes, so a wrong match can't confirm itself. The
+outcome is one of:
 
 | | The record has it | It doesn't |
 |---|---|---|
@@ -167,8 +169,10 @@ writing text. It could answer the same two questions ([#77](https://github.com/j
 | Same answer every time | Yes | Not guaranteed |
 | Hostile text | Can't be talked round | [Can change its answer](https://docs.typesafe.ai/model-jaggedness.md), by its own docs |
 | Cost | None | About $0.04 per 1,000 checks of 1,000 tokens, at its list price |
-| Needs | Nothing | A TypeSafe account, which the owner would create |
+| Data | Stays in the app | Sent to TypeSafe, which may keep it. Synthetic data only, and never what a visitor typed |
 
+- **Set up:** the account and its key exist (`carepath-typesafe-api-key` in Secret Manager), with a small prepaid credit. Nothing uses it
+  yet. Pin the version (`jev-1.16.0`), because `latest` moves.
 - **First step:** run it beside the rules on recorded cases, with no effect. Count risky actions missed and needless interruptions.
 - **If it's wrong:** it may only make things stricter. It can ask for a person where the rules wouldn't, never the other way round.
 - **If it's unavailable or unsure:** the rules' answer stands. A case never waits for it.
@@ -198,7 +202,7 @@ There is no automatic choice between language models. Each agent has one pinned 
 | | Version 1 | Version 2 |
 |---|---|---|
 | Said fixed, or already there | 52 | 52 |
-| Record confirms | 42 | 49 |
+| Of those, the record confirms | 42 | 49 |
 | False successes | 10 | 0 |
 | Claims the server refused | | 3 |
 | Right ending | 79 of 105 | 103 of 105 |
@@ -226,7 +230,7 @@ scripted model, so they cost nothing and don't depend on the network.
 - **Without it,** cases are kept in memory and lost when the app stops. The page says which.
 - **If Neon can't be reached,** the app still starts, and cases go to memory.
 - **Lab messages are lost on a restart** even with Postgres. A waiting case keeps its own copy and has the lab send it again.
-- **Cleaning up:** the newest 500 cases, and the switches of the newest 500 visitors, are kept.
+- **Cleaning up:** the newest 500 cases are kept, and the switches of the newest 2,000 visitors who changed them.
 
 ## Limits
 
@@ -264,4 +268,4 @@ Under `/agents`, for the admin only. Shapes are in [`frontend_chat/src/agents/ty
 3. **Stop, and review with the owner**
 4. The admin queue and patient inbox, which the others need
 5. Lab review, then routing
-6. The agent's tools as an MCP server ([#7](https://github.com/joeflack4/CarePath/issues/7)), comparing models ([#31](https://github.com/joeflack4/CarePath/issues/31)), OpenTelemetry ([#6](https://github.com/joeflack4/CarePath/issues/6)), and Jev if there is an account
+6. The agent's tools as an MCP server ([#7](https://github.com/joeflack4/CarePath/issues/7)), comparing models ([#31](https://github.com/joeflack4/CarePath/issues/31)), OpenTelemetry ([#6](https://github.com/joeflack4/CarePath/issues/6)), and the Jev comparison ([#77](https://github.com/joeflack4/CarePath/issues/77))

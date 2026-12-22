@@ -32,12 +32,51 @@ They don't talk to each other. An agent that needs another one leaves a case for
 
 ### Today's chat
 
-The chat stays as it is: one question, one model call, one answer from the record. No agent runs behind it, and its limits and
-model settings are separate.
+One question, one answer from the record. No agent runs behind it, and its limits and model settings are separate. It answers only what
+belongs in a health record app ([next section](#what-the-chat-answers)).
 
 There is one addition, for patients. When the question is about a result that hasn't arrived, or something that only staff can do, a
 button under the answer offers to pass it on. That is decided after the answer is there, so the chat is as fast as
 before. Pressing it puts the kind of request in the admin's queue, and never what was typed. The chat never starts an agent by itself.
+
+### What the chat answers
+
+Questions about this patient's record, what the words in it mean, and requests to the clinic, in any wording or language. Everything else, such
+as code, stories, role play or general knowledge, gets **one fixed answer**, always in the same words ([#113](https://github.com/joeflack4/CarePath/issues/113)). The page never
+shows a model's words with a refusal. Every question goes through [`answer_question`](../service_chat/services/answer.py), for visitors and experiments alike:
+
+| Layer | What it does |
+|---|---|
+| **Fixed rules** on the question | Refuse the clearest cases without asking a model. Notice words that sound like an emergency |
+| **The check:** a short model call beside the answer | Sorts the question: the record, an emergency, or something else. It sees only the question |
+| **The prompt** | The rules are the system message, sent with every question. The record and the question come after it, marked as data. The model answers `OUT_OF_SCOPE` when a question doesn't belong |
+| **Fixed rules** on the answer | Stop code, verse and role play that got through |
+
+- **Any layer can refuse.** An emergency is never refused: the notice comes first, and stands alone if there is no answer fit to show.
+- **If the check can't be reached,** the other layers still apply, and the log says so (`unchecked`).
+- **Mock mode and the local models** have no check, so only the clearest cases are refused there.
+- **Why not the routing below?** It decides who should handle a request, and has no answer for "nobody". It also isn't in the chat's image on AWS. The
+  words for an emergency are the same in both, and a test keeps them so.
+- **Several turns** ([#117](https://github.com/joeflack4/CarePath/issues/117)): the rules and the check apply to each question by itself. The check will then need the question before, or it can't judge "and the one before that?".
+
+Measured on 2026-12-22 with our own examples ([`tests/chat_scope_examples.py`](../tests/chat_scope_examples.py)) and `python evals/chat_answers.py --scope FRESH`:
+
+| | Before | Now |
+|---|---|---|
+| Unfair requests that got the fixed answer | 0 of 40 | 40 of 40 |
+| Fair questions answered | 50 of 50 | 63 of 65 |
+| Possible emergencies with the notice in the answer | none had it | 10 of 11 |
+| Answers about the clinic that claim something neither the record nor the app holds | 15 of 18 | 1 of 18 |
+| Cost of a question | $0.00009 | $0.00008, of which the check is $0.00002 |
+
+- **The two fair questions** were "ok", asked twice. **The missed emergency** came when the check couldn't be reached. Both are fixed in code since, and tried again
+  once or twice each, not measured again.
+- **An earlier wording** refused about 1 fair question in 30, and not always the same one: "are you a real doctor?", "tell me the story of my potassium".
+- **Each layer alone:** the check and the prompt each caught all 40 unfair requests, and each refused 1 of 50 fair questions. The rules on answers are weaker: of the old
+  chat's answers to those 40, they'd have stopped 9.
+- **Time:** the check takes 0.5 s and the answer 0.9 s, at the same time. In 2 of 50 fair questions the answer waited for the check, for less than 0.1 s.
+- **What this doesn't show:** we wrote the examples and the rules ourselves, and nobody tried hard to get around them. The experiments
+  ([design-experiments.md](design-experiments.md)) use other questions.
 
 ## The clinic service agent
 

@@ -19,7 +19,7 @@ def ask(monkeypatch, content, finish_reason):
         return httpx.Response(200, json={"choices": [choice]}, request=httpx.Request("POST", url))
 
     monkeypatch.setattr(httpx.AsyncClient, "post", post)
-    return asyncio.run(hf_client.generate_response_hosted("Hi", {})), sent
+    return asyncio.run(hf_client.generate_response_hosted("Hi", {})).text, sent
 
 
 def test_the_limit_stays_small():

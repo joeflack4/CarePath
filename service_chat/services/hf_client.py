@@ -1,14 +1,15 @@
 """Hugging Face Inference API clients for LLM generation."""
+import json
 import logging
 import re
 import time
-from typing import Dict, Any
+from typing import Any, Dict, List, NamedTuple, Optional, Sequence
 
 import httpx
 
 from carepath_common import providers
 from service_chat.config import settings
-from service_chat.services.rag_service import build_prompt
+from service_chat.services.rag_service import build_messages, build_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +22,16 @@ _LIST_ITEM = re.compile(r"^[ \t]*(?:[-*+]|\d+\.)[ \t]+\S.*[^:\s](?=[ \t]*\n)", r
 
 
 class ModelUnavailable(Exception):
-    """No provider gave an answer."""
+    """No provider gave an answer that can be used."""
+
+
+class Generated(NamedTuple):
+    """What a model wrote, and what is known about who wrote it."""
+    text: str
+    model: str
+    provider: Optional[str] = None  # Who served the model, if it's hosted
+    cost_usd: Optional[float] = 0.0  # What the provider charged. None if it didn't say
+    complete: bool = True  # False if it stopped at the length limit
 
 
 def shorten_to_last_sentence(text: str) -> str:
@@ -135,95 +145,79 @@ async def generate_response_hf_smollm2(
         raise Exception(f"Failed to parse Hugging Face API response: {e}")
 
 
-async def generate_response_hosted(
-    query: str,
-    patient_summary: Dict[str, Any]
-) -> str:
+async def generate_hosted(
+    messages: List[Dict[str, str]], *, max_tokens: int, temperature: float,
+    attempt_seconds: float, total_seconds: float, waits: Sequence[float] = (1,)
+) -> Generated:
     """
-    Generate a response with the hosted model, through the Hugging Face router.
+    Ask the hosted model, through the Hugging Face router (OpenAI-compatible).
 
-    This function:
-    - Builds a prompt using the RAG service
-    - Calls the HF Router API with OpenAI-compatible format
-    - Asks the provider named in the model suffix, and others when that one is busy or gone
-    - Returns the generated text
-
-    Args:
-        query: User's question
-        patient_summary: Patient data from service_db_api
-
-    Returns:
-        str: LLM-generated response
+    It asks the provider named in the model suffix, and others when that one is busy or gone.
 
     Raises:
-        ModelUnavailable: If no provider gave an answer
-        Exception: If the answer can't be read
+        ModelUnavailable: If no provider gave an answer, or it can't be read
     """
-    start_time = time.time()
-
-    # Build the prompt from RAG service
-    prompt = build_prompt(query, patient_summary)
-    logger.info(f"Built prompt for the hosted model (length={len(prompt)} chars)")
-
-    # Prepare request (OpenAI-compatible format)
-    headers = {
-        "Authorization": f"Bearer {settings.HF_API_TOKEN}",
-        "Content-Type": "application/json"
-    }
-    payload = {
-        "messages": [
-            {"role": "user", "content": prompt}
-        ],
-        "max_tokens": settings.HF_MAX_NEW_TOKENS,
-        "temperature": settings.HF_TEMPERATURE
-    }
+    started = time.time()
+    payload: Dict[str, Any] = {"messages": messages, "max_tokens": max_tokens, "temperature": temperature}
     if settings.HF_REASONING_EFFORT:
         payload["reasoning_effort"] = settings.HF_REASONING_EFFORT
 
     fallbacks = [name.strip() for name in settings.HF_FALLBACK_PROVIDERS.split(",")]
     models = providers.at_providers(settings.HF_CHAT_MODEL, fallbacks)  # Each with its provider, as in "model:provider"
-    async with httpx.AsyncClient(headers=headers, timeout=settings.HF_ATTEMPT_SECONDS) as client:
-        logger.info(f"Calling HF Router API (models={models}, timeout={settings.HF_TIMEOUT_SECONDS}s)")
-        response = await providers.ask(client, payload, models, waits=(1,),
-                                       attempt_seconds=settings.HF_ATTEMPT_SECONDS,
-                                       total_seconds=settings.HF_TIMEOUT_SECONDS)
+    headers = {"Authorization": f"Bearer {settings.HF_API_TOKEN}", "Content-Type": "application/json"}
+    async with httpx.AsyncClient(headers=headers, timeout=attempt_seconds) as client:
+        response = await providers.ask(client, payload, models, waits=waits,
+                                       attempt_seconds=attempt_seconds, total_seconds=total_seconds)
 
-    if response is None or response.status_code != 200 or not response.json().get("choices"):
+    if response is None or response.status_code != 200:
         status = "no answer" if response is None else f"{response.status_code}: {response.text[:300]}"
-        logger.error(f"No provider answered after {time.time() - start_time:.1f}s. Last: {status}")
+        logger.error(f"No provider answered after {time.time() - started:.1f}s. Last: {status}")
         raise ModelUnavailable(f"No provider answered ({status})")
-
-    # Parse OpenAI-compatible response
     try:
         result = response.json()
+        choice = result["choices"][0]
+        text = choice["message"]["content"].replace("\x00", "").strip()  # A database can't keep that character
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
+        logger.error(f"The model's answer can't be read: {response.text[:300]}")
+        raise ModelUnavailable("The model's answer can't be read") from error
+    if not text:
+        raise ModelUnavailable("The model's answer was empty")
 
-        # OpenAI format: response["choices"][0]["message"]["content"]
-        if "choices" in result and len(result["choices"]) > 0:
-            generated_text = result["choices"][0]["message"]["content"]
-            finish_reason = result["choices"][0].get("finish_reason")
-        else:
-            # Unexpected format
-            logger.warning(f"Unexpected HF Router API response format: {type(result)}")
-            raise Exception(f"Unexpected response format from Hugging Face Router API")
+    usage = result.get("usage") or {}
+    model, _, asked = _model_asked(response).partition(":")
+    provider = result.get("provider") or asked or None
+    logger.info(
+        f"{model} at {provider} answered in {time.time() - started:.1f}s (length={len(text)} chars, "
+        f"finish_reason={choice.get('finish_reason')}, prompt_tokens={usage.get('prompt_tokens')}, "
+        f"completion_tokens={usage.get('completion_tokens')}, cost={usage.get('cost')})"
+    )
+    return Generated(text, model, provider, usage.get("cost"), choice.get("finish_reason") != "length")
 
-        if not generated_text:
-            raise Exception("Empty response from Hugging Face Router API")
 
-        elapsed = time.time() - start_time
-        usage = result.get("usage") or {}
-        logger.info(
-            f"HF Router API response received in {elapsed:.1f}s (length={len(generated_text)} chars, "
-            f"finish_reason={finish_reason}, prompt_tokens={usage.get('prompt_tokens')}, "
-            f"completion_tokens={usage.get('completion_tokens')})"
-        )
+def _model_asked(response: httpx.Response) -> str:
+    """The "model:provider" that this response came from, which may be one of the fallbacks."""
+    try:
+        return json.loads(response.request.content)["model"]
+    except (RuntimeError, ValueError, KeyError, TypeError):
+        return settings.HF_CHAT_MODEL
 
-        if finish_reason == "length":
-            return shorten_to_last_sentence(generated_text.strip())
-        return generated_text.strip()
 
-    except Exception as e:
-        logger.error(f"Failed to parse HF Router API response: {e}")
-        raise Exception(f"Failed to parse Hugging Face Router API response: {e}")
+async def generate_response_hosted(query: str, patient_summary: Dict[str, Any]) -> Generated:
+    """
+    Answer a question about a patient with the hosted model.
+
+    Args:
+        query: User's question
+        patient_summary: Patient data from service_db_api
+
+    Raises:
+        ModelUnavailable: If no provider gave an answer
+    """
+    said = await generate_hosted(
+        build_messages(query, patient_summary), max_tokens=settings.HF_MAX_NEW_TOKENS, temperature=settings.HF_TEMPERATURE,
+        attempt_seconds=settings.HF_ATTEMPT_SECONDS, total_seconds=settings.HF_TIMEOUT_SECONDS,
+    )
+    return said if said.complete else said._replace(text=shorten_to_last_sentence(said.text))
 
 
 def warmup_hf_model():

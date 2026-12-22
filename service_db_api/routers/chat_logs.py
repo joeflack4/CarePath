@@ -24,6 +24,11 @@ class MessageCreate(BaseModel):
     timestamp: Optional[str] = None  # ISO format, auto-set if not provided
     model_name: Optional[str] = None  # For assistant messages
     latency_ms: Optional[float] = None  # For assistant messages
+    refused: Optional[bool] = None  # The question didn't belong in the app, and `content` is the fixed refusal
+    notice: Optional[str] = None  # What `content` starts with when the question may be about an emergency
+    reason: Optional[str] = None  # Why it was refused, or why there is a notice
+    provider: Optional[str] = None  # Who served the model
+    prompt_version: Optional[int] = None
 
 
 class RetrievalEventCreate(BaseModel):

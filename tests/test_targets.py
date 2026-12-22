@@ -3,6 +3,7 @@ import pytest
 
 from service_chat.config import settings
 from service_chat.services import llm_client
+from service_chat.services.hf_client import Generated
 
 
 def test_question_is_answered_and_stored(target):
@@ -25,7 +26,7 @@ def test_the_model_gets_the_patient_summary(target, monkeypatch):
 
     async def fake_generate(mode, query, patient_summary):
         seen.update(patient_summary)
-        return "ok"
+        return Generated("ok", mode)
 
     monkeypatch.setattr(llm_client, "generate_response", fake_generate)
     assert target.ask().status_code == 200

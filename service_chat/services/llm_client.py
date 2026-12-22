@@ -4,6 +4,8 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, Any, Optional, Tuple, Union
 
+from service_chat.services.hf_client import Generated, generate_response_hosted
+
 logger = logging.getLogger(__name__)
 
 # Global cache for model and tokenizer to avoid reloading on every request
@@ -238,9 +240,9 @@ async def generate_response_gguf(query: str, patient_summary: Dict[str, Any]) ->
     return response
 
 
-async def generate_response(mode: str, query: str, patient_summary: Dict[str, Any]) -> str:
+async def generate_response(mode: str, query: str, patient_summary: Dict[str, Any]) -> Generated:
     """
-    Generate a response using the specified LLM mode.
+    Generate a response using the specified LLM mode. For a visitor's question, use answer.answer_question, which also checks it.
 
     Args:
         mode: LLM mode - one of:
@@ -251,20 +253,16 @@ async def generate_response(mode: str, query: str, patient_summary: Dict[str, An
         query: User's question
         patient_summary: Patient data from service_db_api
 
-    Returns:
-        str: Generated response
-
     Raises:
         ValueError: If mode is not recognized
     """
     if mode == "mock":
-        return generate_response_mock(query, patient_summary)
+        return Generated(generate_response_mock(query, patient_summary), mode)
     elif mode == "gguf":
-        return await generate_response_gguf(query, patient_summary)
+        return Generated(await generate_response_gguf(query, patient_summary), mode)
     elif mode in ("qwen", "Qwen3-4B-Thinking-2507"):
-        return generate_response_qwen(query, patient_summary)
+        return Generated(generate_response_qwen(query, patient_summary), mode)
     elif mode == "hosted":
-        from service_chat.services.hf_client import generate_response_hosted
         return await generate_response_hosted(query, patient_summary)
     else:
         raise ValueError(

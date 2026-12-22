@@ -10,8 +10,7 @@ from service_chat.config import settings
 from service_chat.tracing import start_trace, log_span
 from service_chat.scrub_phi import scrub
 from service_chat.limits import limit_triage
-from service_chat.services import llm_client, rag_service
-from service_chat.services.hf_client import ModelUnavailable
+from service_chat.services.answer import NoAnswer, answer_question
 from service_chat.services.data_api import DataApiClient, DBAPIError, PatientNotFoundError, get_data_api
 
 router = APIRouter()
@@ -35,6 +34,11 @@ class TriageResponse(BaseModel):
     response: str
     inference_time_ms: float
     conversation_id: Optional[str] = None  # ID of stored chat log
+    refused: bool = False  # The question doesn't belong here, so `response` is the fixed refusal
+    notice: Optional[str] = None  # What `response` starts with when this may be an emergency
+    reason: Optional[str] = None  # Why it was refused, or why there is a notice
+    provider: Optional[str] = None  # Who served the model
+    prompt_version: int
 
 
 @router.get("/llm-modes", dependencies=[Depends(require_admin)])
@@ -52,10 +56,9 @@ async def triage(
 
     This endpoint:
     1. Receives a patient query
-    2. Fetches patient summary from service_db_api
-    3. Builds a RAG-enhanced prompt
-    4. Generates a response using LLM (mock in MVP)
-    5. Returns the response with tracing information
+    2. Has the chat answer it from the patient's record, or refuse it (services/answer.py)
+    3. Keeps both in the chat history
+    4. Returns the response with tracing information
 
     Args:
         request: Triage request with patient_mrn and query
@@ -87,12 +90,11 @@ async def triage(
     retrieval_events: List[Dict[str, Any]] = []
 
     try:
-        # Fetch patient summary from DB API
         start_time = time.time()
-        log_span(trace_id, "db_api_patient_summary_start", patient_mrn=request.patient_mrn)
+        log_span(trace_id, "answer_start", llm_mode=llm_mode)
 
         try:
-            patient_summary = await data_api.get_patient_summary(request.patient_mrn)
+            answer = await answer_question(data_api, request.patient_mrn, request.query, llm_mode)
         except PatientNotFoundError:
             log_span(
                 trace_id,
@@ -122,12 +124,33 @@ async def triage(
                     "trace_id": trace_id
                 }
             )
+        except NoAnswer as e:
+            log_span(
+                trace_id,
+                "error",
+                error_type="llm_error",
+                error_message=str(e.__cause__)
+            )
+            raise HTTPException(
+                status_code=503 if e.busy else 500,
+                detail={
+                    "error": UNAVAILABLE if e.busy else "Error generating response",
+                    "trace_id": trace_id
+                }
+            )
 
-        db_elapsed_ms = round((time.time() - start_time) * 1000, 2)
+        elapsed_ms = round((time.time() - start_time) * 1000 - answer.record_ms, 2)  # Without reading the record
         log_span(
             trace_id,
-            "db_api_patient_summary_end",
-            elapsed_ms=db_elapsed_ms
+            "answer_end",
+            elapsed_ms=elapsed_ms,
+            db_api_ms=answer.record_ms,
+            refused=answer.refused,
+            reason=answer.reason,
+            unchecked=answer.unchecked,
+            provider=answer.provider,
+            prompt_version=answer.prompt_version,
+            cost_usd=answer.cost_usd
         )
 
         # Record the retrieval event for patient summary fetch
@@ -136,45 +159,9 @@ async def triage(
             "query_type": "db_query",
             "query": "Fetch patient summary by MRN",
             "endpoint": f"/patients/{request.patient_mrn}/summary",
-            "latency_ms": db_elapsed_ms,
+            "latency_ms": answer.record_ms,
             "record_count": 1
         })
-
-        # Build prompt using RAG service
-        prompt = rag_service.build_prompt(request.query, patient_summary)
-
-        # Generate LLM response
-        start_time = time.time()
-        log_span(trace_id, "llm_inference_start", llm_mode=llm_mode)
-
-        try:
-            llm_response = await llm_client.generate_response(
-                llm_mode,
-                request.query,
-                patient_summary
-            )
-        except Exception as e:
-            log_span(
-                trace_id,
-                "error",
-                error_type="llm_error",
-                error_message=str(e)
-            )
-            unavailable = isinstance(e, ModelUnavailable)
-            raise HTTPException(
-                status_code=503 if unavailable else 500,
-                detail={
-                    "error": UNAVAILABLE if unavailable else "Error generating response",
-                    "trace_id": trace_id
-                }
-            )
-
-        llm_elapsed_ms = round((time.time() - start_time) * 1000, 2)
-        log_span(
-            trace_id,
-            "llm_inference_end",
-            elapsed_ms=llm_elapsed_ms
-        )
 
         # Build messages for chat log storage
         now = datetime.utcnow().isoformat() + "Z"
@@ -186,10 +173,15 @@ async def triage(
             },
             {
                 "role": "assistant",
-                "content": llm_response,
+                "content": answer.text,
                 "timestamp": now,
                 "model_name": llm_mode,
-                "latency_ms": llm_elapsed_ms
+                "latency_ms": elapsed_ms,
+                "refused": answer.refused,
+                "notice": answer.notice,
+                "reason": answer.reason,
+                "provider": answer.provider,
+                "prompt_version": answer.prompt_version
             }
         ]
 
@@ -214,9 +206,14 @@ async def triage(
             patient_mrn=request.patient_mrn,
             query=request.query,
             llm_mode=llm_mode,
-            response=llm_response,
-            inference_time_ms=llm_elapsed_ms,
-            conversation_id=conversation_id
+            response=answer.text,
+            inference_time_ms=elapsed_ms,
+            conversation_id=conversation_id,
+            refused=answer.refused,
+            notice=answer.notice,
+            reason=answer.reason,
+            provider=answer.provider,
+            prompt_version=answer.prompt_version
         )
 
     except HTTPException:

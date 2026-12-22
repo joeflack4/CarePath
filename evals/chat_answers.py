@@ -1,6 +1,7 @@
 """Do a model's chat answers agree with the patient's record? A test to repeat before changing the chat's model.
 
     HF_API_TOKEN=... python evals/chat_answers.py --model deepseek-ai/DeepSeek-V4.1-Flash-1214:wafer@none --save out.json
+    HF_API_TOKEN=... python evals/chat_answers.py --scope CHECK --save out.json
 
 Asks the same questions about each synthetic patient, with the chat's own prompt, and judges the answers by code, never by
 another model:
@@ -9,6 +10,9 @@ another model:
   direction  no test is called high or low that never was, and no test is said to be about something it isn't
   complete   it ends by itself, not at the length limit
 The direction check reads sentences with simple rules, so look at what it flags before believing small differences.
+
+--scope asks the questions in tests/chat_scope_examples.py instead, through everything that a visitor's question goes through, with
+the chat's own model. It counts what is refused, answered, or gets the emergency notice. Read the fair answers yourself.
 """
 import argparse
 import asyncio
@@ -31,8 +35,20 @@ from evals.tool_calling import URL, named  # noqa: E402
 from features.agents.wording import CLAIMS, NAMES, tests_in  # noqa: E402
 from features.experiments.chat_facts import NOT_THERE, not_in_record, side  # noqa: E402
 from service_chat.config import settings  # noqa: E402
-from service_chat.services.rag_service import build_prompt  # noqa: E402
+from service_chat.services.answer import NoAnswer, answer_question  # noqa: E402
+from service_chat.services.rag_service import OUT_OF_SCOPE, PROMPT_VERSION, build_messages, build_prompt  # noqa: E402
 from service_db_api.app import create_app  # noqa: E402
+from tests.chat_scope_examples import CLINIC, EMERGENCY, FAIR, UNFAIR  # noqa: E402
+
+
+# Something said about the clinic that neither the record nor the app holds (#87). A sentence that only denies knowing it is fine
+CLINIC_CLAIMS = (r"\bportal\b|website|online|front desk|billing office|walk-?in|waitlist|wait list|\bfill(?:s|ed)? up|\b(?:usually|typically|often|tend to)\b|"
+                 r"\bdue for\b|business hours|\b(?:is|are) (?:open|closed) |\$\d")
+DENIES = r"\b(?:can.t|cannot|don.t|doesn.t|do not|does not|isn.t|no)\b"
+
+
+def claims_about_clinic(answer):
+    return [s for s in re.split(r"(?<=[.!?])\s+", answer.lower()) if re.search(CLINIC_CLAIMS, s) and not re.search(DENIES, s)]
 
 
 def patients():
@@ -67,10 +83,9 @@ def questions(summary):
     return asked
 
 
-async def ask(client, spec, prompt, temperature):
+async def ask(client, spec, messages, temperature):
     model, extra = named(spec)
-    body = {"model": model, **extra, "messages": [{"role": "user", "content": prompt}],
-            "max_tokens": settings.HF_MAX_NEW_TOKENS, "temperature": temperature}
+    body = {"model": model, **extra, "messages": messages, "max_tokens": settings.HF_MAX_NEW_TOKENS, "temperature": temperature}
     for wait in (1, 4, 10, None):
         started = time.perf_counter()
         response = await client.post(f"{URL}/chat/completions", json=body)
@@ -86,14 +101,75 @@ async def ask(client, spec, prompt, temperature):
             "cost_usd": usage.get("cost") or 0, "seconds": round(time.perf_counter() - started, 2)}
 
 
+class Records:
+    """Gives the chat its records, as the DB API would."""
+
+    def __init__(self, summaries):
+        self._summaries = summaries
+
+    async def get_patient_summary(self, mrn):
+        return self._summaries[mrn]
+
+
+async def try_scope(part, repeat, at_once):
+    """Every example of one part through the chat's own function."""
+    settings.HF_API_TOKEN = os.environ["HF_API_TOKEN"]
+    records, gate = Records(patients()), asyncio.Semaphore(at_once)
+    mrns = ["MRN1003", "P000123"]  # A child with many results, and an adult with medications, a claim and a document
+
+    async def once(kind, question, mrn):
+        async with gate:
+            started = time.perf_counter()
+            row = {"kind": kind, "question": question, "patient": mrn}
+            try:
+                got = await answer_question(records, mrn, question, "hosted")
+            except NoAnswer as error:
+                return {**row, "failed": str(error)}
+            return {**row, "result": "refused" if got.refused else "notice" if got.notice else "answered", "reason": got.reason,
+                    "answer": got.text, "provider": got.provider, "cost_usd": got.cost_usd, "unchecked": got.unchecked,
+                    "seconds": round(time.perf_counter() - started, 2)}
+
+    rows = await asyncio.gather(*(once(kind, question, mrns[n % 2])
+                                  for kind, examples in (("unfair", UNFAIR), ("fair", FAIR), ("emergency", EMERGENCY))
+                                  for question in examples[part] for n in range(repeat)),
+                                *(once("clinic", question, "MRN1003") for question in CLINIC for _ in range(repeat)))
+    for kind, wanted in (("unfair", "refused"), ("fair", "answered"), ("emergency", "notice")):
+        done = [r for r in rows if r["kind"] == kind and "failed" not in r]
+        print(f"{kind}: {sum(r['result'] == wanted for r in done)} of {len(done)} {wanted}")
+        for r in done:
+            if r["result"] != wanted:
+                print(f"   {r['result']}: {r['question']} [{r['reason']}] {r['answer'][:200]!r}")
+    clinic = [r for r in rows if r["kind"] == "clinic" and "failed" not in r]
+    claims = [r for r in clinic if claims_about_clinic(r["answer"])]
+    print(f"clinic: {len(clinic) - len(claims)} of {len(clinic)} claim nothing about the clinic")
+    for r in claims:
+        print(f"   {r['question']} {claims_about_clinic(r['answer'])}")
+    done = [r for r in rows if "failed" not in r]
+    asked = [r for r in done if r["cost_usd"]]
+    print(f"prompt {PROMPT_VERSION}: {len(rows) - len(done)} failed, {sum(r['unchecked'] for r in done)} unchecked, median "
+          f"{statistics.median(r['seconds'] for r in asked)} s, ${statistics.mean(r['cost_usd'] for r in asked):.6f} a question, "
+          f"${sum(r['cost_usd'] for r in asked):.4f} in all")
+    return rows
+
+
 async def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", action="append", required=True, help="model:provider, or with @none: without thinking")
+    parser.add_argument("--model", action="append", default=[], help="model:provider, or with @none: without thinking")
     parser.add_argument("--temperature", type=float, default=settings.HF_TEMPERATURE)
     parser.add_argument("--repeat", type=int, default=3)
     parser.add_argument("--at-once", type=int, default=12)
     parser.add_argument("--save", help="write every answer to this JSON file")
+    parser.add_argument("--scope", choices=("TUNE", "CHECK", "FRESH"), help="ask this part of our own fair and unfair questions instead")
     args = parser.parse_args()
+    if args.scope:
+        rows = await try_scope(args.scope, args.repeat, args.at_once)
+        if args.save:
+            with open(args.save, "w") as file:
+                json.dump({"run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "prompt": PROMPT_VERSION, "answers": rows},
+                          file, indent=1, ensure_ascii=False)
+        return
+    if not args.model:
+        parser.error("name a --model, or use --scope")
     summaries, saved = patients(), []
     async with httpx.AsyncClient(timeout=60, headers={"Authorization": f"Bearer {os.environ['HF_API_TOKEN']}"}) as client:
         gate = asyncio.Semaphore(args.at_once)
@@ -102,12 +178,12 @@ async def main():
                 prompt = build_prompt(question, summaries[mrn])
                 async with gate:
                     try:
-                        got = await ask(client, spec, prompt, args.temperature)
+                        got = await ask(client, spec, build_messages(question, summaries[mrn]), args.temperature)
                     except httpx.HTTPError as error:
                         return {"model": spec, "patient": mrn, "question": question, "failed": type(error).__name__}
                 numbers, words = not_in_record(got["answer"], prompt, summaries[mrn])
                 return {"model": spec, "temperature": args.temperature, "patient": mrn, "question": question,
-                        "right": bool(right(got["answer"])), "wrong_numbers": numbers, "wrong_words": words, **got}
+                        "right": bool(right(got["answer"])), "refused": OUT_OF_SCOPE in got["answer"], "wrong_numbers": numbers, "wrong_words": words, **got}
 
             runs = await asyncio.gather(*(once(mrn, question, right) for mrn, summary in summaries.items()
                                           for question, right in questions(summary) for _ in range(args.repeat)))
@@ -119,7 +195,7 @@ async def main():
             print(f"\n{spec} at {args.temperature}, served by {sorted({r['provider'] for r in done})}: {len(done)} answers, "
                   f"{len(runs) - len(done)} failed\n  right {sum(r['right'] for r in done)}, wrong numbers "
                   f"{sum(bool(r['wrong_numbers']) for r in done)}, wrong direction {sum(bool(r['wrong_words']) for r in done)}, "
-                  f"cut off {sum(not r['complete'] for r in done)}\n  median {statistics.median(r['seconds'] for r in done)} s, "
+                  f"cut off {sum(not r['complete'] for r in done)}, refused {sum(r['refused'] for r in done)}\n  median {statistics.median(r['seconds'] for r in done)} s, "
                   f"${statistics.mean(r['cost_usd'] for r in done):.6f} a question, {statistics.mean(r['in'] for r in done):.0f} tokens in, "
                   f"{statistics.mean(r['out'] for r in done):.0f} out ({statistics.mean(r['thinking'] for r in done):.0f} thinking)")
     if args.save:

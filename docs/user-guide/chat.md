@@ -5,6 +5,8 @@
 Ask the AI assistant a question in your own words. It answers from the patient's record: recent lab results, growth and visits. Answers are kept short. If one is too long to
 finish, it stops after a full sentence and says that it was shortened.
 
+It answers only what belongs in a health record app: see [what you can ask](#what-you-can-ask).
+
 The answers are written by an AI and can be wrong. They aren't medical advice.
 
 ![The Chat page as a patient, with a question and its answer](../media/user-guide/chat-full.png)
@@ -33,6 +35,23 @@ filled in.
 ![Typing a question, submitting it and reading the answer](../media/user-guide/chat-ask-video.gif)
 
 </details>
+
+## What you can ask
+
+- **Anything about the record:** lab results, growth, visits, conditions, medications, allergies, documents and claims.
+- **What a word, a test or a number means,** such as "what does MCV mean?".
+- **In your own way:** short, misspelled, in another language, or "explain it like I'm five".
+
+If the record doesn't have the answer, the assistant says so. It can't see the clinic's calendar or prices, and can't book, order or change anything.
+
+Anything else, such as writing code, a story or a role play, always gets the same answer: "I can only help with questions about this health record,
+such as lab results, growth, visits and medications. Please ask me about one of those."
+
+![A question that doesn't belong here, with the fixed answer](../media/user-guide/chat-refused.png)
+
+If your question sounds like an emergency, a red box tells you to call your local emergency number. This is a demo, and nobody is watching it.
+
+If a fair question is refused, try it in other words.
 
 ## Start a new chat
 
@@ -76,7 +95,8 @@ patient and see them, and so can the admin.
   With the keyboard: the arrow keys move, **Enter** chooses and **Escape** closes. **Server default** names its model in
   brackets and is right for almost everyone. **Mock (Testing)** gives an instant ready-made answer without using an AI.
   Patients don't see this menu.
-- **Details**, under an answer, has reference numbers and how long the answer took. You only need them to report a problem.
+- **Details**, under an answer, has reference numbers, how long the answer took, and which provider ran the AI model. If a question was refused, it says why. You only
+  need them to report a problem.
 
 ![The Chat page as the admin, asking about Linh Nguyen](../media/user-guide/chat-admin-full.png)
 

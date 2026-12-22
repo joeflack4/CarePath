@@ -21,6 +21,7 @@ Every patient is made up, and nothing in the app is medical advice. Please don't
 | [Chat](docs/user-guide/chat.md) | Ask the AI assistant about the record, and look back at earlier questions |
 | [Labs](docs/user-guide/labs.md) | Watch lab messages arrive, and see which were turned away and why |
 | [Charts](docs/user-guide/charts.md) | A child's height, weight and BMI on a large growth chart |
+| [Inbox](docs/user-guide/inbox.md) | Messages about new results, inside the app only |
 | [Agents](docs/user-guide/agents.md) | Admin only: an AI agent finds missing lab results, and the record shows whether it really did |
 
 **Patient or admin?** A patient sees only their own record. The admin can open any patient's, with
@@ -115,7 +116,8 @@ features/              Self-contained features (see docs/adding-a-feature.md)
   lab_feed/            HL7 v2 messages over MLLP, into the record
   fhir_server/         The record as read-only FHIR R4, behind a small SMART authorization server
   growth_chart/        A SMART app that reads the record and draws CDC growth curves
-  agents/              The clinic service agent, its rules and its recorded runs
+  agents/              The clinic service agent, lab review, their rules, and the recorded runs
+  inbox/               A patient's messages, and passing a request on to the clinic
 carepath_common/       Web setup shared by the services
 evals/                 Tests of real models: tool calling, and the agent's recorded runs
 frontend_chat/         React frontend and browser tests

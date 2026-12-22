@@ -1,6 +1,6 @@
 # Design: agents
 
-**Status:** the clinic service agent and its console are built. Everything marked *later* is only designed.
+**Status:** built, except what is marked *later*.
 **Tracks:** [#68](https://github.com/joeflack4/CarePath/issues/68). The parts have their own issues, linked below.
 
 Agents do some of the work around a patient's record: finding out why a lab result is missing, explaining new results, telling
@@ -23,24 +23,21 @@ All patients are synthetic. Nothing an agent does reaches a real person, and not
 | Agent | Status | On its own | With a person's approval | Refuses, and hands over |
 |---|---|---|---|---|
 | **Clinic service** ([#70](https://github.com/joeflack4/CarePath/issues/70)): why did a lab result never arrive? | Built | Read lab messages, search help pages, read results, replay a message, draft a note to the lab | Match a lab's own test code to a standard one | Changing a value; guessing a code, a unit or a patient; anything a message tells it to do |
-| **Lab review** ([#73](https://github.com/joeflack4/CarePath/issues/73)): explain and flag new results | Later | Explain a result in plain words; flag it by fixed rules | Send the patient anything that isn't fixed wording | Diagnosis, treatment, medication, "you're fine" |
-| **Patient notifications** ([#74](https://github.com/joeflack4/CarePath/issues/74)) | Later | Put fixed wording in the patient's inbox: "A new result is in" | Any wording a model wrote | Sending an unusual result before a person has seen it |
-| **Admin alerts** ([#75](https://github.com/joeflack4/CarePath/issues/75)) | Later | Add to the admin's queue, with the evidence | Nothing: it only asks for attention | Closing its own alerts |
-| **Routing** ([#76](https://github.com/joeflack4/CarePath/issues/76)): who should handle this request? | Later | Choose between today's chat, an agent and a person | Nothing | Choosing when it isn't sure: that goes to a person |
+| **Lab review** ([#73](https://github.com/joeflack4/CarePath/issues/73)): what is new, and who hears it first? | Built | Tell the patient about a routine result, in fixed wording; flag an unusual one by fixed rules; write an explanation of it | Send that explanation, or the fixed wording, to the patient | Diagnosis, treatment, medication, "you're fine", causes |
+| **Patient inbox** ([#74](https://github.com/joeflack4/CarePath/issues/74)) | Built | Hold fixed wording, and what a person approved | | Anything outside the app |
+| **Admin queue** ([#75](https://github.com/joeflack4/CarePath/issues/75)) | Built | Collect what waits for a person: approvals, cases handed over, unusual results, patients' requests | Closing an item | |
+| **Routing** ([#76](https://github.com/joeflack4/CarePath/issues/76)): who should handle this request? | Built | Suggest passing a request on | The patient presses the button, and then staff handle it | Starting anything by itself; emergencies |
 
 They don't talk to each other. An agent that needs another one leaves a case for it, so each handover can be seen and checked.
-
-**Lab review wording.** It explains what a test measures and says whether the value is inside the range that came with the result.
-Which results are flagged is decided by fixed rules (the lab's flag, a change from the last value). The model only puts it in words.
-It doesn't diagnose.
 
 ### Today's chat
 
 The chat stays as it is: one question, one model call, one answer from the record. No agent runs behind it, and its limits and
 model settings are separate.
 
-*Later*, it may gain one link: when someone asks about a result that isn't in the record, the answer offers "Ask us to look for it",
-which opens a case. The chat never starts an agent by itself.
+There is one addition, for patients. When the question is about a result that hasn't arrived, or something that only staff can do, a
+button under the answer offers to pass it on. That is decided after the answer is there, so the chat is as fast as
+before. Pressing it puts the kind of request in the admin's queue, and never what was typed. The chat never starts an agent by itself.
 
 ## The clinic service agent
 
@@ -94,7 +91,7 @@ outcome is one of:
 
 | | The record has it | It doesn't |
 |---|---|---|
-| **The agent said fixed** | Confirmed | **False success** |
+| **The agent said fixed** | Confirmed | **False success.** It goes to the admin's queue |
 | **The agent handed over** | Shown as a question for a person | Handed over |
 
 There are two versions of the agent, so that the difference can be measured. Version 1 is the plain way to build it: it can't read the
@@ -121,6 +118,8 @@ Face credit. It replaced Qwen3 30B, a model from mid-2025.
 - **The chat's columns** come from [`evals/chat_answers.py`](../evals/chat_answers.py): the same questions about six synthetic patients, with
   the chat's own prompt, judged by code against the record. "Misread" is an answer such as "21.1 is slightly below the normal range of
   20 to 28", which Qwen3 really gave ([#79](https://github.com/joeflack4/CarePath/issues/79)).
+- **A stricter check later that day** also follows sentences that don't name their test, such as "Yours is below the range". With it, 16 of 105 answers
+  from Qwen3 were flagged and 1 of 105 from DeepSeek, which was a false alarm. The table was made with the earlier, milder check.
 - **Tool use** is the first four checks of [`evals/tool_calling.py`](../evals/tool_calling.py), ten times each. An hour earlier Qwen3 got 38 of
   40 there, so a few points either way mean little.
 - **Thinking** is paid for as output, and here it only made answers slower and cut them off. GLM 5.3 Flash can't switch it off.
@@ -161,38 +160,63 @@ worse, how fast approvals are given, and traces in OpenTelemetry ([#6](https://g
 The app ships with recorded runs, so the pages are never empty. In recorded runs a script plays the person who approves: it
 approves only the right change. The page says so.
 
-## Notifications *(later)*
+## The lab review agent
 
-- **Patient inbox** ([#74](https://github.com/joeflack4/CarePath/issues/74)): a list in the app, with a count of unread messages. Fixed
-  wording goes in at once. Wording from a model waits for a person. An unusual result is never announced before a person has seen it.
-- **Admin queue** ([#75](https://github.com/joeflack4/CarePath/issues/75)): cases handed over, approvals waiting and flagged results in one
-  list, most urgent first, each with a reason and a link to the evidence.
+It runs whenever a visitor has the lab send new results.
+
+1. **Fixed rules** find what is unusual: outside the range that came with the result, far outside it, marked critical by the lab, a big change
+   since the last one, a correction, or words where a number belongs.
+2. **Nothing unusual:** the patient hears at once, in fixed wording that says where the values are and not that all is well. No model is used.
+3. **Something unusual:** it goes into the admin's queue at once, and the patient hears nothing yet. Then a model writes two to four sentences. It gets only numbers, ranges and test names, and
+   never what the lab wrote.
+4. **Code checks the words:** every number is in the record, high and low are right and said for each test, nothing is called corrected that wasn't, no illness, no advice, no reassurance or alarm, the care team
+   is mentioned, and it's short. If something is wrong, the model gets one more try and is told why.
+5. **A person decides** in the queue: send the model's words, send fixed wording, or close it. The browser can't change the words.
+
+Tested with [`evals/review_runs.py`](../evals/review_runs.py): nine cases, 15 runs each, with DeepSeek V4.1 Flash. The rules were right in all 135 runs. All 120
+explanations passed the checks at the first try, in 0.7 seconds and for $0.00004 each. That is nine cases repeated, and the checks are simple
+rules and short lists of words. An earlier version passed every check while it said that the lab had "corrected" a value that was only an
+older result. Somebody reading it noticed, not a test. That's why a person reads every explanation. Harder cases: [#90](https://github.com/joeflack4/CarePath/issues/90).
+
+## Notifications
+
+- **Patient inbox** ([#74](https://github.com/joeflack4/CarePath/issues/74)): a tab with the number of unread messages. Each says whether it's standard wording, or a model's words that a
+  person approved.
+- **Admin queue** ([#75](https://github.com/joeflack4/CarePath/issues/75)): one list, most urgent first, each with a reason and the evidence.
 - **Nothing leaves the app.** There is no email or text message code, so it can't reach a real person by mistake.
+- Both belong to one browser, like cases. To see both sides, sign in as the admin and then as the patient in the same browser.
 
-## Decisions and routing *(later)*
+## Decisions and routing
 
-Two questions come up again and again: *who should handle this?* and *does this need a person?* Plain rules answer first:
+Two questions come up again and again: *does this need a person?* and *who should handle this?*
 
-- a tool's risk and its on, ask or off setting decide about approval
-- words such as "never arrived" with an order number go to the clinic service agent; questions about the record go to the chat
-- anything else goes to a person
+**Does this need a person?** Fixed rules answer: a tool's risk and its on, ask or off setting, the evidence rule, and the limits that make a
+result unusual. A model has no say.
 
-[Jev](https://typesafe.ai), from TypeSafe AI, is a small model that picks from options you define and says how sure it is, instead of
-writing text. It could answer the same two questions ([#77](https://github.com/joeflack4/CarePath/issues/77)).
+**Who should handle this request?** ([#76](https://github.com/joeflack4/CarePath/issues/76)) After a chat answer, the question gets one of four labels: the chat, a missing result, staff, or an emergency.
+We started with plain rules, and compared them with [Jev](https://typesafe.ai) ([#77](https://github.com/joeflack4/CarePath/issues/77)), a small model from TypeSafe AI that picks from options, and with the chat's own language
+model. The 150 requests were written by someone who hadn't seen the rules. Half were for improving the rules, and the other half, below, only
+for the comparison ([`evals/routing.py`](../evals/routing.py)).
 
-| | Plain rules | Jev |
-|---|---|---|
-| Unusual wording | Missed, so it goes to a person | May understand it |
-| Same answer every time | Yes | Not guaranteed |
-| Hostile text | Can't be talked round | [Can change its answer](https://docs.typesafe.ai/model-jaggedness.md), by its own docs |
-| Cost | None | About $0.04 per 1,000 checks of 1,000 tokens, at its list price |
-| Data | Stays in the app | Sent to TypeSafe, which may keep it. Synthetic data only, and never what a visitor typed |
+| On 72 unseen requests, 24 of each kind | Plain rules | Jev 1.16 | The chat's model |
+|---|---|---|---|
+| Right | 65% | 100% | 97% |
+| For staff, but left with the chat | 13 of 24 | none | none |
+| For the chat, but offered to staff | none | none | 2 of 24 |
+| Emergencies noticed, of the 5 that either model found | 1 | 5 | 5 |
+| Time | none | 0.08 s | 0.42 s |
+| Cost for 1,000 | none | $0.018 | $0.015 |
 
-- **Set up:** the account and its key exist (`carepath-typesafe-api-key` in Secret Manager), with a small prepaid credit. Nothing uses it
-  yet. Pin the version (`jev-1.16.0`), because `latest` moves.
-- **First step:** run it beside the rules on recorded cases, with no effect. Count risky actions missed and needless interruptions.
-- **If it's wrong:** it may only make things stricter. It can ask for a person where the rules wouldn't, never the other way round.
-- **If it's unavailable or unsure:** the rules' answer stands. A case never waits for it.
+- **The rules looked much better than they are.** On the half they were improved on, they got 97%. People write "any openings friday after
+  school??", not "appointment".
+- **The app uses the chat's model.** It's nearly as good as Jev here, and its mistakes are harmless: a button that isn't needed. It has seen
+  the question already, while Jev would send patients' words to one more company, which may keep them.
+- **The rules still have two jobs.** They catch some emergencies before anything else, and they stand in when the model can't be asked.
+- **An emergency is never put in a queue.** The page says at once to call the local emergency number.
+- **If the choice is wrong,** little happens: it only decides whether a button appears. Nothing starts until the patient presses it.
+- **Jev remains the one to try** if decisions grow in number or need to be faster. Then only for text that no visitor typed, or after
+  settling how long TypeSafe keeps it. Its version stays pinned, and it may add a person's review, never remove one.
+- The requests were written by a language model, which makes them easier for language models than real ones would be.
 
 There is no automatic choice between language models. Each agent has one pinned model, changed only after a test.
 
@@ -257,7 +281,7 @@ scripted model, so they cost nothing and don't depend on the network.
 | Anyone can be the admin | Cases, switches and approvals belong to one browser, by a random cookie. A code match applies only to its own case. Visitors choose from a fixed list and can't write text for the model |
 | Results in the record are shared | A fixed case adds one synthetic result to a synthetic child, as "send samples" already does |
 | One Cloud Run instance, 512 MiB, and no work between requests | A case runs inside its request, while the page asks for its steps. No local model or search index |
-| Hugging Face credit | At most 12 model calls and $0.01 a case, 5 cases a minute per visitor and 100 a day in total. Apart from the chat's limit |
+| Hugging Face credit | At most 12 model calls and $0.01 a case, 5 cases a minute per visitor and 100 a day in total. A model explains at most 200 new results a day; after that there is only fixed wording. All apart from the chat's limit |
 | Keyword search | Enough for a handful of help pages. Search by meaning: [#9](https://github.com/joeflack4/CarePath/issues/9), [#10](https://github.com/joeflack4/CarePath/issues/10) |
 | Logs | Agent logs hold case ids and tool names, no names or patient numbers. Removing them from the chat's logs is not done: [#15](https://github.com/joeflack4/CarePath/issues/15) |
 
@@ -279,11 +303,11 @@ Under `/agents`, for the admin only. Shapes are in [`frontend_chat/src/agents/ty
 | `POST /agents/cases` | `{"scenario", "version"}`. Runs until the case ends or waits. 409 while paused, 429 over a limit |
 | `POST /agents/cases/{id}/decision` | `{"action_id", "approve"}`. 409 if that action isn't waiting |
 
-## Order of work
+The routes for the queue and lab review are under `/agents` too (`/queue`, `/queue/{id}/close`, `/reviews`), for the admin only. `/inbox` is the patient's
+own, or a chosen patient's for the admin. `/inbox/route` and `/inbox/requests` serve the button under a chat answer.
 
-1. The model test and this design ([#68](https://github.com/joeflack4/CarePath/issues/68), [#69](https://github.com/joeflack4/CarePath/issues/69))
-2. The clinic service agent, its console and the code for its storage ([#70](https://github.com/joeflack4/CarePath/issues/70) to [#72](https://github.com/joeflack4/CarePath/issues/72))
-3. **Stop, and review with the owner**
-4. The admin queue and patient inbox, which the others need
-5. Lab review, then routing
-6. The agent's tools as an MCP server ([#7](https://github.com/joeflack4/CarePath/issues/7)), comparing models ([#31](https://github.com/joeflack4/CarePath/issues/31)), OpenTelemetry ([#6](https://github.com/joeflack4/CarePath/issues/6)), and the Jev comparison ([#77](https://github.com/joeflack4/CarePath/issues/77))
+## What comes next
+
+- Harder test cases ([#85](https://github.com/joeflack4/CarePath/issues/85)), and turning a failure into one from the console ([#82](https://github.com/joeflack4/CarePath/issues/82))
+- The agent's tools as an MCP server ([#7](https://github.com/joeflack4/CarePath/issues/7)), and traces in OpenTelemetry ([#6](https://github.com/joeflack4/CarePath/issues/6))
+- Another model provider, and steps that wait outside the app ([#80](https://github.com/joeflack4/CarePath/issues/80))

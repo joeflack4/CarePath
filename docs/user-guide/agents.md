@@ -19,6 +19,20 @@ An agent can say "fixed" when nothing changed. So after every case, code compare
 
 These are recordings of real runs, with the date and the model. A script played the person who approves.
 
+## Queue: what waits for a person
+
+One list, most urgent first: changes that need your approval, cases the agent handed over, unusual lab results, and requests that patients
+passed on from the chat.
+
+![The queue, with an unusual result and the words a model wrote about it](../media/user-guide/agents-queue.png)
+
+For an unusual result, the page shows why it was flagged, what a model wrote for the patient, and what the server checked in those words. You
+choose: send them, send the standard wording, or close it. Until then the patient hears nothing. To try it, pick a result at the top of
+the page and choose **Have the lab send it**.
+
+The model explains what a test measures and where the value lies. It doesn't diagnose, and a result that is inside its range never waits
+here: the patient gets standard wording at once.
+
 ## Try it
 
 1. Choose **Try it**, pick a test case, and choose **Start the case**. The first one is a good start.

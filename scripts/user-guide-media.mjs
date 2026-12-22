@@ -526,13 +526,30 @@ screenshots('agents-screens', 'admin', '#agents', async (page) => {
 });
 
 // These add results, which other pictures would show, so they come last and one at a time
-const LAST = ['agents-screens-approve', 'agents-try-video', 'home-sample-video', 'home-screens-new', 'labs-send-video', 'labs-send-everyone-video'];
+const LAST = ['inbox-screens', 'agents-screens-approve', 'agents-try-video', 'home-sample-video', 'home-screens-new', 'labs-send-video', 'labs-send-everyone-video'];
 // A script stands in for the model here, and the page says so
 const approval = (page) => panel(page, 'Your approval is needed');
 screenshots('agents-screens-approve', 'admin', '#agents/try', async (page) => {
   await button(page, 'Start the case').click();
   await approval(page).waitFor();
   await shot(page, 'agents-approve', { part: [approval(page)], mark: [button(page, 'Approve')] });
+});
+// An unusual result in the admin's queue, and what the patient sees once it's approved. All in one browser, like a visitor
+screenshots('inbox-screens', 'admin', '#agents/queue', async (page) => {
+  await page.getByLabel('What the lab sends').selectOption({ label: 'Potassium far above its range (Chidi Okafor)' });
+  await page.getByRole('button', { name: 'Have the lab send it' }).click();
+  const title = page.getByRole('heading', { name: 'Unusual result: Potassium' });
+  await title.waitFor();
+  const send = page.getByRole('button', { name: 'Send this to the patient' });
+  await shot(page, 'agents-queue', { part: [title.locator('xpath=ancestor::li[1]')], mark: [send] });
+  await send.click();
+  await page.getByText('Closed (1)').waitFor();
+  await page.goto('about:blank');
+  await page.request.post(`${APP}/api/auth/login`, { data: { role: 'patient', mrn: CHIDI } });
+  await page.goto(`${APP}/#inbox`);
+  await page.getByText('About your new lab results').waitFor();
+  await settled(page);
+  await shot(page, 'inbox-full');
 });
 gif('agents-try-video', 'admin', '#agents/try', async (page, user) => {
   await user.click(button(page, 'Start the case'), 300);

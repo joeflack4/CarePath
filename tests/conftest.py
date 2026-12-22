@@ -15,6 +15,7 @@ os.environ.update(
     ALLOWED_LLM_MODES="",
     TRIAGE_MAX_PER_MINUTE="0",
     TRIAGE_MAX_PER_DAY="0",
+    CHAT_MAX_PER_HOUR="0",
     TRUST_X_FORWARDED_FOR="false",
     HF_API_TOKEN="",
     APP_URL="",
@@ -134,5 +135,6 @@ def target(request, monkeypatch):
 
     url = request.getfixturevalue("db_server")
     monkeypatch.setattr(chat_settings, "DB_API_BASE_URL", url)
-    with TestClient(create_chat_app()) as chat, httpx.Client(base_url=url) as db:
+    # One visitor, so both services see the same address
+    with TestClient(create_chat_app(), client=("127.0.0.1", 50000)) as chat, httpx.Client(base_url=url) as db:
         yield Target("aws", chat, db)

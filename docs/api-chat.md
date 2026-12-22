@@ -62,7 +62,9 @@ The main AI assistant endpoint. Accepts a patient MRN and a question, retrieves 
 | `query` | string | Yes | The user's question about their health (2,000 characters at most) |
 | `llm_mode` | string | No | Admin only. One of the modes from `GET /llm-modes`. Others are refused with a 400 |
 
-A 429 means too many questions (`TRIAGE_MAX_PER_MINUTE`, `TRIAGE_MAX_PER_DAY`; off unless set).
+A 429 means too many questions. If `detail` is text, it was too many in a minute, or for everyone in a day
+(`TRIAGE_MAX_PER_MINUTE`, `TRIAGE_MAX_PER_DAY`; off unless set). If it has `error` and `usage`, the account is over its own limit, and
+blocked or paused. `usage` is in every answer too. See [design-rate-limits.md](design-rate-limits.md).
 
 ---
 

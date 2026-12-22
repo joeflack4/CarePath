@@ -55,15 +55,15 @@ export default function ChatPage({ role, patient, patients = [], ask, onAskDone 
   const narrow = useSyncExternalStore(watchWidth, isNarrow);
   const [showHistory, setShowHistory] = useState(false);
   const [everyone, setEveryone] = useState(false);
-  const [modes, setModes] = useState([]);
+  const [modes, setModes] = useState({ default: '', allowed: [] });
   const [mode, setMode] = useState(''); // Empty means the server's default
   const historyButton = useRef(null);
 
   useEffect(() => {
     if (!isAdmin) return;
     fetchLlmModes()
-      .then(({ allowed }) => setModes(allowed))
-      .catch(() => {}); // "Server Default" still works
+      .then(setModes)
+      .catch(() => {}); // "Server default" still works
   }, [isAdmin]);
 
   // "Ask about this" elsewhere: fill the question in, without sending it

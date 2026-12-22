@@ -167,4 +167,4 @@ metrics:
     acceptable: 0.8
     target: 0.9
     judged_by: code
-    source: "not measured yet, see issue #142"
+    source: "evals/rate_limits.py"

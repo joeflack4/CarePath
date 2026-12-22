@@ -72,15 +72,17 @@ patient and see them, and so can the admin.
 - The page says who you're asking about, such as "Ask about Mateo Rivera". To ask about someone else, change the
   [patient dropdown](admin.md#choosing-a-patient).
 - **History** can show **This patient** or **Everyone**. With Everyone, each question also says who it was about.
-- **LLM Mode**, next to Submit, chooses which AI model answers. **Server Default** is right for almost everyone. **Mock
-  (Testing)** gives an instant ready-made answer without using an AI.
+- **LLM Mode**, next to Submit, chooses which AI model answers. Open it, then choose from the list or type to search it.
+  With the keyboard: the arrow keys move, **Enter** chooses and **Escape** closes. **Server default** names its model in
+  brackets and is right for almost everyone. **Mock (Testing)** gives an instant ready-made answer without using an AI.
+  Patients don't see this menu.
 - **Details**, under an answer, has reference numbers and how long the answer took. You only need them to report a problem.
 
 ![The Chat page as the admin, asking about Linh Nguyen](../media/user-guide/chat-admin-full.png)
 
 <img src="../media/user-guide/chat-admin-history.png" alt="The choice between This patient and Everyone in the history, outlined" width="360">
 
-![The LLM Mode choice next to Submit, outlined](../media/user-guide/chat-admin-model.png)
+![The open LLM Mode menu next to Submit, outlined](../media/user-guide/chat-admin-model.png)
 
 ![The opened Details under an answer, outlined](../media/user-guide/chat-admin-details.png)
 

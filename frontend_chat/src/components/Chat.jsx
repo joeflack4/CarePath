@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import Answer from './Answer';
 import PassOn from '../inbox/PassOn';
+import SearchMenu from './SearchMenu';
 
 // Names for the LLM modes. The server says which of them it allows.
 const LLM_MODE_LABELS = {
@@ -9,8 +10,16 @@ const LLM_MODE_LABELS = {
   'gguf': 'GGUF (Qwen 1.5B)',
   'qwen': 'Qwen (Transformers)',
   'Qwen3-4B-Thinking-2507': 'Qwen3 4B Thinking',
-  'hosted': 'DeepSeek V4.1 Flash (Hosted)',
+  'hosted': 'DeepSeek V4.1 Flash',
 };
+
+const modelName = (mode) => LLM_MODE_LABELS[mode] || mode;
+
+// The menu's choices. The empty value leaves the model to the server.
+const modelOptions = (modes) => [
+  { value: '', text: modes.default ? `Server default (${modelName(modes.default)})` : 'Server default' },
+  ...modes.allowed.map((value) => ({ value, text: modelName(value) })),
+];
 
 // Milliseconds as "1m 5s"
 function formatDuration(ms) {
@@ -126,20 +135,20 @@ export default function Chat({ chat, name, isAdmin, modes, mode, onModeChange, o
             {isLoading ? 'Submitting...' : 'Submit'}
           </button>
           {isAdmin && (
-            <label className="flex items-center gap-2 text-sm text-gray-700">
-              LLM Mode
-              <select
+            <div className="flex max-w-full flex-wrap items-center gap-2 text-sm text-gray-700">
+              <span aria-hidden="true">LLM Mode</span>
+              <SearchMenu
+                label="LLM Mode"
+                searchLabel="Search models"
+                noMatch="No model matches."
+                options={modelOptions(modes)}
                 value={mode}
-                onChange={(e) => onModeChange(e.target.value)}
-                className="px-3 py-2 border border-gray-300 rounded-lg bg-white"
+                onChoose={onModeChange}
                 disabled={isLoading}
-              >
-                <option value="">Server Default</option>
-                {modes.map((value) => (
-                  <option key={value} value={value}>{LLM_MODE_LABELS[value] || value}</option>
-                ))}
-              </select>
-            </label>
+                className="max-w-full"
+                panelClassName="left-0 w-88"
+              />
+            </div>
           )}
         </div>
 

@@ -100,9 +100,113 @@ test('a late answer is not shown after the patient has changed', async ({ page }
   await expect(answer(page)).toBeHidden()
 })
 
-test('only the allowed models are offered', async ({ page }) => {
-  await expect(page.getByLabel('LLM Mode').getByRole('option')).toHaveText(['Server Default', 'Mock (Testing)'])
+const modelButton = (page) => page.getByRole('button', { name: /^LLM Mode:/ })
+const modelSearch = (page) => page.getByRole('combobox', { name: 'Search models' })
+const models = (page) => page.getByRole('listbox', { name: 'LLM Mode' })
+
+// What the live site offers. The copy under test only has mock mode.
+async function offerLiveModels(page) {
+  await page.route('**/llm-modes', (route) => route.fulfill({ json: { default: 'hosted', allowed: ['mock', 'hosted'] } }))
+  await page.reload()
+  await expect(modelButton(page)).toHaveAccessibleName('LLM Mode: Server default (DeepSeek V4.1 Flash)')
+}
+
+// The question's LLM mode, as sent
+async function sentMode(page, question) {
+  const request = page.waitForRequest('**/triage')
+  await send(page, question)
+  const body = (await request).postDataJSON()
+  await expect(answer(page)).toBeVisible()
+  return body.llm_mode
+}
+
+test('only the allowed models are offered, and the default names its model', async ({ page }) => {
+  await modelButton(page).click()
+  await expect(models(page).getByRole('option')).toHaveText(['Server default (Mock (Testing))', 'Mock (Testing)'])
+  await expect(models(page).getByRole('option', { selected: true })).toHaveText('Server default (Mock (Testing))')
 })
+
+test('a model is searched for and chosen with the mouse', async ({ page }) => {
+  await page.route('**/triage', (route) => route.fulfill(reply('Stubbed')))
+  await offerLiveModels(page)
+  expect(await sentMode(page, 'With the default')).toBeUndefined()
+
+  await modelButton(page).click()
+  await expect(modelSearch(page)).toBeFocused()
+  await expect(page.locator('form')).not.toContainText('Hosted')
+  await modelSearch(page).fill('mock')
+  await expect(models(page).getByRole('option')).toHaveText(['Mock (Testing)'])
+  await modelSearch(page).fill('nothing like it')
+  await expect(models(page)).toContainText('No model matches.')
+  await modelSearch(page).fill('mock')
+  await models(page).getByRole('option').click()
+  await expect(models(page)).toBeHidden()
+  await expect(modelButton(page)).toHaveAccessibleName('LLM Mode: Mock (Testing)')
+  expect(await sentMode(page, 'With the mock model')).toBe('mock')
+
+  // A click elsewhere closes it
+  await modelButton(page).click()
+  await page.getByRole('heading', { name: /^Ask about/ }).click()
+  await expect(models(page)).toBeHidden()
+})
+
+test('a model is chosen with the keyboard alone', async ({ page }) => {
+  await offerLiveModels(page)
+  await modelButton(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(modelSearch(page)).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Enter')
+  await expect(modelButton(page)).toHaveAccessibleName('LLM Mode: Mock (Testing)')
+  await expect(modelButton(page)).toBeFocused()
+
+  // Escape leaves the choice alone
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Escape')
+  await expect(models(page)).toBeHidden()
+  await expect(modelButton(page)).toBeFocused()
+  await expect(modelButton(page)).toHaveAccessibleName('LLM Mode: Mock (Testing)')
+
+  // Tabbing away closes it and moves on from the button: here, back to the question
+  await page.keyboard.press('Space')
+  await page.keyboard.press('Shift+Tab')
+  await expect(models(page)).toBeHidden()
+  await expect(page.getByLabel('Your Question')).toBeFocused()
+})
+
+test('the model menu is switched off while an answer is on its way', async ({ page }) => {
+  const release = await holdAnswers(page)
+  await send(page, 'A slow one')
+  await expect(modelButton(page)).toBeDisabled()
+  await release(0, 'Done')
+  await expect(modelButton(page)).toBeEnabled()
+})
+
+for (const [width, height] of [[1280, 720], [390, 844]]) {
+  test(`the model list stays on a ${width} px screen, above or below its button`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await offerLiveModels(page)
+    const list = modelSearch(page).locator('..')
+    for (const block of ['start', 'end']) {
+      // Extra room around the page, so the button can be put at the top or the bottom of the window
+      await page.locator('main').evaluate((main) => { main.style.padding = '100vh 0' })
+      await modelButton(page).evaluate((element, to) => element.scrollIntoView({ block: to }), block)
+      await modelButton(page).click()
+      const [menu, button] = [await list.boundingBox(), await modelButton(page).boundingBox()]
+      expect(menu.y).toBeGreaterThanOrEqual(0)
+      expect(menu.y + menu.height).toBeLessThanOrEqual(height)
+      expect(menu.x).toBeGreaterThanOrEqual(0)
+      expect(menu.x + menu.width).toBeLessThanOrEqual(width)
+      if (block === 'start') expect(menu.y).toBeGreaterThan(button.y)
+      else expect(menu.y).toBeLessThan(button.y)
+      await page.keyboard.press('Escape')
+    }
+    expect(await overflow(page)).toBeLessThanOrEqual(0)
+  })
+}
 
 test('on a phone the history covers the chat, works by keyboard and nothing runs off', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
@@ -179,7 +283,13 @@ test('a patient asks about themselves and sees only their own history, with no t
   await page.reload()
 
   await expect(page.getByRole('heading', { name: 'Ask about your health' })).toBeVisible()
-  await expect(page.getByLabel('LLM Mode')).toHaveCount(0)
+  await expect(modelButton(page)).toHaveCount(0)
+  await expect(page.locator('main')).not.toContainText('LLM Mode')
+
+  // Nor does the API let a patient see the models or choose one
+  expect((await page.request.get('/api/llm-modes')).status()).toBe(403)
+  const chosen = await page.request.post('/api/triage', { data: { patient_mrn: 'MRN1001', query: 'Hi', llm_mode: 'mock' } })
+  expect(chosen.status()).toBe(403)
   const question = `What are my medications? (${Date.now()})`
   await ask(page, question)
   await expect(page.getByText('Details', { exact: true })).toHaveCount(0)

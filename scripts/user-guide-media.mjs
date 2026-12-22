@@ -138,6 +138,7 @@ const panel = (page, name) => page.getByRole('region', { name, exact: true }).fi
 const tabBar = (page) => page.getByRole('navigation', { name: 'Pages' }).locator('..');
 const patientSelect = (page) => page.getByRole('button', { name: /^Patient:/ });
 const parents = (page) => page.getByRole('heading', { name: /^For parents/ }).locator('..');
+const modelSelect = (page) => page.getByRole('button', { name: /^LLM Mode:/ });
 const historyPanel = (page) => page.getByRole('complementary', { name: 'Chat history' });
 
 /**
@@ -365,7 +366,11 @@ screenshots('chat-screens-admin', 'admin', `#chat/${LINH}`, async (page) => {
   await shot(page, 'chat-admin-full');
   await page.getByText('Details', { exact: true }).click();
   await shot(page, 'chat-admin-details', { part: [page.getByTestId('answer').locator('..')], mark: [page.locator('details')] });
-  await shot(page, 'chat-admin-model', { part: [page.locator('form')], mark: [page.getByLabel('LLM Mode').locator('..')], pad: 10 });
+  await modelSelect(page).click();
+  const models = page.getByRole('listbox', { name: 'LLM Mode' });
+  await sleep(300); // The arrow turns as the list opens
+  await shot(page, 'chat-admin-model', { part: [page.locator('form'), models.locator('..')], mark: [modelSelect(page), models.locator('..')], pad: 10 });
+  await page.keyboard.press('Escape');
   await button(page, 'History').click();
   await page.getByRole('radio', { name: 'Everyone' }).check();
   await historyPanel(page).getByText(/Mateo Rivera/).first().waitFor();

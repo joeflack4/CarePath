@@ -82,7 +82,7 @@ def test_the_chat_still_answers_when_its_first_provider_is_in_trouble(combined_c
 def test_one_busy_answer_is_no_trouble_at_all(combined_client, fake):
     fake.does = {PRIMARY: ["busy", "ok"], FALLBACK: ["gone"]}
     assert ask(combined_client).status_code == 200
-    assert fake.asked == [PRIMARY, PRIMARY]
+    assert fake.asked == [PRIMARY] * 3  # The answer, the check of the question beside it, and one of them again
 
 
 @pytest.mark.parametrize("trouble", ["busy", "broken", "gone", "slow", "down"])

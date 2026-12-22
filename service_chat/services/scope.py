@@ -13,6 +13,7 @@ import logging
 import re
 from typing import NamedTuple, Optional
 
+from service_chat.config import settings
 from service_chat.services.hf_client import ModelUnavailable, generate_hosted
 
 logger = logging.getLogger(__name__)
@@ -104,7 +105,9 @@ async def check(mode: str, question: str) -> Check:
     try:
         said = await generate_hosted(
             [{"role": "system", "content": CHECK_PROMPT}, {"role": "user", "content": f"<message>\n{question}\n</message>"}],
-            max_tokens=8, temperature=0, attempt_seconds=CHECK_ATTEMPT_SECONDS, total_seconds=CHECK_SECONDS, waits=(0.5,),
+            max_tokens=8, temperature=0, waits=(0.5,),
+            # Never longer than the answer itself may take
+            attempt_seconds=min(CHECK_ATTEMPT_SECONDS, settings.HF_ATTEMPT_SECONDS), total_seconds=min(CHECK_SECONDS, settings.HF_TIMEOUT_SECONDS),
         )
     except ModelUnavailable as error:
         logger.warning("The check of a question couldn't be reached, so only the prompt and the rules apply: %s", error)

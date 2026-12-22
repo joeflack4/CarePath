@@ -7,7 +7,28 @@ a few seconds longer)
 
 ![Signing in as a synthetic patient and looking round](docs/media/pr/claude/portal-signin-layout-ff069b/1-patient.gif)
 
-## Overview
+## User documentation
+
+The [user guide](docs/user-guide/README.md) explains every page of the app and what you can do on it, as a patient and as
+the admin. There is nothing to install and no password: open https://jf4.dev/carepath and pick who to be.
+
+Every patient is made up, and nothing in the app is medical advice. Please don't type in real health information.
+
+| Page | What it's for |
+|---|---|
+| [Signing in and out](docs/user-guide/signing-in.md) | Come in as a patient or as the admin, switch, and leave |
+| [Home](docs/user-guide/home.md) | One patient's record on one page: key numbers, growth, lab results and a timeline |
+| [Chat](docs/user-guide/chat.md) | Ask the AI assistant about the record, and look back at earlier questions |
+| [Labs](docs/user-guide/labs.md) | Watch lab messages arrive, and see which were turned away and why |
+| [Charts](docs/user-guide/charts.md) | A child's height, weight and BMI on a large growth chart |
+
+**Patient or admin?** A patient sees only their own record. The admin can open any patient's, with
+[the patient dropdown](docs/user-guide/admin.md#choosing-a-patient) at the right of the tabs. Everything that only the admin has is
+listed in [What the admin can do](docs/user-guide/admin.md).
+
+## Dev docs
+
+### Overview
 
 CarePath AI is a multi-service healthcare demo built with Python and FastAPI, demonstrating:
 - **Data API** backed by MongoDB, or by memory for the demo, for healthcare data (patients, encounters, claims, documents)
@@ -20,7 +41,7 @@ CarePath AI is a multi-service healthcare demo built with Python and FastAPI, de
 - **Simple distributed tracing** with trace IDs
 - **PHI scrubbing** placeholder for HIPAA compliance
 
-## Architecture
+### Architecture
 
 One codebase, two deployments. Each has an on/off switch in [`deploy/targets.json`](deploy/targets.json):
 
@@ -46,7 +67,7 @@ make targets                  # Which deployments are on
 make target-off t=cloudrun    # Switch one off or on (t=aws or t=cloudrun), then merge to main
 ```
 
-## Quick start
+### Quick start
 
 Needs Python 3.11+ and Node 22+. No database, accounts or keys:
 
@@ -57,7 +78,7 @@ make frontend-install
 make run-combined   # http://localhost:8080. Uses mock mode unless you have a .env or set DEFAULT_LLM_MODE
 ```
 
-### Running the services separately
+#### Running the services separately
 
 This is the AWS shape, with MongoDB. With Docker, `docker compose up --build` starts it. Without:
 
@@ -69,7 +90,7 @@ make run-chat            # Terminal 2, port 8002
 make frontend-dev        # Terminal 3
 ```
 
-## Testing
+### Testing
 
 ```bash
 make test        # Python: APIs, data stores and both deployment shapes
@@ -79,7 +100,7 @@ make test-e2e    # Browser: needs "make run-combined" running in mock mode
 `make test` also covers MongoDB when `TEST_MONGODB_URI` is set, as it is in CI. Before the first `make test-e2e`, run
 `cd frontend_chat && npx playwright install chromium`.
 
-## Project structure
+### Project structure
 
 ```
 deploy/targets.json    On/off switch and settings for each deployment
@@ -100,11 +121,11 @@ Dockerfile             All images: db-api, chat-api, combined
 tests/                 Python tests
 ```
 
-## Configuration
+### Configuration
 
 Copy `.env.example` to `.env`. Every setting is defined in `service_chat/config.py` or `service_db_api/config.py`.
 
-## API Documentation
+### API Documentation
 
 Full API documentation with request/response examples:
 
@@ -119,7 +140,7 @@ Full API documentation with request/response examples:
 
 See `notes/mvp-ig/` for detailed implementation guides.
 
-## Documentation
+### Documentation
 
 - **[Design: two deployments](docs/design-dual-deploy.md)** - How one codebase serves Cloud Run and AWS
 - **[Signing in and access](docs/design-access.md)** - Who can see what, and how it's checked
@@ -135,7 +156,7 @@ See `notes/mvp-ig/` for detailed implementation guides.
 
 Run `make help` for every command.
 
-## Tech Stack
+### Tech Stack
 
 - **Backend:** Python 3.11+, FastAPI, Uvicorn
 - **Database:** MongoDB (Motor async driver)

@@ -9,7 +9,7 @@ export interface ToolCall {
   args: Record<string, string>;
 }
 
-/** What Jev, a small decision model, thinks beside the fixed rules. It is on trial and changes nothing */
+/** What Jev, a small decision model, thinks beside the fixed rules. It can ask for a person about a new lab result. For a code match it changes nothing */
 export interface SecondOpinion {
   needs_person: boolean;
   sure: number; // 0 to 1: how likely it finds that a person is needed
@@ -171,6 +171,7 @@ export interface ReviewedResult {
   shown: string; // "6.9 mmol/L"
   range: string | null; // "3.5 to 5"
   flags: string[]; // "Above its range". Empty for a routine one
+  earlier?: number[]; // The values before, newest first
 }
 
 /** A new set of results that the lab review agent looked at. Only unusual ones reach a person */
@@ -251,7 +252,7 @@ export interface SecondOpinionTrial {
   compared: {
     run_at: string;
     kinds: {
-      kind: 'matches' | 'results' | 'app';
+      kind: 'matches' | 'results' | 'app' | 'healthy' | 'feed';
       needed: number; // Items where a person was needed
       fine: number;
       ways: { way: 'rules' | 'jev' | 'language model' | 'rules + jev'; missed: number; needless: number }[];

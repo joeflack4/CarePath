@@ -41,6 +41,7 @@ test('an unusual result shows its values, the draft and its checks, and the draf
   await expect(results.nth(0)).toContainText('Potassium: 6.9 mmol/L')
   await expect(results.nth(0)).toContainText('Range 3.5 to 5')
   await expect(results.nth(0)).toContainText('Above its range')
+  await expect(results.nth(0)).toContainText('Before, newest first: 4.4, 4.1')
   await expect(results.nth(1)).toContainText('Not flagged')
   await expect(item).toContainText('Your potassium was 6.9 mmol/L')
   await expect(item).toContainText('Every number is in the record')
@@ -126,14 +127,17 @@ test('the queue fits a phone', async ({ page }) => {
   expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
 
-test('a second opinion shows with a result, and a routine one still goes to the patient', async ({ page }) => {
+test('a second opinion shows with a result, and Jev can hold back a routine one', async ({ page }) => {
   await open(page)
   const item = itemCalled(page, 'Potassium is above its range')
   await expect(item).toContainText('% that a nurse should see these results first')
-  await expect(item).not.toContainText('The fixed rules disagree')
+  await expect(item).toContainText('The fixed rules had asked for a person already.')
   await page.getByLabel('What the lab sends').selectOption('routine')
   await page.getByRole('button', { name: 'Have the lab send it' }).click()
   const tried = page.getByRole('region', { name: 'Try it' })
   await expect(tried).toContainText('the standard wording went to Chidi Okafor’s inbox at once')
-  await expect(tried).toContainText('The fixed rules disagree')
+  await expect(tried).toContainText('So the patient heard at once.')
+  await page.getByLabel('What the lab sends').selectOption('falling')
+  await page.getByRole('button', { name: 'Have the lab send it' }).click()
+  await expect(tried).toContainText('The fixed rules call it routine, but Jev asks for a person, so it waits in the list below.')
 })

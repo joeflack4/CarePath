@@ -2,7 +2,8 @@
 A second opinion from Jev, a small decision model by TypeSafe AI: does this need a person?
 
 It gets a proposed code match, or the numbers of a new lab result. It never gets what a visitor typed, a patient's name or a record number,
-because TypeSafe may keep what it receives. It is on trial beside the fixed rules: its answers are stored and shown, and change nothing.
+because TypeSafe may keep what it receives. For lab results that the fixed rules call routine, it may ask for a person. For code matches it's on
+trial: its answers are stored and shown, and change nothing. It can never take a person away.
 """
 import asyncio
 import json
@@ -76,7 +77,7 @@ def _ago(days: float) -> str:
 class Jev:
     # From this probability on, a person is needed. Chosen on one half of the test sets and judged on the other (evals/needs_person.py)
     MATCH_DOUBT = 0.4  # Low, because a missed wrong match is worse than a needless doubt
-    RESULT_DOUBT = 0.5
+    RESULT_DOUBT = 0.9  # High, because this holds a message back. At 0.5 it raised many ordinary changes from day to day
     patience = PATIENCE
 
     def __init__(self, key: str):
@@ -117,7 +118,7 @@ class Jev:
 
 
 class SecondOpinions:
-    """Asks Jev after the rules have decided, and keeps what both said. It never raises, and nothing acts on its answer."""
+    """Asks Jev after the rules have decided, and keeps what both said. It never raises an error: without an answer, the rules stand."""
 
     def __init__(self, jev: Jev, store: DataStore, may_ask: Callable[[], bool] = lambda: True):
         self.jev = jev

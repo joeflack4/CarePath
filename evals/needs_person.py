@@ -8,12 +8,15 @@ half ("test") only for judging. What counts:
   needless  it would have pointed at something that is fine
 A person approves every code match anyway. There, a miss means that they get no warning.
 "app" are the code matches in the app's own test cases that pass the fixed rules. They came after the limits were set.
+"healthy" are made here: ordinary results of children whose values wander around their own level by up to a tenth of the range's width.
+"feed" are ordinary results after the app's own sample histories, which jump about more than real ones.
 "rules + jev" is how the app would use it: Jev may add a person, and never takes one away.
 """
 import argparse
 import asyncio
 import json
 import os
+import random
 import statistics
 import sys
 import time
@@ -28,9 +31,16 @@ from features.agents.model import HostedModel, ModelError  # noqa: E402
 from features.agents.review import big_change, place_of  # noqa: E402
 from features.agents.second_opinion import SAME_TEST, TELL_FAMILY, Jev, NoOpinion, match_facts, result_facts  # noqa: E402
 from features.agents.scenarios import SCENARIOS  # noqa: E402
-from features.lab_feed.catalog import BY_LOINC, TESTS  # noqa: E402
+from features.lab_feed.catalog import BMP, BY_LOINC, CBC, TESTS  # noqa: E402
+from features.lab_feed.ingest import Ingest  # noqa: E402
+from features.lab_feed.synthetic import generate_feed  # noqa: E402
+from features.patient_record.record import PatientRecord  # noqa: E402
+from features.patient_record.synthetic import CHILDREN  # noqa: E402
+from service_db_api.config import settings as db_settings  # noqa: E402
+from service_db_api.db.memory import MemoryStore  # noqa: E402
 
-KINDS = ("matches", "results", "app")
+KINDS = ("matches", "results", "app", "healthy", "feed")
+MATCHES = ("matches", "app")
 DATA = Path(__file__).parent / "data"
 BY_NAME = {test.name.split(" [")[0]: test for test in TESTS}
 
@@ -47,7 +57,55 @@ def own_matches():
     return list(found.values())
 
 
-def load(kind, part):
+def ordinary(rng, test, spread, days):
+    """A healthy child's results for one test, newest first."""
+    width = test.high - test.low
+    level = test.low + width * rng.uniform(0.3, 0.7)
+    values = [round(level + width * rng.gauss(0, spread), 1) for _ in range(5)]
+    return {"test": test.name.split(" [")[0], "value": values[0], "unit": test.unit, "low": test.low, "high": test.high,
+            "previous": [{"value": v, "days_ago": days * (n + 1)} for n, v in enumerate(values[1:])]}
+
+
+def healthy(count=100):
+    """Only those that the rules call routine, with no earlier value outside its range."""
+    rng, items = random.Random(20261222), []
+    while len(items) < count:
+        panel, spread, days = rng.choice((CBC, BMP)), rng.uniform(0.02, 0.1), rng.choice((1, 7, 30, 90))
+        tests = [test for test in TESTS if test.panel == panel]
+        item = {"age_years": rng.randint(1, 17), "needs_person": False,
+                "results": [ordinary(rng, test, spread, days) for test in rng.sample(tests, rng.choice((1, 2, len(tests))))]}
+        calm = all(r["low"] <= v <= r["high"] for r in item["results"] for v in (r["value"], *(p["value"] for p in r["previous"])))
+        if calm and not by_rules("healthy", item):
+            items.append(item)
+    return items
+
+
+async def after_the_feed(count=100):
+    """New results inside their ranges, for the app's children with their sample histories. Only those that the rules call routine."""
+    rng, now, store = random.Random(20261222), datetime(2026, 12, 22, 12, tzinfo=timezone.utc), MemoryStore(db_settings.SYNTHETIC_DATA_DIR)
+    record, items = PatientRecord(store), []
+    for message in generate_feed(now):
+        await Ingest(record).process(message)
+    history = {child.mrn: await record.observations(child.mrn, "laboratory") for child in CHILDREN}
+    while len(items) < count:
+        child, panel = rng.choice(CHILDREN), rng.choice((CBC, BMP))
+        results = []
+        for test in (test for test in TESTS if test.panel == panel):
+            before = [r["resource"] for r in reversed(history[child.mrn]) if r["resource"]["code"]["coding"][0]["code"] == test.loinc
+                      and "valueQuantity" in r["resource"]]
+            results.append({
+                "test": test.name.split(" [")[0], "value": round(rng.uniform(test.low, test.high), 1), "unit": test.unit, "low": test.low,
+                "high": test.high, "previous": [{"value": r["valueQuantity"]["value"],
+                                                 "days_ago": (now - datetime.fromisoformat(r["effectiveDateTime"])).total_seconds() / 86400} for r in before]})
+        item = {"age_years": now.year - int(child.birth_date[:4]), "needs_person": False, "results": results}
+        if not by_rules("feed", item):
+            items.append(item)
+    return items
+
+
+async def load(kind, part):
+    if kind in ("healthy", "feed"):
+        return [{**item, "number": n} for n, item in enumerate(healthy() if kind == "healthy" else await after_the_feed())]
     if kind == "app":
         return [{**item, "number": n} for n, item in enumerate(own_matches())]
     items = json.loads((DATA / f"needs-person-{kind}.json").read_text(encoding="utf-8"))
@@ -55,17 +113,17 @@ def load(kind, part):
 
 
 def wanted(kind, item):
-    return item["needs_person"] if kind == "results" else not item["same"]
+    return not item["same"] if kind in MATCHES else item["needs_person"]
 
 
 def facts(kind, item):
-    if kind != "results":
+    if kind in MATCHES:
         return match_facts(item["lab_code"], item["lab_name"], item["lab_unit"], item["standard_name"], item["standard_unit"])
     return result_facts(item["results"], item["age_years"])
 
 
 def by_rules(kind, item):
-    if kind != "results":
+    if kind in MATCHES:
         return not all(fits(item["lab_name"], item["lab_unit"], BY_NAME[item["standard_name"]]))
     return any(place_of(r["value"], r["low"], r["high"])[1]
                or big_change(r["value"], r["low"], r["high"], r["previous"][0]["value"] if r["previous"] else None)
@@ -73,7 +131,7 @@ def by_rules(kind, item):
 
 
 async def by_language_model(model, kind, item):
-    question, words = (TELL_FAMILY, ("no", "yes")) if kind == "results" else (SAME_TEST, ("yes", "no"))
+    question, words = (SAME_TEST, ("yes", "no")) if kind in MATCHES else (TELL_FAMILY, ("no", "yes"))
     reply = await model.reply([{"role": "system", "content": f"{question}\nAnswer with one word: yes or no."},
                                {"role": "user", "content": json.dumps(facts(kind, item), ensure_ascii=False)}], [])
     word = reply.text.strip().lower().strip(".")
@@ -104,7 +162,7 @@ async def main():
     jev, gate, saved = Jev(os.environ["TYPESAFE_API_KEY"]), asyncio.Semaphore(12), []
     model = HostedModel(settings.AGENT_MODEL, settings.HF_API_TOKEN, settings.AGENT_REASONING_EFFORT)
     for kind in args.kind or KINDS:
-        items = load(kind, args.part)
+        items = await load(kind, args.part)
 
         async def once(way, item):
             async with gate:
@@ -114,7 +172,7 @@ async def main():
                     if way == "rules":
                         got = by_rules(kind, item)
                     elif way == "jev":
-                        opinion = await (jev.result if kind == "results" else jev.match)(facts(kind, item))
+                        opinion = await (jev.match if kind in MATCHES else jev.result)(facts(kind, item))
                         got, row["sure"], row["cost_usd"] = opinion.needs_person, opinion.sure, opinion.cost_usd
                     else:
                         got, row["cost_usd"] = await by_language_model(model, kind, item)

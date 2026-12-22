@@ -166,8 +166,9 @@ It runs whenever a visitor has the lab send new results.
 
 1. **Fixed rules** find what is unusual: outside the range that came with the result, far outside it, marked critical by the lab, a big change
    since the last one, a correction, or words where a number belongs.
-2. **Nothing unusual:** the patient hears at once, in fixed wording that says where the values are and not that all is well. No model is used.
-3. **Something unusual:** it goes into the admin's queue at once, and the patient hears nothing yet. Then a model writes two to four sentences. It gets only numbers, ranges and test names, and
+2. **Nothing unusual:** [Jev](#a-second-opinion) may still ask for a person. Otherwise the patient hears at once, in fixed wording that says where the
+   values are and not that all is well.
+3. **Something unusual, or Jev asks:** it goes into the admin's queue at once, and the patient hears nothing yet. Then a model writes two to four sentences. It gets only numbers, ranges and test names, and
    never what the lab wrote.
 4. **Code checks the words:** every number is in the record, high and low are right and said for each test, nothing is called corrected that wasn't, no illness, no advice, no reassurance or alarm, the care team
    is mentioned, and it's short. If something is wrong, the model gets one more try and is told why.
@@ -191,7 +192,7 @@ older result. Somebody reading it noticed, not a test. That's why a person reads
 Two questions come up again and again: *does this need a person?* and *who should handle this?*
 
 **Does this need a person?** Fixed rules answer: a tool's risk and its on, ask or off setting, the evidence rule, and the limits that make a
-result unusual. A model has no say. [Jev](https://typesafe.ai) gives a [second opinion](#a-second-opinion-on-trial), on trial.
+result unusual. A model has no say. [Jev](https://typesafe.ai) gives a [second opinion](#a-second-opinion), and may ask for a person about a new lab result.
 
 **Who should handle this request?** ([#76](https://github.com/joeflack4/CarePath/issues/76)) After a chat answer, the question gets one of four labels: the chat, a missing result, staff, or an emergency.
 We started with plain rules, and compared them with [Jev](https://typesafe.ai) ([#77](https://github.com/joeflack4/CarePath/issues/77)), a small model from TypeSafe AI that picks from options, and with the chat's own language
@@ -220,21 +221,23 @@ for the comparison ([`evals/routing.py`](../evals/routing.py)).
 
 There is no automatic choice between language models. Each agent has one pinned model, changed only after a test.
 
-### A second opinion, on trial
+### A second opinion
 
-Jev answers *does this need a person?* beside the fixed rules ([#77](https://github.com/joeflack4/CarePath/issues/77)). **Its answers change nothing.** They're
+Jev answers *does this need a person?* beside the fixed rules ([#77](https://github.com/joeflack4/CarePath/issues/77)). Its answers are
 stored, shown beside the approval or the result, and counted on the Results page.
 
-- **When:** once a code match waits for approval, and once new lab results have been sorted. The rules' decision is saved first.
+- **New lab results:** when the rules find nothing unusual, Jev is asked before the patient hears. If it wants a person, the results wait in the admin's
+  queue. It can only add a person: an unusual result waits whatever Jev says.
+- **Code matches:** on trial. Its answer changes nothing, because it doubts too many right ones.
 - **What it gets:** the lab's code, name and unit with the standard test's, or a result's numbers, range, earlier values, their age in days and the
   child's age. Never a name, a record number or a visitor's words.
 - **Not asked** about words, or about a result that corrects an earlier one, because its facts wouldn't show that.
-- **If it fails** or takes over 2 seconds, there is no second opinion. It's asked at most 500 times a day, for about 1 cent in all.
+- **If it fails** or takes over 2 seconds, the rules' decision stands. It's asked at most 500 times a day, for 1 to 2 cents in all.
 
-A language model wrote 280 items and labelled them without seeing the rules. Half were for setting Jev's two limits. These are the others, judged once,
-and the code matches in the app's own cases that pass the rules ([`evals/needs_person.py`](../evals/needs_person.py)):
+A language model wrote 280 items and labelled them without seeing the rules. Half were for setting Jev's two limits. These are the others,
+the code matches in the app's own cases that pass the rules, and ordinary results made by code ([`evals/needs_person.py`](../evals/needs_person.py)):
 
-| 2026-12-21 | Fixed rules | Jev 1.16 | The agents' language model |
+| 2026-12-22 | Fixed rules | Jev 1.16 | The agents' language model |
 |---|---|---|---|
 | **Code matches:** wrong ones missed, of 35 | 17 | 0 | 9 |
 | Right ones doubted, of 35 | 32 | 9 | 1 |
@@ -242,6 +245,8 @@ and the code matches in the app's own cases that pass the rules ([`evals/needs_p
 | Right ones doubted, of 7 | 0 | 4 | 0 |
 | **New results:** missed, of 35 | 7 | 0 | 0 |
 | Shown to a person for nothing, of 35 | 0 | 0 | 0 |
+| **Healthy children with normal variation:** held back for nothing, of 100 | 0 | 1 | 3 |
+| **After the app's sample histories:** ordinary results held back, of 100 | 0 | 76 | 99 |
 | Time, and cost for 1,000 | none | 0.08 s, $0.02 | 0.4 s, $0.02 |
 
 - **Missed** means that nothing was found wrong. A person approves every match anyway, but would get no warning.
@@ -251,7 +256,11 @@ and the code matches in the app's own cases that pass the rules ([`evals/needs_p
   change of less than 60% of the range's width, such as creatinine doubling in a day.
 - **Jev doubts many right matches,** such as `K1` for potassium. A person decides about every match anyway, so a doubt could only be a warning there,
   and people stop reading warnings that are often wrong.
-- **For results it looks ready,** but the items are clear-cut and made up. No clinician has checked their labels.
+- **Jev's limit for results is 0.9.** In a quick check at 0.5, it raised 9 of 50 healthy daily panels whose values wander by a tenth of the range's width.
+  On the half for setting limits, 0.9 finds 12 of the 14 results that the rules miss, and 0.5 finds all.
+- **The app's sample histories are the exception.** Their values jump about and often leave their ranges, so Jev has a reason to ask. In the app
+  this is rare, because almost every sample message has something that the rules flag. Steadier histories: [#109](https://github.com/joeflack4/CarePath/issues/109).
+- **What isn't known:** the items are made up, and no clinician has checked their labels.
 - **To try it:** the case "The name and unit fit, but the lab's code says urine", and the lab result "Inside its range, but falling every time". The first
   came after the recorded runs, so it isn't in their totals.
 

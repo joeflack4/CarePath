@@ -6,7 +6,7 @@ const at = '2026-12-21T15:30:00Z'
 const review = {
   id: 'r1',
   results: [
-    { test: 'Potassium', shown: '6.9 mmol/L', range: '3.5 to 5', flags: ['Above its range'] },
+    { test: 'Potassium', shown: '6.9 mmol/L', range: '3.5 to 5', flags: ['Above its range'], earlier: [4.4, 4.1] },
     { test: 'Sodium', shown: '139 mmol/L', range: '135 to 145', flags: [] },
   ],
   draft: 'Your potassium was 6.9 mmol/L, above the range of 3.5 to 5 that came with it.',
@@ -35,6 +35,7 @@ export const queueItems = () => [
 
 const scenarios = [
   { id: 'routine', title: 'Ordinary results', patient_name: 'Chidi Okafor' },
+  { id: 'falling', title: 'Falling every time', patient_name: 'Sam O’Neil' },
   { id: 'high', title: 'A high potassium', patient_name: 'Mateo Rivera' },
 ]
 
@@ -54,7 +55,7 @@ export async function mockQueue(page, { items = queueItems(), fail = {} } = {}) 
     if (path === '/reviews') {
       const sent = request.postDataJSON().scenario === 'routine'
       if (!sent) state.items = [item({ id: 'q9', kind: 'result', urgency: 'urgent', title: 'A new high potassium', reason: 'Unusual.', review }), ...state.items]
-      return json({ sent, mrn: sent ? 'MRN1002' : 'MRN1001', patient_name: sent ? 'Chidi Okafor' : 'Mateo Rivera', queue_id: sent ? null : 'q9', second_opinion: sent ? doubt : null })
+      return json({ sent, mrn: sent ? 'MRN1002' : 'MRN1001', patient_name: sent ? 'Chidi Okafor' : 'Mateo Rivera', queue_id: sent ? null : 'q9', second_opinion: sent ? { ...doubt, needs_person: false, sure: 0.03 } : request.postDataJSON().scenario === 'falling' ? doubt : null })
     }
     const close = path.match(/^\/queue\/([^/]+)\/close$/)
     if (close) {

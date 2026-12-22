@@ -86,7 +86,7 @@ async def get_run(id: str):
 
 @router.get("/second-opinion")
 async def second_opinion_trial(request: Request):
-    """How Jev did on the test sets, and how often it agreed with the rules in the app. It has no effect on any case."""
+    """How Jev did on the test sets, and how often it agreed with the rules in the app."""
     agents = request.app.state.agents
     return {"on": agents.second is not None, "model": MODEL, "compared": compared(), "live": await tally(agents.store)}
 

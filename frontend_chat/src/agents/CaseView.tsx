@@ -73,7 +73,7 @@ function StepItem({ step, number }: { step: Step; number: number }) {
         </Row>
       )}
       {step.evidence && step.evidence.length > 0 && <EvidenceList evidence={step.evidence} />}
-      {step.second_opinion && <SecondOpinion opinion={step.second_opinion} about="these aren’t the same test" />}
+      {step.second_opinion && <SecondOpinion opinion={step.second_opinion} about="these aren’t the same test" effect="It’s on trial here, so this changes nothing." />}
       {step.result !== undefined && step.result !== null && (
         <details>
           <summary className="cursor-pointer text-sm font-medium text-blue-700">What came back<span className="sr-only"> at step {number}</span></summary>

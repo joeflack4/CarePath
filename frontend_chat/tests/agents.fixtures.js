@@ -127,6 +127,7 @@ export const trial = {
   compared: { run_at: '2026-12-21T18:00:00+00:00', kinds: [
     { kind: 'matches', needed: 35, fine: 35, ways: ways([17, 32], [0, 9], [9, 1], [0, 33]) },
     { kind: 'results', needed: 35, fine: 35, ways: ways([7, 0], [0, 0], [0, 0], [0, 0]) },
+    { kind: 'healthy', needed: 0, fine: 100, ways: ways([0, 0], [0, 1], [0, 3], [0, 1]) },
   ] },
   live: {
     match: { asked: 12, both: 0, neither: 7, only_jev: 5, only_rules: 0, no_answer: 0 },

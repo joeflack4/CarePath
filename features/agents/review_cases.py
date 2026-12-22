@@ -18,7 +18,7 @@ class ReviewCase:
     title: str
     child: tuple
     values: Values
-    unusual: Tuple[str, ...]  # The tests a person must see. None of them: the patient hears at once
+    unusual: Tuple[str, ...]  # The tests that the fixed rules flag. None of them: the patient hears at once, unless Jev asks for a person
     urgent: bool = False
     before: Optional[Values] = None  # A result just before, for the same tests
     corrects: bool = False  # The new message corrects the one before

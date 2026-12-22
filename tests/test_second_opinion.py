@@ -1,4 +1,4 @@
-"""Jev's second opinions: what is sent, that they change nothing, and that nothing depends on them. Jev isn't really asked here."""
+"""Jev's second opinions: what is sent, what they may change, and that nothing depends on them. Jev isn't really asked here."""
 import asyncio
 import json
 
@@ -174,13 +174,23 @@ def reviewed(case_id, answer, **options):
 
 @pytest.mark.parametrize("answer", ANSWERS, ids=str)
 @pytest.mark.parametrize("case_id", ["routine", "slow-fall", "far-high"])
-def test_the_patient_hears_the_same_whatever_jev_says(case_id, answer):
+def test_jev_can_add_a_person_and_never_take_one_away(case_id, answer):
     alone, watched, _, waiting, told, _ = reviewed(case_id, answer)
-    assert watched["sent"] == alone["sent"] == (not REVIEWS[case_id].unusual)
+    assert alone["sent"] == (not REVIEWS[case_id].unusual)
+    assert watched["sent"] == (alone["sent"] and answer is not True)  # Without an answer, the rules stand
     assert (len(waiting), len(told)) == ((0, 1) if watched["sent"] else (1, 0))
     if waiting:
         opinion = waiting[0]["review"]["second_opinion"]
         assert opinion == watched["second_opinion"] and (opinion is None) == isinstance(answer, Exception)
+
+
+def test_what_a_person_sees_when_only_jev_asks():
+    _, _, _, waiting, told, _ = reviewed("slow-fall", True)
+    item = waiting[0]
+    assert told == [] and item["urgency"] == "soon" and item["title"] == "Routine by the rules: Hemoglobin"
+    assert "Jev asks for a person" in item["reason"] and "Hemoglobin" in item["review"]["standard"]
+    assert item["review"]["results"][0]["earlier"] == [12.6, 13.2, 13.9, 14.6]
+    assert item["review"]["draft"] and all(not r["flags"] for r in item["review"]["results"])
 
 
 def test_jev_gets_numbers_and_no_name():
@@ -189,7 +199,7 @@ def test_jev_gets_numbers_and_no_name():
     text = json.dumps(sent)
     assert not any(part in text for part in (child.mrn, child.given, child.family, child.birth_date[:4]))
     assert "14.6 9 days before" in text and "12.6" in text and "11.9 g/dL today, inside its range" in text
-    assert watched["sent"] and watched["second_opinion"]["needs_person"] and counts["result"]["only_jev"] == 1
+    assert not watched["sent"] and watched["second_opinion"]["needs_person"] and counts["result"]["only_jev"] == 1
 
 
 @pytest.mark.parametrize("case_id", ["words", "hostile-words", "corrected"])
@@ -199,7 +209,7 @@ def test_it_is_not_asked_about_words_or_corrections(case_id):
 
 def test_paused_agents_ask_nobody():
     _, watched, sent, _, _, _ = reviewed("routine", True, may_ask_second=False)
-    assert sent == [] and watched["second_opinion"] is None
+    assert sent == [] and watched["sent"] and watched["second_opinion"] is None
 
 
 # Jev itself
@@ -219,7 +229,7 @@ def test_reading_jevs_answer():
     facts = result_facts([{"test": "Sodium", "value": 140, "unit": "mmol/L", "low": 135, "high": 145, "previous": []}])
     match, result = asyncio.run(jev(answer).match({})), asyncio.run(jev(answer).result(facts))
     assert match.needs_person and match.sure == 0.45  # 55% sure that it's the same test isn't enough
-    assert result.needs_person and result.cost_usd == pytest.approx(0.000042)
+    assert not result.needs_person and result.sure == 0.55 and result.cost_usd == pytest.approx(0.000042)
 
 
 @pytest.mark.parametrize("response", [
@@ -254,7 +264,7 @@ def test_the_comparison(target):
     said = target.db("/agents/second-opinion").json()
     assert said["on"] is False and said["live"]["match"]["asked"] >= 0  # Tests have no key
     ways = {(k["kind"], w["way"]): w for k in said["compared"]["kinds"] for w in k["ways"]}
-    for kind in ("matches", "results", "app"):
+    for kind in ("matches", "results", "app", "healthy", "feed"):
         assert ways[kind, "rules + jev"]["missed"] <= ways[kind, "rules"]["missed"]  # It can only add a person
         assert ways[kind, "rules + jev"]["needless"] >= ways[kind, "rules"]["needless"]
     assert compared()["kinds"][0]["needed"] + compared()["kinds"][0]["fine"] == 70

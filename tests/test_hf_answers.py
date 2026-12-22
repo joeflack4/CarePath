@@ -13,7 +13,7 @@ from service_chat.services.rag_service import build_prompt
 def ask(monkeypatch, content, finish_reason):
     sent = {}
 
-    async def post(self, url, headers=None, json=None):
+    async def post(self, url, json=None):
         sent.update(json)
         choice = {"message": {"content": content}, "finish_reason": finish_reason}
         return httpx.Response(200, json={"choices": [choice]}, request=httpx.Request("POST", url))

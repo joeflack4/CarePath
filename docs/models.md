@@ -10,7 +10,7 @@ between models, and rollback procedures.
 CarePath AI's chat service (`service_chat`) supports multiple LLM modes:
 
 - **mock**: Returns hardcoded responses (for testing, MVP)
-- **hosted** (default): A model hosted by Hugging Face, set by `HF_CHAT_MODEL`. Now DeepSeek V4.1 Flash at DeepInfra. Needs `HF_API_TOKEN`. How it was chosen: [Choosing the hosted model](#choosing-the-hosted-model)
+- **hosted** (default): A model hosted by Hugging Face, set by `HF_CHAT_MODEL`. Now DeepSeek V4.1 Flash at Fireworks, with Cloudflare for when it is busy or gone (`HF_FALLBACK_PROVIDERS`). Needs `HF_API_TOKEN`. How it was chosen: [Choosing the hosted model](#choosing-the-hosted-model)
 - **gguf**: A quantized Qwen model run with llama.cpp
 - **qwen** / **Qwen3-4B-Thinking-2507**: Uses Qwen3-4B-Thinking-2507 model from Hugging Face
 
@@ -21,13 +21,13 @@ The active mode is controlled via the `DEFAULT_LLM_MODE` environment variable. C
 
 ## Choosing the hosted model
 
-DeepSeek V4.1 Flash at DeepInfra, with thinking off, was chosen on 2026-12-21 from tests of eight combinations of model and provider. The table and the
+DeepSeek V4.1 Flash with thinking off was chosen on 2026-12-21 from tests of eight combinations of model and provider, and moved to Fireworks on 2026-12-22. The table and the
 reasons are in [design-agents.md](design-agents.md#which-model).
 
 To try another, find it with its providers and prices in https://router.huggingface.co/v1/models, then compare it with today's:
 
 ```bash
-HF_API_TOKEN=... python evals/chat_answers.py --model deepseek-ai/DeepSeek-V4.1-Flash-1214:deepinfra@none --model other/model:provider
+HF_API_TOKEN=... python evals/chat_answers.py --model deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai@none --model other/model:provider
 ```
 
 - `@none` switches hidden thinking off. In the app that is `HF_REASONING_EFFORT`. Leave it empty for a model that has to think.

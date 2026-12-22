@@ -56,7 +56,9 @@ export async function request(url, { json, headers, ...options } = {}) {
   const { status } = response;
   const { detail } = await response.json().catch(() => ({}));
   if ((status === 401 || status === 403) && asked === round) onRefused(status);
-  const message = typeof detail === 'string' ? detail : FALLBACKS[status] || 'The server had a problem';
+  // A 503 from the assistant says in plain words that its model is busy
+  const words = typeof detail === 'string' ? detail : status === 503 && detail?.error;
+  const message = words || FALLBACKS[status] || 'The server had a problem';
   throw Object.assign(new Error(message), { status });
 }
 

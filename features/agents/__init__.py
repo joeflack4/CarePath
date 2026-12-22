@@ -14,6 +14,7 @@ from carepath_common.access import require_admin
 from carepath_common.limits import RateLimiter, client_address
 from features.agents import messages
 from features.agents.desk import ACTIONS, FAULTS, TOOLS
+from carepath_common.providers import FALLBACK_PROVIDERS
 from features.agents.model import HostedModel, ScriptedModel
 from features.agents.results import find_run, public, recorded, results
 from features.agents.review import Reviewer, control_id_of
@@ -39,7 +40,7 @@ class Settings(BaseSettings):
     DEFAULT_LLM_MODE: str = "hosted"  # The chat's setting. With "mock" the agents are scripted too
     HF_API_TOKEN: str = ""  # Without it, the agents are scripted
     # Pinned to a provider. Run evals/tool_calling.py and evals/agent_runs.py before changing it
-    AGENT_MODEL: str = "deepseek-ai/DeepSeek-V4.1-Flash-1214:deepinfra"
+    AGENT_MODEL: str = "deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai"
     AGENT_REASONING_EFFORT: str = "none"  # Hidden thinking is paid for too. Empty for a model that can't switch it off
     AGENT_MAX_MODEL_CALLS: int = 12  # For one case
     AGENT_MAX_COST_USD: float = 0.01  # For one case
@@ -351,9 +352,9 @@ async def _open_store(app_store: DataStore):
 async def lifespan(app):
     real = settings.HF_API_TOKEN and settings.DEFAULT_LLM_MODE != "mock"
     about = (settings.AGENT_MODEL, settings.HF_API_TOKEN, settings.AGENT_REASONING_EFFORT)
-    model = HostedModel(*about) if real else ScriptedModel()
+    model = HostedModel(*about, fallbacks=FALLBACK_PROVIDERS) if real else ScriptedModel()
     # For short texts that somebody waits for, and can do without
-    quick = HostedModel(*about, timeout=8, patient=False) if real else model
+    quick = HostedModel(*about, timeout=8, patient=False, fallbacks=FALLBACK_PROVIDERS) if real else model
     app.state.agent_limiter = RateLimiter("Too many cases. Please wait a minute and try again.")
     app.state.agent_controls_limiter = RateLimiter("Too many changes. Please wait a minute and try again.")
     jev = Jev(settings.TYPESAFE_API_KEY) if real and settings.TYPESAFE_API_KEY else None

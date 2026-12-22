@@ -11,9 +11,12 @@ from service_chat.tracing import start_trace, log_span
 from service_chat.scrub_phi import scrub
 from service_chat.limits import limit_triage
 from service_chat.services import llm_client, rag_service
+from service_chat.services.hf_client import ModelUnavailable
 from service_chat.services.data_api import DataApiClient, DBAPIError, PatientNotFoundError, get_data_api
 
 router = APIRouter()
+
+UNAVAILABLE = "The assistant is busy and could not answer. Please try again in a minute."
 
 
 class TriageRequest(BaseModel):
@@ -157,10 +160,11 @@ async def triage(
                 error_type="llm_error",
                 error_message=str(e)
             )
+            unavailable = isinstance(e, ModelUnavailable)
             raise HTTPException(
-                status_code=500,
+                status_code=503 if unavailable else 500,
                 detail={
-                    "error": "Error generating response",
+                    "error": UNAVAILABLE if unavailable else "Error generating response",
                     "trace_id": trace_id
                 }
             )

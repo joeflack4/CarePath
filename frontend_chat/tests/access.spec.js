@@ -4,7 +4,7 @@ import { expect, overflow, signIn, test } from './fixtures'
 const NAME = 'AI Powered Health Record App'
 const patientButton = (page) => page.getByRole('button', { name: 'Sign in as a patient' })
 const tab = (page, name) => page.getByRole('navigation', { name: 'Pages' }).getByRole('button', { name })
-const picker = (page) => page.getByRole('navigation', { name: 'Patients' })
+const picker = (page) => page.getByRole('combobox', { name: 'Patient' })
 const recentMessages = (page) => page.getByRole('table', { name: 'Recent messages' })
 
 test('choosing a patient signs in at once, and only their own data shows', async ({ page }) => {
@@ -71,28 +71,59 @@ test("a patient who opens another patient's address sees their own page", async 
   expect(asked.filter((url) => url.includes('MRN1001') || url.includes('outside'))).toEqual([])
 })
 
-test("the admin's chosen patient carries over between tabs and a reload", async ({ page }) => {
+test('the admin starts on the first patient, and the dropdown choice carries over between tabs and a reload', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Sign in as admin' }).click()
   await expect(page.getByText('Signed in as admin')).toBeVisible()
-  await picker(page).getByRole('link', { name: 'Linh Nguyen' }).click()
-  await expect(page.getByRole('heading', { name: 'Linh Nguyen' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Mateo Rivera' })).toBeVisible()
+  await expect(page).toHaveURL(/#home\/MRN1001$/)
+  await expect(picker(page)).toHaveValue('MRN1001')
+  await expect(page.getByRole('link', { name: 'Linh Nguyen' })).toHaveCount(0)
 
+  await picker(page).selectOption('MRN1003')
+  await expect(page.getByRole('heading', { name: 'Linh Nguyen' })).toBeVisible()
   await tab(page, 'Labs').click()
   await expect(page.getByText('HL7 v2 messages about Linh')).toBeVisible()
   await page.reload()
   await expect(page.getByText('HL7 v2 messages about Linh')).toBeVisible()
-  await picker(page).getByRole('link', { name: 'Everyone' }).click()
-  await expect(recentMessages(page).getByRole('link', { name: 'MRN1001' }).first()).toBeVisible()
+  await expect(picker(page)).toHaveValue('MRN1003')
 
-  // Everyone is a choice for Labs only. Linh is still the chosen patient
+  // Everyone is a choice for Labs only, and is never the default
+  await expect(picker(page).getByRole('option', { name: 'Everyone' })).toHaveCount(1)
+  await picker(page).selectOption({ label: 'Everyone' })
+  await expect(recentMessages(page).getByRole('link', { name: 'MRN1001' }).first()).toBeVisible()
   await tab(page, 'Charts').click()
   await expect(page).toHaveURL(/#charts\/MRN1003$/)
-  await expect(picker(page).getByRole('link', { name: 'Everyone' })).toHaveCount(0)
+  await expect(picker(page)).toHaveValue('MRN1003')
+  await expect(picker(page).getByRole('option', { name: 'Everyone' })).toHaveCount(0)
   await tab(page, 'Chat').click()
   await expect(page.getByRole('heading', { name: 'Ask about Linh Nguyen' })).toBeVisible()
   await tab(page, 'Labs').click()
   await expect(page).toHaveURL(/#labs\/MRN1003\?show=everyone$/)
+})
+
+test('a page address that names a patient is kept, and the back button returns to the last choice', async ({ page }) => {
+  await signIn(page, 'admin')
+  await page.goto('/#charts/MRN1002')
+  await page.goto('/#labs/MRN1004')
+  await expect(picker(page)).toHaveValue('MRN1004')
+  await picker(page).selectOption('MRN1002')
+  await expect(page).toHaveURL(/#labs\/MRN1002$/)
+  await page.goBack()
+  await expect(page).toHaveURL(/#labs\/MRN1004$/)
+  await expect(picker(page)).toHaveValue('MRN1004')
+})
+
+test('the patient dropdown is focusable and the tab bar fits a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await signIn(page, 'admin')
+  await page.goto('/')
+  await expect(picker(page)).toBeVisible()
+  await expect(picker(page)).toBeInViewport({ ratio: 1 })
+  await expect(tab(page, 'Charts')).toBeInViewport({ ratio: 1 })
+  await picker(page).focus()
+  await expect(picker(page)).toBeFocused()
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
 
 test('signing out clears the page, and the next person starts fresh', async ({ page }) => {

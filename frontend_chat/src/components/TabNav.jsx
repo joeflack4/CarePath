@@ -1,9 +1,9 @@
 // Tab Navigation Component
 
-export default function TabNav({ tabs, activeTab, onTabChange }) {
+export default function TabNav({ tabs, activeTab, onTabChange, children }) {
   return (
-    <div className="border-b border-gray-200">
-      <nav aria-label="Pages" className="-mb-px flex gap-x-8 overflow-x-auto">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-gray-200">
+      <nav aria-label="Pages" className="-mb-px flex max-w-full gap-x-6 overflow-x-auto sm:gap-x-8">
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -24,6 +24,7 @@ export default function TabNav({ tabs, activeTab, onTabChange }) {
           </button>
         ))}
       </nav>
+      {children}
     </div>
   );
 }

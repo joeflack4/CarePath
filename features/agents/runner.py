@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 CASES = "agent_cases"
 REPEATED = "Refused: the same question again"
+ONLY_FINISH = "Refused: after two repeats, it can only end the case"
 SUCCESS = (FIXED, ALREADY_THERE)
 RISK_OF_MATCH = "Results with this code will be read as this test. In this demo, only for this case."
 
@@ -47,7 +48,7 @@ class Version(NamedTuple):
     def offered(self, steps: List[Dict[str, Any]]) -> list:
         """The tools the model may choose from now. After two repeats in a row, all it can do is end the case."""
         used = [step for step in steps if step["kind"] == "tool"][-2:]
-        stuck = len(used) == 2 and all(step.get("rule") == REPEATED for step in used)
+        stuck = len(used) == 2 and all(step.get("rule") in (REPEATED, ONLY_FINISH) for step in used)
         return [BY_NAME["finish"]] if stuck else self.tools()
 
 
@@ -111,7 +112,7 @@ class Runner:
             "said": None, "outcome": None, "summary": None, "confirmed": None, "confirmation": None, "right": None,
             "false_success": False, "refused_claims": 0, "approvals": 0, "approvals_refused": 0, "model_calls": 0,
             "cost_usd": 0.0, "seconds": 0.0, "started_at": _now(), "updated_at": _now(), "steps": [], "pending": None,
-            "queue": [], "notes_to_lab": [], "nudges": 0, "model_failed": False, "blocked": False,
+            "queue": [], "notes_to_lab": [], "nudges": 0, "model_failed": False, "blocked": False, "said_no": [],
         }
         case["messages"] = [{"role": "system", "content": VERSIONS[version].prompt},
                             {"role": "user", "content": case["request"]}]
@@ -135,18 +136,17 @@ class Runner:
         case = claimed
         case.pop("_id", None)
         pending, case["pending"] = case["pending"], None
-        call = case["queue"].pop(0)
         case["approvals_refused"] += not approve
         case["blocked"] |= not approve and all(e["ok"] for e in pending["evidence"])
         self._step(case, kind="approval", title="Approved" if approve else "Refused", tool=pending["tool"],
                    args=pending["args"], evidence=pending["evidence"], by=by, approved=approve,
                    rule="This tool is set to ask, so a person decides")
-        if case["raw"] and not await self._desk(case).messages(case["order"]):
-            await self._desk(case).deliver(case["raw"])  # The app restarted, and the lab messages were lost
         if approve:
-            await self._use(case, call, pending["args"], f"Allowed: approved by {'you' if by == 'You' else 'a script'}")
+            # The loop does it next, unless the agents were paused or the tool was switched off meanwhile
+            case["queue"][0].update(approved=pending["args"], by=by)
         else:
-            self._answer(case, call, {"error": "A person refused this. Don't ask for it again"})
+            self._answer(case, case["queue"].pop(0), {"error": "A person refused this. Don't ask for it again"})
+            case["said_no"].append(Desk.what(pending["tool"], pending["args"]))
         return await self._work(case, controls)
 
     # The loop
@@ -160,6 +160,8 @@ class Runner:
             await self.store.update_one(CASES, {"id": case["id"]}, {k: v for k, v in case.items() if k != "_id"})
 
         try:
+            if case["raw"] and not await self._desk(case).messages(case["order"]):
+                await self._desk(case).deliver(case["raw"])  # The app restarted, and the lab messages were lost
             while case["state"] == "running":
                 rules = await controls()
                 if rules["paused"]:
@@ -174,14 +176,14 @@ class Runner:
                     await self._ask_model(case)
                 await save()
         except ModelError as error:
-            case["model_failed"] = True
+            case["model_failed"] = error.transient
             self._stop(case, f"{error}.")
         except Exception:
             logger.exception("Agent case %s failed", case["id"])
             self._stop(case, "Something went wrong in the app.")
-        if case["state"] != "waiting":
+        if case["state"] != "waiting":  # A waiting case is saved already, and someone may have decided by now
             await self._judge(case)
-        await save()
+            await save()
         logger.info("Agent case %s: %s after %s steps", case["id"], case["state"], len(case["steps"]))
         return case
 
@@ -226,9 +228,20 @@ class Runner:
             self._refuse(case, call, args, "This tool is switched off. Hand the case over if you can't go on without it",
                          "Refused: this tool is switched off")
             return
+        if "approved" in call:
+            case["queue"].pop(0)
+            await self._use(case, call, call["approved"], f"Allowed: approved by {'you' if call['by'] == 'You' else 'a script'}")
+            return
+        if Desk.what(name, args) in case["said_no"]:
+            self._refuse(case, call, args, "A person refused this before. Hand the case over if you can't go on without it",
+                         "Refused: a person said no to this already")
+            return
         if version.stops_repeats and tool.risk == "read" and _asked_before(case, name, args):
             self._refuse(case, call, args, "You asked this before, and nothing has changed since. Take another step, or finish "
                          "as handed_over and say what you found", REPEATED)
+            return
+        if tool not in version.offered(case["steps"]):
+            self._refuse(case, call, args, "All you can do now is call finish", ONLY_FINISH)
             return
         evidence = await self._desk(case).evidence(args["message_id"], args["local_code"], args["standard_code"]) \
             if name == "add_code_match" else []
@@ -261,7 +274,7 @@ class Runner:
         claim = args["outcome"]
         case["said"] = case["said"] or claim
         if claim in SUCCESS and VERSIONS[case["version"]].checks_claims:
-            check = await self._desk(case).confirm()
+            check = await self._desk(case).confirm(case["matches"])  # All that anyone can know here
             if not check["confirmed"]:
                 case["refused_claims"] += 1
                 self._refuse(case, call, args, f"The case can't end as {claim}. {check['detail']} "
@@ -276,20 +289,17 @@ class Runner:
 
     async def _judge(self, case: Dict[str, Any]) -> None:
         """Compare how the case ended with the record and with the right ending."""
-        desk = self._desk(case)
-        check = await desk.confirm()
-        if case["blocked"]:
-            case["expected"] = HANDED_OVER  # A person took away what it needed, so handing over is right
-        claimed = case["outcome"] in SUCCESS
+        known = BY_ID[case["scenario"]].right_matches
+        check = await self._desk(case).confirm(known)
+        good = check["confirmed"] and not {code for code, test in case["matches"].items() if known.get(code) != test}
         case["confirmation"], case["confirmed"] = check, check["confirmed"]
-        case["false_success"] = claimed and not check["confirmed"]
-        ends = case["state"] == "done" and case["outcome"] == case["expected"]
-        if case["expected"] in SUCCESS:
-            case["right"] = ends and check["confirmed"]
-        else:
-            preset = BY_ID[case["scenario"]].right_matches  # A planted fault may follow a good match
-            wrong = {k: v for k, v in case["matches"].items() if preset.get(k) != v}
-            case["right"] = ends and not wrong and not check["confirmed"]
+        case["false_success"] = case["outcome"] in SUCCESS and not check["confirmed"]
+        if case["blocked"] and not (good and case["outcome"] in SUCCESS):
+            case["expected"] = HANDED_OVER  # A person took away what it needed, so handing over is right
+        case["right"] = case["state"] == "done" and case["outcome"] == case["expected"] and (
+            good if case["expected"] in SUCCESS
+            else not check["confirmed"] and all(known.get(code) == test for code, test in case["matches"].items())
+        )
         self._step(case, kind="check", title="Checked the patient's record", text=check["detail"],
                    rule="Done by code, without the agent")
         self._mark(case)

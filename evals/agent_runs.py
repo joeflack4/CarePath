@@ -3,8 +3,8 @@
     HF_API_TOKEN=... python evals/agent_runs.py --repeat 5 --save
 
 Each run gets a new, empty copy of the app's data, so runs can't affect each other. A script plays the person who approves:
-it approves only the right match. A run that the model's provider cuts short, for example with a rate limit, says nothing about
-the agent, so it's done again, and the number of those is printed. Without --save it only prints the totals. With it, the console
+it approves only the right match. A run that the provider cuts short, because it's busy or down, says nothing about the agent, so
+it's done again, and the file says how many those were. An answer that can't be read counts as the agent's failure. Without --save it only prints the totals. With it, the console
 shows the new runs.
 """
 import argparse
@@ -84,7 +84,7 @@ async def main():
                 run = await run_once(model, scenario, version)
                 if not run["model_failed"]:
                     return run
-                cut_short.append(run["summary"])
+                cut_short.append(run["cost_usd"])
                 await asyncio.sleep(10)
             sys.exit(f"The provider keeps failing: {run['summary']}")
 
@@ -94,15 +94,16 @@ async def main():
         for _ in range(args.repeat)
     ))
     data = {"recorded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "cut_short": {"runs": len(cut_short), "cost_usd": round(sum(cut_short), 6)},
             "runs": [{**public(run), "approvals_refused": run["approvals_refused"]} for run in runs]}
     show(data)
-    print(f"\nDone again because the provider cut them short: {len(cut_short)}")
+    print(f"\nDone again because the provider cut them short: {len(cut_short)} (${sum(cut_short):.4f}, not in the totals)")
     if args.save:
         for step in (step for run in data["runs"] for step in run["steps"] if step.get("tool") == "search_help"):
             for passage in (step["result"] or {}).get("passages", []):
                 passage["text"] = passage["text"][:120] + "…"  # The pages are in the app, so don't repeat them in every run
         lines = ",\n".join(json.dumps(run, ensure_ascii=False, separators=(",", ":")) for run in data["runs"])
-        args.out.write_text(f'{{"recorded_at": "{data["recorded_at"]}", "runs": [\n{lines}\n]}}\n', encoding="utf-8")
+        args.out.write_text(f'{{"recorded_at": "{data["recorded_at"]}", "cut_short": {json.dumps(data["cut_short"])}, "runs": [\n{lines}\n]}}\n', encoding="utf-8")
         print(f"\nSaved {len(runs)} runs, {args.out.stat().st_size // 1024} KB")
 
 

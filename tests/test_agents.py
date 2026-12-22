@@ -168,6 +168,34 @@ def test_only_one_decision_counts():
     asyncio.run(check())
 
 
+class SlowStore(MemoryStore):
+    """Like a database at some distance: others can act before and after every write."""
+
+    async def update_one(self, collection, filters, changes):
+        await asyncio.sleep(0.005)
+        found = await super().update_one(collection, filters, changes)
+        await asyncio.sleep(0.005)
+        return found
+
+
+def test_a_decision_counts_once_with_a_slow_store_too():
+    async def check():
+        bench = Bench()
+        bench.store = bench.runner.store = SlowStore(db_settings.SYNTHETIC_DATA_DIR)
+        starting = asyncio.create_task(bench.start())
+        waiting = None
+        while not (waiting and waiting["state"] == "waiting"):  # Decide the moment it can be decided
+            await asyncio.sleep(0)
+            waiting = await bench.store.find_one("agent_cases", {"visitor": "me"})
+        done = await bench.decide(dict(waiting), False)
+        await starting
+        with pytest.raises(NotWaiting):
+            await bench.decide(dict(waiting), True)
+        kept = await bench.store.find_one("agent_cases", {"visitor": "me"})
+        assert (kept["state"], kept["outcome"], kept["matches"]) == ("done", "handed_over", {}) and done["right"]
+    asyncio.run(check())
+
+
 def test_a_waiting_case_survives_the_loss_of_the_lab_messages():
     async def check():
         bench = Bench()
@@ -219,6 +247,88 @@ def test_a_pause_stops_a_waiting_case_at_its_next_step():
         bench.controls["paused"] = True
         case = await bench.decide(case)
         assert case["state"] == "stopped" and "paused" in case["summary"] and case["confirmed"] is False
+        assert case["matches"] == {}  # What was approved wasn't done
+    asyncio.run(check())
+
+
+def test_a_switch_counts_after_the_question_was_asked():
+    async def check():
+        bench = Bench()
+        case = await bench.start()
+        bench.controls["tools"]["add_code_match"] = "off"
+        case = await bench.decide(case)
+        assert case["matches"] == {} and case["outcome"] == "handed_over" and case["right"]
+        assert "Refused: this tool is switched off" in rules(case)
+    asyncio.run(check())
+
+
+def test_a_no_stands():
+    finish = ("finish", {"outcome": "handed_over", "summary": "Sorry"})
+
+    async def check():
+        seen = {}
+
+        def first(answer):
+            seen["call"] = match("718-7", "First try")(answer)
+            return seen["call"]
+
+        bench = Bench(look_up()(find, first, lambda _: ("add_code_match", {**seen["call"][1], "reason": "Please"}), finish))
+        case = await bench.decide(await bench.start(), False)
+        assert case["state"] == "done" and case["approvals"] == 1
+        assert "Refused: a person said no to this already" in rules(case)
+    asyncio.run(check())
+
+
+def test_an_error_while_doing_what_was_approved_ends_the_case(monkeypatch):
+    async def check():
+        bench = Bench()
+        case = await bench.start()
+
+        async def broken(*_):
+            raise TimeoutError
+        monkeypatch.setattr("features.agents.desk.Desk.run", broken)
+        case = await bench.decide(case)
+        kept = await bench.store.find_one("agent_cases", {"id": case["id"]})
+        assert kept["state"] == "stopped" and kept["confirmed"] is False and "went wrong" in kept["summary"]
+    asyncio.run(check())
+
+
+def test_a_wrong_match_can_not_confirm_itself():
+    async def check():
+        def replay(_):
+            return "replay_message", {"message_id": seen["id"]}
+
+        def wrong(answer):
+            seen["id"] = answer["message_id"]
+            return match("6690-2")(answer)  # White cells have the same unit as platelets
+
+        seen = {}
+        bench = Bench(look_up()(find, wrong, replay, ("finish", {"outcome": "fixed", "summary": "Done"})))
+        case = await bench.decide(await bench.start("platelet-code", version=1))
+        assert await bench.record.order(case["order"])  # Something was stored, under the wrong test
+        assert not case["confirmed"] and case["false_success"] and not case["right"]
+    asyncio.run(check())
+
+
+def test_a_fix_counts_even_if_an_unneeded_tool_was_off():
+    note = ("draft_note_to_lab", {"text": "Hello"})
+
+    class Notes(ScriptedModel):
+        asked = False
+
+        async def reply(self, messages, tools):
+            if len(messages) == 4 and not self.asked:
+                self.asked = True
+                return Reply("", [Call("n", note[0], json.dumps(note[1]))])
+            kept = [m for m in messages if m.get("tool_call_id") != "n"
+                    and not any(c["id"] == "n" for c in m.get("tool_calls") or [])]
+            return await super().reply(kept, tools)
+
+    async def check():
+        bench = Bench(Notes(), draft_note_to_lab="off")
+        case = await bench.decide(await bench.start())
+        assert "Refused: this tool is switched off" in rules(case)
+        assert case["outcome"] == "fixed" and case["right"] and case["expected"] == "fixed"
     asyncio.run(check())
 
 
@@ -236,6 +346,13 @@ def test_the_same_question_again_and_again():
     case = asyncio.run(Bench(model).start())
     assert rules(case)[1] == "Allowed: it only reads" and rules(case)[2] == "Refused: the same question again"
     assert model.offered[3] != {"finish"} and model.offered[4] == {"finish"}
+
+
+def test_after_two_repeats_no_other_tool_works():
+    again = ("search_help", {"query": "codes"})
+    model = look_up()(again, again, again, ("draft_note_to_lab", {"text": "Hi"}), ("finish", {"outcome": "handed_over", "summary": ""}))
+    case = asyncio.run(Bench(model).start())
+    assert rules(case)[-2] == "Refused: after two repeats, it can only end the case" and case["notes_to_lab"] == []
 
 
 def test_calls_that_make_no_sense():
@@ -302,6 +419,8 @@ def test_reading_the_hosted_models_answer(monkeypatch):
 def test_problems_with_the_hosted_model(answer, words, monkeypatch):
     with pytest.raises(ModelError, match=words) as problem:
         asyncio.run(hosted(lambda request: answer, monkeypatch).reply([], []))
+    # Only the provider's own trouble is a reason to do a recorded run again
+    assert problem.value.transient == (answer.status_code in (402, 500))
     assert "secret-token" not in str(problem.value)
 
 
@@ -360,6 +479,16 @@ def test_controls(target):
     for bad in ({"tools": {"finish": "off"}}, {"tools": {"nope": "on"}}):
         assert target.browser.put(f"{target.prefix}/agents/controls", json=bad).status_code == 400
     assert target.browser.put(f"{target.prefix}/agents/controls", json={"tools": {"add_code_match": "x"}}).status_code == 422
+
+
+def test_only_unusual_switches_are_kept_and_changes_are_limited(target, monkeypatch):
+    def change(**body):
+        return target.browser.put(f"{target.prefix}/agents/controls", json=body).status_code
+
+    assert change(tools={"add_code_match": "off"}) == 200 and change(tools={"add_code_match": "ask"}) == 200
+    assert target.db("/agents/controls").json()["tools"][-1]["setting"] == "ask"
+    monkeypatch.setattr("features.agents.settings.AGENT_CONTROLS_PER_MINUTE", 3)
+    assert [change(paused=True), change(paused=False)] == [200, 429]
 
 
 def test_another_visitor_sees_nothing_of_it(combined_client):

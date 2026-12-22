@@ -11,9 +11,19 @@ from features.lab_feed.catalog import TESTS, names_of
 URL = "https://router.huggingface.co/v1/chat/completions"
 TRY_AGAIN = (429, 500, 502, 503, 504, 529)
 
+HIGH_PRICE = 1e-6  # Dollars for a token, if the provider names no cost. Too high on purpose: the limit for a case must hold
+
 
 class ModelError(Exception):
-    """The model can't be reached or its answer can't be read. The message is fit to show."""
+    """
+    The model can't be reached or its answer can't be read. The message is fit to show.
+
+    `transient` means that the provider was busy, down or out of credit, which says nothing about the model.
+    """
+
+    def __init__(self, message: str, transient: bool = False):
+        super().__init__(message)
+        self.transient = transient
 
 
 class Call(NamedTuple):
@@ -52,15 +62,15 @@ class HostedModel:
                 response = await self._client.post(URL, json=body)
             except httpx.HTTPError as error:
                 if wait is None:
-                    raise ModelError("The model did not answer") from error
+                    raise ModelError("The model did not answer", transient=True) from error
             else:
                 if response.status_code not in TRY_AGAIN or wait is None:
                     break
             await asyncio.sleep(wait)
         if response.status_code == 402:
-            raise ModelError("The model's prepaid credit has run out")
+            raise ModelError("The model's prepaid credit has run out", transient=True)
         if response.status_code != 200:
-            raise ModelError(f"The model answered with an error ({response.status_code})")
+            raise ModelError(f"The model answered with an error ({response.status_code})", response.status_code in TRY_AGAIN)
         try:
             answer = json.loads(response.text.replace("\\u0000", ""))  # A database can't keep that character
             message, usage = answer["choices"][0]["message"], answer.get("usage") or {}
@@ -68,9 +78,9 @@ class HostedModel:
                      for c in message.get("tool_calls") or []]
         except (ValueError, KeyError, IndexError, TypeError) as error:
             raise ModelError("The model's answer could not be read") from error
-        # The cost is what the provider says it charged for this call
-        return Reply(message.get("content") or "", calls, usage.get("prompt_tokens", 0),
-                     usage.get("completion_tokens", 0), usage.get("cost") or 0.0)
+        tokens = usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0)
+        cost = usage.get("cost")  # What the provider says it charged for this call
+        return Reply(message.get("content") or "", calls, *tokens, sum(tokens) * HIGH_PRICE if cost is None else cost)
 
 
 class ScriptedModel:

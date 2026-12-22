@@ -22,6 +22,7 @@ lists the decisions and the open issues. The full design, with its measurements,
 | 10 | **Jev, a decision model, will help with routing and with spotting cases that need a person.** It can only make things stricter | It's fast and cheap, but hostile text can sway it | [Tested for routing](design-agents.md#decisions-and-routing): it got every request right. Not switched on: [to decide](https://github.com/joeflack4/CarePath/issues/101) |
 | 11 | **Agents don't talk to each other.** One leaves a case for another | Each handover can be seen and checked | [Built](design-agents.md#decisions-and-routing) |
 | 12 | **Synthetic data only** | It's a public demo | In place |
+| 13 | **Search by meaning runs in Postgres,** with pgvector | No second service, and a search can be limited to one patient | Next: [#9](https://github.com/joeflack4/CarePath/issues/9), [#10](https://github.com/joeflack4/CarePath/issues/10). Pinecone if it falls short: [#102](https://github.com/joeflack4/CarePath/issues/102) |
 
 ## What is needed next
 
@@ -33,14 +34,15 @@ lists the decisions and the open issues. The full design, with its measurements,
 | **Access and privacy** | Keep clinics apart [#89](https://github.com/joeflack4/CarePath/issues/89), remove patient details from logs [#15](https://github.com/joeflack4/CarePath/issues/15) |
 | **Audit** | Audit trail in FHIR [#98](https://github.com/joeflack4/CarePath/issues/98), OpenTelemetry [#6](https://github.com/joeflack4/CarePath/issues/6) |
 | **Tools and search** | MCP [#7](https://github.com/joeflack4/CarePath/issues/7), search by meaning [#9](https://github.com/joeflack4/CarePath/issues/9) and [#10](https://github.com/joeflack4/CarePath/issues/10) |
-| **Another platform** | Bedrock and Temporal [#80](https://github.com/joeflack4/CarePath/issues/80) |
 
 ## Still to decide
 
 - Jev for routing. It would send what a patient typed to one more company: [#101](https://github.com/joeflack4/CarePath/issues/101)
-- Postgres or Pinecone for search by meaning: [#92](https://github.com/joeflack4/CarePath/issues/92)
-- A spending limit for Bedrock and Temporal: [#93](https://github.com/joeflack4/CarePath/issues/93)
 - Keep or remove the self-hosted models: [#30](https://github.com/joeflack4/CarePath/issues/30)
+
+## Paused
+
+- Running the agent on AWS, with Bedrock and Temporal: [#80](https://github.com/joeflack4/CarePath/issues/80)
 
 ## Left out on purpose
 

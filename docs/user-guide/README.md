@@ -22,6 +22,7 @@ the feature being used.
 4. [Labs](labs.md): lab messages as they arrive
 5. [Charts](charts.md): the growth chart, large
 6. [What the admin can do](admin.md): choosing a patient, and everything else that only the admin has
+7. [Agents](agents.md): an AI agent that looks for missing lab results, and proof of what it really fixed (admin only)
 
 ## Two ways to use it
 
@@ -34,5 +35,6 @@ the feature being used.
 | Lab messages | About you | About one patient, or everyone |
 | Choose the AI model | No | Yes |
 | Open a record from outside the app | No | Yes |
+| Agents | No | Yes |
 
 New here? Sign in as Mateo Rivera and look round Home, then sign out and come back as the admin to compare.

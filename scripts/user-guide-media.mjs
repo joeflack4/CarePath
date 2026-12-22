@@ -516,8 +516,39 @@ gif('admin-dropdown-video', 'admin', `#home/${MATEO}`, async (page, user) => {
   await user.click(page.getByRole('option', { name: /^Chidi Okafor/ }), 1700);
 });
 
+screenshots('agents-screens', 'admin', '#agents', async (page) => {
+  const version = (n) => panel(page, `Version ${n}`);
+  await version(1).waitFor();
+  await shot(page, 'agents-results', { part: [page.getByRole('banner'), version(1), version(2)], pad: 0 });
+  await page.getByRole('link', { name: 'Controls' }).click();
+  await panel(page, 'What the agent may do').waitFor();
+  await shot(page, 'agents-controls', { part: [panel(page, 'What the agent may do')], mark: [page.getByRole('group').last()] });
+});
+
 // These add results, which other pictures would show, so they come last and one at a time
-const LAST = ['home-sample-video', 'home-screens-new', 'labs-send-video', 'labs-send-everyone-video'];
+const LAST = ['agents-screens-approve', 'agents-try-video', 'home-sample-video', 'home-screens-new', 'labs-send-video', 'labs-send-everyone-video'];
+// A script stands in for the model here, and the page says so
+const approval = (page) => panel(page, 'Your approval is needed');
+screenshots('agents-screens-approve', 'admin', '#agents/try', async (page) => {
+  await button(page, 'Start the case').click();
+  await approval(page).waitFor();
+  await shot(page, 'agents-approve', { part: [approval(page)], mark: [button(page, 'Approve')] });
+});
+gif('agents-try-video', 'admin', '#agents/try', async (page, user) => {
+  await user.click(button(page, 'Start the case'), 300);
+  await approval(page).waitFor();
+  await sleep(1200);
+  await user.scrollTo(approval(page));
+  await sleep(1800);
+  await user.click(button(page, 'Approve'), 300);
+  const link = page.getByRole('link', { name: /^See it on/ });
+  await link.waitFor();
+  await user.scrollTo(panel(page, 'What the record shows'));
+  await sleep(2000);
+  await user.click(link, 1500);
+  await user.scrollTo(panel(page, 'Lab results'));
+  await sleep(2000);
+});
 gif('home-sample-video', LINH, '#home', async (page, user) => {
   await user.click(button(page, 'Send a sample lab result'), 200);
   await page.getByText(/new lab results? arrived/).waitFor();

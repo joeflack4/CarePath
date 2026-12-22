@@ -21,6 +21,7 @@ Every patient is made up, and nothing in the app is medical advice. Please don't
 | [Chat](docs/user-guide/chat.md) | Ask the AI assistant about the record, and look back at earlier questions |
 | [Labs](docs/user-guide/labs.md) | Watch lab messages arrive, and see which were turned away and why |
 | [Charts](docs/user-guide/charts.md) | A child's height, weight and BMI on a large growth chart |
+| [Agents](docs/user-guide/agents.md) | Admin only: an AI agent finds missing lab results, and the record shows whether it really did |
 
 **Patient or admin?** A patient sees only their own record. The admin can open any patient's, with
 [the patient dropdown](docs/user-guide/admin.md#choosing-a-patient) at the right of the tabs. Everything that only the admin has is
@@ -34,6 +35,7 @@ CarePath AI is a multi-service healthcare demo built with Python and FastAPI, de
 - **Data API** backed by MongoDB, or by memory for the demo, for healthcare data (patients, encounters, claims, documents)
 - **AI chat service** with RAG (Retrieval Augmented Generation) capabilities
 - **LLM integration** with hosted Qwen3-30B, or models run locally
+- **An AI agent with tools** that fixes missing lab results with a person's approval, checked against the record and measured on recorded runs
 - **Mock LLM mode** for testing and development. Questions about labs and growth get fixed wording filled in from the record
 - **One patient record** in FHIR R4, shared by a pediatric growth chart (SMART on FHIR) and an HL7 v2 lab feed
 - **Vector database integration** scaffold (Pinecone, not wired in MVP)
@@ -113,7 +115,9 @@ features/              Self-contained features (see docs/adding-a-feature.md)
   lab_feed/            HL7 v2 messages over MLLP, into the record
   fhir_server/         The record as read-only FHIR R4, behind a small SMART authorization server
   growth_chart/        A SMART app that reads the record and draws CDC growth curves
+  agents/              The clinic service agent, its rules and its recorded runs
 carepath_common/       Web setup shared by the services
+evals/                 Tests of real models: tool calling, and the agent's recorded runs
 frontend_chat/         React frontend and browser tests
 data/synthetic/        Synthetic data
 infra/terraform/       AWS infrastructure

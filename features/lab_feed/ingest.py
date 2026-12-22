@@ -4,7 +4,8 @@ import re
 import time
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, List, NamedTuple, Optional
+from types import MappingProxyType
+from typing import Any, Dict, List, Mapping, NamedTuple, Optional
 
 from features.lab_feed.catalog import BY_LOINC, PANEL_NAMES, PANELS, Test
 from features.lab_feed.hl7 import Hl7Error, Message, Segment, format_time, parse_time
@@ -16,6 +17,7 @@ MESSAGES = "hl7_messages"
 KEEP_RAW = 4000  # Characters of each message kept in the log
 
 SEED, LIVE = "seed", "live"
+LOCAL = "L"  # The coding system of a code the lab made up itself
 
 
 class Rejected(Exception):
@@ -94,16 +96,18 @@ def _number(text: str) -> Optional[float]:
     return float(text) if re.fullmatch(r"[+-]?(\d+\.?\d*|\.\d+)", text.strip()) else None
 
 
-def _read_result(message: Message, obx: Segment, order_time: Optional[datetime]) -> Result:
+def _read_result(
+    message: Message, obx: Segment, order_time: Optional[datetime], matches: Mapping[str, str]
+) -> Result:
     set_id = _short(obx.field(1))
 
     def reject(reason: str) -> Rejected:
         return Rejected("AE", f"OBX-{set_id}: {reason}")
 
     code, system = message.component(obx.field(3), 1), message.component(obx.field(3), 3)
-    if system not in ("", "LN"):
+    if system not in ("", "LN", LOCAL):
         raise reject(f"unsupported coding system {_short(system)}")
-    test = BY_LOINC.get(code)
+    test = BY_LOINC.get(matches.get(code, "") if system == LOCAL else code)
     if not test:
         raise reject(f"unknown test code {_short(code)}")
     status = obx.field(11)
@@ -139,8 +143,12 @@ def _read_result(message: Message, obx: Segment, order_time: Optional[datetime])
     return Result(set_id, test, value, text, low, high, flag, status == "C", iso(at))
 
 
-def read_report(message: Message) -> Report:
-    """Check a whole message before anything is stored. Raises Rejected."""
+def read_report(message: Message, matches: Mapping[str, str] = MappingProxyType({})) -> Report:
+    """
+    Check a whole message before anything is stored. Raises Rejected.
+
+    `matches` gives the standard code for a lab's own ones. Without a match, a lab's own code is unknown.
+    """
     msh = message.first("MSH")
     kind = msh.field(9)
     if (message.component(kind, 1), message.component(kind, 2)) != ("ORU", "R01"):
@@ -172,7 +180,7 @@ def read_report(message: Message) -> Report:
     panel = next((PANEL_NAMES[key] for key, (code, _) in PANELS.items() if code == panel_code), None)
     order_time = parse_time(obr.field(7)) or parse_time(obr.field(14))
 
-    results = [_read_result(message, obx, order_time) for obx in message.all("OBX")]
+    results = [_read_result(message, obx, order_time, matches) for obx in message.all("OBX")]
     if not results:
         raise Rejected("AE", "No OBX result segments")
     codes = [result.test.loinc for result in results]
@@ -194,10 +202,13 @@ class Ingest:
     are recognised and skipped.
     """
 
-    def __init__(self, record: PatientRecord, max_messages: int = 300):
+    def __init__(
+        self, record: PatientRecord, max_messages: int = 300, matches: Mapping[str, str] = MappingProxyType({})
+    ):
         self._record = record
         self._store = record.store
         self._max_messages = max_messages
+        self._matches = matches
         self.source = LIVE  # SEED while the synthetic feed loads
 
     async def process(self, raw: str) -> Outcome:
@@ -205,7 +216,7 @@ class Ingest:
         message = report = None
         try:
             message = Message(raw)
-            report = read_report(message)
+            report = read_report(message, self._matches)
             async with self._record.lock([f"control:{report.control_id}", f"order:{report.order}"]):
                 if await self._store.find_one(MESSAGES, {"message_key": report.control_id}):
                     status, code, error = "duplicate", "AA", None

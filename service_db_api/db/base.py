@@ -27,6 +27,12 @@ INDEXES = (
     ("hl7_messages", "message_key", True),
     ("record_locks", "key", True),
     ("record_seeds", "key", True),
+    # The agents' cases, what they did, and each visitor's switches (features/agents)
+    ("agent_cases", "id", True),
+    ("agent_cases", "visitor", False),
+    ("agent_actions", "key", True),
+    ("agent_actions", "case", False),
+    ("agent_controls", "visitor", True),
     # Short-lived sign-in records (service_db_api/db/expiring.py)
     ("sessions", "key", True),
     ("smart_launches", "key", True),

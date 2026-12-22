@@ -23,6 +23,8 @@ os.environ.update(
     PAGE_IS_ELSEWHERE="true",  # As on AWS. service_combined must ignore it
     MLLP_PORT="0",
     SAMPLE_PAUSE_SECONDS="0",
+    AGENT_CASES_PER_MINUTE="0",
+    AGENTS_DATABASE_URL="",
 )
 
 import pytest  # noqa: E402

@@ -137,6 +137,7 @@ export async function mockAgents(page, { fail = {} } = {}) {
     const refusal = fail[`${method} ${path}`]
     if (refusal) return json({ detail: refusal.detail }, refusal.status)
 
+    if (path === '/queue') return json({ items: [], open: 0 }) // The count on the Queue link. See queue.spec.js
     if (path === '/results') return json(results)
     if (path === '/runs') {
       const scenario = url.searchParams.get('scenario')

@@ -6,6 +6,7 @@ import PatientSelect from './components/PatientSelect';
 import SignIn from './components/SignIn';
 import TabNav from './components/TabNav';
 import { linkButton, plainButton, primaryButton } from './components/patient/Panel';
+import useUnread from './inbox/useUnread';
 import { PAGES } from './pages';
 import { fetchPatients } from './services/api';
 import { goTo, readAddress, writeAddress } from './services/navigate';
@@ -111,6 +112,9 @@ function SignedIn({ me, takeFocus, onSignOut }) {
 
   const patient = admin ? patients.find((p) => p.mrn === address.mrn) || null : me.patient;
   const page = PAGES.find((p) => p.id === address.page);
+  const { unread, refresh } = useUnread(!admin, page.id);
+  const tabs = (admin ? PAGES : PAGES.filter((p) => !p.adminOnly))
+    .map((p) => (p.id === 'inbox' && unread > 0 ? { ...p, count: unread, countWords: `${unread} unread` } : p));
 
   function openTab(id) {
     goTo(writeAddress({ page: id, mrn: address.mrn, everyone: id === 'labs' && everyone }, me.role));
@@ -158,7 +162,7 @@ function SignedIn({ me, takeFocus, onSignOut }) {
 
       <main ref={main} tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 outline-none sm:px-6">
         {problem && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{problem}</p>}
-        <TabNav tabs={admin ? PAGES : PAGES.filter((p) => !p.adminOnly)} activeTab={page.id} onTabChange={openTab}>
+        <TabNav tabs={tabs} activeTab={page.id} onTabChange={openTab}>
           {admin && patients.length > 0 && !page.noPatient && (
             <PatientSelect patients={patients} address={address} canShowEveryone={page.id === 'labs'} />
           )}
@@ -170,7 +174,7 @@ function SignedIn({ me, takeFocus, onSignOut }) {
               The patient list could not be loaded. <button type="button" className={linkButton} onClick={retry}>Try again</button>
             </p>
           )}
-          {(address.mrn || page.noPatient) && page.render?.({ ...address, admin, patient: patient || { mrn: address.mrn }, onAsk: handleAsk })}
+          {(address.mrn || page.noPatient) && page.render?.({ ...address, admin, patient: patient || { mrn: address.mrn }, onAsk: handleAsk, unread, onRead: refresh })}
           {/* Hidden, not removed, so an answer under way survives a look at another tab */}
           {chatOpened && (
             <div hidden={page.id !== 'chat'}>

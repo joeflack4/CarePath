@@ -37,6 +37,7 @@ test('choosing a patient signs in at once, and only their own data shows', async
 test('the patient list works by keyboard, and moving through it signs nobody in', async ({ page }) => {
   await page.goto('/')
   const item = (name) => page.getByRole('menuitem', { name })
+  await expect(patientButton(page)).toBeEnabled() // Once the patients have loaded. Before that it can't take the focus
   await patientButton(page).focus()
   await page.keyboard.press('ArrowDown')
   await expect(item('Mateo Rivera')).toBeFocused()

@@ -1,6 +1,7 @@
 // The conversation: the question box and its answer, or a past conversation from the history.
 import { useEffect, useState } from 'react';
 import Answer from './Answer';
+import PassOn from '../inbox/PassOn';
 
 // Names for the LLM modes. The server says which of them it allows.
 const LLM_MODE_LABELS = {
@@ -79,7 +80,7 @@ export function PastConversation({ log, who, isAdmin }) {
   );
 }
 
-export default function Chat({ chat, name, isAdmin, modes, mode, onModeChange, onDraft, onSend, onRetry }) {
+export default function Chat({ chat, name, isAdmin, modes, mode, onModeChange, onDraft, onSend, onRetry, onPass }) {
   const { draft, asked, response, error, isLoading, startedAt, finishedAt } = chat;
 
   function handleSubmit(e) {
@@ -160,6 +161,11 @@ export default function Chat({ chat, name, isAdmin, modes, mode, onModeChange, o
           )}
         </Exchange>
       )}
+
+      {chat.route?.notice && (
+        <p role="alert" className="rounded-lg border-2 border-red-600 bg-red-50 px-4 py-3 font-medium text-red-900">{chat.route.notice}</p>
+      )}
+      {response && chat.route?.offer && <PassOn offer={chat.route.offer} state={chat.passed} onPass={onPass} />}
     </div>
   );
 }

@@ -2,7 +2,7 @@
 // The admin's Agents page has pages of its own instead, such as /#agents/try.
 export const OUTSIDE = 'outside'; // A record from the public SMART sandbox, on the Charts page only
 
-const PAGE_IDS = ['home', 'chat', 'labs', 'charts', 'agents'];
+const PAGE_IDS = ['home', 'chat', 'labs', 'charts', 'inbox', 'agents'];
 const OLD_PAGES = { patient: 'home', history: 'chat', feed: 'labs' };
 
 /** Open a page of the app, such as "chat" or "home/MRN1001". */

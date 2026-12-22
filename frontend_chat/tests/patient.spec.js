@@ -29,8 +29,8 @@ test('the growth chart opens by itself, on Home and on Charts', async ({ page, c
 
   // The browser holds a session key that scripts can't read, and no token
   const cookies = await context.cookies()
-  expect(cookies).toHaveLength(1)
-  expect(cookies[0]).toMatchObject({ name: 'carepath_session', httpOnly: true, sameSite: 'Lax' })
+  expect(cookies.map((c) => c.name).sort()).toEqual(['carepath_session', 'carepath_visitor'])
+  for (const cookie of cookies) expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'Lax' })
   expect(await page.evaluate(() => document.cookie + JSON.stringify({ ...localStorage, ...sessionStorage }))).toBe('{}')
 })
 

@@ -151,3 +151,80 @@ export interface ControlsChange {
   paused?: boolean;
   tools?: Record<string, Setting>;
 }
+
+/** What the server says about one new lab result, by fixed rules */
+export interface ReviewedResult {
+  test: string;
+  shown: string; // "6.9 mmol/L"
+  range: string | null; // "3.5 to 5"
+  flags: string[]; // "Above its range". Empty for a routine one
+}
+
+/** A new set of results that the lab review agent looked at. Only unusual ones reach a person */
+export interface Review {
+  id: string;
+  results: ReviewedResult[]; // Unusual ones first
+  draft: string | null; // What the model wrote for the patient. null if nothing it wrote passed the checks
+  standard: string; // The fixed wording a person can send instead
+  checks: Evidence[]; // What the server checked in the draft
+  attempts: number; // How often the model tried
+  model: string;
+  cost_usd: number;
+}
+
+export type QueueKind = 'approval' | 'handover' | 'result' | 'request';
+export type Urgency = 'urgent' | 'soon' | 'routine';
+
+/** Something that waits for the admin. GET /agents/queue answers {items: QueueItem[], open: number}, most urgent first */
+export interface QueueItem {
+  id: string;
+  kind: QueueKind; // approval, handover: a case. result: a review. request: a patient asked for something
+  urgency: Urgency;
+  title: string;
+  reason: string; // Why a person is needed
+  mrn: string | null;
+  patient_name: string | null;
+  created_at: string;
+  state: 'open' | 'closed';
+  resolution: string | null; // How it was closed, in words
+  case_id: string | null; // For approval and handover: #agents/case/<id>
+  review: Review | null; // For result
+}
+
+/** POST /agents/queue/{id}/close. An approval is closed by deciding in its case. 409 if it's closed already */
+export type CloseHow = 'done' | 'send_draft' | 'send_standard' | 'dont_send'; // done: handover and request. The others: result
+
+/** GET /agents/reviews/scenarios answers {items: ReviewScenario[]}. POST /agents/reviews {scenario} runs one */
+export interface ReviewScenario {
+  id: string;
+  title: string;
+  patient_name: string;
+}
+
+export interface ReviewOutcome {
+  sent: boolean; // true: routine, so fixed wording went to the patient's inbox at once. false: it's in the queue
+  mrn: string;
+  patient_name: string;
+  queue_id: string | null;
+}
+
+/** GET /inbox answers {items: InboxMessage[], unread: number}, newest first. The admin adds ?patient=<mrn> */
+export interface InboxMessage {
+  id: string;
+  title: string;
+  text: string;
+  at: string;
+  read: boolean; // POST /inbox/{id}/read (204), by the patient only
+  written_by: 'standard' | 'model'; // Fixed wording, or a model's words that a person approved
+}
+
+/** POST /inbox/route {text} answers this. It starts nothing, and the text isn't kept */
+export interface Route {
+  to: 'chat' | 'clinic' | 'person' | 'emergency'; // clinic: a missing result
+  reason: string;
+  offer: string | null; // The words for a button, if the page should offer to pass it on
+  notice: string | null; // Words to show at once and clearly, for what may be an emergency
+  test: string | null; // The lab test it names, if it's one we know
+}
+
+/** POST /inbox/requests {to: 'clinic' | 'person', test: string | null}. Puts it in the admin's queue (201) */

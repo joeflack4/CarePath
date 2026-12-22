@@ -2,6 +2,7 @@
 
 export type Route =
   | { page: 'results' }
+  | { page: 'queue' }
   | { page: 'runs'; scenario: string; version: number }
   | { page: 'run'; id: string }
   | { page: 'try' }
@@ -22,13 +23,14 @@ export function readRoute(path: string): Route {
   if (page === 'run' && first) return { page, id: first };
   if (page === 'case' && first) return { page, id: first };
   if (page === 'runs' && first && Number(second)) return { page, scenario: first, version: Number(second) };
-  if (page === 'try' || page === 'controls') return { page };
+  if (page === 'queue' || page === 'try' || page === 'controls') return { page };
   return { page: 'results' };
 }
 
 const part = encodeURIComponent;
 
 export const resultsHref = '#agents';
+export const queueHref = '#agents/queue';
 export const tryHref = '#agents/try';
 export const controlsHref = '#agents/controls';
 export const runHref = (id: string) => `#agents/run/${part(id)}`;

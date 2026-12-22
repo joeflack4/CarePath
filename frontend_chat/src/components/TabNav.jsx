@@ -3,12 +3,13 @@
 export default function TabNav({ tabs, activeTab, onTabChange, children }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-gray-200">
-      <nav aria-label="Pages" className="-mb-px flex max-w-full gap-x-6 overflow-x-auto sm:gap-x-8">
+      <nav aria-label="Pages" className="-mb-px flex max-w-full gap-x-3 overflow-x-auto sm:gap-x-8">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             aria-current={activeTab === tab.id ? 'page' : undefined}
+            aria-label={tab.count ? `${tab.label}, ${tab.countWords}` : undefined}
             onClick={() => onTabChange(tab.id)}
             className={`
               rounded-t px-1 py-4 border-b-2 whitespace-nowrap font-medium text-sm transition-colors
@@ -21,6 +22,7 @@ export default function TabNav({ tabs, activeTab, onTabChange, children }) {
             `}
           >
             {tab.label}
+            {tab.count > 0 && <span aria-hidden="true"> ({tab.count})</span>}
           </button>
         ))}
       </nav>

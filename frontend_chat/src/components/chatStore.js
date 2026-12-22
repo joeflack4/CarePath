@@ -1,11 +1,13 @@
 // Each patient's current conversation, kept by the Chat page. Every question gets a request number,
 // and an answer is only shown if its number is still the current one.
 import { useCallback, useRef, useState } from 'react';
+import { passOn, routeQuestion } from '../inbox/api';
 import { submitChat } from '../services/api';
 
 const EMPTY = {
   draft: '', asked: null, response: null, error: null, isLoading: false,
   startedAt: null, finishedAt: null, past: null, request: 0,
+  route: null, passed: null, // Whether this question can be passed on to the clinic, and whether it was
 };
 
 export default function useChats() {
@@ -25,12 +27,20 @@ export default function useChats() {
     setChats((old) => ({ ...old, [mrn]: { ...EMPTY, draft, request } }));
   }, []);
 
-  const send = useCallback(async (mrn, question, llmMode) => {
+  // Only for the answer it was asked about
+  const patch = useCallback((mrn, request, updates) => {
+    setChats((old) => (old[mrn]?.request === request ? { ...old, [mrn]: { ...old[mrn], ...updates } } : old));
+  }, []);
+
+  /** `offer`: also ask whether the question can be passed on, or may be an emergency. For patients */
+  const send = useCallback(async (mrn, question, llmMode, offer = false) => {
     const request = ++requests.current;
     update(mrn, {
       asked: question, response: null, error: null, past: null,
-      isLoading: true, startedAt: Date.now(), finishedAt: null, request,
+      isLoading: true, startedAt: Date.now(), finishedAt: null, request, route: null, passed: null,
     });
+    // Asked beside the question and never waited for. A failure shows nothing: the answer is what was asked for
+    if (offer) routeQuestion(question).then((route) => patch(mrn, request, { route })).catch(() => {});
     let result;
     try {
       result = { response: await submitChat(mrn, question, llmMode || null) };
@@ -41,7 +51,17 @@ export default function useChats() {
     setChats((old) => (old[mrn]?.request === request
       ? { ...old, [mrn]: { ...old[mrn], ...result, isLoading: false, finishedAt: Date.now() } }
       : old));
-  }, [update]);
+  }, [update, patch]);
 
-  return { read, update, newChat, send, answered };
+  const pass = useCallback(async (mrn, { request, route }) => {
+    patch(mrn, request, { passed: 'sending' });
+    try {
+      await passOn(route.to === 'clinic' ? 'clinic' : 'person', route.test);
+      patch(mrn, request, { passed: 'done' });
+    } catch {
+      patch(mrn, request, { passed: 'failed' });
+    }
+  }, [patch]);
+
+  return { read, update, newChat, send, pass, answered };
 }

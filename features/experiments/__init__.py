@@ -8,8 +8,9 @@ from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings
 
 from carepath_common.access import require_admin
+from features.agents.model import HostedModel
 from features.base import Feature
-from features.experiments import chat_facts
+from features.experiments import chat_facts, chat_scope, scope_judge
 from features.experiments.base import Experiment
 from features.experiments.budget import Budget
 from features.experiments.chat import open_chat
@@ -19,7 +20,7 @@ from features.experiments.runner import Limits, NotNow, Runner
 logger = logging.getLogger(__name__)
 router = APIRouter(dependencies=[Depends(require_admin)])
 
-EXPERIMENTS = (chat_facts.EXPERIMENT,)
+EXPERIMENTS = (chat_scope.EXPERIMENT, chat_facts.EXPERIMENT)
 
 
 class Settings(BaseSettings):
@@ -32,6 +33,7 @@ class Settings(BaseSettings):
     EXPERIMENT_MAX_SESSIONS: int = 200  # For one run
     EXPERIMENT_AT_ONCE: int = 4  # Questions in one step
     EXPERIMENT_KEEP_RUNS: int = 300  # After that no run starts. Nothing is deleted by itself
+    HF_API_TOKEN: str = ""  # For the model that judges, where code can't
     K_REVISION: str = "local"  # Cloud Run sets it. It names one deploy
 
     class Config:
@@ -165,13 +167,20 @@ async def lifespan(app):
     store = app.state.agents.store  # The agents' database, or memory if there is none
     app.state.experiment_workflows = GitHubWorkflows([w.strip() for w in settings.EXPERIMENT_WORKFLOWS.split(",") if w.strip()])
     live = settings.K_REVISION != "local"
+    chat = open_chat(app)
+    judge_model = HostedModel(scope_judge.JUDGE_MODEL, settings.HF_API_TOKEN, scope_judge.JUDGE_REASONING,
+                              fallbacks=scope_judge.JUDGE_PROVIDERS) if chat and chat.costs_money and settings.HF_API_TOKEN else None
     app.state.experiments = Runner(
-        store, open_chat(app), EXPERIMENTS, Budget(store, settings.EXPERIMENT_DAILY_USD, settings.EXPERIMENT_RUNS_PER_DAY),
+        store, chat, EXPERIMENTS, Budget(store, settings.EXPERIMENT_DAILY_USD, settings.EXPERIMENT_RUNS_PER_DAY),
         Limits(settings.EXPERIMENT_MAX_SESSIONS, settings.EXPERIMENT_AT_ONCE, settings.EXPERIMENT_KEEP_RUNS),
-        app_version=settings.K_REVISION, live=live,
+        app_version=settings.K_REVISION, live=live, judge_model=judge_model,
     )
     logger.info("Experiments keep their results in %s", store.name)
-    yield
+    try:
+        yield
+    finally:
+        if judge_model:
+            await judge_model.close()
 
 
 feature = Feature("experiments", router, lifespan)

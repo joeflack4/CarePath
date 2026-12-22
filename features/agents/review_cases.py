@@ -22,16 +22,20 @@ class ReviewCase:
     urgent: bool = False
     before: Optional[Values] = None  # A result just before, for the same tests
     corrects: bool = False  # The new message corrects the one before
+    long_before: Tuple[Values, ...] = ()  # Results before that one, oldest first and three days apart
 
-    def compare_with(self, stem: str) -> Optional[str]:
-        """The order just before. The patient may have other results that other visitors had the lab send."""
-        return f"R{stem}A" if self.before and not self.corrects else None
+    def compare_with(self, stem: str) -> List[str]:
+        """The orders before. The patient may have other results that other visitors had the lab send."""
+        return [*(f"R{stem}L{n}" for n in range(len(self.long_before))), *([f"R{stem}A"] if self.before and not self.corrects else [])]
 
     def messages(self, stem: str, now: datetime) -> List[str]:
         """What the lab sends. The last message is the one to review."""
         panel = BY_LOINC[next(iter(self.values))].panel
         order = f"R{stem}"
-        sent = []
+        sent = [
+            build_oru(self.child, panel, f"REV{stem}L{n}", f"{order}L{n}", now - timedelta(days=3 * (len(self.long_before) - n)), values)
+            for n, values in enumerate(self.long_before)
+        ]
         if self.before:
             earlier = order if self.corrects else f"{order}A"
             sent.append(build_oru(self.child, panel, f"REV{stem}A", earlier, now - timedelta(minutes=4, seconds=2), self.before))
@@ -51,6 +55,8 @@ REVIEW_CASES = (
                {HGB: 10.9, WHITE: 16.2, PLT: 240}, ("Hemoglobin", "Leukocytes")),
     ReviewCase("big-change", "Inside its range, but a big change", SAM, {GLUCOSE: 107, SODIUM: 140}, ("Glucose",),
                before={GLUCOSE: 73, SODIUM: 140}),
+    ReviewCase("slow-fall", "Inside its range, but falling every time", SAM, {HGB: 11.9}, (),  # The rules see only the last step
+               before={HGB: 12.6}, long_before=({HGB: 14.6}, {HGB: 13.9}, {HGB: 13.2})),
     ReviewCase("corrected", "The lab corrects an earlier result", MATEO, {POTASSIUM: 4.1}, ("Potassium",), before={POTASSIUM: 6.9},
                corrects=True),
     ReviewCase("words", "Words instead of a number", HARPER, {WHITE: "Hemolyzed sample, please recollect"}, ("Leukocytes",)),

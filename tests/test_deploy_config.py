@@ -26,7 +26,7 @@ def test_cloudrun_settings():
     assert all(isinstance(value, str) for value in env.values())
     assert env["DEFAULT_LLM_MODE"] in LLM_MODES
     # Secrets are named here ("secret-name:version"), never written here
-    assert not {"HF_API_TOKEN", "MONGODB_URI", "PINECONE_API_KEY", "AGENTS_DATABASE_URL"} & set(env)
+    assert not {"HF_API_TOKEN", "MONGODB_URI", "PINECONE_API_KEY", "AGENTS_DATABASE_URL", "TYPESAFE_API_KEY"} & set(env)
     assert all(re.fullmatch(r"[\w-]+:(latest|\d+)", ref) for ref in secrets.values())
     if env["DEFAULT_LLM_MODE"] == "hosted":
         assert "HF_API_TOKEN" in secrets

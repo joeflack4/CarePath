@@ -226,3 +226,20 @@ test('with the real server, the recorded results load and a false success opens'
   await expect(page.getByText('This is where it went wrong').first()).toBeVisible()
   await expect(page.getByText('Planted fault').first()).toBeVisible()
 })
+
+test('a second opinion stands beside the approval, and the results show how the trial goes', async ({ page }) => {
+  await open(page)
+  const panel = page.getByRole('region', { name: 'A second opinion, on trial' })
+  await expect(panel).toContainText('Its answers are stored and shown, and change nothing.')
+  await expect(panel.getByRole('table', { name: /^Code matches/ }).getByRole('row', { name: /^Fixed rules/ })).toHaveText(/17\s*32$/)
+  await expect(panel.getByRole('table', { name: /^Second opinions in the app/ }).getByRole('row', { name: /^Only Jev/ })).toHaveText(/5\s*4$/)
+  await expect(panel).toContainText('140 made-up items')
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+
+  await page.goto('/#agents/try')
+  await page.getByRole('button', { name: 'Start the case' }).click()
+  const card = page.getByRole('region', { name: 'Your approval is needed' })
+  await expect(card).toContainText('sees a chance of 88% that these aren’t the same test. It’s on trial, so this changes nothing.')
+  await expect(card).toContainText('The fixed rules disagree')
+  await expect(card.getByRole('button', { name: 'Approve' })).toBeEnabled()
+})

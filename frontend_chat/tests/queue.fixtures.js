@@ -1,3 +1,5 @@
+import { doubt } from './agents.fixtures'
+
 // A made-up queue and lab review API, shaped like src/agents/types.ts. All of it is synthetic.
 const at = '2026-12-21T15:30:00Z'
 
@@ -16,6 +18,7 @@ const review = {
   attempts: 1,
   model: 'scripted',
   cost_usd: 0.00012,
+  second_opinion: { ...doubt, rules: true },
 }
 
 const item = (fields) => ({
@@ -51,7 +54,7 @@ export async function mockQueue(page, { items = queueItems(), fail = {} } = {}) 
     if (path === '/reviews') {
       const sent = request.postDataJSON().scenario === 'routine'
       if (!sent) state.items = [item({ id: 'q9', kind: 'result', urgency: 'urgent', title: 'A new high potassium', reason: 'Unusual.', review }), ...state.items]
-      return json({ sent, mrn: sent ? 'MRN1002' : 'MRN1001', patient_name: sent ? 'Chidi Okafor' : 'Mateo Rivera', queue_id: sent ? null : 'q9' })
+      return json({ sent, mrn: sent ? 'MRN1002' : 'MRN1001', patient_name: sent ? 'Chidi Okafor' : 'Mateo Rivera', queue_id: sent ? null : 'q9', second_opinion: sent ? doubt : null })
     }
     const close = path.match(/^\/queue\/([^/]+)\/close$/)
     if (close) {

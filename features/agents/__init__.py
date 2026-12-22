@@ -3,8 +3,8 @@ import asyncio
 import logging
 import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
-from typing import Any, Dict, List, Literal, Optional
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Literal, Optional, Sequence
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -21,6 +21,7 @@ from features.agents.review_cases import BY_ID as REVIEW_BY_ID
 from features.agents.review_cases import REVIEW_CASES
 from features.agents.runner import CASES, VERSIONS, Limits, NotWaiting, Runner, normal_controls
 from features.agents.scenarios import BY_ID, SCENARIOS
+from features.agents.second_opinion import MODEL, Jev, SecondOpinions, compared, tally
 from features.base import Feature
 from features.lab_feed.ingest import Ingest
 from features.patient_record.record import PatientRecord
@@ -31,6 +32,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(dependencies=[Depends(require_admin)])
 
 CONTROLS = "agent_controls"
+JEV_IS_GONE = timedelta(seconds=10)  # It answers in 2, or the app stopped meanwhile
 
 
 class Settings(BaseSettings):
@@ -44,6 +46,8 @@ class Settings(BaseSettings):
     AGENT_CASES_PER_MINUTE: int = 5  # Per client address
     AGENT_CASES_PER_DAY: int = 100  # All clients together
     AGENT_REVIEWS_PER_DAY: int = 200  # New results whose explanation a model writes. After that, fixed wording only
+    TYPESAFE_API_KEY: str = ""  # For second opinions from Jev. Without it, the rules work alone
+    AGENT_SECOND_OPINIONS_PER_DAY: int = 500
     AGENT_KEEP_CASES: int = 500  # The oldest go first
     AGENT_KEEP_CONTROLS: int = 2000  # Visitors whose switches are remembered, if they aren't the normal ones
     AGENT_CONTROLS_PER_MINUTE: int = 30  # Changes to the switches, per client address
@@ -78,6 +82,13 @@ async def get_run(id: str):
     if not run:
         raise HTTPException(status_code=404, detail="There is no such run")
     return public(run)
+
+
+@router.get("/second-opinion")
+async def second_opinion_trial(request: Request):
+    """How Jev did on the test sets, and how often it agreed with the rules in the app. It has no effect on any case."""
+    agents = request.app.state.agents
+    return {"on": agents.second is not None, "model": MODEL, "compared": compared(), "live": await tally(agents.store)}
 
 
 # Controls, for this visitor's own cases
@@ -145,8 +156,11 @@ class Decision(BaseModel):
 
 def _settled(case: Dict[str, Any]) -> Dict[str, Any]:
     """A case whose request died, for example with the app, isn't running any more."""
-    if case["state"] == "running" and datetime.now(timezone.utc) - datetime.fromisoformat(case["updated_at"]) > messages.STUCK_AFTER:
+    age = datetime.now(timezone.utc) - datetime.fromisoformat(case["updated_at"])
+    if case["state"] == "running" and age > messages.STUCK_AFTER:
         return {**case, "state": "stopped", "summary": "It stopped because the app restarted."}
+    if case["state"] == "waiting" and case["pending"].get("asking_jev") and age > JEV_IS_GONE:
+        return {**case, "pending": {**case["pending"], "asking_jev": False}}
     return case
 
 
@@ -282,22 +296,27 @@ async def start_review(body: StartReview, request: Request, who: str = Depends(v
     return done[0]
 
 
+def _within(limiter: RateLimiter, per_day: int) -> bool:
+    try:
+        limiter.check("all", 0, per_day)
+        return True
+    except HTTPException:
+        return False
+
+
 def _on_new_results(app, reviewer: Reviewer):
     """What the lab feed calls with the messages that a visitor had the lab send."""
     def may_use_model() -> bool:
         """Asked only when there is something to explain. Without a model a person still sees every unusual result."""
-        try:
-            app.state.review_limiter.check("all", 0, settings.AGENT_REVIEWS_PER_DAY)
-            return True
-        except HTTPException:
-            return False
+        return _within(app.state.review_limiter, settings.AGENT_REVIEWS_PER_DAY)
 
-    async def look(who: str, raw_messages: List[str], compare_with: Optional[str] = None) -> List[Dict[str, Any]]:
+    async def look(who: str, raw_messages: List[str], compare_with: Sequence[str] = ()) -> List[Dict[str, Any]]:
         paused = (await _controls(reviewer.store, who))["paused"]
 
         async def one(control_id: str) -> Optional[Dict[str, Any]]:
             try:
-                return await reviewer.review(control_id, who, (lambda: False) if paused else may_use_model, compare_with)
+                return await reviewer.review(control_id, who, (lambda: False) if paused else may_use_model, compare_with,
+                                             may_ask_second=not paused)
             except Exception:  # The results are stored, and the other messages still count
                 logger.exception("A new result could not be reviewed")
                 return None
@@ -337,14 +356,17 @@ async def lifespan(app):
     quick = HostedModel(*about, timeout=8, patient=False) if real else model
     app.state.agent_limiter = RateLimiter("Too many cases. Please wait a minute and try again.")
     app.state.agent_controls_limiter = RateLimiter("Too many changes. Please wait a minute and try again.")
+    jev = Jev(settings.TYPESAFE_API_KEY) if real and settings.TYPESAFE_API_KEY else None
+    opinion_limiter = RateLimiter()
     async with _open_store(app.state.store) as store:
+        second = SecondOpinions(jev, store, lambda: _within(opinion_limiter, settings.AGENT_SECOND_OPINIONS_PER_DAY)) if jev else None
         app.state.agents = Runner(
             PatientRecord(app.state.store), store, model,
             Limits(settings.AGENT_MAX_MODEL_CALLS, settings.AGENT_MAX_COST_USD),
-            on_rest=lambda case: messages.follow_case(store, case),
+            on_rest=lambda case: messages.follow_case(store, case), second=second,
         )
         app.state.review_limiter = RateLimiter()
-        app.state.new_results = _on_new_results(app, Reviewer(PatientRecord(app.state.store), store, quick))
+        app.state.new_results = _on_new_results(app, Reviewer(PatientRecord(app.state.store), store, quick, second))
         app.state.quick_model = quick if real else None
         logger.info("Agents use the model %s, and keep their cases in %s", model.name, store.name)
         try:
@@ -353,6 +375,8 @@ async def lifespan(app):
             if real:
                 await model.close()
                 await quick.close()
+            if jev:
+                await jev.close()
 
 
 feature = Feature("agents", router, lifespan)

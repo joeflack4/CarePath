@@ -1,6 +1,7 @@
 // One case, recorded or live: the request, what the agent said against what the record shows, then every step.
 import type { ReactNode } from 'react';
 import { argumentName, CLAIMS, count, ENDINGS, milliseconds, modelName, money, seconds, time, toolName, verdict, words } from './format';
+import { SecondOpinion } from './SecondOpinion';
 import type { CaseDetail, Evidence, Step } from './types';
 import { Badge, DataTable, Notice, Panel } from './ui';
 
@@ -72,6 +73,7 @@ function StepItem({ step, number }: { step: Step; number: number }) {
         </Row>
       )}
       {step.evidence && step.evidence.length > 0 && <EvidenceList evidence={step.evidence} />}
+      {step.second_opinion && <SecondOpinion opinion={step.second_opinion} about="these aren’t the same test" />}
       {step.result !== undefined && step.result !== null && (
         <details>
           <summary className="cursor-pointer text-sm font-medium text-blue-700">What came back<span className="sr-only"> at step {number}</span></summary>

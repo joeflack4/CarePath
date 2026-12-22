@@ -49,6 +49,8 @@ The token is stored in Google Secret Manager, set up once by the account's owner
 4. In `deploy/targets.json`, set `"DEFAULT_LLM_MODE": "hosted"` and
    `"secrets": {"HF_API_TOKEN": "carepath-hf-api-token:latest"}`, then merge.
 
+The key for Jev, `carepath-typesafe-api-key`, works the same way. Without it the app runs, and there are no second opinions.
+
 To replace the token, add a new version of the secret in the
 [console](https://console.cloud.google.com/security/secret-manager?project=portfolio-demos-517703), then run
 `gh workflow run deploy.yml`.

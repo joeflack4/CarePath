@@ -3,6 +3,7 @@ import { linkButton } from '../components/patient/Panel';
 import { fetchResults, fetchRuns } from './api';
 import { count, day, ENDINGS, modelName, money, seconds, words } from './format';
 import { runHref, runsHref } from './route';
+import { Trial } from './SecondOpinion';
 import type { CaseSummary, Results, VersionTotals } from './types';
 import { Badge, DataTable, ErrorNote, Loading, Notice, Panel } from './ui';
 import useLoad from './useLoad';
@@ -169,6 +170,8 @@ export default function ResultsPage() {
           ))}
         </DataTable>
       </Panel>
+
+      <Trial />
     </>
   );
 }

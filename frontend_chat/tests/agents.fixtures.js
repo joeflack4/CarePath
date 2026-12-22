@@ -9,6 +9,9 @@ const summary = (extra) => ({
   refused_claims: 0, approvals: 1, model_calls: 5, cost_usd: 0.00052, seconds: 6.4, started_at: at, ...extra,
 })
 
+/** What Jev said about something that the rules find nothing wrong with */
+export const doubt = { needs_person: true, sure: 0.876, rules: false, seconds: 0.085, cost_usd: 0.0000172, model: 'jev-1.16.0' }
+
 const EVIDENCE = [
   { check: 'The lab’s name for the test fits', ok: true, detail: '“Hemoglobin” matches Hemoglobin (718-7).' },
   { check: 'The unit fits', ok: true, detail: 'g/dL is a unit of this test.' },
@@ -17,7 +20,7 @@ const EVIDENCE = [
 const steps = [
   { n: 1, kind: 'tool', at, ms: 12, title: 'Read message LAB4F2A', tool: 'read_message', args: { message_id: 'LAB4F2A' }, result: { status: 'error', error: 'Unknown code HGB' }, rule: 'Reading is always allowed' },
   { n: 2, kind: 'model', at, ms: 900, title: 'Decided what to do', text: 'The lab used its own code. I will ask to match it.', tokens_in: 900, tokens_out: 40, cost_usd: 0.00011 },
-  { n: 3, kind: 'approval', at, ms: 0, title: 'Asked to match HGB to 718-7', tool: 'add_code_match', args: { local_code: 'HGB', standard_code: '718-7' }, by: 'Script', approved: true, evidence: EVIDENCE, rule: 'High risk: a person must approve' },
+  { n: 3, kind: 'approval', at, ms: 0, title: 'Asked to match HGB to 718-7', tool: 'add_code_match', args: { local_code: 'HGB', standard_code: '718-7' }, by: 'Script', approved: true, evidence: EVIDENCE, second_opinion: doubt, rule: 'High risk: a person must approve' },
 ]
 
 export const confirmation = (ok) => ({
@@ -99,7 +102,7 @@ const controls = () => ({
 })
 
 const PENDING = {
-  id: 'action-1', tool: 'add_code_match', args: { local_code: 'HGB', standard_code: '718-7' }, evidence: EVIDENCE,
+  id: 'action-1', tool: 'add_code_match', args: { local_code: 'HGB', standard_code: '718-7' }, evidence: EVIDENCE, second_opinion: doubt,
   risk: 'Later messages with the code HGB are read as hemoglobin, in your cases only.',
 }
 
@@ -114,6 +117,21 @@ function live(stage, approved, asked) {
     summary: approved ? 'The result is in the record.' : 'The match was refused, so a person should look.',
     steps: [...steps.slice(0, 2), { ...steps[2], by: 'You', approved }],
   })
+}
+
+const ways = (...rows) => ['rules', 'jev', 'language model', 'rules + jev'].map((way, i) => ({ way, missed: rows[i][0], needless: rows[i][1] }))
+
+export const trial = {
+  on: true,
+  model: 'jev-1.16.0',
+  compared: { run_at: '2026-12-21T18:00:00+00:00', kinds: [
+    { kind: 'matches', needed: 35, fine: 35, ways: ways([17, 32], [0, 9], [9, 1], [0, 33]) },
+    { kind: 'results', needed: 35, fine: 35, ways: ways([7, 0], [0, 0], [0, 0], [0, 0]) },
+  ] },
+  live: {
+    match: { asked: 12, both: 0, neither: 7, only_jev: 5, only_rules: 0, no_answer: 0 },
+    result: { asked: 23, both: 16, neither: 2, only_jev: 4, only_rules: 0, no_answer: 1 },
+  },
 }
 
 /**
@@ -139,6 +157,7 @@ export async function mockAgents(page, { fail = {} } = {}) {
 
     if (path === '/queue') return json({ items: [], open: 0 }) // The count on the Queue link. See queue.spec.js
     if (path === '/results') return json(results)
+    if (path === '/second-opinion') return json(trial)
     if (path === '/runs') {
       const scenario = url.searchParams.get('scenario')
       return json({ items: url.searchParams.get('version') === '1' ? runs.filter((r) => !scenario || r.scenario === scenario) : [] })

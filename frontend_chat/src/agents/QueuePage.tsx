@@ -5,6 +5,7 @@ import { closeItem, fetchReviewScenarios, runReview } from './api';
 import { EvidenceList } from './CaseView';
 import { count, modelName, money, time } from './format';
 import { caseHref } from './route';
+import { SecondOpinion } from './SecondOpinion';
 import type { CloseHow, QueueItem, QueueKind, Review, ReviewOutcome, Urgency } from './types';
 import { Badge, ErrorNote, Loading, Notice, Panel } from './ui';
 import useLoad from './useLoad';
@@ -59,6 +60,7 @@ function ResultReview({ review, busy, onClose }: { review: Review; busy: boolean
         <p className={part}>The standard wording</p>
         <p className={quote}>{review.standard}</p>
       </div>
+      {review.second_opinion && <SecondOpinion opinion={review.second_opinion} about="a nurse should see these results first" />}
       <p className="text-sm break-words text-gray-600">
         Model: {modelName(review.model)}. {count(review.attempts, 'try', 'tries')}, cost {money(review.cost_usd)}.
       </p>
@@ -160,6 +162,11 @@ function TryIt({ onRan }: { onRan: () => void }) {
         ) : (
           <Notice tone="warn">Unusual, so it waits in the list below. Nothing has been sent to {outcome.patient_name} yet.</Notice>
         ))}
+        {outcome?.sent && outcome.second_opinion && (
+          <div className="mt-3 rounded-lg border border-gray-200 p-3">
+            <SecondOpinion opinion={outcome.second_opinion} about="a nurse should see these results first" />
+          </div>
+        )}
       </div>
       {error !== null && <div className="mt-3"><ErrorNote error={error} doing="save" /></div>}
     </Panel>

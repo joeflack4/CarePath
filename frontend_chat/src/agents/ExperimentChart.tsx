@@ -90,9 +90,10 @@ function Plot({ runs, shown, domain, title }: { runs: ExperimentRun[]; shown: { 
     else marks.push({ x: middle, notes: [note] });
   });
 
-  const times = Math.max(2, Math.min(6, Math.floor(width / 100)));
+  // Over a few days the labels have the hour too, so fewer of them fit
+  const short = domain[1] - domain[0] < 6 * 86400000;
+  const times = Math.max(2, Math.min(6, Math.floor(width / (short ? 150 : 100))));
   const dates = Array.from({ length: times }, (_, i) => domain[0] + ((i + 0.5) / times) * (domain[1] - domain[0]));
-  const short = domain[1] - domain[0] < times * 86400000;
   const date = (value: number) => new Date(value).toLocaleString('en-US', short
     ? { month: 'short', day: 'numeric', hour: 'numeric' }
     : { month: 'short', day: 'numeric', ...(domain[1] - domain[0] > 300 * 86400000 ? { year: '2-digit' } : {}) });

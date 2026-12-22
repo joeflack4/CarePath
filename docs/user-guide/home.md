@@ -52,7 +52,7 @@ the middle is the 50th percentile: half of children are above it and half below.
 - **As a table** opens the same measurements as a list with dates.
 - **Records skipped** lists measurements that were left out, with the reason, such as a height that can't be right.
 
-The curves cover ages 2 to 20, so there's little to see here for an adult. For a bigger version, go to [Charts](charts.md).
+The curves cover ages 2 to 20, so for an adult there's a short note and a table of measurements instead of a chart. For a bigger version, go to [Charts](charts.md).
 
 <details>
 <summary>Video</summary>

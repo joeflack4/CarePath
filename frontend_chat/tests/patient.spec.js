@@ -150,3 +150,21 @@ test('nothing runs off a phone screen', async ({ page }) => {
   await expect(page.getByRole('img', { name: /^Height by age/ })).toBeInViewport()
   expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
+
+for (const [screen, width] of [['a desktop', 1280], ['a phone', 390]]) {
+  test(`an adult is told the growth curves are for children, on ${screen}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/#home/P000123')
+    const chart = page.getByRole('region', { name: 'Growth chart', exact: true })
+    for (const where of ['Home', 'Charts']) {
+      if (where === 'Charts') await page.getByRole('button', { name: 'Charts' }).click()
+      await expect(chart.getByText('Growth curves are for ages 2 to 20')).toBeVisible()
+      await expect(chart.getByRole('tab')).toHaveCount(0)
+      await expect(chart.getByRole('img')).toHaveCount(0)
+      await expect(chart.getByRole('button', { name: 'Ask about this' })).toHaveCount(0)
+      await chart.getByText(/^Weight as a table/).click()
+      await expect(chart.getByRole('table', { name: 'Weight measurements' })).toBeVisible()
+      expect(await overflow(page)).toBeLessThanOrEqual(0)
+    }
+  })
+}

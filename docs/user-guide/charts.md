@@ -15,7 +15,8 @@ the 97th percentile, with the 50th drawn darker. A child who follows roughly the
 
 Point at a dot to see the exact value, percentile, date and age. On a phone, tap it.
 
-The curves cover ages 2 to 20. Alice Nguyen is an adult, so her page has no curve to show.
+The curves cover ages 2 to 20. Alice Nguyen is an adult, so instead of a chart her page says so, and lists her measurements in
+a table.
 
 <details>
 <summary>Video</summary>

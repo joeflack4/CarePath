@@ -96,12 +96,44 @@ export default function GrowthPanel({ mrn, firstName, adult, result, onAsk, larg
 }
 
 function OpenChart({ chart, outside, onAsk, large }) {
-  const [chosen, setChosen] = useState('height');
+  // Start on the first measure that has readings
+  const [chosen, setChosen] = useState(() => (chart.measures.find((m) => m.readings.length) || chart.measures[0]).id);
   const measure = chart.measures.find((m) => m.id === chosen);
   const plotted = measure.readings.filter((r) => r.percentile !== null);
   const skipped = chart.skipped.reduce((sum, s) => sum + s.count, 0);
   const given = chart.patient.name.split(' ')[0];
-  const unit = formatUnit(measure.unit);
+  const source = `Read over FHIR from ${chart.server}.`;
+  const skippedList = skipped > 0 && (
+    <details className="mt-3">
+      <summary className="cursor-pointer text-sm font-medium text-blue-700">
+        {skipped} of {chart.read} records skipped
+      </summary>
+      <ul className="mt-2 list-disc pl-5 text-sm text-gray-800">
+        {chart.skipped.map((s) => <li key={s.reason}>{s.count} {s.reason}</li>)}
+      </ul>
+    </details>
+  );
+
+  // Nothing to draw, ever: the person is older or younger than the curves, and so was every measurement
+  const { age } = chart.patient;
+  if ((age >= 20 || age < 2) && chart.measures.every((m) => m.readings.every((r) => r.percentile === null))) {
+    const recorded = chart.measures.filter((m) => m.readings.length);
+    return (
+      <>
+        {outside && <Outside patient={chart.patient} />}
+        <div className="rounded-lg bg-gray-50 px-5 py-8 text-gray-800 sm:px-8">
+          <p className="font-semibold text-gray-900">Growth curves are for ages 2 to 20</p>
+          <p className="mt-1 max-w-prose">
+            {given} is {age < 2 ? 'under 2' : age}, so there&apos;s no growth chart to show.
+            {recorded.length > 0 && ` ${given}’s measurements are below.`}
+          </p>
+        </div>
+        {recorded.map((m) => <Readings key={m.id} measure={m} />)}
+        {skippedList}
+        <p className="mt-4 text-xs text-gray-600">{source}</p>
+      </>
+    );
+  }
 
   function onKeyDown(event) {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
@@ -114,11 +146,7 @@ function OpenChart({ chart, outside, onAsk, large }) {
 
   return (
     <>
-      {outside && (
-        <p className="mb-4 text-gray-800">
-          <strong>{chart.patient.name}</strong>, {chart.patient.age} years old, {chart.patient.sex}. Born {formatDay(chart.patient.birth_date)}.
-        </p>
-      )}
+      {outside && <Outside patient={chart.patient} />}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label="Measurement" className="inline-flex rounded-lg bg-gray-100 p-1" onKeyDown={onKeyDown}>
           {chart.measures.map((m) => (
@@ -163,33 +191,40 @@ function OpenChart({ chart, outside, onAsk, large }) {
           </div>
         )}
 
-        <details className="mt-4 border-t border-gray-200 pt-4">
-          <summary className="cursor-pointer text-sm font-medium text-blue-700">{measure.name} as a table ({measure.readings.length})</summary>
-          <div className="mt-3">
-            <DataTable caption={`${measure.name} measurements`} columns={['Date', 'Age', `${measure.name} (${unit})`, 'Percentile']}>
-              {[...measure.readings].reverse().map((r) => (
-                <tr key={r.id}>
-                  <td className="whitespace-nowrap">{formatDay(r.date)}</td>
-                  <td>{r.age.toFixed(1)}</td>
-                  <td>{r.value}{r.converted_from && <span className="text-gray-600"> (converted)</span>}</td>
-                  <td>{formatPercentile(r.percentile) || 'Outside ages 2 to 20'}</td>
-                </tr>
-              ))}
-            </DataTable>
-          </div>
-        </details>
-        {skipped > 0 && (
-          <details className="mt-3">
-            <summary className="cursor-pointer text-sm font-medium text-blue-700">
-              {skipped} of {chart.read} records skipped
-            </summary>
-            <ul className="mt-2 list-disc pl-5 text-sm text-gray-800">
-              {chart.skipped.map((s) => <li key={s.reason}>{s.count} {s.reason}</li>)}
-            </ul>
-          </details>
-        )}
+        <Readings measure={measure} percentiles />
+        {skippedList}
       </div>
-      <p className="mt-4 text-xs text-gray-600">Read over FHIR from {chart.server}. Curves: CDC 2000 growth charts, 3rd to 97th percentile.</p>
+      <p className="mt-4 text-xs text-gray-600">{source} Curves: CDC 2000 growth charts, 3rd to 97th percentile.</p>
     </>
+  );
+}
+
+/** Who an outside record is about. The app's own pages already say */
+function Outside({ patient }) {
+  return (
+    <p className="mb-4 text-gray-800">
+      <strong>{patient.name}</strong>, {patient.age} years old, {patient.sex}. Born {formatDay(patient.birth_date)}.
+    </p>
+  );
+}
+
+function Readings({ measure, percentiles = false }) {
+  const columns = ['Date', 'Age', `${measure.name} (${formatUnit(measure.unit)})`, ...(percentiles ? ['Percentile'] : [])];
+  return (
+    <details className="mt-4 border-t border-gray-200 pt-4">
+      <summary className="cursor-pointer text-sm font-medium text-blue-700">{measure.name} as a table ({measure.readings.length})</summary>
+      <div className="mt-3">
+        <DataTable caption={`${measure.name} measurements`} columns={columns}>
+          {[...measure.readings].reverse().map((r) => (
+            <tr key={r.id}>
+              <td className="whitespace-nowrap">{formatDay(r.date)}</td>
+              <td>{r.age.toFixed(1)}</td>
+              <td>{r.value}{r.converted_from && <span className="text-gray-600"> (converted)</span>}</td>
+              {percentiles && <td>{formatPercentile(r.percentile) || 'Outside ages 2 to 20'}</td>}
+            </tr>
+          ))}
+        </DataTable>
+      </div>
+    </details>
   );
 }

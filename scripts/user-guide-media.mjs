@@ -52,7 +52,7 @@ const conversation = (mrn, question, startedAt, number) => ({
   conversation_id: `CONV-DEMO-${number}`, trace_id: `TRACE-DEMO-${number}`, patient_mrn: mrn, started_at: startedAt,
   messages: [
     { role: 'user', content: question },
-    { role: 'assistant', content: ANSWERS[question], model_name: 'hf-qwen2.5', latency_ms: 2100 },
+    { role: 'assistant', content: ANSWERS[question], model_name: 'hosted', latency_ms: 2100 },
   ],
 });
 
@@ -67,7 +67,7 @@ async function stubChat(page, mrn) {
     logs.unshift(log);
     await route.fulfill({ json: {
       response: ANSWERS[query], conversation_id: log.conversation_id, trace_id: log.trace_id,
-      llm_mode: 'hf-qwen2.5', inference_time_ms: 2100,
+      llm_mode: 'hosted', inference_time_ms: 2100,
     } });
   });
   await page.route('**/api/chat-logs*', (route) => {
@@ -75,7 +75,7 @@ async function stubChat(page, mrn) {
     const items = logs.filter((log) => !wanted || log.patient_mrn === wanted);
     return route.fulfill({ json: { items, total: items.length, skip: 0, limit: 10 } });
   });
-  await page.route('**/api/llm-modes', (route) => route.fulfill({ json: { default: 'hf-qwen2.5', allowed: ['mock', 'hf-qwen2.5'] } }));
+  await page.route('**/api/llm-modes', (route) => route.fulfill({ json: { default: 'hosted', allowed: ['mock', 'hosted'] } }));
 }
 
 // --- The browser

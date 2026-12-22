@@ -28,7 +28,7 @@ delete it in the [Cloud Run console](https://console.cloud.google.com/run?projec
 
 ## The live model
 
-Answers come from a model hosted by Hugging Face (`HF_QWEN_MODEL_ID`), paid from the account's prepaid credit. Keep
+Answers come from a model hosted by Hugging Face (`HF_CHAT_MODEL`), paid from the account's prepaid credit. Keep
 automatic recharge off: requests then stop when the credit runs out. `TRIAGE_MAX_PER_DAY` limits questions per day, but the
 count restarts with the service.
 
@@ -46,7 +46,7 @@ The token is stored in Google Secret Manager, set up once by the account's owner
    gcloud config set project portfolio-demos-517703 && gcloud services enable secretmanager.googleapis.com && read -rsp "Paste the Hugging Face token, then press Enter: " T && echo && printf %s "$T" | gcloud secrets create carepath-hf-api-token --data-file=- && unset T && gcloud secrets add-iam-policy-binding carepath-hf-api-token --member serviceAccount:demo-runtime@portfolio-demos-517703.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor > /dev/null && echo DONE
    ```
 
-4. In `deploy/targets.json`, set `"DEFAULT_LLM_MODE": "hf-qwen2.5"` and
+4. In `deploy/targets.json`, set `"DEFAULT_LLM_MODE": "hosted"` and
    `"secrets": {"HF_API_TOKEN": "carepath-hf-api-token:latest"}`, then merge.
 
 To replace the token, add a new version of the secret in the
@@ -55,7 +55,7 @@ To replace the token, add a new version of the secret in the
 
 ## The agents
 
-- **Cost:** a case takes about 7 model calls and costs about $0.0013. `AGENT_CASES_PER_DAY` (100) and `AGENT_MAX_COST_USD` ($0.01 a case) keep a day
+- **Cost:** a case takes about 7 model calls and costs about $0.0004. `AGENT_CASES_PER_DAY` (100) and `AGENT_MAX_COST_USD` ($0.01 a case) keep a day
   under $1, whatever visitors do. The count restarts with the service. It's the same prepaid credit as the chat's.
 - **Database:** without one, visitors' cases are lost when the service stops. To keep them, make a Neon project just for CarePath, run
   `python3 scripts/set_secrets.py`, add `"AGENTS_DATABASE_URL": "carepath-agents-database-url:latest"` to `secrets` in

@@ -16,7 +16,7 @@ import math
 import sys
 from pathlib import Path
 
-# A copy of the checker of the /recursive-self-improvement-of-app-metrics skill, which also reads experiment runs
+# A copy of the checker of the /recursive-improvement-of-app-metrics skill, which also reads experiment runs
 NAMES = ("agent-metrics.yaml", "agent-metrics.yml", "agent-metrics.json")
 UNITS, SIDES, STATUSES = ("rate", "seconds", "usd", "number"), ("higher", "lower"), ("proposed", "approved")
 

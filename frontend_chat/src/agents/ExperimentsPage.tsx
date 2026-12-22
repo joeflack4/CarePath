@@ -23,7 +23,7 @@ function Card({ experiment }: { experiment: Experiment }) {
         {last ? <>Last run {time(last.started_at)}. {count(runs, 'run')} in all.</> : 'It hasn’t run yet.'}
       </p>
       {last && <div className="mt-2"><RunBadges run={last} /></div>}
-      {parts.map((part) => (
+      {[...parts].sort((a, b) => Number(a.purpose === 'improve') - Number(b.purpose === 'improve')).map((part) => (
         <div key={part.id} className="mt-3 border-t border-gray-100 pt-3">
           {parts.length > 1 && <h5 className="mb-1 text-sm font-semibold text-gray-900">{part.title}</h5>}
           {part.latest

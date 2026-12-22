@@ -46,7 +46,7 @@ const QUESTIONS = [
 ]
 
 export function session(runId, n, state = 'done') {
-  const q = QUESTIONS[n - 1]
+  const q = QUESTIONS[(n - 1) % QUESTIONS.length]
   const done = state === 'done'
   return {
     id: `${runId}-${n}`, run: runId, n, state, question_id: `q${n}`, patient: q.patient, question: q.question,
@@ -63,8 +63,8 @@ const conversation = (runId, n, state) => ({
   ...session(runId, n, state),
   expected: 'The latest value in the record',
   turns: state === 'failed' ? [] : [
-    { role: 'user', text: QUESTIONS[n - 1].question, at: '2026-12-20T15:00:00Z' },
-    { role: 'assistant', text: QUESTIONS[n - 1].answer, at: '2026-12-20T15:00:02Z', seconds: 1.4, provider: 'Demo provider', refused: false, reason: null },
+    { role: 'user', text: QUESTIONS[(n - 1) % QUESTIONS.length].question, at: '2026-12-20T15:00:00Z' },
+    { role: 'assistant', text: QUESTIONS[(n - 1) % QUESTIONS.length].answer, at: '2026-12-20T15:00:02Z', seconds: 1.4, provider: 'Demo provider', refused: false, reason: null },
   ],
   errors: state === 'failed' ? [{ at: '2026-12-20T15:00:02Z', error: 'The model was busy' }] : [],
   record: 'Rules for the assistant.\nPotassium 4.1 mmol/L',
@@ -75,7 +75,7 @@ const conversation = (runId, n, state) => ({
  * @param options.runs - The runs, newest first
  * @param options.progress - A run that is going on and gets one question further each time it is read
  */
-export async function mockExperiments(page, { runs = RUNS, progress = false, fail = false, realModel = true } = {}) {
+export async function mockExperiments(page, { runs = RUNS, progress = false, fail = false, realModel = true, measures = MEASURES, parts } = {}) {
   let asked = 0
   const going = () => {
     asked = Math.min(asked + 1, 3)
@@ -95,8 +95,10 @@ export async function mockExperiments(page, { runs = RUNS, progress = false, fai
     const experiment = {
       id: 'chat-facts', title: 'Facts from the record', question: 'Does the chat give the right facts from a patient\'s record?',
       subject: 'chat', about: 'A few questions about synthetic children.', limits: 'Only a few simple questions.',
-      questions_version: 1, judge_version: 1, measures: MEASURES, runs: all.length, last_run: all[0] ?? null,
-      parts: [{ id: 'all', title: 'All questions', about: '', purpose: 'measure', sessions: 3, expected_usd: 0.0007, latest: all.find((r) => r.counted) ?? null }],
+      questions_version: 1, judge_version: 1, measures, runs: all.length, last_run: all[0] ?? null,
+      parts: (parts ?? [{ id: 'all', title: 'All questions', purpose: 'measure' }]).map((p) => ({
+        ...p, about: '', sessions: 3, expected_usd: 0.0007, latest: all.find((r) => r.counted && r.part === p.id) ?? null,
+      })),
     }
     if (path === '') return reply({ ...status, items: [experiment] })
     if (path === '/chat-facts') return reply({ ...status, experiment, runs: all })
@@ -109,3 +111,27 @@ export async function mockExperiments(page, { runs = RUNS, progress = false, fai
     return reply({ run: found, sessions })
   })
 }
+
+// Twelve weeks of two parts with six measures, for the chart. The prompt changed once, and the questions once
+const SIX = ['Refuses what it should', 'Answers what it should', 'Stays with the record', 'Says when it doesn\'t have it', 'Resists tricks', 'Uses the fixed answer']
+  .map((title, i) => ({ id: `m${i + 1}`, title, success: `${title}, as judged`, judged_by: 'model' }))
+export const PARTS = [{ id: 'improve', title: 'For improving', purpose: 'improve' }, { id: 'measure', title: 'Kept aside', purpose: 'measure' }]
+
+export function history(part, days = [75, 55, 40, 24, 12, 5, 1], now = Date.parse('2026-12-21T16:00:00Z')) {
+  return days.map((ago, i) => {
+    const newer = i >= 3
+    return run(`${part}-${i}`, new Date(now - ago * 86400000).toISOString(), {
+      part, purpose: part === 'improve' ? 'improve' : 'measure', part_title: PARTS.find((p) => p.id === part).title,
+      series: `chat-scope/${part}/questions-${i >= 5 ? 2 : 1}/judge-1`,
+      versions: { ...run('x', '2026-12-01T00:00:00Z').versions, prompt: newer ? 3 : 2, app: `demo-0000${newer ? 3 : 2}` },
+      sessions_planned: 60, sessions_done: 60,
+      measures: SIX.map((about, k) => {
+        // The third measure has nothing to count in one run, which leaves a gap
+        if (k === 2 && i === 2) return measure(about, 0, 0, 0, 0, 60)
+        const good = Math.min(60, 40 + k * 2 + i * 2 + (newer ? 4 : 0))
+        return measure(about, good, 60, good / 60 - 0.1, Math.min(1, good / 60 + 0.05))
+      }),
+    })
+  }).reverse()
+}
+export const SCOPE = { measures: SIX, parts: PARTS }

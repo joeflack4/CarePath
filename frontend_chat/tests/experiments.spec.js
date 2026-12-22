@@ -40,7 +40,7 @@ test('one experiment lists its runs, newest first, and marks those that don’t 
 test('a run has totals and filters that keep their address, and a session shows the whole conversation', async ({ page }) => {
   await open(page, 'agents/experiment-runs/run-new')
   const totals = page.getByRole('table', { name: 'Totals for each measure' })
-  await expect(totals.getByRole('row', { name: /Gives the fact/ })).toContainText('67% (2 of 3)')
+  await expect(totals.getByRole('row', { name: /Gives the fact/ })).toContainText('67%2 of 3')
   await expect(totals.getByRole('row', { name: /Gives the fact/ })).toContainText('21% to 94%')
   await expect(page.getByText('Real answers from demo-model (made-up data), asked on Dec 20, 2026 on the live site.')).toBeVisible()
   await expect(sessions(page)).toHaveCount(3)

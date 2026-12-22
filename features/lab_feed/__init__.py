@@ -18,6 +18,7 @@ from features.lab_feed.report import feed_report
 from features.lab_feed.synthetic import generate_feed, sample_batch, sample_for
 from features.patient_record.record import PatientRecord
 from features.patient_record.synthetic import CHILDREN
+from features.visitors import visitor
 from service_db_api.db.base import DataStore, get_store
 
 logger = logging.getLogger(__name__)
@@ -50,7 +51,8 @@ async def report(
 
 
 @router.post("/samples")
-async def send_samples(request: Request, patient: Optional[str] = None, user: User = Depends(require_user)):
+async def send_samples(request: Request, patient: Optional[str] = None, user: User = Depends(require_user),
+                       who: str = Depends(visitor)):
     """
     Send synthetic messages, made here, through the MLLP listener. Nothing a caller writes is used:
     `patient` may only pick one of the synthetic children, and a patient always sends for themselves.
@@ -70,6 +72,11 @@ async def send_samples(request: Request, patient: Optional[str] = None, user: Us
     async with state.lab_feed_sending:
         messages = sample_for(child) if child else sample_batch()
         answers = await mllp.send(state.lab_feed_port, messages, settings.SAMPLE_PAUSE_SECONDS)
+    if new_results := getattr(state, "new_results", None):  # The lab review agent looks at them (features/agents)
+        try:
+            await new_results(who, messages)
+        except Exception:  # The results are stored. Telling people about them must not make this fail
+            logger.exception("New results could not be reviewed")
     return {"sent": len(messages), "answers": Counter(answer.split("MSA|")[1][:2] for answer in answers)}
 
 

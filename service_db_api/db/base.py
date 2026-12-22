@@ -33,6 +33,12 @@ INDEXES = (
     ("agent_actions", "key", True),
     ("agent_actions", "case", False),
     ("agent_controls", "visitor", True),
+    ("agent_inbox", "id", True),
+    ("agent_inbox", "ref", True),
+    ("agent_inbox", "visitor", False),
+    ("agent_queue", "id", True),
+    ("agent_queue", "key", True),
+    ("agent_queue", "visitor", False),
     # Short-lived sign-in records (service_db_api/db/expiring.py)
     ("sessions", "key", True),
     ("smart_launches", "key", True),

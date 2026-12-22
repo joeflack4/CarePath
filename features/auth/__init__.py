@@ -13,6 +13,7 @@ from features.auth.sessions import SESSION_SECONDS
 from features.base import Feature
 from features.patient_record.overview import list_patients
 from features.patient_record.record import CAREPATH, PatientRecord
+from features.visitors import visitor
 from service_db_api.db.base import DataStore, get_store
 
 router = APIRouter()
@@ -73,6 +74,7 @@ async def login(body: Login, request: Request, response: Response, store: DataSt
     await sessions.end(session_id(request))
     id = await sessions.start(user)
     _set_cookie(request, response, id, SESSION_SECONDS)
+    visitor(request, response)  # Before the page asks for several things at once, which would each get another id
     answer = await _describe(user, store)
     if request.app.state.page_is_elsewhere:
         # The page is at another address, where this cookie doesn't reach, so it has to send the id itself
@@ -81,10 +83,12 @@ async def login(body: Login, request: Request, response: Response, store: DataSt
 
 
 @router.get("/me")
-async def me(user: Optional[User] = Depends(current_user), store: DataStore = Depends(get_store)):
+async def me(request: Request, response: Response, user: Optional[User] = Depends(current_user),
+             store: DataStore = Depends(get_store)):
     """Who is signed in. Never an error, so the page can ask at any time."""
     if not user or user.role == "service":
         return {"signed_in": False}
+    visitor(request, response)
     return await _describe(user, store)
 
 

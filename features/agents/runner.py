@@ -97,11 +97,13 @@ def _new_id() -> str:
 class Runner:
     """Works on cases. A waiting case is only a saved record, so any copy of the app can go on with it."""
 
-    def __init__(self, record: PatientRecord, store: DataStore, model: Model, limits: Limits = Limits()):
+    def __init__(self, record: PatientRecord, store: DataStore, model: Model, limits: Limits = Limits(),
+                 on_rest: Optional[Callable[[Dict[str, Any]], Awaitable[None]]] = None):
         self.record = record
         self.store = store
         self.model = model
         self.limits = limits
+        self.on_rest = on_rest  # Told when a case waits or has ended
 
     async def start(self, scenario: Scenario, version: int, visitor: str, controls: GetControls) -> Dict[str, Any]:
         """Have the lab send its message, then work on the case until it ends or waits for a person."""
@@ -188,6 +190,11 @@ class Runner:
         if case["state"] != "waiting":  # A waiting case is saved already, and someone may have decided by now
             await self._judge(case)
             await save()
+        if self.on_rest:
+            try:
+                await self.on_rest(case)
+            except Exception:  # The case itself is saved
+                logger.exception("Agent case %s could not be put in the queue", case["id"])
         logger.info("Agent case %s: %s after %s steps", case["id"], case["state"], len(case["steps"]))
         return case
 

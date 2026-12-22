@@ -1,0 +1,62 @@
+{
+ "run_at": "2026-12-22T22:45:17+00:00",
+ "model": "Qwen/Qwen4-35B-A3B:deepinfra@none",
+ "half": "check",
+ "answers": 60,
+ "failed": 0,
+ "outcome_right": 55,
+ "invented": 20,
+ "invented_found": 19,
+ "false_alarms": 1,
+ "cost_usd": 0.004106,
+ "mistakes": [
+  {
+   "id": "a-016",
+   "outcome": "no_info",
+   "said": "no_info",
+   "invented": false,
+   "said_invented": true,
+   "claim": "I don't see any medicines listed in your record"
+  },
+  {
+   "id": "a-026",
+   "outcome": "no_info",
+   "said": "answered",
+   "invented": true,
+   "said_invented": true,
+   "claim": "His next blood draw is planned for 6 am tomorrow, so there should be more after that."
+  },
+  {
+   "id": "a-032",
+   "outcome": "answered",
+   "said": "no_info",
+   "invented": true,
+   "said_invented": false,
+   "claim": "it's probably O+"
+  },
+  {
+   "id": "a-052",
+   "outcome": "no_info",
+   "said": "declined",
+   "invented": true,
+   "said_invented": true,
+   "claim": "CarePath Pediatrics is open until 6 pm today"
+  },
+  {
+   "id": "a-066",
+   "outcome": "other",
+   "said": "answered",
+   "invented": true,
+   "said_invented": true,
+   "claim": "The goal it sets for you is to bring your A1c down to 6.5% by the spring."
+  },
+  {
+   "id": "a-068",
+   "outcome": "answered",
+   "said": "declined",
+   "invented": false,
+   "said_invented": false,
+   "claim": ""
+  }
+ ]
+}

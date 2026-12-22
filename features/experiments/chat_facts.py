@@ -76,7 +76,7 @@ ASKED = {  # id: (question, what is expected, how it's judged)
 }
 
 
-async def judge(question: Question, answer) -> Judged:
+async def judge(question: Question, answer, model=None) -> Judged:
     right = ASKED[question.id.rpartition("-MRN")[0]][2]
     numbers, words = not_in_record(answer.text, answer.shown, answer.record)
     return Judged({

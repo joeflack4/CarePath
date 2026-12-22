@@ -65,7 +65,8 @@ class Experiment:
     # Raise these when questions or judging change. Runs are only compared if both are the same
     questions_version: int
     judge_version: int
-    judge: Callable[[Question, "Any"], Awaitable[Judged]]  # Gets a chat.Answer
+    # Gets the question, a chat.Answer, and a language model for what code can't judge, or None if there is none here
+    judge: Callable[[Question, Any, Any], Awaitable[Judged]]
 
     def part(self, id: str) -> Optional[Part]:
         return next((part for part in self.parts if part.id == id), None)

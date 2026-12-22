@@ -1,0 +1,36 @@
+// The pages inside the Agents tab. Their addresses follow #agents, and survive a reload and the back button.
+
+export type Route =
+  | { page: 'results' }
+  | { page: 'runs'; scenario: string; version: number }
+  | { page: 'run'; id: string }
+  | { page: 'try' }
+  | { page: 'case'; id: string }
+  | { page: 'controls' };
+
+function decode(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return '';
+  }
+}
+
+/** What the address asks for, from the part after "agents/". Anything unknown is the results */
+export function readRoute(path: string): Route {
+  const [page, first = '', second = ''] = path.split('/').map(decode);
+  if (page === 'run' && first) return { page, id: first };
+  if (page === 'case' && first) return { page, id: first };
+  if (page === 'runs' && first && Number(second)) return { page, scenario: first, version: Number(second) };
+  if (page === 'try' || page === 'controls') return { page };
+  return { page: 'results' };
+}
+
+const part = encodeURIComponent;
+
+export const resultsHref = '#agents';
+export const tryHref = '#agents/try';
+export const controlsHref = '#agents/controls';
+export const runHref = (id: string) => `#agents/run/${part(id)}`;
+export const caseHref = (id: string) => `#agents/case/${part(id)}`;
+export const runsHref = (scenario: string, version: number) => `#agents/runs/${part(scenario)}/${version}`;

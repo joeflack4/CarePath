@@ -110,8 +110,16 @@ app stays in the same series, because those differences are what we want to see.
 
 ## Targets
 
-What is good enough isn't decided yet. [#139](https://github.com/joeflack4/CarePath/issues/139) has a proposed acceptable value and target for each measure. **They're proposals until Joe approves them.** The app and the API don't know
-about them yet, so a run shows its rate and range, and doesn't say whether that is good.
+[`agent-metrics.yaml`](../agent-metrics.yaml) says what each measure means, what is acceptable and what we aim for. Joe approved the numbers on
+2026-12-22 ([#139](https://github.com/joeflack4/CarePath/issues/139)), except for `fixed`, which wasn't in the list and is proposed. CI fails if
+the file is wrong or a measure of an experiment has no entry. To compare a run, save what `GET /api/experiments/runs/{id}` answers:
+
+```bash
+python scripts/check_metrics.py run.json
+```
+
+A miss is "poor" only with 30 samples or more, except for the measures marked `critical`. The pages don't show the targets yet: a run shows its
+rate and range.
 
 ## The experiments
 

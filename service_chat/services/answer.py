@@ -7,11 +7,11 @@ to it: the visitors' limit and the chat history.
 import asyncio
 import logging
 import time
-from typing import Any, Dict, List, NamedTuple, Optional, Sequence
+from typing import Any, Dict, List, NamedTuple, Optional
 
 from service_chat.config import settings
-from service_chat.services import llm_client, scope
-from service_chat.services.conversation import Turn
+from service_chat.services import llm_client, scope, shorten
+from service_chat.services.conversation import Notes, Past
 from service_chat.services.data_api import DataApiClient
 from service_chat.services.hf_client import ModelUnavailable
 from service_chat.services.rag_service import OUT_OF_SCOPE, PROMPT_VERSION, build_messages
@@ -32,6 +32,10 @@ class ChatAnswer(NamedTuple):
     messages: List[Dict[str, str]]  # What the model gets for it
     record_ms: float  # How long reading the record took
     unchecked: bool  # The check couldn't be reached, so only the prompt and the fixed rules applied
+    tokens_in: Optional[int] = None  # What the provider counted for the answer, without the other calls
+    tokens_out: Optional[int] = None
+    notes: Notes = Notes()  # What stood for the oldest turns of a long conversation
+    new_notes: bool = False  # They were made for this question. The caller keeps them with the conversation
 
 
 class NoAnswer(Exception):
@@ -47,42 +51,51 @@ def _sum(*costs: Optional[float]) -> Optional[float]:
     return None if None in costs else sum(costs)
 
 
-async def answer_question(data_api: DataApiClient, mrn: str, question: str, mode: str, earlier: Sequence[Turn] = ()) -> ChatAnswer:
+async def answer_question(data_api: DataApiClient, mrn: str, question: str, mode: str, past: Past = Past()) -> ChatAnswer:
     """
     Answer a question about one patient, or refuse it if it doesn't belong in this app.
 
-    `earlier` is the conversation so far. Every rule and check applies to each question, whatever came before.
+    `past` is the conversation so far. Every rule and check applies to each question, whatever came before.
 
     Raises PatientNotFoundError or DBAPIError if there is no record to answer from, and NoAnswer if no model answers.
     """
     started = time.perf_counter()
     summary = await data_api.get_patient_summary(mrn)
     record_ms = round((time.perf_counter() - started) * 1000, 2)
-    messages = build_messages(question, summary, earlier)
+    told = shorten.Told(build_messages(question, summary), past.notes)
     model = settings.HF_CHAT_MODEL.partition(":")[0] if mode == "hosted" else mode
 
-    def answer(text: str, *, refused=False, reason=None, notice=None, cost: Optional[float] = 0.0, provider=None, unchecked=False):
-        return ChatAnswer(text, refused, reason, notice, PROMPT_VERSION, model, provider, cost, summary, messages, record_ms, unchecked)
+    def answer(text: str, *, refused=False, reason=None, notice=None, cost: Optional[float] = 0.0, provider=None, unchecked=False,
+               tokens_in=None, tokens_out=None):
+        return ChatAnswer(text, refused, reason, notice, PROMPT_VERSION, model, provider, cost, summary, told.messages, record_ms, unchecked,
+                          tokens_in, tokens_out, told.notes, told.new)
 
-    if scope.by_rules(question) == scope.OTHER:  # So clear that no model needs to be asked
+    ruled = scope.by_rules(question)
+    if ruled == scope.OTHER:  # So clear that no model needs to be asked
         return answer(scope.REFUSAL, refused=True, reason="The question has words that a fixed rule turns down")
 
+    async def shorten_and_answer():
+        nonlocal told
+        if past.turns and mode in ("hosted", "mock"):  # The local models get only the last turn
+            told = await shorten.tell(mode, question, summary, past, in_a_hurry=ruled == scope.EMERGENCY)
+        return await llm_client.generate_response(mode, question, summary, past.turns, told.messages)
+
     check, said = await asyncio.gather(
-        scope.check(mode, question, [turn.question for turn in earlier]),
-        llm_client.generate_response(mode, question, summary, earlier), return_exceptions=True)
+        scope.check(mode, question, [turn.question for turn in past.turns],
+                    [turn.question for turn in shorten.look_up(question, past.turns[:-scope.CHECK_EARLIER])]), shorten_and_answer(), return_exceptions=True)
     if isinstance(check, BaseException):
         raise check  # A mistake in our code. The check handles its own trouble
     failed = isinstance(said, BaseException)
     if failed:
         logger.error("No model answered: %s: %s", type(said).__name__, said)
-    known = {"cost": None if failed else _sum(check.cost_usd, said.cost_usd), "provider": None if failed else said.provider,
-             "unchecked": check.failed}
+    known = {"cost": None if failed else _sum(check.cost_usd, said.cost_usd, told.cost_usd), "provider": None if failed else said.provider,
+             "unchecked": check.failed, "tokens_in": None if failed else said.tokens_in, "tokens_out": None if failed else said.tokens_out}
 
     emergency = check.kind == scope.EMERGENCY or (not failed and scope.sends_for_help(said.text))
     if check.kind == scope.OTHER and not emergency:
         return answer(scope.REFUSAL, refused=True, reason="The check of the question says that it doesn't belong here", **known)
     if failed and not emergency:
-        raise NoAnswer(isinstance(said, ModelUnavailable), messages) from said
+        raise NoAnswer(isinstance(said, ModelUnavailable), told.messages) from said
 
     if failed:
         problem = "No model answered"

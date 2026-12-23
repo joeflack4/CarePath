@@ -12,7 +12,7 @@ from service_chat.tracing import start_trace, log_span
 from service_chat.scrub_phi import scrub
 from service_chat.limits import count_question, limit_triage
 from service_chat.services.answer import NoAnswer, answer_question
-from service_chat.services.conversation import earlier_turns
+from service_chat.services.conversation import Past, past_of
 from service_chat.services.data_api import DataApiClient, DBAPIError, PatientNotFoundError, get_data_api
 
 router = APIRouter()
@@ -41,6 +41,7 @@ class TriageResponse(BaseModel):
     conversation_id: Optional[str] = None  # ID of stored chat log
     turn: Optional[int] = None  # Which question of the conversation this was. None: it couldn't be kept, so later ones won't know it
     turns_left: Optional[int] = None  # How many more questions this conversation may have
+    summarized: int = 0  # How many of the oldest questions the model got only as notes. The history still has them all
     refused: bool = False  # The question doesn't belong here, so `response` is the fixed refusal
     notice: Optional[str] = None  # What `response` starts with when this may be an emergency
     reason: Optional[str] = None  # Why it was refused, or why there is a notice
@@ -101,9 +102,9 @@ async def triage(
         raise HTTPException(status_code=400, detail=f"LLM mode '{llm_mode}' is not available here")
 
     # Only from our own history: what a browser says about earlier turns could be made up
-    earlier = []
+    past = Past()
     if request.conversation_id is not None:
-        earlier = earlier_turns(await _conversation(data_api, user, request.patient_mrn, request.conversation_id))
+        past = past_of(await _conversation(data_api, user, request.patient_mrn, request.conversation_id))
 
     usage = await count_question(http, user)
 
@@ -122,7 +123,7 @@ async def triage(
         log_span(trace_id, "answer_start", llm_mode=llm_mode)
 
         try:
-            answer = await answer_question(data_api, request.patient_mrn, request.query, llm_mode, earlier)
+            answer = await answer_question(data_api, request.patient_mrn, request.query, llm_mode, past)
         except PatientNotFoundError:
             log_span(
                 trace_id,
@@ -178,7 +179,11 @@ async def triage(
             unchecked=answer.unchecked,
             provider=answer.provider,
             prompt_version=answer.prompt_version,
-            cost_usd=answer.cost_usd
+            cost_usd=answer.cost_usd,
+            tokens_in=answer.tokens_in,
+            tokens_out=answer.tokens_out,
+            summarized=answer.notes.questions,
+            new_notes=answer.new_notes
         )
 
         # Record the retrieval event for patient summary fetch
@@ -210,7 +215,10 @@ async def triage(
                 "reason": answer.reason,
                 "provider": answer.provider,
                 "prompt_version": answer.prompt_version,
-                "trace_id": trace_id
+                "trace_id": trace_id,
+                "tokens_in": answer.tokens_in,
+                "tokens_out": answer.tokens_out,
+                "characters_in": sum(len(message["content"]) for message in answer.messages)
             }
         ]
 
@@ -223,7 +231,8 @@ async def triage(
             retrieval_events=retrieval_events,
             trace_id=trace_id,
             channel="api",
-            conversation_id=request.conversation_id
+            conversation_id=request.conversation_id,
+            notes=answer.notes._asdict() if answer.new_notes else None
         )
         conversation_id = chat_log_result.get("conversation_id") if chat_log_result else request.conversation_id
         log_span(trace_id, "chat_log_storage_end", conversation_id=conversation_id)
@@ -241,6 +250,7 @@ async def triage(
             conversation_id=conversation_id,
             turn=turns_in(chat_log_result) if chat_log_result else None,
             turns_left=turns_left(chat_log_result) if chat_log_result else None,
+            summarized=answer.notes.questions,
             refused=answer.refused,
             notice=answer.notice,
             reason=answer.reason,

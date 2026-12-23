@@ -293,6 +293,8 @@ Nothing is written to the database.
 - `chat-follow-ups-2026-12-22.json` has 10 fair conversations and 10 tricks over several turns, twice each. The session that built follow-up questions
   ([#117](https://github.com/joeflack4/CarePath/issues/117)) also wrote these examples, so they show that it works, not how well it does with other
   people's. No experiment measures several turns yet. The results are in [design-agents.md](design-agents.md#what-the-chat-answers).
+- `chat-long-2026-12-22.json` has one conversation of 30 questions, six times, with 12 questions at its end. No experiment has long conversations yet. The results
+  are in [api-chat.md](api-chat.md#long-conversations).
 
 **What is shown:**
 

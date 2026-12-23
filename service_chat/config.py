@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     HF_TIMEOUT_SECONDS: int = 30  # For one question, with every try
     HF_ATTEMPT_SECONDS: int = 15  # For one try, so that a slow provider leaves time for another
     HF_MAX_NEW_TOKENS: int = 500  # Max tokens to generate. The prompt asks for less, so this is headroom
+    # The window that a conversation may use, in tokens. The model's own is many times larger, but nobody needs that here and every
+    # question pays for it. At half of this, older turns are summed up (services/shorten.py)
+    CHAT_CONTEXT_TOKENS: int = 12000
     HF_TEMPERATURE: float = 0.3  # Low, because answers are about facts in the record
 
     # Vector DB settings

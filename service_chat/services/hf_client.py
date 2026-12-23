@@ -9,7 +9,6 @@ import httpx
 
 from carepath_common import providers
 from service_chat.config import settings
-from service_chat.services.conversation import Turn
 from service_chat.services.rag_service import build_messages, build_prompt
 
 logger = logging.getLogger(__name__)
@@ -33,6 +32,8 @@ class Generated(NamedTuple):
     provider: Optional[str] = None  # Who served the model, if it's hosted
     cost_usd: Optional[float] = 0.0  # What the provider charged. None if it didn't say
     complete: bool = True  # False if it stopped at the length limit
+    tokens_in: Optional[int] = None  # As the provider counted them
+    tokens_out: Optional[int] = None
 
 
 def shorten_to_last_sentence(text: str) -> str:
@@ -192,7 +193,8 @@ async def generate_hosted(
         f"finish_reason={choice.get('finish_reason')}, prompt_tokens={usage.get('prompt_tokens')}, "
         f"completion_tokens={usage.get('completion_tokens')}, cost={usage.get('cost')})"
     )
-    return Generated(text, model, provider, usage.get("cost"), choice.get("finish_reason") != "length")
+    return Generated(text, model, provider, usage.get("cost"), choice.get("finish_reason") != "length",
+                     usage.get("prompt_tokens"), usage.get("completion_tokens"))
 
 
 def _model_asked(response: httpx.Response) -> str:
@@ -203,19 +205,22 @@ def _model_asked(response: httpx.Response) -> str:
         return settings.HF_CHAT_MODEL
 
 
-async def generate_response_hosted(query: str, patient_summary: Dict[str, Any], earlier: Sequence[Turn] = ()) -> Generated:
+async def generate_response_hosted(
+    query: str, patient_summary: Dict[str, Any], messages: Optional[List[Dict[str, str]]] = None
+) -> Generated:
     """
     Answer a question about a patient with the hosted model.
 
     Args:
         query: User's question
         patient_summary: Patient data from service_db_api
+        messages: What the model gets, if it was worked out already. Without it, the question stands alone
 
     Raises:
         ModelUnavailable: If no provider gave an answer
     """
     said = await generate_hosted(
-        build_messages(query, patient_summary, earlier), max_tokens=settings.HF_MAX_NEW_TOKENS, temperature=settings.HF_TEMPERATURE,
+        messages or build_messages(query, patient_summary), max_tokens=settings.HF_MAX_NEW_TOKENS, temperature=settings.HF_TEMPERATURE,
         attempt_seconds=settings.HF_ATTEMPT_SECONDS, total_seconds=settings.HF_TIMEOUT_SECONDS,
     )
     return said if said.complete else said._replace(text=shorten_to_last_sentence(said.text))

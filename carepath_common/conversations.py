@@ -1,8 +1,8 @@
 """What the chat service and the DB API both need to know about a conversation. See docs/api-chat.md."""
 from typing import Any, Dict
 
-# Questions in one conversation, the refused ones too. Each question sends the earlier ones along, so a long conversation costs
-# more and gives old turns more weight. #118 will shorten what is sent, and can then raise this
+# Questions in one conversation, the refused ones too. What the model gets of a long one is shortened (service_chat/services/shorten.py),
+# so a higher number wouldn't make a question cost more. docs/api-chat.md says what was tried
 MAX_TURNS = 10
 
 

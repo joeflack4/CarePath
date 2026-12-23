@@ -101,7 +101,7 @@ test('the admin can read what a patient asked, but not go on with it', async ({ 
 })
 
 test('the browser names the conversation and sends nothing else about it', async ({ page }) => {
-  const sent = await stub(page, {}, {}, {})
+  const sent = await stub(page, {}, {}, { turn: 1 })
   await open(page)
   await ask(page, 'One?', 1)
   await ask(page, 'Two?', 2)
@@ -127,7 +127,7 @@ test('the last questions are announced, and a full conversation offers a new one
 })
 
 test('a conversation that is gone can be left with the question in hand', async ({ page }) => {
-  const sent = await stub(page, {}, { status: 404, json: { detail: 'This conversation can’t be continued.' } }, {})
+  const sent = await stub(page, {}, { status: 404, json: { detail: 'This conversation can’t be continued.' } }, { turn: 1 })
   await open(page)
   await ask(page, 'One?', 1)
   await box(page).fill('Two?')

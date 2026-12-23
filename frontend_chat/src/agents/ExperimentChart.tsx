@@ -96,13 +96,16 @@ function Plot({ runs, shown, domain, title, targets }: {
     else marks.push({ x: middle, notes: [note] });
   });
 
-  // Over a few days the labels have the hour too, so fewer of them fit
+  // Over a few days the labels have the hour too, and the minutes when they are under an hour apart. So fewer of them fit
   const short = domain[1] - domain[0] < 6 * 86400000;
   const times = Math.max(2, Math.min(6, Math.floor(width / (short ? 150 : 100))));
-  const dates = Array.from({ length: times }, (_, i) => domain[0] + ((i + 0.5) / times) * (domain[1] - domain[0]));
+  const step = (domain[1] - domain[0]) / times;
   const date = (value: number) => new Date(value).toLocaleString('en-US', short
-    ? { month: 'short', day: 'numeric', hour: 'numeric' }
+    ? { month: 'short', day: 'numeric', hour: 'numeric', ...(step < 3600000 ? { minute: '2-digit' } : {}) }
     : { month: 'short', day: 'numeric', ...(domain[1] - domain[0] > 300 * 86400000 ? { year: '2-digit' } : {}) });
+  // Never the same label twice, such as when everything lies within a minute
+  const dates = Array.from({ length: times }, (_, i) => domain[0] + (i + 0.5) * step)
+    .filter((value, i, all) => i === 0 || date(value) !== date(all[i - 1]));
 
   const nearest = (event: PointerEvent<SVGSVGElement>) => {
     const from = event.clientX - event.currentTarget.getBoundingClientRect().left;
@@ -154,7 +157,7 @@ function Plot({ runs, shown, domain, title, targets }: {
               </g>
             )}
             {dates.map((value) => (
-              <text key={value} x={x(value)} y={HEIGHT - 8} textAnchor="middle" className="fill-gray-600 text-xs">{date(value)}</text>
+              <text key={value} data-testid="date" x={x(value)} y={HEIGHT - 8} textAnchor="middle" className="fill-gray-600 text-xs">{date(value)}</text>
             ))}
             {marks.map((mark, i) => (
               <g key={mark.x} data-testid="change-mark">

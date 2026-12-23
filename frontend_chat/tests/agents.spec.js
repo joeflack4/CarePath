@@ -54,6 +54,35 @@ test('a false success opens, with the step that went wrong, and the address surv
   await expect(version(page, 1)).toBeVisible()
 })
 
+test('Back is not undone when the patient list arrives at the same moment', async ({ page }) => {
+  await signIn(page)
+  await mockAgents(page)
+  let answer
+  const held = new Promise((resolve) => { answer = resolve })
+  await page.route('**/api/patient-record/patients', async (route) => {
+    await held
+    await route.continue()
+  })
+  // Lets the test hold back the news of a new address from the app
+  await page.addInitScript(() => {
+    const add = window.addEventListener.bind(window)
+    window.addEventListener = (type, listener, options) =>
+      add(type, type === 'hashchange' ? (event) => window.deaf || listener(event) : listener, options)
+  })
+  await page.goto('/#agents/run/run-false')
+  await expect(page.getByRole('heading', { name: 'A replay that did nothing' })).toBeVisible()
+  // The moment in between: the address has changed, and the app hasn't heard of it yet
+  await page.evaluate(() => {
+    window.deaf = true
+    window.location.hash = 'agents'
+  })
+  const arrived = page.waitForResponse('**/api/patient-record/patients')
+  answer()
+  await arrived
+  await page.waitForTimeout(300)
+  await expect(page).toHaveURL(/#agents$/)
+})
+
 test('a test case opens its runs on one version', async ({ page }) => {
   await open(page)
   await page.getByRole('link', { name: /0 of 5 runs right, A replay that did nothing, version 1/ }).click()

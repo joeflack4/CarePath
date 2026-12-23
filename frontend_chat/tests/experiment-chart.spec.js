@@ -101,6 +101,16 @@ test('no run, none that counts, none in the time chosen, and mock runs', async (
   await expect(panel(page)).toContainText('No run in this time counts. The latest one that does was on Oct 1, 2026.')
 })
 
+for (const [apart, minutes] of [['half an hour', 15], ['two hours', 55], ['a few seconds', 0.05]]) {
+  test(`runs ${apart} apart never get the same date label twice`, async ({ page }) => {
+    const runs = [2, 1, 0].map((i) => run(`near-${i}`, new Date(Date.parse('2026-12-20T18:00:00Z') + i * minutes * 60000).toISOString()))
+    await open(page, { runs })
+    const labels = await chart(page).getByTestId('date').allTextContents()
+    expect(labels.length).toBeGreaterThan(0)
+    expect(new Set(labels).size).toBe(labels.length)
+  })
+}
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 

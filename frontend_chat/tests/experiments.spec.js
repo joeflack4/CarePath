@@ -108,12 +108,14 @@ test.describe('after an error', () => {
 
 test('it fits a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await open(page)
+  await open(page, 'agents/experiments', { longWords: true })
   for (const [address, heading] of [
     ['agents/experiments', 'Experiments'],
     ['agents/experiments/chat-facts', 'Facts from the record'],
     ['agents/experiment-runs/run-new', /^Run of/],
-    ['agents/experiment-runs/run-new/1', 'Session 1 of 3'],
+    ['agents/experiment-runs/run-new/show/failures', /^Run of/],
+    ['agents/experiment-runs/run-new/2', 'Session 2 of 3'],
+    ['agents/experiment-runs/run-failed/3', 'Session 3 of 3'],
   ]) {
     await page.goto(`/#${address}`)
     await expect(page.getByRole('heading', { name: heading, level: 3 }).first()).toBeVisible()

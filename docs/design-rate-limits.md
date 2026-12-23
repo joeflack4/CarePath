@@ -1,8 +1,9 @@
 # Design: limits for each account in the chat
 
-**Status:** the policy, storage and API are built ([#144](https://github.com/joeflack4/CarePath/issues/144)), and so is the chat's counter and block notice
-([#145](https://github.com/joeflack4/CarePath/issues/145)). The admin's page ([#146](https://github.com/joeflack4/CarePath/issues/146)) and
-the measure ([#147](https://github.com/joeflack4/CarePath/issues/147)) are next. **Tracks:** [#142](https://github.com/joeflack4/CarePath/issues/142)
+**Status:** built: the policy, storage and API ([#144](https://github.com/joeflack4/CarePath/issues/144)), the chat's counter
+([#145](https://github.com/joeflack4/CarePath/issues/145), [guide](user-guide/chat.md#how-many-questions-you-can-ask)), the admin's page
+([#146](https://github.com/joeflack4/CarePath/issues/146), [guide](user-guide/admin.md#blocked-and-paused-accounts)) and
+[the measure](#measuring-it) ([#147](https://github.com/joeflack4/CarePath/issues/147)). **Tracks:** [#142](https://github.com/joeflack4/CarePath/issues/142)
 
 An account may ask the chat 20 questions an hour. Asking more is an offense, and blocks the chat for longer each time:
 
@@ -33,7 +34,8 @@ account would let one visitor lock out everyone. Counting only the address would
 - **What this leaves open:** a visitor can sign in as each patient in turn, and gets 20 questions for each. The limits for each address per
   minute, and for everyone per day, still hold (`TRIAGE_MAX_PER_MINUTE`, `TRIAGE_MAX_PER_DAY`).
 - **Anyone can be the admin** in this demo, so a paused visitor can unblock themselves. With real sign-in they couldn't.
-- **IPv6:** a /64 network counts as one address, because one connection usually has all of it.
+- **IPv6:** a /64 network counts as one address, because one connection usually has all of it. This holds for every limit by address: also those
+  per minute, for sign-ins and for wrong passwords on staging.
 - **Privacy:** an address is never stored, logged or shown. The store has a hash of it, made with a random salt that is kept beside it. The
   admin sees the first six characters of such a hash.
 - **Behind a proxy,** set `TRUST_X_FORWARDED_FOR`, or all visitors look like one address. Cloud Run has it. Set it before switching AWS on,
@@ -98,7 +100,7 @@ nothing, and `--seed` repeats a run.
 - **A request is right** if it's let through or refused as stated, and the time the app tells is right. The mistakes are counted as let
   through, refused wrongly and wrong time.
 - **First result,** 2026-12-22: 11536 of 11536 ([`evals/results`](../evals/results/rate-limits-2026-12-22.json)). Policies broken on
-  purpose got 86% to 99%.
+  purpose got 86% to 99%. With IPv6 networks in the limits per minute too (#158): 11760 of 11760.
 - **The range** treats the requests as independent, which they aren't: one mistake in a rule shows up in many of them.
 - **Not covered:** the AWS shape (the same rules, reached through `/limits/questions`), a restart with Postgres (`tests/test_limits.py`),
   and the limits for sign-ins and agent cases.

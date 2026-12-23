@@ -137,14 +137,16 @@ def test_an_ipv6_network_is_one_address():
     assert network("unknown") == "unknown"
 
 
-def test_changing_the_address_within_an_ipv6_network_does_not_get_round_the_limit_a_minute(monkeypatch):
+def test_changing_the_address_within_an_ipv6_network_does_not_get_round_the_limit_a_minute(combined_client, monkeypatch):
     monkeypatch.setattr(auth_settings, "TRUST_X_FORWARDED_FOR", True)
     monkeypatch.setattr(auth_settings, "LOGIN_MAX_PER_MINUTE", 2)
-    with TestClient(create_combined_app()) as client:
-        def sign_in_from(address):
-            return client.post("/api/auth/login", json={"role": "admin"}, headers={"X-Forwarded-For": f"1.2.3.4, {address}"}).status_code
-        assert [sign_in_from(f"2001:db8:1:2::{n}") for n in (1, 2, 3)] == [200, 200, 429]
-        assert sign_in_from("2001:db8:1:3::1") == 200
+
+    def sign_in_from(address):
+        headers = {"X-Forwarded-For": f"1.2.3.4, {address}"}
+        return combined_client.post("/api/auth/login", json={"role": "admin"}, headers=headers).status_code
+
+    assert [sign_in_from(f"2001:db8:1:2::{n}") for n in (1, 2, 3)] == [200, 200, 429]
+    assert sign_in_from("2001:db8:1:3::1") == 200
 
 
 def test_addresses_are_not_stored():

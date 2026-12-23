@@ -6,22 +6,27 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from carepath_common.access import User, check_patient, require_admin, require_user
+from carepath_common.conversations import MAX_TURNS, started_by, turns_in, turns_left
 from service_chat.config import settings
 from service_chat.tracing import start_trace, log_span
 from service_chat.scrub_phi import scrub
 from service_chat.limits import count_question, limit_triage
 from service_chat.services.answer import NoAnswer, answer_question
+from service_chat.services.conversation import earlier_turns
 from service_chat.services.data_api import DataApiClient, DBAPIError, PatientNotFoundError, get_data_api
 
 router = APIRouter()
 
 UNAVAILABLE = "The assistant is busy and could not answer. Please try again in a minute."
+GONE = "This conversation can't be continued: it isn't in the history any more. Please start a new chat."
+FULL = f"This conversation has reached its {MAX_TURNS} questions. Please start a new chat. This one stays in your history."
 
 
 class TriageRequest(BaseModel):
     """Request model for triage endpoint."""
     patient_mrn: Optional[str] = Field(None, max_length=50)  # A patient may leave out their own
     query: str = Field(max_length=2000)
+    conversation_id: Optional[str] = Field(None, min_length=1, max_length=100)  # To go on with a conversation. Without it, a new one starts
     llm_mode: Optional[str] = None  # Only the admin may choose. Without it, DEFAULT_LLM_MODE
 
 
@@ -34,6 +39,8 @@ class TriageResponse(BaseModel):
     response: str
     inference_time_ms: float
     conversation_id: Optional[str] = None  # ID of stored chat log
+    turn: Optional[int] = None  # Which question of the conversation this was. None: it couldn't be kept, so later ones won't know it
+    turns_left: Optional[int] = None  # How many more questions this conversation may have
     refused: bool = False  # The question doesn't belong here, so `response` is the fixed refusal
     notice: Optional[str] = None  # What `response` starts with when this may be an emergency
     reason: Optional[str] = None  # Why it was refused, or why there is a notice
@@ -48,6 +55,19 @@ async def llm_modes():
     return {"default": settings.DEFAULT_LLM_MODE, "allowed": settings.allowed_llm_modes()}
 
 
+async def _conversation(data_api: DataApiClient, user: User, mrn: str, conversation_id: str) -> Dict[str, Any]:
+    """The conversation to go on with. Someone else's looks exactly like one that isn't there."""
+    try:
+        log = await data_api.get_chat_log(conversation_id)
+    except DBAPIError as e:
+        raise HTTPException(status_code=503, detail="The earlier questions can't be read right now. Please try again.") from e
+    if not log or not started_by(log, user.role, mrn):
+        raise HTTPException(status_code=404, detail=GONE)
+    if not turns_left(log):
+        raise HTTPException(status_code=409, detail=FULL)
+    return log
+
+
 @router.post("/triage", response_model=TriageResponse, dependencies=[Depends(require_user), Depends(limit_triage)])
 async def triage(
     request: TriageRequest, http: Request, user: User = Depends(require_user), data_api: DataApiClient = Depends(get_data_api)
@@ -58,7 +78,7 @@ async def triage(
     This endpoint:
     1. Receives a patient query
     2. Has the chat answer it from the patient's record, or refuse it (services/answer.py)
-    3. Keeps both in the chat history
+    3. Keeps both in the chat history, in the conversation it belongs to
     4. Returns the response with tracing information
 
     Args:
@@ -80,6 +100,11 @@ async def triage(
     if llm_mode not in settings.allowed_llm_modes():
         raise HTTPException(status_code=400, detail=f"LLM mode '{llm_mode}' is not available here")
 
+    # Only from our own history: what a browser says about earlier turns could be made up
+    earlier = []
+    if request.conversation_id is not None:
+        earlier = earlier_turns(await _conversation(data_api, user, request.patient_mrn, request.conversation_id))
+
     usage = await count_question(http, user)
 
     # Start trace
@@ -97,7 +122,7 @@ async def triage(
         log_span(trace_id, "answer_start", llm_mode=llm_mode)
 
         try:
-            answer = await answer_question(data_api, request.patient_mrn, request.query, llm_mode)
+            answer = await answer_question(data_api, request.patient_mrn, request.query, llm_mode, earlier)
         except PatientNotFoundError:
             log_span(
                 trace_id,
@@ -184,7 +209,8 @@ async def triage(
                 "notice": answer.notice,
                 "reason": answer.reason,
                 "provider": answer.provider,
-                "prompt_version": answer.prompt_version
+                "prompt_version": answer.prompt_version,
+                "trace_id": trace_id
             }
         ]
 
@@ -196,9 +222,10 @@ async def triage(
             asked_by=user.role,
             retrieval_events=retrieval_events,
             trace_id=trace_id,
-            channel="api"
+            channel="api",
+            conversation_id=request.conversation_id
         )
-        conversation_id = chat_log_result.get("conversation_id") if chat_log_result else None
+        conversation_id = chat_log_result.get("conversation_id") if chat_log_result else request.conversation_id
         log_span(trace_id, "chat_log_storage_end", conversation_id=conversation_id)
 
         # Log completion
@@ -212,6 +239,8 @@ async def triage(
             response=answer.text,
             inference_time_ms=elapsed_ms,
             conversation_id=conversation_id,
+            turn=turns_in(chat_log_result) if chat_log_result else None,
+            turns_left=turns_left(chat_log_result) if chat_log_result else None,
             refused=answer.refused,
             notice=answer.notice,
             reason=answer.reason,

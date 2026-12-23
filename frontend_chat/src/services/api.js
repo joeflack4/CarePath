@@ -117,12 +117,17 @@ export function sendSamples(mrn) {
 }
 
 /**
- * Conversations with the assistant, newest first. A patient always gets their own
+ * Conversations with the assistant, the last used first. A patient always gets their own
  * @param {{patientMrn?: string, skip?: number, limit?: number}} options - Without patientMrn, the admin gets everyone's
  * @returns {Promise<{items: Array, total: number, skip: number, limit: number}>}
  */
 export function fetchChatLogs({ patientMrn, skip = 0, limit = 10 } = {}) {
   return request(featureUrl('/chat-logs', { patient_mrn: patientMrn, skip, limit }));
+}
+
+/** One conversation, with every question in it */
+export function fetchChatLog(conversationId) {
+  return request(featureUrl(`/chat-logs/${encodeURIComponent(conversationId)}`));
 }
 
 /**
@@ -141,11 +146,13 @@ export function fetchLimits() {
 /**
  * Ask the assistant a question about a patient
  * @param {string|null} llmMode - For the admin only. Without it, the server's default
- * @returns {Promise<{trace_id: string, patient_mrn: string, query: string, llm_mode: string, response: string, conversation_id: string}>}
+ * @param {string|null} conversationId - The conversation to go on with. Without it, a new one starts
+ * @returns {Promise<{trace_id: string, patient_mrn: string, query: string, llm_mode: string, response: string, conversation_id: string,
+ *   turn: number|null, turns_left: number|null}>}
  */
-export function submitChat(patientMrn, query, llmMode = null) {
+export function submitChat(patientMrn, query, llmMode = null, conversationId = null) {
   return request(`${CHAT_API_URL}/triage`, {
     method: 'POST',
-    json: { patient_mrn: patientMrn, query, ...(llmMode !== null && { llm_mode: llmMode }) },
+    json: { patient_mrn: patientMrn, query, ...(conversationId && { conversation_id: conversationId }), ...(llmMode !== null && { llm_mode: llmMode }) },
   });
 }

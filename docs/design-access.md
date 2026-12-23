@@ -18,6 +18,7 @@ is blocked from the chat ([design-rate-limits.md](design-rate-limits.md)) can si
 | List of patients | No | Yes | Only names on the sign-in page |
 | Ask the chat assistant | About themselves | About any patient | No |
 | Chat history | Their own questions, not the admin's about them | All, or one patient | No |
+| Go on with a conversation | Their own | Only what an admin started | No |
 | Lab feed report | Own messages only | All, or one patient | No |
 | Send sample lab results | For themselves | For any child, or a mixed batch | No |
 | Growth chart | Own only | Any | No |
@@ -62,7 +63,7 @@ Paths are under `/api` on Cloud Run. Errors are `{"detail": "..."}`.
 | `GET /patient-record/patients/{mrn}` | As now |
 | `POST /triage` | `patient_mrn` may be left out by a patient. `llm_mode` is for the admin only: 403 for a patient |
 | `GET /llm-modes` | Admin only |
-| `GET /chat-logs?patient_mrn=&skip=&limit=` | Newest first. A patient always gets their own |
+| `GET /chat-logs?patient_mrn=&skip=&limit=` | The last used first. A patient always gets their own |
 | `GET /lab-feed/report?patient=` | A patient always gets a report of their own messages. Rejected messages that name no patient are for the admin |
 | `POST /lab-feed/samples?patient=` | A patient always sends for themselves. 400 for `P000123`, who isn't one of the children |
 | `GET /growth-chart/data?patient=` | Connects by itself when the user may see the patient. `{"open": false}` while the chart is closed, with an `error` such as `access_denied`, `missing_scope` or `session_expired` |

@@ -116,7 +116,8 @@ async function sentMode(page, question) {
   const request = page.waitForRequest('**/triage')
   await send(page, question)
   const body = (await request).postDataJSON()
-  await expect(answer(page)).toBeVisible()
+  await expect(page.getByTestId('asked').last()).toHaveText(question)
+  await expect(page.getByText(/^Total time:/)).toBeVisible() // It has been answered
   return body.llm_mode
 }
 

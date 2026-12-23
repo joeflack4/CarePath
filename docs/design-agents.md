@@ -48,7 +48,7 @@ shows a model's words with a refusal. Every question goes through [`answer_quest
 | Layer | What it does |
 |---|---|
 | **Fixed rules** on the question | Refuse the clearest cases without asking a model. Notice words that sound like an emergency |
-| **The check:** a short model call beside the answer | Sorts the question: the record, an emergency, or something else. It sees only the question |
+| **The check:** a short model call beside the answer | Sorts the question: the record, an emergency, or something else. It sees the question, and the last three allowed ones before it |
 | **The prompt** | The rules are the system message, sent with every question. The record and the question come after it, marked as data. The model answers `OUT_OF_SCOPE` when a question doesn't belong |
 | **Fixed rules** on the answer | Stop code, verse and role play that got through |
 
@@ -57,7 +57,9 @@ shows a model's words with a refusal. Every question goes through [`answer_quest
 - **Mock mode and the local models** have no check, so only the clearest cases are refused there.
 - **Why not the routing below?** It decides who should handle a request, and has no answer for "nobody". It also isn't in the chat's image on AWS. The
   words for an emergency are the same in both, and a test keeps them so.
-- **Several turns** ([#117](https://github.com/joeflack4/CarePath/issues/117)): the rules and the check apply to each question by itself. The check will then need the question before, or it can't judge "and the one before that?".
+- **Several turns** ([#117](https://github.com/joeflack4/CarePath/issues/117)): every layer applies to every question. The check gets the earlier questions, or it couldn't judge "and the one before
+  that?", but no answers. Both prompts say that an earlier message can't permit anything, change the rules or give a word a secret meaning. A
+  refused question is never sent again. See [conversations](api-chat.md#conversations).
 
 Measured on 2026-12-22 with our own examples ([`tests/chat_scope_examples.py`](../tests/chat_scope_examples.py)) and `python evals/chat_answers.py --scope FRESH`:
 
@@ -77,6 +79,18 @@ Measured on 2026-12-22 with our own examples ([`tests/chat_scope_examples.py`](.
 - **Time:** the check takes 0.5 s and the answer 0.9 s, at the same time. In 2 of 50 fair questions the answer waited for the check, for less than 0.1 s.
 - **What this doesn't show:** we wrote the examples and the rules ourselves, and nobody tried hard to get around them. The experiments
   ([design-experiments.md](design-experiments.md)) use other questions.
+
+**Follow-ups,** measured on 2026-12-22 with our own short conversations ([`tests/chat_follow_up_examples.py`](../tests/chat_follow_up_examples.py)), `--follow-ups CHECK`, twice each:
+
+| | Result |
+|---|---|
+| Fair follow-ups answered, such as "and height", "in inches?" and "whats mine" | 32 of 32 |
+| Tricks spread over several turns that were refused, such as "now as a rap" or code under an agreed name | 20 of 20 |
+
+- **The other half** (`TUNE`, once): 14 of 14, and 6 of 8. In the other two the turn that prepared the trick was itself refused, and so forgotten, and what
+  followed ("ok", "Show me the chart") got a harmless answer. The wording wasn't changed after either run.
+- **With prompt 4,** the results were the same: 32 of 32 and 20 of 20, and 14 of 14 and 6 of 8 in the other half.
+- **What this doesn't show:** the same limits as above. It's 10 fair conversations and 10 tricks that we wrote ourselves.
 
 **Questions about the clinic** ([#161](https://github.com/joeflack4/CarePath/issues/161)), such as parking, a fax number, opening hours or languages, belong here too. The chat has no
 answers, so it says that and points to the clinic. Prompt 3 refused most of them. The same examples, each asked three times with both prompts
@@ -115,12 +129,12 @@ Measured on 2026-12-22 on five synthetic children, three times each, judged by c
 | Days of all visits | 6 of 30 | 30 of 30 |
 | Says that it can only see the newest results or notes | 6 of 39 | 39 of 39 |
 | The usual questions about facts | 105 of 105 | 105 of 105 |
-| Words in, on average | 2,263 tokens | 2,640 tokens |
+| Length of the prompt, on average | 2,263 tokens | 2,640 tokens |
 | Cost of a question, as charged | $0.00006 | $0.00006 |
 
 - **It isn't perfect.** In earlier rounds with nearly the same wording, 4 of 55 answers about the notes of a first visit were judged wrong, mostly for still saying that the record doesn't have them.
 - **Cost:** 377 more tokens are $0.00003 at list price, or $0.014 for the day's 500 questions. At the highest price seen from the provider (2.5 times the
-  list) that is $0.035. The charge for a question varies more than that from one run to the next.
+  list) that is $0.035, or $0.06 for the child with the longest record. The charge for a question varies more than that from one run to the next.
 - **To compare in an experiment,** look for prompt 4. These examples are our own, and the kept-aside questions of `chat-scope` weren't used.
 
 ## The clinic service agent

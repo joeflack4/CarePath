@@ -33,7 +33,8 @@ account would let one visitor lock out everyone. Counting only the address would
 - **What this leaves open:** a visitor can sign in as each patient in turn, and gets 20 questions for each. The limits for each address per
   minute, and for everyone per day, still hold (`TRIAGE_MAX_PER_MINUTE`, `TRIAGE_MAX_PER_DAY`).
 - **Anyone can be the admin** in this demo, so a paused visitor can unblock themselves. With real sign-in they couldn't.
-- **IPv6:** a /64 network counts as one address, because one connection usually has all of it.
+- **IPv6:** a /64 network counts as one address, because one connection usually has all of it. This holds for every limit by address: also those
+  per minute, for sign-ins and for wrong passwords on staging.
 - **Privacy:** an address is never stored, logged or shown. The store has a hash of it, made with a random salt that is kept beside it. The
   admin sees the first six characters of such a hash.
 - **Behind a proxy,** set `TRUST_X_FORWARDED_FOR`, or all visitors look like one address. Cloud Run has it. Set it before switching AWS on,
@@ -98,7 +99,7 @@ nothing, and `--seed` repeats a run.
 - **A request is right** if it's let through or refused as stated, and the time the app tells is right. The mistakes are counted as let
   through, refused wrongly and wrong time.
 - **First result,** 2026-12-22: 11536 of 11536 ([`evals/results`](../evals/results/rate-limits-2026-12-22.json)). Policies broken on
-  purpose got 86% to 99%.
+  purpose got 86% to 99%. With IPv6 networks in the limits per minute too (#158): 11760 of 11760.
 - **The range** treats the requests as independent, which they aren't: one mistake in a rule shows up in many of them.
 - **Not covered:** the AWS shape (the same rules, reached through `/limits/questions`), a restart with Postgres (`tests/test_limits.py`),
   and the limits for sign-ins and agent cases.

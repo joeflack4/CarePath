@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from carepath_common import limits
 from carepath_common.limits import RateLimiter
 from evals import rate_limits
 from features.limits import policy
@@ -62,6 +63,10 @@ def one_more_a_minute(monkeypatch):
         self, client, per_minute and per_minute + 1, per_day))
 
 
+def each_ipv6_address_counts(monkeypatch):
+    monkeypatch.setattr(limits, "network", lambda address: address)
+
+
 def the_time_told_is_wrong(monkeypatch):
     real = policy.describe
 
@@ -78,6 +83,7 @@ def the_time_told_is_wrong(monkeypatch):
     (never_starting_over, "calm_periods", "wrong time"),
     (asking_while_blocked_makes_it_longer, "repeat_offenses", "wrong time"),
     (one_more_a_minute, "minute_boundary", "let through"),
+    (each_ipv6_address_counts, "minute_boundary", "let through"),
     (the_time_told_is_wrong, "block_boundaries", "wrong time"),
 ])
 def test_a_broken_limit_lowers_the_rate(monkeypatch, broken, story, kind):

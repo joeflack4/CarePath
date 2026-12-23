@@ -2,7 +2,6 @@
 import asyncio
 import hashlib
 import hmac
-import ipaddress
 import logging
 import secrets
 import time
@@ -32,17 +31,6 @@ class Answer(NamedTuple):
 FREE = Answer(True, None)
 
 
-def network(address: str) -> str:
-    """The address, or for IPv6 its /64 network: one connection usually has all of it to choose from."""
-    try:
-        ip = ipaddress.ip_address(address)
-    except ValueError:
-        return address
-    if ip.version == 6:
-        return str(ip.ipv4_mapped or ipaddress.ip_network((ip, 64), strict=False))
-    return str(ip)
-
-
 class Accounts:
     def __init__(self, store: DataStore, rules: Callable[[], policy.Rules], keep: int = 5000, timeout: float = 8,
                  clock: Optional[Callable[[], float]] = None):
@@ -65,14 +53,14 @@ class Accounts:
         return hmac.new(self._salt, text.encode(), hashlib.sha256).hexdigest()
 
     async def _key(self, user: User, address: str) -> str:
-        return await self._hash(f"{user.role}:{user.mrn or ''}|{network(address)}")
+        return await self._hash(f"{user.role}:{user.mrn or ''}|{address}")
 
     async def ask(self, user: User, address: str) -> Answer:
         """Count a question. If the store doesn't answer, it's allowed: the limits per minute and per day still apply."""
         if not self._rules().limit:
             return FREE
         # One at a time for each account, so only the store can be slow, not the wait for others
-        name = f"{user.role}:{user.mrn}|{network(address)}"
+        name = f"{user.role}:{user.mrn}|{address}"
         lock = self._locks.setdefault(name, asyncio.Lock())
         async with lock:
             return await self._or_free(self._ask(user, address))
@@ -109,7 +97,7 @@ class Accounts:
                     return answer
                 continue
             about = {"key": key, "version": 1, "role": user.role, "mrn": user.mrn,
-                     "visitor": (await self._hash(network(address)))[:6]}
+                     "visitor": (await self._hash(address))[:6]}
             try:
                 await self._store.insert(LIMITS, {**about, **changes})
             except DuplicateRecordError:

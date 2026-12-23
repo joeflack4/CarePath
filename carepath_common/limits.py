@@ -1,4 +1,5 @@
 """Request limits for public routes, which have no sign-in. Counts are kept per process."""
+import ipaddress
 import time
 from collections import deque
 from typing import Deque, Dict
@@ -37,10 +38,22 @@ class RateLimiter:
             self._today.append(now)
 
 
+def network(address: str) -> str:
+    """The address, or for IPv6 its /64 network: one connection usually has all of it to choose from."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if ip.version == 6:
+        return str(ip.ipv4_mapped or ipaddress.ip_network((ip, 64), strict=False))
+    return str(ip)
+
+
 def client_address(request: Request, trust_forwarded: bool) -> str:
+    """Who a limit counts: where the request comes from, as `network` puts it."""
     if trust_forwarded:
         # The host's proxy appends the real address last. Callers can fake the earlier ones.
         forwarded = request.headers.get("x-forwarded-for", "")
         if forwarded:
-            return forwarded.split(",")[-1].strip()
-    return request.client.host if request.client else "unknown"
+            return network(forwarded.split(",")[-1].strip())
+    return network(request.client.host) if request.client else "unknown"

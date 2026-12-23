@@ -7,9 +7,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from carepath_common.access import User
+from carepath_common.limits import network
 from features.agents import settings as agent_settings
+from features.auth import settings as auth_settings
 from features.limits import Settings, policy, settings
-from features.limits.accounts import LIMITS, Accounts, network
+from features.limits.accounts import LIMITS, Accounts
 from service_chat.config import settings as chat_settings
 from service_combined.app import create_app as create_combined_app
 from service_combined.config import settings as combined_settings
@@ -133,6 +135,16 @@ def test_an_ipv6_network_is_one_address():
     assert network("2001:db8:1:2::1") == network("2001:db8:1:2:ffff::9") != network("2001:db8:1:3::1")
     assert network("::ffff:9.9.9.9") == network("9.9.9.9") == "9.9.9.9"
     assert network("unknown") == "unknown"
+
+
+def test_changing_the_address_within_an_ipv6_network_does_not_get_round_the_limit_a_minute(monkeypatch):
+    monkeypatch.setattr(auth_settings, "TRUST_X_FORWARDED_FOR", True)
+    monkeypatch.setattr(auth_settings, "LOGIN_MAX_PER_MINUTE", 2)
+    with TestClient(create_combined_app()) as client:
+        def sign_in_from(address):
+            return client.post("/api/auth/login", json={"role": "admin"}, headers={"X-Forwarded-For": f"1.2.3.4, {address}"}).status_code
+        assert [sign_in_from(f"2001:db8:1:2::{n}") for n in (1, 2, 3)] == [200, 200, 429]
+        assert sign_in_from("2001:db8:1:3::1") == 200
 
 
 def test_addresses_are_not_stored():

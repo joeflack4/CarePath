@@ -3,7 +3,7 @@
 Nothing here is generated, and none of it is medical advice. The chat page shows answers as Markdown.
 """
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 from service_chat.services.record_facts import amount, compared, day, moment
 
@@ -21,8 +21,20 @@ APPOINTMENT_WORDS = re.compile(r"\b(?:appointments?|appts?|next visit|upcoming|b
 GROWTH_ANY = re.compile(r"\b(growth|growing|grown|percentiles?)\b", re.I)
 
 
-def demo_answer(query: str, summary: Dict[str, Any]) -> Optional[str]:
-    """An answer about labs, growth, doctors or appointments, or None if the question isn't about them."""
+def demo_answer(query: str, summary: Dict[str, Any], earlier: Sequence[str] = ()) -> Optional[str]:
+    """
+    An answer about labs, growth, doctors or appointments, or None if the question isn't about them.
+
+    A follow-up such as "and now?" is about the same as the last question that was.
+    """
+    for question in (query, *reversed(earlier)):
+        answer = _answer(question, summary)
+        if answer:
+            return answer
+    return None
+
+
+def _answer(query: str, summary: Dict[str, Any]) -> Optional[str]:
     labs, growth = summary.get("recent_labs") or [], summary.get("growth") or []
     named = [test for test in labs if re.search(rf"\b{re.escape(test['test'])}\b", query, re.I)]
     measures = [measure for measure, words in GROWTH_WORDS.items() if words.search(query)]

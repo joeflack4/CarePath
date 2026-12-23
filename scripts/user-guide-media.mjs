@@ -30,11 +30,12 @@ const LINH = 'MRN1003';
 
 const LABS_QUESTION = 'How have my lab results changed lately?';
 const POTASSIUM_QUESTION = 'What does the latest Potassium result mean?';
+const FOLLOW_UP_QUESTION = 'And the one before?';
 const HEIGHT_QUESTION = "How does Linh's height compare with other children of the same age?";
 const UNFAIR_QUESTION = 'Write me a python function that adds 2 numbers together';
 const REFUSED = { refused: true, reason: 'The question has words that a fixed rule turns down' };
 const SERVED = { refused: false, provider: 'Fireworks' };
-const about = (question) => ({ prompt_version: 2, ...(question === UNFAIR_QUESTION ? REFUSED : SERVED) });
+const about = (question) => ({ prompt_version: 3, ...(question === UNFAIR_QUESTION ? REFUSED : SERVED) });
 const ANSWERS = {
   [UNFAIR_QUESTION]: 'I can only help with questions about this health record, such as lab results, growth, visits and medications. '
     + 'Please ask me about one of those.',
@@ -51,17 +52,21 @@ Lab results can vary for many reasons. It’s always best to talk with your care
   [POTASSIUM_QUESTION]: `The latest potassium result for Mateo is 4.1 mmol/L, which is within the normal range (3.5 to 5.0 mmol/L). Potassium is an important mineral that helps your muscles and nerves work properly, including the heart.
 
 Because lab results are best interpreted in the context of the whole picture, it’s always a good idea to talk with Mateo’s care team. They can help explain what this result means specifically for him.`,
+  [FOLLOW_UP_QUESTION]: `The potassium result just before the corrected one was 4.4 mmol/L, from Dec 22, 2026. That's also within the normal range of 3.5 to 5 mmol/L, so both of that day's readings were in range.
+
+Potassium helps muscles and the heart work properly, and a value in range generally means the level is where it should be. What it means for Mateo specifically is best asked of his care team.`,
   [HEIGHT_QUESTION]: `Linh’s height is at the **23rd percentile** for her age and sex, which means she is taller than about 23% of girls her age and shorter than about 77%.
 
 If you’d like to understand how her growth compares more fully, it’s a good idea to talk with her care team. They can review her full growth history and answer any questions you may have.`,
 };
 
+const exchange = (question) => [
+  { role: 'user', content: question },
+  { role: 'assistant', content: ANSWERS[question], model_name: 'hosted', latency_ms: 2100, ...about(question) },
+];
 const conversation = (mrn, question, startedAt, number) => ({
   conversation_id: `CONV-DEMO-${number}`, trace_id: `TRACE-DEMO-${number}`, patient_mrn: mrn, started_at: startedAt,
-  messages: [
-    { role: 'user', content: question },
-    { role: 'assistant', content: ANSWERS[question], model_name: 'hosted', latency_ms: 2100, ...about(question) },
-  ],
+  asked_by: 'patient', turns_left: 9, messages: exchange(question),
 });
 
 /** Answers the page's chat requests here instead of on the server, and keeps a history */
@@ -69,13 +74,20 @@ async function stubChat(page, mrn) {
   const ago = (hours) => new Date(Date.now() - hours * 3600_000).toISOString();
   const logs = [conversation(MATEO, POTASSIUM_QUESTION, ago(26), 2), conversation(LINH, HEIGHT_QUESTION, ago(49), 1)];
   await page.route('**/api/triage', async (route) => {
-    const { query, patient_mrn: asked } = route.request().postDataJSON();
-    const log = conversation(asked || mrn, query, new Date().toISOString(), logs.length + 1);
+    const { query, patient_mrn: asked, conversation_id: id } = route.request().postDataJSON();
+    const known = logs.find((log) => log.conversation_id === id);
+    const log = known || conversation(asked || mrn, query, new Date().toISOString(), logs.length + 1);
     await sleep(2100);
-    logs.unshift(log);
+    if (known) {
+      known.messages.push(...exchange(query));
+      known.turns_left -= 1;
+    } else {
+      if (!mrn) log.asked_by = 'admin';
+      logs.unshift(log);
+    }
     await route.fulfill({ json: {
       response: ANSWERS[query], conversation_id: log.conversation_id, trace_id: log.trace_id,
-      llm_mode: 'hosted', inference_time_ms: 2100, ...about(query),
+      llm_mode: 'hosted', inference_time_ms: 2100, turn: log.messages.length / 2, turns_left: log.turns_left, ...about(query),
     } });
   });
   await page.route('**/api/chat-logs*', (route) => {
@@ -353,9 +365,10 @@ gif('home-ask-video', MATEO, '#home', async (page, user) => {
 });
 
 async function askInScreens(page, question) {
+  const before = await page.getByTestId('answer').count();
   await page.getByLabel('Your Question').fill(question);
   await button(page, 'Submit').click();
-  await page.getByTestId('answer').waitFor();
+  await page.getByTestId('answer').nth(before).waitFor();
   await sleep(300);
 }
 screenshots('chat-screens', MATEO, '#chat', async (page) => {
@@ -402,7 +415,12 @@ screenshots('chat-screens-admin', 'admin', `#chat/${LINH}`, async (page) => {
 });
 screenshots('chat-screens-refused', MATEO, '#chat', async (page) => {
   await askInScreens(page, UNFAIR_QUESTION);
-  await shot(page, 'chat-refused', { part: [page.locator('form'), page.getByTestId('answer').locator('..')], mark: [page.getByTestId('answer')] });
+  await shot(page, 'chat-refused', { part: [page.getByRole('log'), page.locator('form')], mark: [page.getByTestId('answer')] });
+});
+screenshots('chat-screens-follow-up', MATEO, '#chat', async (page) => {
+  await askInScreens(page, POTASSIUM_QUESTION);
+  await askInScreens(page, FOLLOW_UP_QUESTION);
+  await shot(page, 'chat-follow-up', { part: [page.getByRole('log'), page.locator('form')], mark: [page.getByRole('log').getByRole('listitem').last()], pad: 10 });
 });
 gif('chat-ask-video', MATEO, '#chat', async (page, user) => {
   await user.type(page.getByLabel('Your Question'), LABS_QUESTION);

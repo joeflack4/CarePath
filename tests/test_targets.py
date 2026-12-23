@@ -24,7 +24,7 @@ def test_question_is_answered_and_stored(target):
 def test_the_model_gets_the_patient_summary(target, monkeypatch):
     seen = {}
 
-    async def fake_generate(mode, query, patient_summary):
+    async def fake_generate(mode, query, patient_summary, earlier):
         seen.update(patient_summary)
         return Generated("ok", mode)
 

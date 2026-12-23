@@ -2,8 +2,9 @@
 import logging
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
-from typing import Dict, Any, Optional, Tuple, Union
+from typing import Dict, Any, Optional, Sequence, Tuple, Union
 
+from service_chat.services.conversation import Turn
 from service_chat.services.hf_client import Generated, generate_response_hosted
 
 logger = logging.getLogger(__name__)
@@ -19,7 +20,7 @@ _llama_model_cache: Optional[Any] = None
 _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="llm-inference")
 
 
-def generate_response_mock(query: str, patient_summary: Dict[str, Any]) -> str:
+def generate_response_mock(query: str, patient_summary: Dict[str, Any], earlier: Sequence[Turn] = ()) -> str:
     """
     Generate a mock response for testing. Questions about labs or growth get an answer from the record.
 
@@ -32,7 +33,7 @@ def generate_response_mock(query: str, patient_summary: Dict[str, Any]) -> str:
     """
     from .demo_answers import demo_answer
 
-    answer = demo_answer(query, patient_summary)
+    answer = demo_answer(query, patient_summary, [turn.question for turn in earlier])
     if answer:
         return answer
     return "This is a mock response from the AI assistant. In production, this would be replaced with a real LLM response."
@@ -58,7 +59,7 @@ def _load_model_cached():
     return _model_cache
 
 
-def generate_response_qwen(query: str, patient_summary: Dict[str, Any]) -> str:
+def generate_response_qwen(query: str, patient_summary: Dict[str, Any], earlier: Sequence[Turn] = ()) -> str:
     """
     Generate a response using Qwen3-4B-Thinking-2507 model.
 
@@ -91,7 +92,7 @@ def generate_response_qwen(query: str, patient_summary: Dict[str, Any]) -> str:
 
     # Build the prompt from RAG service
     from .rag_service import build_prompt
-    prompt = build_prompt(query, patient_summary)
+    prompt = build_prompt(query, patient_summary, earlier)
 
     # Tokenize input with attention mask
     inputs = tokenizer(prompt, return_tensors="pt", padding=True)
@@ -160,7 +161,7 @@ def _load_gguf_model_cached():
     return _llama_model_cache
 
 
-def _generate_response_gguf_sync(query: str, patient_summary: Dict[str, Any]) -> str:
+def _generate_response_gguf_sync(query: str, patient_summary: Dict[str, Any], earlier: Sequence[Turn] = ()) -> str:
     """
     Synchronous GGUF inference (runs in background thread).
 
@@ -184,7 +185,7 @@ def _generate_response_gguf_sync(query: str, patient_summary: Dict[str, Any]) ->
     # Build the prompt from RAG service
     prompt_start = time.time()
     from .rag_service import build_prompt
-    prompt = build_prompt(query, patient_summary)
+    prompt = build_prompt(query, patient_summary, earlier)
     logger.info(f"[{thread_name}] Prompt built in {time.time() - prompt_start:.1f}s (length={len(prompt)} chars)")
 
     from ..config import settings
@@ -212,7 +213,7 @@ def _generate_response_gguf_sync(query: str, patient_summary: Dict[str, Any]) ->
     return response
 
 
-async def generate_response_gguf(query: str, patient_summary: Dict[str, Any]) -> str:
+async def generate_response_gguf(query: str, patient_summary: Dict[str, Any], earlier: Sequence[Turn] = ()) -> str:
     """
     Generate a response using GGUF quantized model with llama.cpp.
 
@@ -235,12 +236,13 @@ async def generate_response_gguf(query: str, patient_summary: Dict[str, Any]) ->
         _executor,
         _generate_response_gguf_sync,
         query,
-        patient_summary
+        patient_summary,
+        earlier
     )
     return response
 
 
-async def generate_response(mode: str, query: str, patient_summary: Dict[str, Any]) -> Generated:
+async def generate_response(mode: str, query: str, patient_summary: Dict[str, Any], earlier: Sequence[Turn] = ()) -> Generated:
     """
     Generate a response using the specified LLM mode. For a visitor's question, use answer.answer_question, which also checks it.
 
@@ -252,18 +254,20 @@ async def generate_response(mode: str, query: str, patient_summary: Dict[str, An
             - "hosted": Uses the model in HF_CHAT_MODEL, hosted by Hugging Face (RECOMMENDED)
         query: User's question
         patient_summary: Patient data from service_db_api
+        earlier: The conversation so far
 
     Raises:
         ValueError: If mode is not recognized
     """
+    last = earlier[-1:]  # The local models have room for little more than the rules and the record
     if mode == "mock":
-        return Generated(generate_response_mock(query, patient_summary), mode)
+        return Generated(generate_response_mock(query, patient_summary, earlier), mode)
     elif mode == "gguf":
-        return Generated(await generate_response_gguf(query, patient_summary), mode)
+        return Generated(await generate_response_gguf(query, patient_summary, last), mode)
     elif mode in ("qwen", "Qwen3-4B-Thinking-2507"):
-        return Generated(generate_response_qwen(query, patient_summary), mode)
+        return Generated(generate_response_qwen(query, patient_summary, last), mode)
     elif mode == "hosted":
-        return await generate_response_hosted(query, patient_summary)
+        return await generate_response_hosted(query, patient_summary, earlier)
     else:
         raise ValueError(
             f"Unknown LLM mode: {mode}. "

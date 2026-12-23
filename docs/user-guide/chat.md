@@ -15,16 +15,21 @@ The answers are written by an AI and can be wrong. They aren't medical advice.
 
 1. Type in the **Your Question** box, for example "How have my lab results changed lately?"
 2. Choose **Submit**. A timer shows how long the answer is taking.
-3. Your question and the answer appear below the box.
+3. Your question and the answer appear above the box, and the box is ready for the next question.
 
 ![The question box and the Submit button, outlined](../media/user-guide/chat-ask.png)
 
-Each question stands on its own: the assistant doesn't remember the one before. So ask "Is my potassium normal now?" and not
-"And now?"
+The assistant remembers the chat you're in, so you can go on with "And the one before?", "Why?" or "Explain it more simply":
+
+![A follow-up question and its answer, under the first one](../media/user-guide/chat-follow-up.png)
+
+- It doesn't remember other chats, or a question it refused.
+- One chat holds 10 questions. Near the end the page says how many are left, and then offers a new chat. Each question also counts toward
+  [your limit for the hour](#how-many-questions-you-can-ask).
 
 You can look at another tab while you wait. The answer will be there when you come back.
 
-If something goes wrong, a red message says so. Choose **Try again** to get your question back, ready to send.
+If something goes wrong, a red message says so. Your question is back in the box: change it if you like, or choose **Try again** to send it as it is. If the chat itself is gone, because the demo was restarted, choose **Ask in a new chat**.
 
 You can also start from [Home](home.md#ask-about-this) or [Charts](charts.md): **Ask about this** brings you here with a question
 filled in.
@@ -72,7 +77,7 @@ The limit is for the account you're signed in as, on your network, whichever pat
 
 ## Start a new chat
 
-Choose **New chat**, above the question box, to clear the page. The old question and answer stay in the history.
+Choose **New chat**, above the conversation, to start over. The assistant then no longer has the old questions in mind. They stay in the history.
 
 ![The New chat button, outlined](../media/user-guide/chat-new.png)
 
@@ -83,11 +88,12 @@ Choose **New chat**, above the question box, to clear the page. The old question
 
 </details>
 
-## Look back at earlier questions
+## Look back at earlier chats
 
-1. Choose **History**. A panel opens beside the chat, or over it on a phone. The newest questions are first.
-2. Choose one to read the whole question and answer again, with its date.
-3. Choose **New chat** to go back to asking, or **Close** to put the panel away.
+1. Choose **History**. A panel opens beside the chat, or over it on a phone. Each chat has one line, with
+   the last used first.
+2. Choose one to read it again, with every question and answer.
+3. Type in the box below it to go on with that chat, or choose **New chat** to start another. **Close** puts the panel away.
 
 ![The History button and the panel it opens, outlined](../media/user-guide/chat-history.png)
 
@@ -107,7 +113,8 @@ patient and see them, and so can the admin.
 
 - The page says who you're asking about, such as "Ask about Mateo Rivera". To ask about someone else, change the
   [patient dropdown](admin.md#choosing-a-patient).
-- **History** can show **This patient** or **Everyone**. With Everyone, each question also says who it was about.
+- **History** can show **This patient** or **Everyone**. With Everyone, each chat also says who it was about. You can read what a patient asked, but
+  only go on with chats that an admin started.
 - **LLM Mode**, next to Submit, chooses which AI model answers. Open it, then choose from the list or type to search it.
   With the keyboard: the arrow keys move, **Enter** chooses and **Escape** closes. **Server default** names its model in
   brackets and is right for almost everyone. **Mock (Testing)** gives an instant ready-made answer without using an AI.

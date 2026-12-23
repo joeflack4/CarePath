@@ -4,6 +4,7 @@
 import AgentsPage from './agents/AgentsPage';
 import LabFeed from './components/LabFeed';
 import InboxPage from './inbox/InboxPage';
+import LimitsPage from './limits/LimitsPage';
 import ChartsPage from './components/ChartsPage';
 import PatientPage from './components/patient/PatientPage';
 
@@ -30,6 +31,7 @@ export const PAGES = [
     <InboxPage key={patient.mrn} admin={admin} mrn={patient.mrn} name={patient.name} unread={unread} onRead={onRead} />
   ) },
   { id: 'agents', label: 'Agents', adminOnly: true, noPatient: true, render: ({ sub }) => <AgentsPage path={sub} /> },
+  { id: 'limits', label: 'Limits', adminOnly: true, noPatient: true, render: () => <LimitsPage /> },
 ];
 
 const firstName = (patient) => patient.name?.split(' ')[0] || 'this patient';

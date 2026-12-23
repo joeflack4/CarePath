@@ -2,7 +2,7 @@
 // The admin's Agents page has pages of its own instead, such as /#agents/try.
 export const OUTSIDE = 'outside'; // A record from the public SMART sandbox, on the Charts page only
 
-const PAGE_IDS = ['home', 'chat', 'labs', 'charts', 'inbox', 'agents'];
+const PAGE_IDS = ['home', 'chat', 'labs', 'charts', 'inbox', 'agents', 'limits'];
 const OLD_PAGES = { patient: 'home', history: 'chat', feed: 'labs' };
 
 /** Open a page of the app, such as "chat" or "home/MRN1001". */
@@ -41,6 +41,7 @@ export function readAddress(hash) {
 /** The address of a page. A patient's never has a record number in it, because it could only be their own. */
 export function writeAddress({ page, sub, mrn, outside, everyone, growth }, role) {
   if (page === 'agents') return sub ? `${page}/${sub}` : page;
+  if (page === 'limits') return page;
   const patient = outside ? OUTSIDE : role === 'admin' && mrn;
   const query = growth ? `?growth=${encodeURIComponent(growth)}` : everyone && role === 'admin' ? '?show=everyone' : '';
   return page + (patient ? `/${encodeURIComponent(patient)}` : '') + query;

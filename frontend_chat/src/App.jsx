@@ -65,7 +65,7 @@ function useAddress(me) {
 
   const address = admin
     ? { ...wanted, mrn: wanted.mrn || lastMrn }
-    : { ...wanted, page: wanted.page === 'agents' ? 'home' : wanted.page, mrn: me.patient.mrn, everyone: false, outside: false };
+    : { ...wanted, page: PAGES.find((p) => p.id === wanted.page)?.adminOnly ? 'home' : wanted.page, mrn: me.patient.mrn, everyone: false, outside: false };
   return [address, wanted];
 }
 

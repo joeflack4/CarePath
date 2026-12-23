@@ -12,6 +12,8 @@ const history = (page) => page.getByRole('complementary', { name: 'Chat history'
   .or(page.getByRole('dialog', { name: 'Chat history' }))
 
 async function open(page, who = 'MRN1001') {
+  // Asked beside every patient's question. The server takes 20 a minute from one address, and the inbox's own tests need them
+  await page.route('**/inbox/route', (route) => route.fulfill({ json: { to: 'chat', reason: '', offer: null, notice: null, test: null } }))
   await signIn(page, who)
   await page.goto(who === 'admin' ? '/#chat/MRN1001' : '/#chat')
   await page.reload()

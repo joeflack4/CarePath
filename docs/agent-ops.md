@@ -3,7 +3,7 @@
 How CarePath's AI agents are run: what they may do, how their work is checked, and how a new version goes live. This page
 lists the decisions and the open issues. The full design, with its measurements, is in [design-agents.md](design-agents.md).
 
-**Related:** [Mission Control](https://github.com/joeflack4/mission-control/blob/main/docs/agent-ops.md) applies the same ideas to coding agents
+**Related:** [Mission Control](https://github.com/joeflack4/mission-control-center/blob/main/docs/agent-ops.md) applies the same ideas to coding agents
 ([compared below](#shared-with-mission-control)). The [background notes](https://github.com/joeflack4/productivity/blob/main/agent-ops/README.md) are private.
 
 ## Decided
@@ -55,9 +55,9 @@ CarePath's agent works for a clinic. Mission Control watches the coding agents t
 
 | Idea | Here | In Mission Control |
 |---|---|---|
-| Proof of work | The patient's record | [GitHub, git, the web page or the disk](https://github.com/joeflack4/mission-control/blob/main/docs/agent-ops.md#decided) |
-| Stopping an agent | Tool switches and pause | Off switch and limits, [#18](https://github.com/joeflack4/mission-control/issues/18) |
-| Approvals | One exact change | By risk, [#19](https://github.com/joeflack4/mission-control/issues/19) |
-| Jev | [New lab results](design-agents.md#a-second-opinion) | Risky tool calls, [#40](https://github.com/joeflack4/mission-control/issues/40) |
-| Failures into tests | [#82](https://github.com/joeflack4/CarePath/issues/82) | [#20](https://github.com/joeflack4/mission-control/issues/20) |
-| Cost of a confirmed result | Built | [#39](https://github.com/joeflack4/mission-control/issues/39) |
+| Proof of work | The patient's record | [GitHub, git, the web page or the disk](https://github.com/joeflack4/mission-control-center/blob/main/docs/agent-ops.md#decided) |
+| Stopping an agent | Tool switches and pause | Off switch and limits, [#18](https://github.com/joeflack4/mission-control-center/issues/18) |
+| Approvals | One exact change | By risk, [#19](https://github.com/joeflack4/mission-control-center/issues/19) |
+| Jev | [New lab results](design-agents.md#a-second-opinion) | Risky tool calls, [#40](https://github.com/joeflack4/mission-control-center/issues/40) |
+| Failures into tests | [#82](https://github.com/joeflack4/CarePath/issues/82) | [#20](https://github.com/joeflack4/mission-control-center/issues/20) |
+| Cost of a confirmed result | Built | [#39](https://github.com/joeflack4/mission-control-center/issues/39) |

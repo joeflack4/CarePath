@@ -22,6 +22,7 @@ PUBLIC = {
     "/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc",  # Describe the API. No data
     "/fhir/.well-known/smart-configuration", "/fhir/metadata",  # The same, for the FHIR server
     "/fhir/auth/token",  # Needs a single-use code and its PKCE verifier. The app calls it, not the visitor
+    "/agent-tools/{tool}",  # For the agent service only: a signed pass (tests/test_agent_service.py). 404 while that isn't set up
     "/{path:path}",  # The JSON 404 for unknown addresses
 }
 

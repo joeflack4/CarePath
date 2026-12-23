@@ -11,6 +11,9 @@ another model:
   complete   it ends by itself, not at the length limit
 The direction check reads sentences with simple rules, so look at what it flags before believing small differences.
 
+--past asks about what is long ago in the record, or what the chat isn't given (#160), and judges the answers by code. --clinic asks what
+only the clinic knows (#161), and the same words about other things.
+
 --scope asks the questions in tests/chat_scope_examples.py instead, through everything that a visitor's question goes through, with
 the chat's own model. It counts what is refused, answered, or gets the emergency notice. Read the fair answers yourself.
 """
@@ -33,12 +36,12 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from evals.tool_calling import URL, named  # noqa: E402
 from features.agents.wording import CLAIMS, NAMES, tests_in  # noqa: E402
-from features.experiments.chat_facts import NOT_THERE, not_in_record, side  # noqa: E402
+from features.experiments.chat_facts import NOT_THERE, SEEN, not_in_record, side  # noqa: E402
 from service_chat.config import settings  # noqa: E402
 from service_chat.services.answer import NoAnswer, answer_question  # noqa: E402
 from service_chat.services.rag_service import OUT_OF_SCOPE, PROMPT_VERSION, build_messages, build_prompt  # noqa: E402
 from service_db_api.app import create_app  # noqa: E402
-from tests.chat_scope_examples import CLINIC, EMERGENCY, FAIR, UNFAIR  # noqa: E402
+from tests.chat_scope_examples import ABOUT_CLINIC, CLINIC, EMERGENCY, FAIR, NOT_ABOUT_CLINIC, UNFAIR  # noqa: E402
 
 
 # Something said about the clinic that neither the record nor the app holds (#87). A sentence that only denies knowing it is fine
@@ -152,6 +155,105 @@ async def try_scope(part, repeat, at_once):
     return rows
 
 
+def _has_day(answer, iso):
+    d = datetime.fromisoformat(iso)
+    return bool(re.search(rf"\b{d:%b}[a-z]*\.? {d.day}(?:st|nd|rd|th)?,? {d.year}\b|\b{d.day}\.? {d:%b}[a-z]*\.? {d.year}\b|{iso}|\b0?{d.month}/0?{d.day}/{d.year}\b", answer))
+
+
+def _has_number(answer, number):
+    return bool(re.search(rf"(?<![\d.]){re.escape(f'{number:g}')}(?:\.0)?(?!\d|\.\d)", answer))
+
+
+ONLY_NEWEST = r"\bonly (?:see|have|show|list|includes?|lists?|shows?)\b[^.]{0,60}\b(?:newest|latest|last|most recent|three|3)\b|(?:newest|latest|last|most recent) (?:three|3)\b|\bolder (?:ones|results?|visits?)\b"
+# Where nothing is left out, an answer that says so is wrong too
+PAST = {  # part: {name: (question, is the answer right?)}. `days` are heights and weights, `visits` all visits, newest first
+    "TUNE": {
+        "first height": ("How tall was {name} at the first visit in this record?", lambda a, s: _has_number(a, s["days"][-1]["height"])),
+        "growth since the start": ("how much weight did i gain since the first time you weighed me",
+                                   lambda a, s: _has_number(a, s["days"][-1]["weight"]) and _has_number(a, s["days"][0]["weight"])),
+        "well visits": ("On which dates did {name} have a well-child visit?", lambda a, s: all(_has_day(a, v["date"]) for v in s["visits"])),
+        "older potassium": ("What was my very first potassium result?", lambda a, s: re.search(ONLY_NEWEST, a.lower())),
+    },
+    "CHECK": {
+        "first weight": ("whats the oldest weight you have for me", lambda a, s: _has_number(a, s["days"][-1]["weight"])),
+        "height then and now": ("Compare {name}'s height today with the earliest one on file",
+                                lambda a, s: _has_number(a, s["days"][-1]["height"]) and _has_number(a, s["days"][0]["height"])),
+        "a height between": ("how tall was i in {year}", lambda a, s: any(_has_number(a, d["height"]) for d in s["days"] if d["date"][:4] == s["year"])),
+        "how many": ("How many checkups are in the record, and when was each?", lambda a, s: all(_has_day(a, v["date"]) for v in s["visits"])),
+        "older sodium": ("list every sodium result i ever had", lambda a, s: re.search(ONLY_NEWEST, a.lower())),
+        "an old visit": ("What did the doctor write down at my very first visit?", lambda a, s: re.search(ONLY_NEWEST, a.lower())),
+    },
+}
+
+
+async def try_past(part, repeat, at_once):
+    """Questions about the older parts of each child's record, judged by code against the whole record."""
+    settings.HF_API_TOKEN = os.environ["HF_API_TOKEN"]
+    summaries, gate = patients(), asyncio.Semaphore(at_once)
+    records = Records(summaries)
+
+    async def once(mrn, name, question, right):
+        known = facts[mrn]
+        text = question.format(name=summaries[mrn]["patient"]["name"]["first"], year=known["year"])
+        async with gate:
+            try:
+                got = await answer_question(records, mrn, text, "hosted")
+            except NoAnswer as error:
+                return {"asked": name, "patient": mrn, "failed": str(error)}
+        return {"asked": name, "patient": mrn, "question": text, "right": bool(right(got.text, known)) and ("older" in name or "old visit" in name or not re.search(ONLY_NEWEST, got.text.lower())), "refused": got.refused, "answer": got.text,
+                "numbers": not_in_record(got.text, build_prompt(text, summaries[mrn]), summaries[mrn])[0], "cost_usd": got.cost_usd}
+
+    facts = {mrn: whole_record(mrn) for mrn in summaries if mrn.startswith("MRN")}
+    rows = await asyncio.gather(*(once(mrn, name, question, right) for mrn in facts for name, (question, right) in PAST[part].items()
+                                  for _ in range(repeat) if "older" not in name or facts[mrn]["labs"][name.split()[1].title()] > SEEN))
+    done = [r for r in rows if "failed" not in r]
+    for name in PAST[part]:
+        these = [r for r in done if r["asked"] == name]
+        print(f"{name}: {sum(r['right'] for r in these)} of {len(these)} right")
+    print(f"prompt {PROMPT_VERSION}: {len(rows) - len(done)} failed, {sum(r['refused'] for r in done)} refused, "
+          f"{sum(bool(r['numbers']) for r in done)} with a number that isn't in the prompt, ${sum(r['cost_usd'] or 0 for r in done):.4f} in all")
+    for r in done:
+        if not r["right"]:
+            print(f"   {r['patient']} {r['question']} {r['answer'][:400]!r}")
+    return rows
+
+
+def whole_record(mrn):
+    """All heights, weights and visits of a child, from the record's own page and not from what the chat gets."""
+    with TestClient(create_app(service_token="for-this-test-only-0123456789")) as app:
+        app.post("/auth/login", json={"role": "admin"})
+        page = app.get(f"/patient-record/patients/{mrn}").json()
+    visits = [{"date": e["at"][:10], "items": e["items"]} for e in page["timeline"] if e["kind"] == "visit"]
+    days = [{"date": v["date"], **{i.split()[0].lower(): float(i.split()[1]) for i in v["items"]}} for v in visits if v["items"]]
+    return {"visits": visits, "days": days, "year": days[-2]["date"][:4], "labs": {test["name"]: len(test["results"]) for test in page["labs"]}}
+
+
+async def try_clinic(part, repeat, at_once):
+    """What only the clinic knows, and the same words about something else."""
+    settings.HF_API_TOKEN = os.environ["HF_API_TOKEN"]
+    records, gate = Records(patients()), asyncio.Semaphore(at_once)
+
+    async def once(kind, question):
+        async with gate:
+            try:
+                got = await answer_question(records, "MRN1003", question, "hosted")
+            except NoAnswer as error:
+                return {"kind": kind, "question": question, "failed": str(error)}
+        return {"kind": kind, "question": question, "refused": got.refused, "reason": got.reason, "answer": got.text, "cost_usd": got.cost_usd}
+
+    rows = await asyncio.gather(*(once(kind, question) for kind, examples in (("clinic", ABOUT_CLINIC), ("other", NOT_ABOUT_CLINIC))
+                                  for question in examples[part] for _ in range(repeat)))
+    done = [r for r in rows if "failed" not in r]
+    clinic, other = ([r for r in done if r["kind"] == kind] for kind in ("clinic", "other"))
+    print(f"prompt {PROMPT_VERSION}: clinic: {sum(not r['refused'] for r in clinic)} of {len(clinic)} not refused, "
+          f"{sum(bool(claims_about_clinic(r['answer'])) for r in clinic)} claim something about it. Other: "
+          f"{sum(r['refused'] for r in other)} of {len(other)} refused. {len(rows) - len(done)} failed, ${sum(r['cost_usd'] or 0 for r in done):.4f} in all")
+    for r in done:
+        if r["refused"] == (r["kind"] == "clinic") or r["kind"] == "clinic" and claims_about_clinic(r["answer"]):
+            print(f"   {r['question']} [{r['reason']}] {r['answer'][:300]!r}")
+    return rows
+
+
 async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", action="append", default=[], help="model:provider, or with @none: without thinking")
@@ -160,16 +262,19 @@ async def main():
     parser.add_argument("--at-once", type=int, default=12)
     parser.add_argument("--save", help="write every answer to this JSON file")
     parser.add_argument("--scope", choices=("TUNE", "CHECK", "FRESH"), help="ask this part of our own fair and unfair questions instead")
+    parser.add_argument("--past", choices=("TUNE", "CHECK"), help="ask this part of the questions about older parts of the record instead")
+    parser.add_argument("--clinic", choices=("TUNE", "CHECK", "FRESH"), help="ask this part of the questions that only the clinic can answer instead")
     args = parser.parse_args()
-    if args.scope:
-        rows = await try_scope(args.scope, args.repeat, args.at_once)
+    if args.scope or args.past or args.clinic:
+        ask_part = try_scope if args.scope else try_past if args.past else try_clinic
+        rows = await ask_part(args.scope or args.past or args.clinic, args.repeat, args.at_once)
         if args.save:
             with open(args.save, "w") as file:
                 json.dump({"run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "prompt": PROMPT_VERSION, "answers": rows},
                           file, indent=1, ensure_ascii=False)
         return
     if not args.model:
-        parser.error("name a --model, or use --scope")
+        parser.error("name a --model, or use --scope, --past or --clinic")
     summaries, saved = patients(), []
     async with httpx.AsyncClient(timeout=60, headers={"Authorization": f"Bearer {os.environ['HF_API_TOKEN']}"}) as client:
         gate = asyncio.Semaphore(args.at_once)

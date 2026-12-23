@@ -287,7 +287,9 @@ Nothing is written to the database.
 | Rate limits | `evals/results/rate-limits-2026-12-22.json` |
 
 **Not shown:** `chat-scope-2026-12-22.json`. It was taken while the check of each question was being written, on the examples that it was
-tuned on, and before its last fixes. The experiment `chat-scope` measures the same on questions kept aside.
+tuned on, and before its last fixes. The experiment `chat-scope` measures the same on questions kept aside. Nor is
+`chat-past-and-clinic-2026-12-22.json`, which compares prompts 3 and 4 on examples written for that change
+([what the chat sees](design-agents.md#what-the-chat-sees-of-the-record)).
 
 - **They aren't runs.** They have no series, are in no chart, and don't count for the day's limits.
 - **Nothing is filled in.** A measure or a fact that a file doesn't hold is "not recorded".

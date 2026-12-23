@@ -1,10 +1,11 @@
-"""Puts lab results, growth, doctors and appointments from the patient summary into plain lines."""
+"""Puts lab results, growth, visits, doctors and appointments from the patient summary into plain lines."""
 from datetime import date, datetime
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 PRETTY_UNITS = {"kg/m2": "kg/m²", "10*3/uL": "thousand per µL"}
 
 PROMPT_TESTS, PROMPT_RESULTS, PROMPT_VISITS, PROMPT_DAYS = 15, 3, 3, 6  # The most that goes into a prompt
+PROMPT_PAST = 25  # The same for the short lines of all visits, and of earlier heights and weights
 
 
 def day(iso_date: str) -> str:
@@ -56,6 +57,44 @@ def growth_line(fact: Dict[str, Any]) -> str:
     if fact["percentile"] is not None:
         line += f", percentile {int(fact['percentile'])} for age and sex (CDC 2000)"
     return line
+
+
+def labs_left_out(labs: List[Dict[str, Any]]) -> str:
+    """Says which results the prompt doesn't list, or "" if it lists them all."""
+    older = [t["test"] for t in labs[:PROMPT_TESTS] if t.get("in_record", len(t["results"])) > PROMPT_RESULTS]
+    notes = []
+    if older:
+        which = "every test" if len(older) == len(labs) > 1 else ", ".join(older)
+        notes.append(f"Only the newest {PROMPT_RESULTS} results of a test are listed here. The record has older ones of {which}.")
+    if len(labs) > PROMPT_TESTS:
+        notes.append(f"{len(labs) - PROMPT_TESTS} more tests aren't listed here.")
+    return " ".join(notes)
+
+
+def _newest_and_first(rows: List[Any], what: str) -> tuple:
+    """At most PROMPT_PAST of these, and how the list begins. The very first one always stays, as people compare with it."""
+    if len(rows) <= PROMPT_PAST:
+        return rows, f"All {what}, newest first"
+    return [*rows[:PROMPT_PAST - 1], rows[-1]], f"Of {len(rows)} {what}, only the newest {PROMPT_PAST - 1} and the very first, newest first"
+
+
+def visit_lines(visits: List[Dict[str, str]]) -> str:
+    """The days of all visits, by kind."""
+    shown, title = _newest_and_first(visits, "visits")
+    kinds: Dict[str, List[str]] = {}
+    for visit in shown:
+        kinds.setdefault(visit["kind"], []).append(day(visit["date"]))
+    return "\n".join([f"{title}:", *(f"- {kind}: {'; '.join(days)}" for kind, days in kinds.items())])
+
+
+def past_growth_line(days: List[Dict[str, Any]]) -> str:
+    """Heights and weights before the latest ones."""
+    shown, title = _newest_and_first(days[1:], "earlier heights and weights")
+    if not shown:
+        return "There are no earlier heights or weights in the record."
+    units = {"height": "cm", "weight": "kg"}
+    listed = "; ".join(f"{day(d['date'])}: " + ", ".join(amount(d[m], unit) for m, unit in units.items() if m in d) for d in shown)
+    return f"{title}: {listed}. Earlier BMIs aren't listed here."
 
 
 def doctor_line(doctor: Dict[str, Any]) -> str:

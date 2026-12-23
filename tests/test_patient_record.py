@@ -11,7 +11,7 @@ from features.patient_record.overview import as_chat_patient, chat_context
 from features.patient_record.record import PatientRecord
 from features.patient_record.synthetic import CHILDREN, seed_children
 from service_chat.services.rag_service import RULES, build_prompt
-from service_chat.services.record_facts import moment
+from service_chat.services.record_facts import day, moment, past_growth_line, visit_lines
 from service_db_api.config import settings
 from service_db_api.db.memory import MemoryStore
 from tests.test_lab_feed import WHEN
@@ -101,7 +101,58 @@ def test_the_prompt_stays_short_however_long_the_record_is(target):
         test["results"] *= 50
     summary["recent_labs"] *= 20
     summary["recent_encounters"] *= 20
-    assert len(build_prompt("Hi", summary)) < 6000 + len(RULES)
+    summary["visits"] *= 50
+    summary["heights_and_weights"] *= 50
+    assert len(build_prompt("Hi", summary)) < 6500 + len(RULES)
+
+
+def test_the_chat_gets_every_height_weight_and_visit(target):
+    """#160: it said that the record has no earlier height, and that it doesn't say what older visits were."""
+    for mrn in EVERYONE:
+        summary = target.db(f"/patients/{mrn}/summary").json()
+        prompt = build_prompt("Hi", summary)
+        events = [e for e in target.db(f"/patient-record/patients/{mrn}").json()["timeline"] if e["kind"] == "visit"]
+        assert f"Visits in the record: {len(events)}" in prompt and "encounter_count" not in prompt
+        kinds = {line.split(":")[0]: line for line in prompt.split("VISITS:")[1].split("DOCTORS SEEN:")[0].splitlines()}
+        for event in events:
+            assert day(event["at"][:10]) in kinds[f"- {event['title']}"]
+            for item in event["items"]:
+                name, value, unit = item.split()
+                assert name == "BMI" or f"{float(value):g} {unit}" in prompt
+    assert "All earlier heights and weights" not in prompt  # The last one has a single weight
+
+
+def test_the_prompt_says_what_it_leaves_out(target):
+    summary = target.db("/patients/MRN1003/summary").json()
+    prompt = build_prompt("Hi", summary)
+    assert "All visits, newest first" in prompt and "All earlier heights and weights, newest first" in prompt
+    assert "of all visits, only the newest 3 have their details here" in prompt
+    for test in summary["recent_labs"]:
+        test["in_record"] = 3
+    assert "Only the newest" not in build_prompt("Hi", summary)
+    summary["recent_labs"][0]["in_record"] = 9
+    assert f"Only the newest 3 results of a test are listed here. The record has older ones of {summary['recent_labs'][0]['test']}." in build_prompt("Hi", summary)
+
+
+def test_the_first_visit_and_the_first_height_stay_when_the_list_is_cut():
+    many = [{"date": f"{2026 - n}-01-05", "kind": "Clinic visit", "height": 200 - n} for n in range(60)]
+    lines = visit_lines(many)
+    assert lines.startswith("Of 60 visits, only the newest 24 and the very first, newest first:")
+    assert "Jan 5, 2003" in lines and "Jan 5, 2002" not in lines and lines.endswith("; Jan 5, 1967")
+    line = past_growth_line(many)
+    assert line.startswith("Of 59 earlier heights and weights, only the newest 24 and the very first") and "Jan 5, 1967: 141 cm" in line
+    assert "Jan 5, 2026" not in line and "no earlier" in past_growth_line(many[:1])
+
+
+def test_a_summary_from_an_older_db_api_still_works(target):
+    """On AWS the two services are deployed one after the other."""
+    summary = target.db("/patients/MRN1001/summary").json()
+    for name in ("visits", "heights_and_weights"):
+        del summary[name]
+    for test in summary["recent_labs"]:
+        del test["in_record"]
+    prompt = build_prompt("Hi", summary)
+    assert "Visits in the record: 10" in prompt and "See the details below" in prompt and "All visits" not in prompt
 
 
 def test_samples_include_a_correction_a_repeat_and_a_bad_message():

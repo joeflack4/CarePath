@@ -42,7 +42,11 @@ filled in.
 - **What a word, a test or a number means,** such as "what does MCV mean?".
 - **In your own way:** short, misspelled, in another language, or "explain it like I'm five".
 
-If the record doesn't have the answer, the assistant says so. It can't see free appointments or prices, and can't book, order or change anything.
+If the record doesn't have the answer, the assistant says so. It gets only the newest three results of each lab test, and the notes of the newest three
+visits. When you ask for older ones, it says that it can only see the newest.
+
+It knows nothing about the clinic itself, such as opening hours, parking, the fax number, free appointments or prices, and can't book, order or change anything. Ask
+the clinic about those.
 
 Anything else, such as writing code, a story or a role play, always gets the same answer: "I can only help with questions about this health record,
 such as lab results, growth, visits and medications. Please ask me about one of those."

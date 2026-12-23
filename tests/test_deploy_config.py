@@ -5,6 +5,7 @@ from pathlib import Path
 
 from features.agents import Settings as AgentSettings
 from features.experiments import Settings as ExperimentSettings
+from features.auth import Settings as AuthSettings
 from features.limits import Settings as LimitSettings
 from carepath_common.gate import checked_password
 from service_chat.config import LLM_MODES
@@ -53,7 +54,7 @@ def test_staging_is_closed_and_reaches_nothing_of_the_live_site():
     assert staging["secrets"] == {"GATE_PASSWORD": "carepath-staging-password:latest",
                                   "AGENTS_DATABASE_URL": "carepath-staging-database-url:latest"}
     known = set(ChatSettings.model_fields) | set(DbSettings.model_fields) | set(AgentSettings.model_fields) \
-        | set(CombinedSettings.model_fields) | set(LimitSettings.model_fields)
+        | set(CombinedSettings.model_fields) | set(LimitSettings.model_fields) | set(AuthSettings.model_fields)
     assert set(env) <= known, "misspelled setting"
 
 

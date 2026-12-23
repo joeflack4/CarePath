@@ -102,7 +102,7 @@ The token is stored in Google Secret Manager, set up once by the account's owner
    for the token and doesn't show it.
 
    ```bash
-   gcloud config set project portfolio-demos-517703 && gcloud services enable secretmanager.googleapis.com && read -rsp "Paste the Hugging Face token, then press Enter: " T && echo && printf %s "$T" | gcloud secrets create carepath-hf-api-token --data-file=- && unset T && gcloud secrets add-iam-policy-binding carepath-hf-api-token --member serviceAccount:demo-runtime@portfolio-demos-517703.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor > /dev/null && echo DONE
+   gcloud config set project portfolio-demos-517703 && gcloud services enable secretmanager.googleapis.com && read -rsp "Paste the Hugging Face token, then press Enter: " T && echo && printf %s "$T" | gcloud secrets create carepath-hf-api-token --data-file=- && unset T && gcloud secrets add-iam-policy-binding carepath-hf-api-token --member serviceAccount:carepath-runtime@portfolio-demos-517703.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor > /dev/null && echo DONE
    ```
 
 4. In `deploy/targets.json`, set `"DEFAULT_LLM_MODE": "hosted"` and

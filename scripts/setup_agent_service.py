@@ -21,7 +21,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
 PROJECT = "portfolio-demos-517703"
-APP, WORKFLOW = "demo-runtime", "demo-deployer"
+APP, WORKFLOW = "carepath-runtime", "demo-deployer"
 NAME = "multipaas"  # The database and its user
 TARGETS = json.loads((Path(__file__).resolve().parent.parent / "deploy" / "targets.json").read_text())
 

@@ -25,7 +25,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
 POSTGRES = r"postgres(ql)?://[^\s<>]+"
-APP, WORKFLOW = "demo-runtime", "demo-deployer"
+APP, WORKFLOW = "carepath-runtime", "demo-deployer"
 KINDS = {  # The secret, the Keychain item, what the string looks like, and which accounts may read it
     "neon": ("carepath-agents-database-url", "carepath-neon-url", POSTGRES, (APP,)),
     "staging-neon": ("carepath-staging-database-url", "carepath-staging-neon-url", POSTGRES, (APP,)),

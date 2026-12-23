@@ -483,6 +483,16 @@ def test_a_case_through_the_api(app_with_service):
         assert fake.asked[-1][0] == "GET" and [a[2].get("tools") for a in fake.asked if a[1] == "start"] == [None, {"add_code_match": "off"}]
 
 
+def test_opening_the_page_wakes_the_service(app_with_service):
+    make, fake = app_with_service
+    with make() as client:
+        sign_in(client, prefix="/api")
+        assert client.get("/api/agents/results").status_code == 200 and fake.woken == 0
+        assert client.get("/api/agents/scenarios").status_code == 200
+        client.get("/api/agents/results")  # Lets the call in the background end
+        assert fake.woken == 1 and not fake.asked
+
+
 def test_without_the_setting_there_are_no_tools(combined_client, db_client):
     body = b'{"arguments": {}}'
     for client in (combined_client, db_client):

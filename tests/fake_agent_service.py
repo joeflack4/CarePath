@@ -27,12 +27,16 @@ class FakeService:
     def __init__(self, model):
         self.model, self.app = model, None  # The app with /agent-tools is set later
         self.runs, self.tasks, self.asked, self.troubles = {}, {}, [], []
+        self.woken = 0
         self.before_tool = None  # An async function of the tool's name, to change something in the middle of a run
         self.transport = httpx.MockTransport(self.answer)
 
     # Its API
 
     async def answer(self, request):
+        if request.url.path == "/api/health":
+            self.woken += 1
+            return httpx.Response(200)
         path, body = request.url.path.removeprefix("/v1/runs").strip("/"), json.loads(request.content or b"{}")
         self.asked.append((request.method, path.partition("/")[2] or ("run" if path else "start"), body))
         assert request.headers["authorization"] == f"Bearer {APP_KEY}" and request.headers["x-org-id"] == "carepath"

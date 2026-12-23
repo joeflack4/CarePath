@@ -170,6 +170,7 @@ def _settled(case: Dict[str, Any]) -> Dict[str, Any]:
 @router.get("/scenarios")
 async def scenarios(request: Request):
     agents = request.app.state.agents
+    agents.wake()  # The page has just been opened
     return {
         "items": [{"id": s.id, "title": s.title, "request": s.ask.format(order="F1A2B3"), "expected": s.ends,
                    "planted_fault": FAULTS.get(s.fault)} for s in SCENARIOS],

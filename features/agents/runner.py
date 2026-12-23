@@ -118,6 +118,9 @@ class Runner:
         """Which loop runs a new case of this version."""
         return BUILT_IN
 
+    def wake(self) -> None:
+        """Get ready, because a case may start soon. The built-in loop always is."""
+
     async def start(self, scenario: Scenario, version: int, visitor: str, controls: GetControls) -> Dict[str, Any]:
         """Have the lab send its message, then work on the case until it ends or waits for a person."""
         order, child = f"F{_new_id()}", scenario.child

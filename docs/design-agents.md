@@ -158,7 +158,7 @@ The loop asks the model, applies the rules and calls the tools. There are two, a
 | | Built-in ([`runner.py`](../features/agents/runner.py)) | MultiPaaS, CarePath's own copy of a separate service ([`service_runner.py`](../features/agents/service_runner.py)) |
 |---|---|---|
 | **Runs** | Version 1 always, and version 2 without the setting | Version 2, once `AGENT_SERVICE_URL`, `AGENT_SERVICE_APP_KEY` and `AGENT_SERVICE_PASS_KEY` are all set |
-| **Model and limits for a case** | `AGENT_...` in `config.yaml` | The service's own settings (`AGENTS_...`), so change both |
+| **Model and limits for a case** | `AGENT_...` in `config.yaml` | The service's own settings (`AGENTS_...`), so change both. The deploy takes the model from `config.yaml` |
 
 - **CarePath keeps** the data, the tools, the visitor's switches, approvals, the pages, the planted faults, the check of the result, and the limits a
   minute and a day. A case looks the same on the page. `loop` in its answer says which one ran it.
@@ -172,6 +172,19 @@ The loop asks the model, applies the rules and calls the tools. There are two, a
 - **The agent there** is described in [`agents/agents.json`](../agents/agents.json). After a change to the prompt or the tools, run
   `python scripts/make_agents_file.py` and deploy the service again. A test fails if the file is out of date.
 - **To compare the two:** `python evals/agent_runs.py --service URL` ([how](../evals/agent_runs.py)).
+
+**Measured on 2026-12-23,** each of the 22 cases five times on both, on one computer at the same time, with DeepSeek V4.1 Flash:
+
+| | Built-in | MultiPaaS |
+|---|---|---|
+| Right endings | 110 of 110 | 110 of 110 |
+| Said fixed when it wasn't | 0 | 0 |
+| Median time, and 9 of 10 cases within | 7.3 s, 9.9 s | 7.3 s, 10.6 s |
+| Cost of a case | $0.00044 | $0.00043 |
+
+Both got everything right, so these cases can't show which one copes better with harder ones. On the live site the service answers as fast once it's awake.
+After a quiet spell it needs about 13 seconds to start: a first case took 26 seconds to get to its approval, instead of 8. So opening the page
+of live cases wakes it.
 
 ## Which model
 

@@ -45,9 +45,15 @@ class ServiceRunner(Runner):
     def __init__(self, *args: Any, service: ServiceClient, **more: Any):
         super().__init__(*args, **more)
         self.service = service
+        self._waking: Optional[asyncio.Task] = None
 
     def loop(self, version: int) -> str:
         return MULTIPAAS if version == 2 else BUILT_IN
+
+    def wake(self) -> None:
+        """Start the service without waiting for it."""
+        if not self._waking or self._waking.done():
+            self._waking = asyncio.create_task(self.service.wake())
 
     def _decided(self, case: Dict[str, Any], pending: Dict[str, Any], approve: bool, by: str) -> None:
         if case.get("loop") != MULTIPAAS:

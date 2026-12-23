@@ -22,8 +22,8 @@ Limits and models are in [`config.yaml`](../config.yaml). What differs for a cop
 | Try the same container locally | `make docker-run-combined`, then open http://localhost:8080 |
 | Test the live API | `make test-triage` |
 
-A rollback brings back that version's `config.yaml` too, with `env` as `deploy/targets.json` has it now. A version from before
-`config.yaml` has no limit on `/triage` that way: first add `TRIAGE_MAX_PER_MINUTE` and `TRIAGE_MAX_PER_DAY` to `cloudrun.env`.
+A rollback brings back that version's `config.yaml` too, with `env` as `deploy/targets.json` has it now. Only the limits on `/triage`
+are always the present ones: the workflow sets them, because versions from before `config.yaml` have none of their own.
 
 Switched off, the service still exists but answers nobody on the internet. To delete it, switch it off and merge, then
 delete it in the [Cloud Run console](https://console.cloud.google.com/run?project=portfolio-demos-517703).

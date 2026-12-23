@@ -19,6 +19,8 @@ FAULTS = {
     HALF_REPLAY: "The replay tool says it worked, but loses one of the results",
     LOST_ANSWER: "The first replay works, but its answer gets lost",
 }
+NO_SUCH_MESSAGE = "There is no such message for this case's order"
+ALREADY_DONE = "Already done, so it wasn't repeated. This is the first answer"
 
 Args = Dict[str, str]
 Case = Dict[str, Any]
@@ -136,7 +138,7 @@ class Desk:
     async def _read_message(self, message_id: str) -> Dict[str, Any]:
         entry = await self.entry(message_id)
         if not entry:
-            return {"error": "There is no such message for this case's order"}
+            return {"error": NO_SUCH_MESSAGE}
         message = _parse(entry["raw"])
         tests = []
         for obx in message.all("OBX"):
@@ -185,7 +187,7 @@ class Desk:
     async def _replay(self, message_id: str) -> Dict[str, Any]:
         entry = await self.entry(message_id)
         if not entry:
-            return {"error": "There is no such message for this case's order"}
+            return {"error": NO_SUCH_MESSAGE}
         if self.case["fault"] == SILENT_REPLAY:
             return {"status": "processed", "reason": None}
         outcome = await self.deliver(entry["raw"])
@@ -206,7 +208,7 @@ class Desk:
         except DuplicateRecordError:
             earlier = await self.store.find_one(ACTIONS, {"key": key})
             if earlier and earlier["state"] == "done":
-                return earlier["result"], "Already done, so it wasn't repeated. This is the first answer"
+                return earlier["result"], ALREADY_DONE
             return {"error": "This was started before, and how it ended isn't known. Read the record first"}, \
                 "Stopped: an earlier try may still be running"
         result = await action()

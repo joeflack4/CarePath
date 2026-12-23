@@ -29,9 +29,9 @@ import asyncpg  # noqa: E402
 from service_db_api.db.postgres import TABLE, PostgresStore, PostgresStoreError, _connect_options, _describe  # noqa: E402
 
 COPIED = {
-    "agent_cases": """approvals approvals_refused blocked confirmation confirmed cost_usd expected false_success fault id matches messages
+    "agent_cases": """approvals approvals_refused blocked confirmation confirmed cost_usd expected false_success fault id loop matches messages
         model model_calls model_failed mrn notes_to_lab nudges order outcome patient_name pending planted_fault queue raw refused_claims
-        request right said said_no scenario seconds started_at state steps summary title updated_at version visitor waiting_for""",
+        request right run_id said said_no scenario seconds started_at state steps summary title updated_at version visitor waiting_for""",
     "agent_actions": "case key result state",
     "agent_controls": "changed_at paused tools visitor",
     "agent_inbox": "at id mrn read ref text title visitor written_by",

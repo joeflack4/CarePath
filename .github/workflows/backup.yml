@@ -1,48 +1,20 @@
 # Every night: backs up the live agents' and experiments' database, restores the backup into a throwaway database to prove that it works,
 # and stores it in a private bucket for 30 days. By hand: gh workflow run backup.yml
 # A failure sends GitHub's usual email. GitHub stops schedules after 60 days without a commit. See "Backups" in docs/databases.md.
+# Google's sign-in rule has to accept schedules from this repository: scripts/allow_schedule.sh
 name: Backup
-run-name: Backup ${{ inputs.for_run && format('for run {0}', inputs.for_run) || '' }}
 
 on:
   schedule:
     - cron: "41 8 * * *"
   workflow_dispatch:
-    inputs:
-      for_run:
-        description: Leave empty. The nightly run fills it in
-        default: ""
 
 permissions:
   contents: read
 
 jobs:
-  # Google accepts this repository's sign-in only for pushes to main and runs started by hand, not for schedules. So the schedule
-  # starts such a run, and waits for it, so that a failure is this run's failure too and sends the email
-  nightly:
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      actions: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - run: |
-          set -euo pipefail
-          gh workflow run backup.yml --ref main -f for_run="$GITHUB_RUN_ID"
-          for _ in $(seq 1 24); do
-            sleep 5
-            RUN="$(gh run list --workflow backup.yml --event workflow_dispatch --limit 20 --json databaseId,displayTitle \
-              --jq ".[] | select(.displayTitle == \"Backup for run $GITHUB_RUN_ID\") | .databaseId" | head -n 1)"
-            if [ -n "$RUN" ]; then break; fi
-          done
-          if [ -z "$RUN" ]; then echo "::error::The backup did not start"; exit 1; fi
-          gh run watch "$RUN" --exit-status --interval 15 > /dev/null || { echo "::error::The backup failed: run $RUN"; exit 1; }
-
   backup:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.GCP_PROJECT_ID != ''
+    if: github.ref == 'refs/heads/main' && vars.GCP_PROJECT_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

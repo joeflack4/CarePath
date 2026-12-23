@@ -56,7 +56,8 @@ Only the Postgres database needs them: the rest is sample data in memory.
 - **If it fails,** GitHub sends its usual email. The run's page says what went wrong.
 - **For the last 6 hours,** Neon itself is quicker: its Free plan can restore to any moment since then (Backup & restore, in its console).
 
-**Setting it up,** once, by the owner of the Google Cloud project: `scripts/backup_bucket.sh`.
+**Setting it up,** once, by the owner of the Google Cloud project: `scripts/backup_bucket.sh` makes the bucket, and `scripts/allow_schedule.sh` lets
+scheduled runs of this repository's `main` sign in to Google. Without the second, only runs started by hand work.
 
 **Restoring.** This throws away what the database holds. Try it on a new, empty Neon project first, without `--replace`:
 

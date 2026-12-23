@@ -2,6 +2,7 @@
 import os
 
 import pytest
+from carepath_common.conversations import MAX_TURNS
 
 
 @pytest.mark.parametrize("path, record_id", [
@@ -45,7 +46,7 @@ def test_only_the_chat_service_creates_chat_logs(db_client):
     created = db_client.post("/chat-logs", json=body, headers=service)
     assert created.status_code == 201
     log = created.json()
-    assert db_client.get(f"/chat-logs/{log['conversation_id']}").json() == {**log, "turns_left": 9}
+    assert db_client.get(f"/chat-logs/{log['conversation_id']}").json() == {**log, "turns_left": MAX_TURNS - 1}
     assert db_client.get("/chat-logs").json()["items"][0]["conversation_id"] == log["conversation_id"]  # Last used first
     assert db_client.post("/chat-logs", json={**body, "messages": []}, headers=service).status_code == 400
 

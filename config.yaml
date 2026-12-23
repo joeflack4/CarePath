@@ -17,6 +17,7 @@ chat_limits:  # Questions. 0 means no limit. Money: ask Joe before raising them
   TRIAGE_MAX_PER_MINUTE: 10  # For each client address
   TRIAGE_MAX_PER_DAY: 500  # All visitors together
   CHAT_MAX_PER_HOUR: 20  # For each account at each address
+  CHAT_QUESTIONS_PER_CONVERSATION: 10  # The refused ones too. Then the page offers a new chat. What the model gets of a long one is shortened
   CHAT_WARN_AT: 10  # From this question of the hour on, the page shows how many are left
   CHAT_BLOCK_HOURS: "1,2,6,24"  # For the first offense, the second and so on. One more pauses the account
 

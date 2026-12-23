@@ -1,9 +1,16 @@
 """What the chat service and the DB API both need to know about a conversation. See docs/api-chat.md."""
 from typing import Any, Dict
 
-# Questions in one conversation, the refused ones too. What the model gets of a long one is shortened (service_chat/services/shorten.py),
-# so a higher number wouldn't make a question cost more. docs/api-chat.md says what was tried
-MAX_TURNS = 10
+from pydantic import Field
+
+from carepath_common.settings import AppSettings
+
+
+class Settings(AppSettings):
+    CHAT_QUESTIONS_PER_CONVERSATION: int = Field(ge=1)
+
+
+MAX_TURNS = Settings().CHAT_QUESTIONS_PER_CONVERSATION
 
 
 def turns_in(log: Dict[str, Any]) -> int:

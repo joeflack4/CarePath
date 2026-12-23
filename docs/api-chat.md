@@ -201,7 +201,7 @@ curl -X POST http://localhost:8002/triage -H "$AUTH" -H "Content-Type: applicati
   Of a long conversation it gets [less](#long-conversations). The local models get only the last question and answer.
 - **Refused questions** stay in the history, and never go to the model again.
 - **Every question** goes through [all the checks](design-agents.md#what-the-chat-answers), whatever came before, and counts in the account's limit.
-- **At most 10 questions** (`MAX_TURNS` in [`conversations.py`](../carepath_common/conversations.py)), the refused ones too. Then the answer is 409.
+- **At most 10 questions** (`CHAT_QUESTIONS_PER_CONVERSATION` in [`config.yaml`](../config.yaml)), the refused ones too. Then the answer is 409.
 - **Two at once:** both are answered and kept, in the order in which their answers were ready. Neither knew of the other.
 - **A first question** gets exactly the same words as before there were conversations, so experiments, which ask only first questions, stay comparable.
 
@@ -239,7 +239,7 @@ Tested on 2026-12-22 with the live model: a conversation of 30 questions, six ti
 - **Time:** the question that needs new notes took 2.2 to 3.1 seconds. The others took 1.1.
 - **What this doesn't show:** it's one conversation that we wrote ourselves, and its wording was improved with earlier runs of it. A vague question about the older part, such as "was she worried about
   something I told you?", mostly gets "I can only see the newer part of this conversation".
-- **More than 10 questions?** Ten ordinary questions need about 3,500 tokens, so with today's limit only conversations with very long questions are shortened. `MAX_TURNS`
+- **More than 10 questions?** Ten ordinary questions need about 3,500 tokens, so with today's limit only conversations with very long questions are shortened. The limit
   could go up to 30: the test had that many, and the most in a day would be $1.02 (below).
 
 ### What it costs

@@ -25,6 +25,7 @@ RUN pip install --no-cache-dir -r service_db_api/requirements.txt
 COPY data/synthetic ./data/synthetic
 COPY features ./features
 COPY agent-metrics.yaml ./
+COPY evals/results ./evals/results
 COPY service_db_api ./service_db_api
 USER carepath
 EXPOSE 8001
@@ -60,6 +61,7 @@ RUN pip install --no-cache-dir -r service_db_api/requirements.txt -r service_cha
 COPY data/synthetic ./data/synthetic
 COPY features ./features
 COPY agent-metrics.yaml ./
+COPY evals/results ./evals/results
 COPY service_db_api ./service_db_api
 COPY service_chat ./service_chat
 COPY service_combined ./service_combined

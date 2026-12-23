@@ -121,3 +121,22 @@ The chart shows whether a change made things better or worse. *The numbers in th
 
 There is no button to start a run, because each one costs money and anyone can sign in as the admin. Only the owner can start one,
 [with a workflow on GitHub](../design-experiments.md#who-may-start-a-run). A run that is going on shows how far it is.
+
+### Recorded tests
+
+Below the experiments are the tests that were run by hand, before experiments or beside them: the lost results agent, the review of new
+results, who should handle a request, the chat's facts, the models' use of tools, the judge and the rate limits.
+
+![A recorded test of the agent, with both versions held against what is acceptable](../media/user-guide/agents-recorded.png)
+
+- **Real numbers with their dates,** read from the files of those runs. What a file doesn't hold is **not recorded**, never filled in.
+- **Not runs of the experiments,** so they are in no chart over time.
+- **Repeats don't narrow the likely range:** it's worked out for the number of different cases or questions.
+- **Results** leads here and back: it shows each case of the lost results agent step by step.
+
+<details>
+<summary>Video</summary>
+
+![From the Results page to a recorded test, and back to the list](../media/user-guide/agents-recorded-video.gif)
+
+</details>

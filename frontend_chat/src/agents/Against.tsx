@@ -1,9 +1,11 @@
 // One result beside what is acceptable and what we aim for, in words.
-import { standing, valuesText } from './targets';
-import type { ExperimentRun, Measure, Targets } from './types';
+import { standing, valuesText, type Counted } from './targets';
+import type { ExperimentRun, Targets } from './types';
 import { Badge } from './ui';
 
-export default function Against({ run, measure, targets }: { run: ExperimentRun; measure: Measure; targets?: Targets }) {
+export default function Against({ run, measure, targets }: {
+  run: Pick<ExperimentRun, 'counted' | 'real_model'>; measure: Counted & { questions?: number }; targets?: Targets | null;
+}) {
   if (!targets) return null;
   const found = standing(run, measure, targets);
   return (

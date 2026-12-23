@@ -14,6 +14,8 @@ export function valuesText({ acceptable, target, better, proposed }: Targets): s
   return proposed ? `Proposed, not approved yet: ${text}` : text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+export type Counted = Pick<Measure, 'successes' | 'failures' | 'rate' | 'low' | 'high'>;
+
 export interface Standing {
   tone: Tone;
   label: string;
@@ -21,7 +23,9 @@ export interface Standing {
 }
 
 /** Null for a run that says nothing: not counted, a mock, or nothing to count */
-export function standing(run: ExperimentRun, measure: Measure, targets: Targets): Standing | null {
+export function standing(
+  run: Pick<ExperimentRun, 'counted' | 'real_model'>, measure: Counted & { questions?: number }, targets: Targets,
+): Standing | null {
   const { rate, low, high, successes, failures } = measure;
   if (!run.counted || !run.real_model || rate === null || low === null || high === null) return null;
   const { acceptable, target, better, proposed, min_samples: needed, critical } = targets;
@@ -33,7 +37,7 @@ export function standing(run: ExperimentRun, measure: Measure, targets: Targets)
   }
   const notes: string[] = [];
   if (low <= acceptable && acceptable <= high) notes.push(`Chance could explain the miss: the likely range includes ${percent(acceptable)}.`);
-  const asked = successes + failures;
+  const asked = measure.questions ?? successes + failures; // A repeat isn't a new question
   if (asked < needed && !critical) notes.push(`Only ${asked} questions, and it takes ${needed} to call a result poor.`);
-  return { tone: 'bad', label: proposed ? 'Below the proposed acceptable value' : 'Below acceptable', notes };
+  return { tone: 'bad', label: `${better === 'lower' ? 'Worse than' : 'Below'} ${proposed ? 'the proposed acceptable value' : 'acceptable'}`, notes };
 }

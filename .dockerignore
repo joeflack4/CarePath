@@ -3,6 +3,7 @@
 !agent-metrics.yaml
 !carepath_common
 !data/synthetic
+!evals/results
 !features
 !frontend_chat
 !service_chat

@@ -393,3 +393,36 @@ export interface ExperimentConversation extends ExperimentSession {
   errors?: { at: string; error: string }[];
   record?: string | null; // The rules and the patient's record as the model saw them
 }
+
+// The tests that were run before experiments or beside them, from their files. See features/experiments/recorded.py
+
+export type RecordedMeasure = { id: string; title: string; targets: Targets | null } & (
+  | { recorded: false }
+  | {
+    recorded: true; better: 'higher' | 'lower'; successes: number; failures: number;
+    questions: number; // Different ones. The range is worked out for these
+    rate: number | null; low: number | null; high: number | null;
+  }
+);
+
+export interface RecordedRow {
+  label: string;
+  model: string | null;
+  answers: number;
+  questions: number;
+  failed: number;
+  cost_usd: number | null;
+  median_seconds: number | null;
+  measures: RecordedMeasure[];
+}
+
+export interface RecordedTest {
+  id: string;
+  title: string;
+  subject: string;
+  question: string;
+  judged: string;
+  unit: string; // What was asked, such as "cases"
+  run_at: string;
+  groups: { title: string; run_at: string; file: string; note: string; rows: RecordedRow[] }[];
+}

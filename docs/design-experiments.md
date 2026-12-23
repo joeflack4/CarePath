@@ -270,6 +270,32 @@ Only our questions, the model's answers and synthetic patients are in there. Not
 **For agents later** ([#125](https://github.com/joeflack4/CarePath/issues/125)): `subject` says what is tested. A recorded run can have the same shape as a live one, with the turns of its
 conversation, and `null` for what wasn't recorded.
 
+## Recorded tests
+
+The tests that were run before experiments, or beside them, are on the same page under **Recorded tests**
+([#125](https://github.com/joeflack4/CarePath/issues/125)). [`recorded.py`](../features/experiments/recorded.py) reads their files on the server.
+Nothing is written to the database.
+
+| On the page | Read from |
+|---|---|
+| Lost lab results | `features/agents/recorded/runs.json` |
+| Review of new results | `evals/results/review-runs-2026-12-21.json` |
+| Who should handle a request | `evals/results/routing-2026-12-21.json` |
+| The chat's facts, early tests | The three `evals/results/chat-answers-*.json` |
+| Can a model use tools? | The two `evals/results/tool-calling-*.json` |
+| Can the judge be trusted? | `evals/results/judge-check-2026-12-22.json` |
+| Rate limits | `evals/results/rate-limits-2026-12-22.json` |
+
+**Not shown:** `chat-scope-2026-12-22.json`. It was taken while the check of each question was being written, on the examples that it was
+tuned on, and before its last fixes. The experiment `chat-scope` measures the same on questions kept aside.
+
+- **They aren't runs.** They have no series, are in no chart, and don't count for the day's limits.
+- **Nothing is filled in.** A measure or a fact that a file doesn't hold is "not recorded".
+- **Repeats don't narrow a range.** It's worked out for the number of different questions.
+- **Targets** are shown for the lost results agent and the rate limits, whose measures are the ones in `agent-metrics.yaml`. The early chat tests
+  share ids with `chat-facts`, but asked other questions and judged them otherwise.
+- **A new file** needs a few lines in `recorded.py`, or a reason here. CI checks it. A change of the files alone doesn't deploy the app.
+
 ## API
 
 Under `/experiments`, for the admin only: 401 when not signed in, 403 for a patient. The two `POST` routes also need the header `X-Workflow-Token`, and answer 403 without it. On Cloud Run the paths start with `/api`. Times are ISO 8601 in UTC, money is in US dollars, rates are from 0 to 1.
@@ -278,6 +304,7 @@ On AWS the results can be read, but no run can start, because the chat is a sepa
 | Route | Answer |
 |---|---|
 | `GET /experiments` | `{"items": [Experiment], ...Status}` |
+| `GET /experiments/recorded` | `{"items": [RecordedTest]}`, as in [`types.ts`](../frontend_chat/src/agents/types.ts) |
 | `GET /experiments/{id}` | `{"experiment": Experiment, "runs": [Run], ...Status}`. Newest first, all of them. Enough for the chart over time |
 | `POST /experiments/runs` | Body `{"experiment", "part"}`. 201 with a `Run` |
 | `POST /experiments/runs/{id}/step` | `{"run": Run, "problem": string or null}`. Repeat until `run.state` is `"finished"` |

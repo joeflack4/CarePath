@@ -3,6 +3,7 @@ import { featureUrl, request } from '../services/api';
 import type {
   CaseDetail, CaseSummary, CloseHow, Controls, ControlsChange, QueueItem, Results, ReviewOutcome, ReviewScenario, Scenarios,
   SecondOpinionTrial, Experiment, ExperimentConversation, ExperimentRun, ExperimentSession, ExperimentStatus,
+  RecordedTest,
 } from './types';
 
 const url = (path: string, params?: Record<string, string | number>): string => featureUrl(`/agents${path}`, params);
@@ -41,3 +42,4 @@ export const fetchExperiment = (id: string) =>
 export const fetchExperimentRun = (id: string) => experiments<{ run: ExperimentRun; sessions: ExperimentSession[] }>(`/runs/${part(id)}`);
 export const fetchExperimentSession = (run: string, n: number) =>
   experiments<ExperimentConversation>(`/runs/${part(run)}/sessions/${n}`);
+export const fetchRecorded = () => experiments<{ items: RecordedTest[] }>('/recorded');

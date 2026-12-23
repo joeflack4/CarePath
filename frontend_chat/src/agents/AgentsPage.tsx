@@ -8,6 +8,7 @@ import ExperimentRunPage from './ExperimentRunPage';
 import ExperimentSessionPage from './ExperimentSessionPage';
 import ExperimentsPage from './ExperimentsPage';
 import QueuePage from './QueuePage';
+import RecordedPage from './RecordedPage';
 import ResultsPage from './ResultsPage';
 import RunsPage from './RunsPage';
 import TryPage from './TryPage';
@@ -19,7 +20,7 @@ const SECTIONS: { href: string; label: string; pages: Route['page'][] }[] = [
   { href: queueHref, label: 'Queue', pages: ['queue'] },
   { href: tryHref, label: 'Try it', pages: ['try', 'case'] },
   { href: controlsHref, label: 'Controls', pages: ['controls'] },
-  { href: experimentsHref, label: 'Experiments', pages: ['experiments', 'experiment', 'experiment-run', 'experiment-session'] },
+  { href: experimentsHref, label: 'Experiments', pages: ['experiments', 'experiment', 'experiment-run', 'experiment-session', 'recorded'] },
 ];
 
 function content(route: Exclude<Route, { page: 'queue' }>) {
@@ -31,6 +32,7 @@ function content(route: Exclude<Route, { page: 'queue' }>) {
     case 'controls': return <ControlsPage />;
     case 'results': return <ResultsPage />;
     case 'experiments': return <ExperimentsPage />;
+    case 'recorded': return <RecordedPage key={route.id} id={route.id} />;
     case 'experiment': return <ExperimentPage key={route.id} id={route.id} />;
     case 'experiment-run': return <ExperimentRunPage key={route.id} id={route.id} show={route.show} />;
     case 'experiment-session': return <ExperimentSessionPage key={`${route.id}/${route.n}`} id={route.id} n={route.n} />;
@@ -65,7 +67,7 @@ export default function AgentsPage({ path }: { path: string }) {
         <h2 className="text-2xl font-bold text-gray-900">Agents</h2>
         <p className="mt-1 max-w-prose text-gray-700">
           One agent, an AI model that can use a few tools, finds out why a lab result never arrived and tries to fix it. Another looks at new
-          results before patients hear about unusual ones. What matters needs a person’s approval. Experiments test what the chat answers.
+          results before patients hear about unusual ones. What matters needs a person’s approval. Experiments test what the chat answers, and keep the earlier tests of the agents.
         </p>
       </header>
       <nav aria-label="Agent pages" className="flex flex-wrap gap-2">

@@ -91,6 +91,7 @@ export async function mockExperiments(page, { runs = RUNS, progress = false, fai
   await page.route('**/api/experiments**', async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^.*\/experiments/, '')
     const reply = (json, code = 200) => route.fulfill({ status: code, contentType: 'application/json', body: JSON.stringify(json) })
+    if (path === '/recorded') return route.fallback() // The real ones: they come from files
     if (fail) return reply({ detail: 'The database is away' }, 500)
     const all = progress ? [going(), ...runs] : runs
     const experiment = {

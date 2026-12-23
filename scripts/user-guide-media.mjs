@@ -652,6 +652,24 @@ gif('agents-experiment-chart-video', 'admin', '', async (page, user) => {
   await user.click(over.getByRole('link', { name: 'Open this run' }), 1800);
 });
 
+// The recorded tests are the real ones
+screenshots('agents-screens-recorded', 'admin', '#agents/recorded/lost-results', async (page) => {
+  const versions = panel(page, 'Both versions of the agent');
+  await versions.waitFor();
+  await shot(page, 'agents-recorded', { part: [versions] });
+});
+gif('agents-recorded-video', 'admin', '#agents', async (page, user) => {
+  await sleep(1800);
+  await user.click(page.getByRole('link', { name: 'See them against what is acceptable, under Experiments' }));
+  await user.scrollTo(panel(page, 'Both versions of the agent'), 'start');
+  await sleep(2500);
+  await user.click(page.getByRole('link', { name: 'All experiments' }));
+  await user.scrollTo(page.getByRole('list', { name: 'Recorded tests' }));
+  await sleep(1500);
+  await user.click(page.getByRole('link', { name: 'Rate limits', exact: true }));
+  await sleep(2500);
+});
+
 // These add results, which other pictures would show, so they come last and one at a time
 const LAST = ['inbox-screens', 'agents-screens-approve', 'agents-try-video', 'home-sample-video', 'home-screens-new', 'labs-send-video', 'labs-send-everyone-video'];
 // A script stands in for the model here, and the page says so

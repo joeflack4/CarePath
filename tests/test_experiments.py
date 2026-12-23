@@ -131,6 +131,15 @@ def test_steps_at_the_same_time_ask_each_question_once(make_store):
     on_a(make_store, check)
 
 
+def test_of_two_starts_at_once_only_one_succeeds():
+    async def check(store):
+        r = runner(store, FakeChat())
+        outcomes = await asyncio.gather(start(r), start(r), return_exceptions=True)
+        assert sorted(type(o).__name__ for o in outcomes) == ["NotNow", "dict"] and await store.count(RUNS) == 1
+
+    on_a(memory_store, check)
+
+
 @every_store
 def test_an_interrupted_run_is_incomplete_and_can_go_on(make_store):
     async def check(store):
@@ -551,12 +560,13 @@ def github(monkeypatch):
     return asked
 
 
-def test_our_workflow_can_run_one(github, combined_client):
-    proof = {"headers": {HEADER: token()}}
+@pytest.mark.parametrize("event", ["workflow_dispatch", "schedule"])
+def test_our_workflow_can_run_one(github, combined_client, event):
+    proof = {"headers": {HEADER: token(event_name=event)}}
     run = combined_client.post("/api/experiments/runs", json=FACTS, **proof)
     assert run.status_code == 201
     assert run.json()["started_by"] == {
-        "kind": "workflow", "event": "workflow_dispatch", "url": "https://github.com/joeflack4/CarePath/actions/runs/42"}
+        "kind": "workflow", "event": event, "url": "https://github.com/joeflack4/CarePath/actions/runs/42"}
     step = f"/api/experiments/runs/{run.json()['id']}/step"
     assert combined_client.post(step, **proof).json()["run"]["sessions_done"] == 4
     assert combined_client.post(step).status_code == 403  # The admin can't go on with it either
@@ -578,6 +588,10 @@ def test_our_workflow_can_run_one(github, combined_client):
     lambda: token(workflow_ref=OURS.replace("joeflack4", "somebody")),  # A fork
     lambda: token(workflow_ref=OURS.replace("heads/main", "pull/7/merge")),  # A pull request that changes the file
     lambda: token(workflow_ref=OURS.replace("experiments", "ci")),
+    # A schedule is no excuse
+    lambda: token(event_name="schedule", workflow_ref=OURS.replace("joeflack4", "somebody"), repository="somebody/CarePath"),
+    lambda: token(event_name="schedule", workflow_ref=OURS.replace("heads/main", "heads/other")),
+    lambda: token(event_name="schedule", workflow_ref=OURS.replace("experiments", "live-check")),
 ])
 def test_the_admin_cannot_start_a_run(github, combined_client, make):
     for path in ("/runs", "/runs/x/step"):

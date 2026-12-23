@@ -2,7 +2,7 @@
 import { linkButton } from '../components/patient/Panel';
 import { fetchResults, fetchRuns } from './api';
 import { count, day, ENDINGS, modelName, money, seconds, words } from './format';
-import { runHref, runsHref } from './route';
+import { recordedHref, runHref, runsHref } from './route';
 import { Trial } from './SecondOpinion';
 import type { CaseSummary, Results, VersionTotals } from './types';
 import { Badge, DataTable, ErrorNote, Loading, Notice, Panel } from './ui';
@@ -109,6 +109,13 @@ export default function ResultsPage() {
           The agent’s own words are not proof. After every case, code checks the patient’s record.
         </p>
       </div>
+      <Notice>
+        <p>
+          <strong>These are real runs of a real model, not sample data:</strong> {count(versions.reduce((n, v) => n + v.runs, 0), 'run')} with {modelName(versions[0].model)},
+          recorded {day(versions[0].recorded_at)}. The patients are synthetic.{' '}
+          <a className={linkButton} href={recordedHref('lost-results')}>See them against what is acceptable, under Experiments</a>
+        </p>
+      </Notice>
       <div className={`grid items-start gap-5 ${versions.length > 1 ? 'md:grid-cols-2' : ''}`}>
         {versions.map((v) => <Gap key={v.version} totals={v} falseRuns={falseRuns[v.version]} most={most} />)}
       </div>

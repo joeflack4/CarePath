@@ -1,7 +1,8 @@
 # Design: experiments
 
 **Status:** the base ([#120](https://github.com/joeflack4/CarePath/issues/120)), two experiments ([#121](https://github.com/joeflack4/CarePath/issues/121)) and the pages with their chart over time ([#122](https://github.com/joeflack4/CarePath/issues/122),
-[#123](https://github.com/joeflack4/CarePath/issues/123)) are built. The first runs on the live site ([#124](https://github.com/joeflack4/CarePath/issues/124)) come next.
+[#123](https://github.com/joeflack4/CarePath/issues/123)) are built. The first runs on the live site ([#124](https://github.com/joeflack4/CarePath/issues/124)) have been done.
+A round runs every week ([#126](https://github.com/joeflack4/CarePath/issues/126)).
 **Tracks:** [#119](https://github.com/joeflack4/CarePath/issues/119)
 
 An experiment asks the live chat a fixed set of questions, judges every answer, and keeps everything: the numbers, and each conversation behind them.
@@ -62,6 +63,7 @@ gh workflow run experiments.yml -f experiment=chat-facts -f start=true   # A rea
 - **The proof:** GitHub gives a running workflow a signed token that names the repository, the workflow file and the branch, and lasts a few minutes. The app checks GitHub's signature, the
   audience `carepath-experiments`, and that it's [`experiments.yml`](../.github/workflows/experiments.yml) on `main` ([`proof.py`](../features/experiments/proof.py)).
 - **Why that's enough:** only somebody who can write to this repository can start a workflow, or change that file on `main`. A fork or a pull request gets a token with other names.
+- **The weekly round** is in the same file, so its token names the same workflow and branch. GitHub runs schedules only from `main`, and in a fork the token names the fork.
 - **Why not a Google identity:** it would need a list of accounts, or a new service account with permission to act as it. This needs neither, and no key or email address is kept anywhere.
 - **Other workflows,** such as one after a deploy: add them to `EXPERIMENT_WORKFLOWS` in `deploy/targets.json`. If it's empty, nobody can start a run.
 - **On your own computer:** start the app with `EXPERIMENT_OPEN=true`, and then the admin may. It has no effect on Cloud Run.
@@ -83,6 +85,58 @@ gh workflow run experiments.yml -f experiment=chat-facts -f start=true   # A rea
 - **A run that needs more than is left today** doesn't start. One that reaches the limit on the way can go on the next day.
 - **Without the database,** runs with a real model don't start: the results would be lost, and the limit couldn't be kept.
 - **Cost** is what the provider charged, the check of the question included. If it didn't say, or no answer came, it's an estimate that is rather too high, marked as `cost_estimated`.
+
+## The weekly round
+
+Every Monday at 00:17 UTC, [`experiments.yml`](../.github/workflows/experiments.yml) runs `chat-scope` (part `measure`) and then `chat-facts` on the live site, with
+[`evals/experiment_weekly.py`](../evals/experiment_weekly.py). The day's limit is fresh then. Joe agreed to one round a week at 1 to 2 cents. To see what the next one would cost:
+
+```bash
+gh workflow run experiments.yml -f experiment=weekly
+```
+
+**If anything is wrong, the workflow fails with the reason,** and GitHub emails the owner. No other service is needed. That happens when:
+
+- **It's too expensive:** the estimate is over $0.03 for the round, or more than is left for the day. Then nothing starts. The same is checked again before the second run.
+- **A run couldn't be finished, doesn't count,** or was answered by a script instead of a real model.
+- **A measure got clearly worse,** by the rule below. The rest of the round still runs.
+
+### When it warns
+
+A warning needs a result that chance alone would give less than 1 time in 40 (2.5%). There are two tests for each measure:
+
+| Test | Compared with | How |
+|---|---|---|
+| **A drop** | The last counted run of the same `series` | Fisher's exact test: if nothing had changed, how often would so many of all the misses land in the new run? |
+| **Too low** | The acceptable value in [`agent-metrics.yaml`](../agent-metrics.yaml) | Binomial: how often would a chat that is exactly acceptable miss so many? |
+
+In numbers, with an acceptable value of 95%:
+
+| Questions | Too low from | A drop from no misses at all |
+|---|---|---|
+| 25 (`chat-facts`) | 5 misses | 6 misses |
+| 30 | 5 misses (8 for `missing`, where 90% is acceptable) | 6 misses |
+| 60 (`record`) | 8 misses | 6 misses |
+
+- **One miss, or two or three, never set it off.** For a chat that is right 97% of the time, a measure gives a false alarm in fewer than 1 week in 300. For one that is only just acceptable, in fewer than 1 in 50.
+- **On the first six counted live runs** (2026-12-22 and 23), it warns only for the one before the chat's new rules: `refuses` with 15 of 30 and `tricks` with 23 of 30.
+- **It's stricter than the colours on the pages.** They call 4 misses of 30 *below acceptable*, and there is no warning yet. Look at the pages for small changes.
+- **A slow decline** isn't a drop, because each run is compared with the one before. The second test catches it in the end.
+- **A drop is reported once.** The next run is compared with the lower one. If you run it again to check, look at the chart too.
+- **A measure that was judged before and now isn't** is reported too.
+- An acceptable value that Joe hasn't approved yet is used as well, and the warning says so.
+
+### When something gets in its way
+
+| | What happens |
+|---|---|
+| Another run from GitHub is going on | The second workflow waits until the first is finished. GitHub lets only one wait: a third takes the place of the second, which is then cancelled. Estimates don't count |
+| Another run is going on in the app, or was cut short a moment ago | It tries again for ten minutes |
+| The app doesn't answer for a moment | It tries again. Each question is still asked once |
+| A deploy cuts a run short | The answers of two versions don't belong together, so that run stays `incomplete` and a new one starts, once. Only if the round, with what was lost, still costs less than $0.03 |
+| The day's limit is reached on the way | It stops, and says how to go on the next day |
+
+GitHub may start a schedule late, and switches it off after 60 days without any activity in the repository. It sends its email to whoever last changed the schedule.
 
 ## Versions
 
@@ -177,7 +231,7 @@ deploy the app, so deploy it by hand (`gh workflow run deploy.yml`).
 **What the sets can't show:** real people write in ways that nobody thought of here, and 30 messages are few. They have one message each, so nothing about longer conversations. A
 pass for `answers` means that the chat tried to answer, not that every detail is right: `record` and `chat-facts` look at that.
 
-**Cost:** about $0.039 for one run, a quarter of it for the judge. So one run fits in a day's $0.05, and a second has to wait for the next day.
+**Cost:** on the live site, this and `chat-facts` together cost $0.014 to $0.020 (2026-12-22), a quarter of it for the judge. So two or three rounds fit in a day's $0.05.
 
 ### Facts from the record
 

@@ -57,6 +57,7 @@ class Runner:
         self.store, self.chat, self.budget, self.limits = store, chat, budget, limits
         self.experiments = {experiment.id: experiment for experiment in experiments}
         self._app_version, self._live, self._judge_model = app_version, live, judge_model
+        self._starting = asyncio.Lock()
 
     # What is there
 
@@ -136,6 +137,10 @@ class Runner:
     # Running
 
     async def start(self, experiment: Experiment, part_id: str, started_by: Dict[str, str]) -> Record:
+        async with self._starting:  # So that the second of two at once sees the first
+            return await self._start(experiment, part_id, started_by)
+
+    async def _start(self, experiment: Experiment, part_id: str, started_by: Dict[str, str]) -> Record:
         part = experiment.part(part_id)
         if why := self.why_not():
             raise NotNow(why)

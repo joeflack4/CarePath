@@ -24,7 +24,7 @@ COPY service_db_api/requirements.txt ./service_db_api/requirements.txt
 RUN pip install --no-cache-dir -r service_db_api/requirements.txt
 COPY data/synthetic ./data/synthetic
 COPY features ./features
-COPY agent-metrics.yaml ./
+COPY config.yaml agent-metrics.yaml ./
 COPY evals/results ./evals/results
 COPY service_db_api ./service_db_api
 USER carepath
@@ -43,6 +43,7 @@ RUN if [ "$LOCAL_LLM" = "true" ]; then \
     else \
         pip install --no-cache-dir -r service_chat/requirements.txt; \
     fi
+COPY config.yaml ./
 COPY service_chat ./service_chat
 ENV MODEL_CACHE_DIR=/app/models HF_HOME=/app/models/.hf
 RUN mkdir -p /app/models && \
@@ -60,7 +61,7 @@ COPY service_chat/requirements.txt ./service_chat/requirements.txt
 RUN pip install --no-cache-dir -r service_db_api/requirements.txt -r service_chat/requirements.txt
 COPY data/synthetic ./data/synthetic
 COPY features ./features
-COPY agent-metrics.yaml ./
+COPY config.yaml agent-metrics.yaml ./
 COPY evals/results ./evals/results
 COPY service_db_api ./service_db_api
 COPY service_chat ./service_chat

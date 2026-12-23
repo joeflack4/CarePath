@@ -4,17 +4,13 @@ from typing import Optional
 from urllib.parse import urlsplit
 
 from fastapi import Request
-from pydantic_settings import BaseSettings
+
+from carepath_common.settings import AppSettings
 
 
-class Settings(BaseSettings):
+class Settings(AppSettings):
     # The API's public address, without a path. The Cloud Run deployment sets it. Not needed on localhost.
     APP_URL: str = ""
-
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
-        extra = "ignore"
 
 
 settings = Settings()

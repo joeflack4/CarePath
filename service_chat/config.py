@@ -1,11 +1,12 @@
 """Configuration for service_chat using pydantic-settings."""
 from pydantic import field_validator
-from pydantic_settings import BaseSettings
+
+from carepath_common.settings import AppSettings
 
 LLM_MODES = ("mock", "gguf", "qwen", "Qwen3-4B-Thinking-2507", "hosted")
 
 
-class Settings(BaseSettings):
+class Settings(AppSettings):
     """Application settings loaded from environment variables."""
 
     # API settings
@@ -17,8 +18,8 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "*"  # Comma-separated
 
     # Limits on /triage, which has no sign-in. 0 means no limit.
-    TRIAGE_MAX_PER_MINUTE: int = 0  # Per client address
-    TRIAGE_MAX_PER_DAY: int = 0  # All clients together
+    TRIAGE_MAX_PER_MINUTE: int
+    TRIAGE_MAX_PER_DAY: int
     TRUST_X_FORWARDED_FOR: bool = False  # Only behind a proxy that appends the real client address
 
     # LLM settings
@@ -27,23 +28,22 @@ class Settings(BaseSettings):
     LLM_BACKEND: str = "auto"  # "auto", "transformers", or "gguf" (auto infers from DEFAULT_LLM_MODE)
     MODEL_CACHE_DIR: str = "./models"  # Directory for downloaded models
 
-    # GGUF model settings (for LLM_BACKEND=gguf or LLM_MODE=gguf)
-    GGUF_MODEL_REPO: str = "Qwen/Qwen2.5-1.5B-Instruct-GGUF"  # HuggingFace repo
-    GGUF_MODEL_FILE: str = "qwen2.5-1.5b-instruct-q4_k_m.gguf"  # Specific GGUF file
-    GGUF_N_CTX: int = 4096  # Context window size
+    # GGUF model settings (for LLM_BACKEND=gguf or LLM_MODE=gguf). Fields without a default are set in config.yaml
+    GGUF_MODEL_REPO: str
+    GGUF_MODEL_FILE: str
+    GGUF_N_CTX: int
     GGUF_N_THREADS: int = 4  # Number of CPU threads
-    GGUF_MAX_TOKENS: int = 256  # Max tokens to generate
+    GGUF_MAX_TOKENS: int
 
     # Hugging Face Inference Providers settings (for DEFAULT_LLM_MODE=hosted)
     HF_API_TOKEN: str = ""  # HuggingFace API token
-    # Any chat model on the HF router, pinned to a provider. Run evals/chat_answers.py before changing it
-    HF_CHAT_MODEL: str = "deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai"
-    HF_FALLBACK_PROVIDERS: str = "cloudflare,fireworks-ai"  # Other providers of the same model, tried in this order. Comma-separated
-    HF_REASONING_EFFORT: str = "none"  # Hidden thinking is paid for too. Empty for a model that can't switch it off
-    HF_TIMEOUT_SECONDS: int = 30  # For one question, with every try
-    HF_ATTEMPT_SECONDS: int = 15  # For one try, so that a slow provider leaves time for another
-    HF_MAX_NEW_TOKENS: int = 500  # Max tokens to generate. The prompt asks for less, so this is headroom
-    HF_TEMPERATURE: float = 0.3  # Low, because answers are about facts in the record
+    HF_CHAT_MODEL: str
+    HF_FALLBACK_PROVIDERS: str
+    HF_REASONING_EFFORT: str
+    HF_TIMEOUT_SECONDS: int
+    HF_ATTEMPT_SECONDS: int
+    HF_MAX_NEW_TOKENS: int
+    HF_TEMPERATURE: float
 
     # Vector DB settings
     VECTOR_MODE: str = "mock"  # "mock" or "pinecone"
@@ -55,11 +55,6 @@ class Settings(BaseSettings):
 
     # Logging
     LOG_LEVEL: str = "INFO"
-
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
-        extra = "ignore"  # Ignore extra env vars from shared .env file
 
     @field_validator("DEFAULT_LLM_MODE")
     @classmethod

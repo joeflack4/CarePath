@@ -103,9 +103,13 @@ make test-e2e    # Browser: needs "make run-combined" running in mock mode
 `make test` also covers MongoDB when `TEST_MONGODB_URI` is set, as it is in CI. Before the first `make test-e2e`, run
 `cd frontend_chat && npx playwright install chromium`.
 
+The browser tests ask more in a minute than one visitor may, so start the app for them as CI does:
+`TRIAGE_MAX_PER_MINUTE=100 CHAT_MAX_PER_HOUR=0 LOGIN_MAX_PER_MINUTE=600 AGENT_CASES_PER_MINUTE=100 make run-combined`.
+
 ### Project structure
 
 ```
+config.yaml            Limits, money caps, models and timeouts (see Configuration)
 deploy/targets.json    On/off switch and settings for each deployment
 service_chat/          Chat API: /triage, LLM clients, prompt building, limits
 service_db_api/        Data API: patients, encounters, claims, documents, chat logs
@@ -129,7 +133,70 @@ tests/                 Python tests
 
 ### Configuration
 
-Copy `.env.example` to `.env`. Every setting is defined in `service_chat/config.py` or `service_db_api/config.py`.
+The limits, money caps, model names and timeouts are in [`config.yaml`](config.yaml). Everything else is listed here too.
+
+| Where | What it's for | How a change takes effect |
+|---|---|---|
+| [`config.yaml`](config.yaml) | Settings somebody may want to tune: limits, money caps, models, timeouts | Merge to `main` and it deploys. Locally, restart the app |
+| [`deploy/targets.json`](deploy/targets.json) | What differs between the copies (live site `cloudrun`, `staging`, `uat`, `aws`), their on/off switches, and the **names** of their secrets | Merge to `main` |
+| `.env` (from [`.env.example`](.env.example)) | Your own computer. Never committed, never deployed | Restart the app |
+| Google Secret Manager | The values of the secrets: model tokens, database addresses, passwords | See [deploy-cloudrun.md](docs/deploy-cloudrun.md#the-live-model) and [`scripts/set_secrets.py`](scripts/set_secrets.py). A new value is picked up when a copy starts again, so deploy |
+| [`agent-metrics.yaml`](agent-metrics.yaml) | What counts as good enough, by measure. Only Joe changes an approved number | Merge to `main`. The weekly round reads it from there |
+| [`.github/workflows`](.github/workflows) | Schedules (UTC): [weekly experiments](.github/workflows/experiments.yml) Monday 00:17, [database backup](.github/workflows/backup.yml) nightly at 08:41, [live check](.github/workflows/live-check.yml) daily at 13:17 | Merge to `main` |
+
+**Which one wins,** for a setting of the app, strongest first:
+
+1. An environment variable. On a deployed copy, that's its `env` and `secrets` in `deploy/targets.json`. On AWS, the
+   [Terraform config map](infra/terraform/modules/app/main.tf), which also sets the chat's model, timeout, tokens and temperature
+2. `.env`, in the folder the app is started from
+3. `config.yaml`
+4. The default in the code, for settings that aren't in `config.yaml`
+
+#### The settings people ask about
+
+Raising a limit or a money cap can cost money: **ask Joe first.**
+
+| Setting | Now | What it does |
+|---|---|---|
+| `TRIAGE_MAX_PER_DAY` | `500` | Chat questions a day, all visitors together. UAT has 50 and staging no limit |
+| `TRIAGE_MAX_PER_MINUTE` | `10` | Chat questions a minute, for each client address. Staging has 120 |
+| `CHAT_MAX_PER_HOUR` | `20` | Questions an hour for each account. Staging has no limit |
+| `CHAT_BLOCK_HOURS` | `1,2,6,24` | How long an account is blocked for going over, the first time, the second and so on. Then it's paused |
+| `EXPERIMENT_DAILY_USD` | `0.05` | What all experiment runs may cost in a day |
+| `EXPERIMENT_WEEKLY_MAX_USD` | `0.03` | What one weekly round may cost |
+| `AGENT_CASES_PER_DAY` | `100` | Agent cases a day. UAT has 20 |
+| `AGENT_REVIEWS_PER_DAY` | `200` | New lab results a day that a model explains. UAT has 20 |
+| `HF_CHAT_MODEL` | `deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai` | The model that answers the chat |
+
+#### Changing a setting
+
+To let the live site answer 600 questions a day, once Joe agrees:
+
+1. In `config.yaml`, set `TRIAGE_MAX_PER_DAY: 600`, and the value in the table above (a test compares them).
+2. Merge to `main`. It deploys by itself. UAT keeps its own 50, from `deploy/targets.json`.
+
+On your own computer, a line such as `TRIAGE_MAX_PER_DAY=600` in `.env` is enough.
+
+#### Settings outside config.yaml
+
+These depend on where a copy runs, or decide who gets in. Each is an environment variable, and most are explained in `.env.example`.
+
+| For | Settings |
+|---|---|
+| Model and search | `DEFAULT_LLM_MODE`, `ALLOWED_LLM_MODES`, `LLM_BACKEND`, `MODEL_CACHE_DIR`, `GGUF_N_THREADS`, `VECTOR_MODE`, `PINECONE_INDEX_NAME`, `PINECONE_ENVIRONMENT` |
+| Data | `DATA_STORE`, `SYNTHETIC_DATA_DIR`, `MONGODB_DB_NAME`, `MONGODB_SEED_IF_EMPTY`, `MONGODB_REFRESH_DAYS`, `MONGODB_CHAT_LOG_DAYS`, `FALL_BACK_TO_MEMORY` |
+| Addresses and ports | `APP_URL`, `DB_API_BASE_URL`, `CORS_ORIGINS`, `CHAT_API_PORT`, `API_PORT_DB_API`, `MLLP_PORT`, `FRONTEND_DIST` |
+| Access | `ENVIRONMENT`, `TRUST_X_FORWARDED_FOR`, `PAGE_IS_ELSEWHERE`, `EXPERIMENT_WORKFLOWS`, `EXPERIMENT_OPEN` |
+| Secrets | `HF_API_TOKEN`, `TYPESAFE_API_KEY`, `AGENTS_DATABASE_URL`, `MONGODB_URI`, `PINECONE_API_KEY`, `SERVICE_TOKEN`, `GATE_PASSWORD` |
+| Other | `LOG_LEVEL`. `K_REVISION` is set by Cloud Run |
+
+And outside the app's settings:
+
+- **Frontend:** `VITE_DB_API_URL` and `VITE_CHAT_API_URL`, read when it's built.
+- **Cloud Run's size** (memory, instances): [`scripts/cloudrun.sh`](scripts/cloudrun.sh). Ask Joe before raising it.
+- **Where to deploy:** the repository's variables on GitHub (`GCP_...`) that [`deploy.yml`](.github/workflows/deploy.yml) reads.
+- **AWS:** `DEPLOY_...` in `.env`, and Terraform's variables ([guide](infra/terraform/README.md)).
+- **Still fixed in the code:** the inbox's limits, including 500 model choices a day, in [`features/inbox`](features/inbox/__init__.py).
 
 ### API Documentation
 

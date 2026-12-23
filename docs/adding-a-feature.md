@@ -41,7 +41,8 @@ FEATURES: tuple[Feature, ...] = (lab_feed.feature,)
 ```
 
 Routes are at `/api/lab-feed/items` on Cloud Run and `/lab-feed/items` on the AWS DB API. Python packages go in
-`service_db_api/requirements.txt`. Give the feature its own `Settings` class, like `service_db_api/config.py`.
+`service_db_api/requirements.txt`. Give the feature its own `Settings` class, like `service_db_api/config.py`:
+an `AppSettings`, with what somebody may want to tune in `config.yaml`.
 
 ### Who can use a route
 

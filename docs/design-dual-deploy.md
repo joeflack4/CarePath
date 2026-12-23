@@ -93,5 +93,6 @@ This doesn't settle who may be the admin. See [#13](https://github.com/joeflack4
 | A data endpoint | `service_db_api/routers/`; add it to `READ_ROUTERS` in `service_db_api/app.py` and both targets get it |
 | A data store | Implement `DataStore` in `service_db_api/db/base.py`; `tests/test_store.py` runs the same tests on each |
 | A new service | Its own `create_app()`, a Docker target, Kubernetes resources, and a router include in `service_combined/app.py` |
-| A setting for Cloud Run | `cloudrun.env` in `deploy/targets.json` |
+| A limit, model or timeout, for every copy | `config.yaml` |
+| A setting that differs for Cloud Run | `cloudrun.env` in `deploy/targets.json` |
 | A setting for AWS | The config map in `infra/terraform/modules/app/main.tf` |

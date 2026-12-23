@@ -186,7 +186,7 @@ The table is from the day it was chosen, 2026-12-21.
 - **When a provider is busy or gone,** the chat and the agents ask the same model at another one
   ([`carepath_common/providers.py`](../carepath_common/providers.py)): a short retry, then the next provider, all within a time limit. A
   provider that just failed is asked last for a minute. If none answers, the chat says so and to try again.
-- **Settings:** `HF_CHAT_MODEL` for the chat and `AGENT_MODEL` for the agent, both as `model:provider`. Every run is in
+- **Settings:** `HF_CHAT_MODEL` for the chat and `AGENT_MODEL` for the agent, in [`config.yaml`](../config.yaml), both as `model:provider`. Every run is in
   [`evals/results`](../evals/results).
 
 **The same agent on both models** (version 2, 21 cases, five runs each):

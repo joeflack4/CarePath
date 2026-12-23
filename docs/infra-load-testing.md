@@ -92,6 +92,7 @@ make load-test-chat-1000rps      # 500 users, 300s - stress test only
 
 **Important Notes:**
 - Chat API tests use actual LLM inference (not mock mode)
+- The limits on `/triage` (`TRIAGE_MAX_PER_MINUTE`, `TRIAGE_MAX_PER_DAY` in [`config.yaml`](../config.yaml)) apply. Set them to 0 on the copy under test
 - 100 and 1000 RPS tests **will fail** - this is expected and demonstrates real-world limits
 - Use these tests to understand infrastructure capacity, not to achieve target RPS
 

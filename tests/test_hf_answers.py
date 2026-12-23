@@ -4,7 +4,7 @@ import asyncio
 import httpx
 import pytest
 
-from service_chat.config import Settings
+from carepath_common.settings import file_values
 from service_chat.services import hf_client
 from service_chat.services.hf_client import SHORTENED_NOTE, shorten_to_last_sentence
 from service_chat.services.rag_service import build_prompt
@@ -23,7 +23,7 @@ def ask(monkeypatch, content, finish_reason):
 
 
 def test_the_limit_stays_small():
-    assert 256 < Settings.model_fields["HF_MAX_NEW_TOKENS"].default <= 600
+    assert 256 < file_values()["HF_MAX_NEW_TOKENS"] <= 600
 
 
 def test_the_prompt_asks_for_a_short_complete_answer():

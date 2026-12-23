@@ -3,7 +3,7 @@
 Check that every provider the app names still offers its model on the Hugging Face router.
 
 A fallback can hide a provider that has dropped the model, until the fallback is in trouble too. The router's list is public,
-so this costs nothing and needs no token. Looks at the defaults in the code and the settings in deploy/targets.json.
+so this costs nothing and needs no token. Looks at config.yaml and the settings in deploy/targets.json.
 """
 import json
 import sys
@@ -15,8 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from carepath_common.providers import FALLBACK_PROVIDERS, at_providers  # noqa: E402
-from features.agents import Settings as AgentSettings  # noqa: E402
-from service_chat.config import Settings as ChatSettings  # noqa: E402
+from carepath_common.settings import file_values  # noqa: E402
 
 MODELS = "https://router.huggingface.co/v1/models"
 
@@ -25,12 +24,14 @@ def named() -> list[str]:
     """Each "model:provider" that the chat or the agents may ask."""
     env = json.loads((ROOT / "deploy" / "targets.json").read_text())["cloudrun"]["env"]
 
-    def setting(settings, name):
-        return env.get(name, settings.model_fields[name].default)
+    values = file_values()
 
-    fallbacks = [name.strip() for name in setting(ChatSettings, "HF_FALLBACK_PROVIDERS").split(",")]
-    return sorted({*at_providers(setting(ChatSettings, "HF_CHAT_MODEL"), fallbacks),
-                   *at_providers(setting(AgentSettings, "AGENT_MODEL"), FALLBACK_PROVIDERS)})
+    def setting(name):
+        return env.get(name, values[name])
+
+    fallbacks = [name.strip() for name in setting("HF_FALLBACK_PROVIDERS").split(",")]
+    return sorted({*at_providers(setting("HF_CHAT_MODEL"), fallbacks),
+                   *at_providers(setting("AGENT_MODEL"), FALLBACK_PROVIDERS)})
 
 
 def missing(wanted: list[str], listed: list[dict]) -> list[str]:

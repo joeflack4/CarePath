@@ -7,10 +7,10 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic_settings import BaseSettings
 
 from carepath_common.access import User, require_user
 from carepath_common.limits import RateLimiter, client_address
+from carepath_common.settings import AppSettings
 from features.base import Feature
 from features.lab_feed import mllp
 from features.lab_feed.ingest import LIVE, MESSAGES, SEED, Ingest
@@ -25,18 +25,13 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-class Settings(BaseSettings):
+class Settings(AppSettings):
     MLLP_PORT: int = 2575  # Always on 127.0.0.1. 0 picks a free port.
-    MAX_LIVE_MESSAGES: int = 300  # The oldest go first, with the results they added
-    SAMPLES_MAX_PER_MINUTE: int = 10  # Per client address
-    SAMPLES_MAX_PER_DAY: int = 500  # All clients together
-    SAMPLE_PAUSE_SECONDS: float = 0.8  # So that people can watch them arrive
+    MAX_LIVE_MESSAGES: int
+    SAMPLES_MAX_PER_MINUTE: int
+    SAMPLES_MAX_PER_DAY: int
+    SAMPLE_PAUSE_SECONDS: float
     TRUST_X_FORWARDED_FOR: bool = False  # Only behind a proxy that appends the real client address
-
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
-        extra = "ignore"
 
 
 settings = Settings()

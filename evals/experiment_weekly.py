@@ -18,13 +18,20 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 
+from carepath_common.settings import AppSettings  # noqa: E402
 from evals.experiment_run import App, Stopped, Unreachable, show  # noqa: E402
 
 ROUND = (("chat-scope", "measure"), ("chat-facts", "all"))
-MOST_USD = 0.03  # For a whole round, whatever was lost to a deploy included. Joe agreed to 1 to 2 cents: ask before raising it
 CHANCE = 0.025  # A warning needs a result that chance alone would give less often than this
 BUSY_TRIES, BUSY_SECONDS = 20, 30  # While another run is going on, or an interrupted one isn't given up yet
 TARGETS = Path(__file__).parents[1] / "agent-metrics.yaml"
+
+
+class Settings(AppSettings):
+    EXPERIMENT_WEEKLY_MAX_USD: float  # Joe agreed to 1 to 2 cents: ask before raising it
+
+
+MOST_USD = Settings().EXPERIMENT_WEEKLY_MAX_USD
 
 
 # When a measure got clearly worse

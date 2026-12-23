@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from carepath_common.access import User
 from carepath_common.limits import network
+from carepath_common.settings import file_values
 from features.agents import settings as agent_settings
 from features.auth import settings as auth_settings
 from features.limits import Settings, policy, settings
@@ -282,7 +283,7 @@ def test_an_admin_reviews_and_unblocks(limited, monkeypatch):
 
 
 def test_without_a_limit_nothing_is_counted(target):
-    assert settings.CHAT_MAX_PER_HOUR == 0 and Settings.model_fields["CHAT_MAX_PER_HOUR"].default == 20
+    assert settings.CHAT_MAX_PER_HOUR == 0 and file_values()["CHAT_MAX_PER_HOUR"] == 20
     assert target.ask().json()["usage"] is None
     assert target.db("/limits/me").json() == {"usage": None}
 

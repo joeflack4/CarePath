@@ -11,6 +11,8 @@ on:
     paths:
       - .dockerignore
       - .gcloudignore
+      - agent-metrics.yaml
+      - config.yaml
       - .github/workflows/**
       - Dockerfile
       - carepath_common/**

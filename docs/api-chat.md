@@ -64,7 +64,7 @@ The main AI assistant endpoint. Accepts a patient MRN and a question, retrieves 
 | `llm_mode` | string | No | Admin only. One of the modes from `GET /llm-modes`. Others are refused with a 400 |
 
 A 429 means too many questions. If `detail` is text, it was too many in a minute, or for everyone in a day
-(`TRIAGE_MAX_PER_MINUTE`, `TRIAGE_MAX_PER_DAY`; off unless set). If it has `error` and `usage`, the account is over its own limit, and
+(`TRIAGE_MAX_PER_MINUTE`, `TRIAGE_MAX_PER_DAY` in [`config.yaml`](../config.yaml); 0 is off). If it has `error` and `usage`, the account is over its own limit, and
 blocked or paused. `usage` is in every answer too. See [design-rate-limits.md](design-rate-limits.md).
 
 ---
@@ -356,6 +356,8 @@ The chat service behavior is controlled by environment variables:
 | `Qwen3-4B-Thinking-2507` | transformers | Full model name (same as `qwen`) | ~6-7 min on CPU |
 
 ### GGUF Settings (for `LLM_MODE=gguf`)
+
+All but the number of threads are set in [`config.yaml`](../config.yaml).
 
 | Variable | Default | Description |
 |----------|---------|-------------|

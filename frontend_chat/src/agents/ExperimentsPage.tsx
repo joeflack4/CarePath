@@ -5,6 +5,7 @@ import { About, Rates, RunBadges, RunningNotice } from './experimentBits';
 import { PACE } from './experimentFormat';
 import { count, day, time } from './format';
 import { experimentHref, experimentRunHref } from './route';
+import { targetsOf } from './targets';
 import type { Experiment } from './types';
 import { ErrorNote, Loading, Notice } from './ui';
 import useLoad from './useLoad';
@@ -33,7 +34,7 @@ function Card({ experiment }: { experiment: Experiment }) {
                   Latest rates, from <a className={linkButton} href={experimentRunHref(part.latest.id)}>the run of {day(part.latest.started_at)}</a>
                   {part.latest.real_model ? ` with ${part.latest.versions.model}` : ', a mock run'}:
                 </p>
-                <Rates run={part.latest} />
+                <Rates run={part.latest} targets={targetsOf(experiment.measures)} />
               </>
             )
             : <p className="text-sm text-gray-700">No run counts yet, so there are no rates.</p>}

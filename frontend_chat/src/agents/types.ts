@@ -282,6 +282,16 @@ export interface MeasureInfo {
   title: string;
   success: string;
   judged_by: 'code' | 'model';
+  targets?: Targets | null; // Only on an experiment's measures, not on a run's
+}
+
+export interface Targets {
+  acceptable: number;
+  target: number | null;
+  better: 'higher' | 'lower';
+  proposed: boolean; // Not approved yet
+  min_samples: number; // With fewer, a miss isn't called poor
+  critical: boolean;
 }
 
 export interface Measure extends MeasureInfo {

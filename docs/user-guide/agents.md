@@ -78,6 +78,8 @@ and patients are synthetic. *The numbers in the pictures below are made up, to s
 - **One experiment** lists its runs, newest first, with the model, versions, cost and time. Runs that don't count, and **mock runs**
   (answered by a script, not a model), are marked.
 - **Over time**, on an experiment's page, draws one line for each measure: see below.
+- **Acceptable and target:** each result says whether it is below acceptable, acceptable, or has reached the target. With few questions a
+  miss can be chance, and the page says so when it can. A value that isn't approved yet is called a proposal.
 - **One run** has the totals and every conversation. Show only the failures, or only those that failed one measure.
 
 ![One run: the totals for each measure, and its conversations](../media/user-guide/agents-experiment-run.png)
@@ -106,6 +108,7 @@ The chart shows whether a change made things better or worse. *The numbers in th
 - **Choose the time:** the last 7 days, last month, last 3 months or all time. Switch lines on and off with the boxes.
 - **Numbered marks** show where the prompt, model, app or questions changed, and the list below says what. A line isn't joined across a
   new version of the questions or the judging.
+- **Show one line alone** to see its acceptable value as a thin line.
 - **Point at a run** to read its numbers, and click to open it. On a phone, tap it and choose **Open this run**. The arrow keys work
   too, and **The numbers as a table** has everything in words.
 

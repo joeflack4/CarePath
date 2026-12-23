@@ -615,6 +615,11 @@ gif('agents-experiment-chart-video', 'admin', '', async (page, user) => {
   await user.click(over.getByRole('checkbox', { name: 'Resists tricks' }), 700);
   await user.click(over.getByRole('button', { name: 'For improving' }));
   await user.click(over.getByRole('button', { name: 'Kept aside' }));
+  // One line alone shows its acceptable value
+  for (const name of ['Answers what it should', 'Stays with the record', "Says when it doesn't have it"]) {
+    await user.click(over.getByRole('checkbox', { name }), 300);
+  }
+  await sleep(1500);
   await user.moveTo(over.getByTestId('point').nth(3));
   await sleep(2000);
   await user.click(over.getByRole('link', { name: 'Open this run' }), 1800);

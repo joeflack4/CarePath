@@ -1,0 +1,56 @@
+# Puts the live site back to the version before, in one step and without a build:
+#   gh workflow run rollback.yml                     the last different version that worked
+#   gh workflow run rollback.yml -f image=...        a certain one, from the summary of its deploy
+# Settings come from main as it is now. The next merge deploys main again, so revert the bad change too.
+name: Roll back
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: The image to go back to. Empty for the one before the present one
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  cloudrun:
+    name: Live site
+    if: github.ref == 'refs/heads/main' && vars.GCP_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-cloudrun
+      cancel-in-progress: false
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      PROJECT_NUMBER: ${{ vars.GCP_PROJECT_NUMBER }}
+      REGION: ${{ vars.GCP_REGION }}
+      RUNTIME_SA: ${{ vars.GCP_RUNTIME_SA }}
+      BUILDER_SA: ${{ vars.GCP_BUILDER_SA }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Go back
+        id: deploy
+        env:
+          IMAGE: ${{ inputs.image }}
+        run: |
+          set -euo pipefail
+          if [ -z "$IMAGE" ]; then IMAGE="$(scripts/cloudrun.sh previous cloudrun)"; fi
+          scripts/cloudrun.sh deploy cloudrun "$IMAGE"
+      - name: Check the live service
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "$URL/api/health"
+          curl -fsS "$URL/" | grep -i "synthetic data" > /dev/null

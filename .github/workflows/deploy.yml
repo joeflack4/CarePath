@@ -1,7 +1,7 @@
-# Applies the "staging" and "cloudrun" (the live site) switches in deploy/targets.json when a change reaches main:
+# Applies the "staging", "uat" and "cloudrun" (the live site) switches in deploy/targets.json when a change reaches main:
 #   on:  run CI, deploy, open the service to the internet
 #   off: close the service to the internet (nothing is deleted)
-# Staging goes first. If it fails, the live site isn't deployed.
+# Staging goes first, then UAT, then the live site, all with the same image. If one fails, the next isn't deployed.
 # AWS is deployed with "make aws-up", not from here. See docs/design-dual-deploy.md.
 name: Deploy
 
@@ -25,12 +25,22 @@ on:
   workflow_dispatch:
     inputs:
       skip_staging:
-        description: Deploy the live site without staging, for when staging is broken
+        description: Deploy the live site without staging and UAT, for when staging is broken
+        type: boolean
+        default: false
+      skip_uat:
+        description: Deploy the live site without UAT, for when UAT is broken
         type: boolean
         default: false
 
 permissions:
   contents: read
+
+# One deploy at a time, and only the newest waits. With this on single jobs instead, merges close together could overtake each
+# other, and an older commit could be the last one deployed
+concurrency:
+  group: deploy
+  cancel-in-progress: false
 
 jobs:
   switches:
@@ -39,6 +49,7 @@ jobs:
     outputs:
       cloudrun: ${{ steps.read.outputs.cloudrun }}
       staging: ${{ steps.read.outputs.staging }}
+      uat: ${{ steps.read.outputs.uat }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,118 +60,54 @@ jobs:
           jq -r 'to_entries[] | "\(.key): \(if .value.enabled then "on" else "off" end)"' deploy/targets.json | tee -a "$GITHUB_STEP_SUMMARY"
           echo "cloudrun=$(jq -r .cloudrun.enabled deploy/targets.json)" >> "$GITHUB_OUTPUT"
           echo "staging=$(jq -r .staging.enabled deploy/targets.json)" >> "$GITHUB_OUTPUT"
+          echo "uat=$(jq -r .uat.enabled deploy/targets.json)" >> "$GITHUB_OUTPUT"
 
   ci:
     needs: switches
-    if: needs.switches.outputs.cloudrun == 'true' || needs.switches.outputs.staging == 'true'
+    if: >-
+      needs.switches.outputs.cloudrun == 'true' || needs.switches.outputs.staging == 'true' ||
+      needs.switches.outputs.uat == 'true'
     uses: ./.github/workflows/ci.yml
 
   staging:
-    name: Staging ${{ needs.switches.outputs.staging == 'true' && 'on' || 'off' }}
+    name: Staging
     needs: [switches, ci]
     # Switching off doesn't wait for CI
     if: >-
       !cancelled() && !inputs.skip_staging && vars.GCP_PROJECT_ID != '' && needs.switches.result == 'success' &&
       (needs.ci.result == 'success' || needs.switches.outputs.staging == 'false')
-    runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
-    concurrency:
-      group: deploy-staging
-      cancel-in-progress: false
-    outputs:
-      image: ${{ steps.deploy.outputs.image }}
-    env:
-      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-      PROJECT_NUMBER: ${{ vars.GCP_PROJECT_NUMBER }}
-      REGION: ${{ vars.GCP_REGION }}
-      RUNTIME_SA: ${{ vars.GCP_RUNTIME_SA }}
-      BUILDER_SA: ${{ vars.GCP_BUILDER_SA }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # Keyless sign-in: GitHub's short-lived token is exchanged for Google credentials. No key is stored.
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
-        with:
-          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-          service_account: ${{ vars.GCP_DEPLOYER_SA }}
-      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+    uses: ./.github/workflows/deploy-copy.yml
+    with:
+      target: staging
+      enabled: ${{ needs.switches.outputs.staging == 'true' }}
 
-      - name: Switch off
-        if: needs.switches.outputs.staging == 'false'
-        run: scripts/cloudrun.sh off staging
-
-      - name: Deploy
-        id: deploy
-        if: needs.switches.outputs.staging == 'true'
-        run: scripts/cloudrun.sh deploy staging
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: needs.switches.outputs.staging == 'true'
-        with:
-          python-version: "3.11"
-
-      - name: Check that only the password opens it, then ask a question
-        if: needs.switches.outputs.staging == 'true'
-        env:
-          URL: ${{ steps.deploy.outputs.url }}
-        run: |
-          set -euo pipefail
-          SECRET="$(jq -er '.staging.secrets.GATE_PASSWORD | split(":")[0]' deploy/targets.json)"
-          GATE_PASSWORD="$(gcloud secrets versions access latest --secret "$SECRET" --project "$PROJECT_ID")"
-          # Also as a browser sends it. Neither may show up in this public log
-          echo "::add-mask::$GATE_PASSWORD"
-          echo "::add-mask::$(printf 'carepath:%s' "$GATE_PASSWORD" | base64 -w0)"
-          export GATE_PASSWORD
-          pip install --quiet httpx==0.28.1
-          curl -s -o /dev/null --retry 10 --retry-delay 3 --retry-all-errors "$URL/"
-          python -u scripts/check_gate.py "$URL" staging | tee -a "$GITHUB_STEP_SUMMARY"
-          python -u scripts/live_check.py "$URL" --model mock --tries 2 --wait 30 | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: needs.switches.outputs.staging == 'true'
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: frontend_chat/package-lock.json
-
-      # The password is read again here, because a step's variables end with it, and it must not be in GITHUB_ENV.
-      # The results are cleaned even after a failure: a trace holds the password, and anyone can download it
-      - name: Browser tests
-        id: browser
-        if: needs.switches.outputs.staging == 'true'
-        env:
-          BASE_URL: ${{ steps.deploy.outputs.url }}
-        run: |
-          set -euo pipefail
-          SECRET="$(jq -er '.staging.secrets.GATE_PASSWORD | split(":")[0]' deploy/targets.json)"
-          GATE_PASSWORD="$(gcloud secrets versions access latest --secret "$SECRET" --project "$PROJECT_ID")"
-          export GATE_PASSWORD
-          FAILED=0
-          (cd frontend_chat && npm ci && npx playwright install --with-deps chromium && npm run test:e2e) || FAILED=1
-          python scripts/scrub_test_results.py frontend_chat/test-results
-          echo "cleaned=true" >> "$GITHUB_OUTPUT"
-          exit "$FAILED"
-
-      - name: Keep the trace, video and screenshots of failed tests
-        if: failure() && steps.browser.outputs.cleaned == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: staging-browser-tests
-          path: frontend_chat/test-results
-          retention-days: 14
-          if-no-files-found: ignore
+  uat:
+    name: UAT
+    needs: [switches, ci, staging]
+    if: >-
+      !cancelled() && !inputs.skip_staging && !inputs.skip_uat && vars.GCP_PROJECT_ID != '' && needs.switches.result == 'success' &&
+      (needs.switches.outputs.uat == 'false' || (needs.ci.result == 'success' && needs.staging.result == 'success'))
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy-copy.yml
+    with:
+      target: uat
+      enabled: ${{ needs.switches.outputs.uat == 'true' }}
+      image: ${{ needs.staging.outputs.image }}
 
   cloudrun:
     name: Cloud Run ${{ needs.switches.outputs.cloudrun == 'true' && 'on' || 'off' }}
-    needs: [switches, ci, staging]
-    # Switching off doesn't wait for CI or staging. A deploy goes on only after staging worked, or was skipped by hand
+    needs: [switches, ci, staging, uat]
+    # Switching off waits for nothing. A deploy goes on only after staging and UAT worked, or were skipped by hand
     if: >-
       !cancelled() && vars.GCP_PROJECT_ID != '' && needs.switches.result == 'success' &&
       (needs.switches.outputs.cloudrun == 'false' ||
-       (needs.ci.result == 'success' && (needs.staging.result == 'success' || inputs.skip_staging)))
+       (needs.ci.result == 'success' && (inputs.skip_staging ||
+        (needs.staging.result == 'success' && (needs.uat.result == 'success' || inputs.skip_uat)))))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -189,12 +136,12 @@ jobs:
         if: needs.switches.outputs.cloudrun == 'false'
         run: scripts/cloudrun.sh off cloudrun
 
-      # The image that staging ran, so that it isn't built twice. Without staging, it's built here
+      # The image that UAT or staging ran, so that it isn't built twice. Without them, it's built here
       - name: Deploy
         id: deploy
         if: needs.switches.outputs.cloudrun == 'true'
         env:
-          IMAGE: ${{ needs.staging.outputs.image }}
+          IMAGE: ${{ needs.uat.outputs.image || needs.staging.outputs.image }}
         run: scripts/cloudrun.sh deploy cloudrun "$IMAGE"
 
       - name: Check the live service

@@ -1,22 +1,38 @@
 #!/usr/bin/env python3
-"""Put a database's address into Google Secret Manager, where Cloud Run reads it. For the account's owner.
+"""Put a database's address or a token into Google Secret Manager, where Cloud Run reads it. For the account's owner.
 
-  python3 scripts/set_secrets.py neon      # The agents' Postgres (https://console.neon.tech): the pooled connection string
-  python3 scripts/set_secrets.py mongodb   # The patient record and chats (https://cloud.mongodb.com): the string for drivers
+  python3 scripts/set_secrets.py neon           # The agents' Postgres (https://console.neon.tech): the pooled connection string
+  python3 scripts/set_secrets.py staging-neon   # Staging's own, in a Neon project of its own
+  python3 scripts/set_secrets.py uat-neon       # UAT's own, in a Neon project of its own
+  python3 scripts/set_secrets.py uat-hf         # UAT's own Hugging Face token, which can only call Inference Providers
+  python3 scripts/set_secrets.py mongodb        # The patient record and chats (https://cloud.mongodb.com): the string for drivers
+  python scripts/set_secrets.py live-readonly   # For the copy to UAT. Asks for nothing new, see below. Needs the app's Python
 
-Make a project just for CarePath first. The script takes the string from the Mac's Keychain, item `carepath-neon-url` or
-`carepath-mongodb-uri`, or asks for it without showing it. It travels through standard input, so it never shows in the
-process list, and it's never printed. See docs/databases.md.
+Each is taken from the Mac's Keychain (the items are in KINDS) or asked for without showing it. It travels through standard
+input, so it never shows in the process list, and it's never printed. See docs/databases.md.
+
+live-readonly takes the live address (as for neon), makes the user carepath_reader there or gives it a new password, lets it
+read the agents' table and nothing else, checks that, and saves the address with this user. It changes no data.
 """
 import argparse
+import asyncio
 import getpass
 import re
+import secrets
 import subprocess
 import sys
+from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
-KINDS = {  # The secret, the Keychain item, and what the string looks like
-    "neon": ("carepath-agents-database-url", "carepath-neon-url", r"postgres(ql)?://[^\s<>]+"),
-    "mongodb": ("carepath-mongodb-uri", "carepath-mongodb-uri", r"mongodb(\+srv)?://[^\s<>]+"),
+POSTGRES = r"postgres(ql)?://[^\s<>]+"
+APP, WORKFLOW = "demo-runtime", "demo-deployer"
+KINDS = {  # The secret, the Keychain item, what the string looks like, and which accounts may read it
+    "neon": ("carepath-agents-database-url", "carepath-neon-url", POSTGRES, (APP,)),
+    "staging-neon": ("carepath-staging-database-url", "carepath-staging-neon-url", POSTGRES, (APP,)),
+    "uat-neon": ("carepath-uat-database-url", "carepath-uat-neon-url", POSTGRES, (APP, WORKFLOW)),
+    "live-readonly": ("carepath-live-readonly-database-url", "carepath-neon-url", POSTGRES, (WORKFLOW,)),
+    "uat-hf": ("carepath-uat-hf-api-token", "carepath-uat-hf-api-token", r"hf_[A-Za-z0-9]{20,}", (APP,)),
+    "mongodb": ("carepath-mongodb-uri", "carepath-mongodb-uri", r"mongodb(\+srv)?://[^\s<>]+", (APP,)),
 }
 
 
@@ -34,21 +50,61 @@ def gcloud(*args: str, value: str | None = None, may_fail: bool = False) -> bool
     return done.returncode == 0
 
 
+READER = "carepath_reader"
+
+
+async def read_only(url: str) -> str:
+    """The same database's address for a user that can only read the agents' table."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import asyncpg
+
+    from scripts.copy_to_uat import _refuse_writer
+    from service_db_api.db.postgres import TABLE, _connect_options
+
+    async def connect(address):
+        return await asyncpg.connect(**_connect_options(address), statement_cache_size=0, timeout=30)
+
+    password, parts = secrets.token_hex(24), urlsplit(url)
+    owner = await connect(url)
+    try:
+        async with owner.transaction():
+            known = await owner.fetchval("SELECT 1 FROM pg_roles WHERE rolname = $1", READER)
+            await owner.execute(f"{'ALTER' if known else 'CREATE'} ROLE {READER} LOGIN PASSWORD '{password}'")
+            await owner.execute(f'GRANT SELECT ON public."{TABLE}" TO {READER}')
+    finally:
+        await owner.close()
+    made = urlunsplit(parts._replace(netloc=f"{READER}:{password}@{parts.netloc.rpartition('@')[2]}"))
+    reader = await connect(made)
+    try:
+        await _refuse_writer(reader)
+        await reader.fetchval(f'SELECT count(*) FROM public."{TABLE}"')
+    finally:
+        await reader.close()
+    return made
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("kind", choices=list(KINDS))
     parser.add_argument("--project", default="portfolio-demos-517703")
     args = parser.parse_args()
-    secret, item, pattern = KINDS[args.kind]
-    url = keychain(item) or getpass.getpass(f"CarePath's {args.kind} connection string (it stays hidden): ").strip()
+    secret, item, pattern, readers = KINDS[args.kind]
+    what = "token" if args.kind.endswith("-hf") else "connection string"
+    url = keychain(item) or getpass.getpass(f"Paste CarePath's {args.kind} {what} (it stays hidden): ").strip()
     if not re.fullmatch(pattern, url):
-        sys.exit("That isn't a complete connection string. Is the password filled in? Nothing was changed.")
+        sys.exit("That isn't complete. A connection string needs its password filled in. Nothing was changed.")
+    if args.kind == "live-readonly":
+        try:
+            url = asyncio.run(read_only(url))
+        except Exception as error:  # Its message may quote the address
+            sys.exit(f"The read-only user could not be made ({type(error).__name__}). Nothing was saved.")
     where = ("--project", args.project)
     if not gcloud("secrets", "describe", secret, *where, may_fail=True):
         gcloud("secrets", "create", secret, "--replication-policy=automatic", *where)
     gcloud("secrets", "versions", "add", secret, "--data-file=-", *where, value=url)
-    gcloud("secrets", "add-iam-policy-binding", secret, *where, "--role=roles/secretmanager.secretAccessor",
-           f"--member=serviceAccount:demo-runtime@{args.project}.iam.gserviceaccount.com")
+    for account in readers:
+        gcloud("secrets", "add-iam-policy-binding", secret, *where, "--role=roles/secretmanager.secretAccessor",
+               f"--member=serviceAccount:{account}@{args.project}.iam.gserviceaccount.com")
     print(f"Saved as {secret}. The app uses it once deploy/targets.json lists it.")
 
 

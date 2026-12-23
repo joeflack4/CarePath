@@ -33,3 +33,12 @@ def test_a_run_is_compared_with_the_file(tmp_path, monkeypatch, capsys):
     assert checker.main() == 1  # Something is poor
     table = capsys.readouterr().out
     assert "| Gives the fact | 100.0% |" in table and "poor" in table
+
+
+def test_the_api_gives_each_measure_its_values(combined_client):
+    combined_client.post("/api/auth/login", json={"role": "admin"})
+    experiments = combined_client.get("/api/experiments").json()["items"]
+    measures = {m["id"]: m["targets"] for experiment in experiments for m in experiment["measures"]}
+    for id, targets in measures.items():
+        assert targets["acceptable"] == CONFIG["metrics"][id]["acceptable"] and targets["target"] == CONFIG["metrics"][id]["target"]
+    assert measures["fixed"]["proposed"] and not measures["right"]["proposed"]

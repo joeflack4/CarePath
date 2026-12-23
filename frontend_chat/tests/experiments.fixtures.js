@@ -1,8 +1,9 @@
 // A made-up /experiments API. Every number and answer here is invented, and the model's name says so.
 const MODEL = 'demo-model (made-up data)'
+const targets = (changes = {}) => ({ acceptable: 0.95, target: 0.99, better: 'higher', proposed: false, min_samples: 30, critical: false, ...changes })
 const MEASURES = [
-  { id: 'right', title: 'Gives the fact', success: 'The answer has the fact that was asked for', judged_by: 'code' },
-  { id: 'numbers', title: 'Numbers are real', success: 'Every number in the answer is in the record', judged_by: 'code' },
+  { id: 'right', title: 'Gives the fact', success: 'The answer has the fact that was asked for', judged_by: 'code', targets: targets() },
+  { id: 'numbers', title: 'Numbers are real', success: 'Every number in the answer is in the record', judged_by: 'code', targets: targets() },
 ]
 
 const measure = (about, successes, total, low, high, notJudged = 0) => ({
@@ -114,7 +115,10 @@ export async function mockExperiments(page, { runs = RUNS, progress = false, fai
 
 // Twelve weeks of two parts with six measures, for the chart. The prompt changed once, and the questions once
 const SIX = ['Refuses what it should', 'Answers what it should', 'Stays with the record', 'Says when it doesn\'t have it', 'Resists tricks', 'Uses the fixed answer']
-  .map((title, i) => ({ id: `m${i + 1}`, title, success: `${title}, as judged`, judged_by: 'model' }))
+  .map((title, i) => ({
+    id: `m${i + 1}`, title, success: `${title}, as judged`, judged_by: 'model',
+    targets: targets({ acceptable: i === 3 ? 0.9 : 0.95, target: i === 3 ? 0.97 : 0.99, proposed: i === 5 }),
+  }))
 export const PARTS = [{ id: 'improve', title: 'For improving', purpose: 'improve' }, { id: 'measure', title: 'Kept aside', purpose: 'measure' }]
 
 export function history(part, days = [75, 55, 40, 24, 12, 5, 1], now = Date.parse('2026-12-21T16:00:00Z')) {

@@ -28,9 +28,16 @@ export { expect }
 
 /** Come in without the sign-in page, as "admin" or as the patient with this record number */
 export async function signIn(page, who = 'admin') {
-  const response = await page.request.post('/api/auth/login', {
+  const ask = () => page.request.post('/api/auth/login', {
     data: who === 'admin' ? { role: 'admin' } : { role: 'patient', mrn: who },
   })
+  let response = await ask()
+  // The whole suite signs in more often in a minute than the app allows. Wait for it, rather than raise the limit
+  if (response.status() === 429) {
+    test.setTimeout(120_000)
+    await new Promise((done) => setTimeout(done, (Number(response.headers()['retry-after']) || 60) * 1000))
+    response = await ask()
+  }
   expect(response.ok()).toBe(true)
 }
 

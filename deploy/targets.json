@@ -39,6 +39,25 @@
       "GATE_PASSWORD": "carepath-uat-password:latest",
       "HF_API_TOKEN": "carepath-uat-hf-api-token:latest",
       "AGENTS_DATABASE_URL": "carepath-uat-database-url:latest"
+    },
+    "agents": {
+      "enabled": true,
+      "service": "carepath-uat-agents",
+      "identity": "carepath-uat-agents-runtime",
+      "env": {
+        "AGENTS_CLIENT": "carepath",
+        "AGENTS_USD_PER_RUN": "0.01",
+        "AGENTS_USD_PER_DAY": "0.10",
+        "AGENTS_USD_PER_DAY_PER_COMPANY": "0.10",
+        "AGENTS_RUNS_PER_MINUTE": "10",
+        "AGENTS_MODEL_CALLS_PER_RUN": "12"
+      },
+      "secrets": {
+        "AGENTS_APP_KEY": "carepath-uat-multipaas-app-key:latest",
+        "AGENTS_PASS_KEY": "carepath-uat-multipaas-pass-key:latest",
+        "AGENTS_DATABASE_URL": "carepath-uat-multipaas-database-url:latest",
+        "AGENTS_MODEL_API_KEY": "carepath-uat-hf-api-token:latest"
+      }
     }
   },
   "cloudrun": {
@@ -54,6 +73,25 @@
       "HF_API_TOKEN": "carepath-hf-api-token:latest",
       "AGENTS_DATABASE_URL": "carepath-agents-database-url:latest",
       "TYPESAFE_API_KEY": "carepath-typesafe-api-key:latest"
+    },
+    "agents": {
+      "enabled": true,
+      "service": "carepath-agents",
+      "identity": "carepath-agents-runtime",
+      "env": {
+        "AGENTS_CLIENT": "carepath",
+        "AGENTS_USD_PER_RUN": "0.01",
+        "AGENTS_USD_PER_DAY": "0.50",
+        "AGENTS_USD_PER_DAY_PER_COMPANY": "0.50",
+        "AGENTS_RUNS_PER_MINUTE": "20",
+        "AGENTS_MODEL_CALLS_PER_RUN": "12"
+      },
+      "secrets": {
+        "AGENTS_APP_KEY": "carepath-multipaas-app-key:latest",
+        "AGENTS_PASS_KEY": "carepath-multipaas-pass-key:latest",
+        "AGENTS_DATABASE_URL": "carepath-multipaas-database-url:latest",
+        "AGENTS_MODEL_API_KEY": "carepath-hf-api-token:latest"
+      }
     }
   }
 }

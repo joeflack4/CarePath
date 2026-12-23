@@ -20,6 +20,9 @@ on:
       image:
         description: The image that was deployed and tested
         value: ${{ jobs.copy.outputs.image }}
+      agents_image:
+        description: The agent service's image, if this copy uses it
+        value: ${{ jobs.copy.outputs.agents_image }}
 
 permissions:
   contents: read
@@ -35,6 +38,7 @@ jobs:
       cancel-in-progress: false
     outputs:
       image: ${{ steps.deploy.outputs.image }}
+      agents_image: ${{ steps.agents.outputs.agents_image }}
     env:
       TARGET: ${{ inputs.target }}
       PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
@@ -71,6 +75,11 @@ jobs:
         id: data
         if: inputs.enabled && inputs.target == 'uat'
         run: scripts/uat_data.sh
+
+      - name: Deploy the agent service
+        id: agents
+        if: inputs.enabled
+        run: scripts/cloudrun.sh agents "$TARGET"
 
       - name: Deploy
         id: deploy

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Deploys one target of deploy/targets.json to Cloud Run, or closes it.
 #   scripts/cloudrun.sh deploy TARGET [IMAGE]   without IMAGE, builds one from this folder
-#   scripts/cloudrun.sh off TARGET              closes it to the internet. Nothing is deleted
+#   scripts/cloudrun.sh agents TARGET [IMAGE]   deploys its copy of the agent service, from agents/. Before the app
+#   scripts/cloudrun.sh off TARGET              closes both to the internet. Nothing is deleted
 #   scripts/cloudrun.sh previous TARGET         prints the image that worked before the one it runs now
 # Needs PROJECT_ID, PROJECT_NUMBER, REGION, RUNTIME_SA and BUILDER_SA. In GitHub Actions it sets the outputs
-# "url" and "image". Used by the workflows deploy.yml, deploy-copy.yml and rollback.yml.
+# "url" and "image", or "agents_image". Used by the workflows deploy.yml, deploy-copy.yml and rollback.yml.
 set -euo pipefail
 
 ACTION="$1"
@@ -13,15 +14,20 @@ IMAGE="${3:-}"
 SERVICE="$(jq -er --arg t "$TARGET" '.[$t].service' deploy/targets.json)"
 WHERE=(--project "$PROJECT_ID" --region "$REGION")
 
+# Empty unless this target's agents run in the agent service. Without it, the app uses its own loop
+AGENTS="$(jq -r --arg t "$TARGET" '.[$t].agents | select(.enabled) | .service' deploy/targets.json)"
+
 if [ "$ACTION" = "off" ]; then
-  FOUND="$(gcloud run services list "${WHERE[@]}" --filter "metadata.name=$SERVICE" --format 'value(metadata.name)')"
-  if [ -z "$FOUND" ]; then echo "$SERVICE isn't deployed"; exit 0; fi
-  gcloud run services update "$SERVICE" "${WHERE[@]}" --ingress internal --quiet
+  for NAME in "$SERVICE" $(jq -r --arg t "$TARGET" '.[$t].agents.service // empty' deploy/targets.json); do
+    FOUND="$(gcloud run services list "${WHERE[@]}" --filter "metadata.name=$NAME" --format 'value(metadata.name)')"
+    if [ -z "$FOUND" ]; then echo "$NAME isn't deployed"; continue; fi
+    gcloud run services update "$NAME" "${WHERE[@]}" --ingress internal --quiet
+  done
   exit 0
 fi
 
 describe_image() {
-  gcloud run services describe "$SERVICE" "${WHERE[@]}" --format 'value(spec.template.spec.containers[0].image)'
+  gcloud run services describe "${1:-$SERVICE}" "${WHERE[@]}" --format 'value(spec.template.spec.containers[0].image)'
 }
 
 if [ "$ACTION" = "previous" ]; then
@@ -36,9 +42,37 @@ fi
 URL="https://$SERVICE-$PROJECT_NUMBER.$REGION.run.app"
 ENV_FILE="$(mktemp)"
 trap 'rm -f "$ENV_FILE"' EXIT
+
+if [ "$ACTION" = "agents" ]; then
+  if [ -z "$AGENTS" ]; then echo "The agents of $TARGET use the app's own loop"; exit 0; fi
+  MODEL="$(sed -nE 's/^  AGENT_MODEL: ([^ ]+).*/\1/p' config.yaml)"  # The model and its provider, "name:provider"
+  if [[ "$MODEL" != *:* ]]; then echo "::error::AGENT_MODEL in config.yaml names no provider"; exit 1; fi
+  if [ "${MODEL##*:}" = "cloudflare" ]; then BACKUP=fireworks-ai; else BACKUP=cloudflare; fi
+  jq --arg t "$TARGET" --arg tools "$URL/agent-tools" --arg model "$MODEL" --arg backup "${MODEL%:*}:$BACKUP" \
+    '.[$t].agents.env + {AGENTS_TOOLS_URL: $tools, AGENTS_MODEL: $model, AGENTS_BACKUP_MODELS: $backup}' deploy/targets.json > "$ENV_FILE"
+  SECRETS="$(jq -r --arg t "$TARGET" '.[$t].agents.secrets | to_entries | map("\(.key)=\(.value)") | join(",")' deploy/targets.json)"
+  IDENTITY="$(jq -er --arg t "$TARGET" '.[$t].agents.identity' deploy/targets.json)@$PROJECT_ID.iam.gserviceaccount.com"
+  if [ -n "$IMAGE" ]; then FROM=(--image "$IMAGE")
+  else FROM=(--source agents --build-service-account "projects/$PROJECT_ID/serviceAccounts/$BUILDER_SA"); fi
+  # The limits in dollars are in deploy/targets.json. Don't raise them, or these, without asking Joe
+  gcloud run deploy "$AGENTS" "${FROM[@]}" "${WHERE[@]}" \
+    --service-account "$IDENTITY" --no-invoker-iam-check --ingress all \
+    --min-instances 0 --max-instances 1 --concurrency 20 --timeout 150 \
+    --cpu 1 --memory 512Mi --env-vars-file "$ENV_FILE" --set-secrets "$SECRETS" --quiet
+  curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "https://$AGENTS-$PROJECT_NUMBER.$REGION.run.app/api/health"
+  echo "agents_image=$(describe_image "$AGENTS")" >> "${GITHUB_OUTPUT:-/dev/null}"
+  exit 0
+fi
 # APP_URL is the service's own address, for things like sign-in redirects. JSON is valid YAML.
 jq --arg t "$TARGET" --arg url "$URL" '.[$t].env + {APP_URL: $url}' deploy/targets.json > "$ENV_FILE"
 SECRETS="$(jq -r --arg t "$TARGET" '.[$t].secrets | to_entries | map("\(.key)=\(.value)") | join(",")' deploy/targets.json)"
+if [ -n "$AGENTS" ]; then
+  jq --arg url "https://$AGENTS-$PROJECT_NUMBER.$REGION.run.app" '. + {AGENT_SERVICE_URL: $url}' "$ENV_FILE" > "$ENV_FILE.new"
+  mv "$ENV_FILE.new" "$ENV_FILE"
+  SECRETS="$SECRETS$(jq -r --arg t "$TARGET" '.[$t].agents.secrets
+    | ",AGENT_SERVICE_APP_KEY=\(.AGENTS_APP_KEY),AGENT_SERVICE_PASS_KEY=\(.AGENTS_PASS_KEY)"' deploy/targets.json)"
+  SECRETS="${SECRETS#,}"
+fi
 if [ -n "$SECRETS" ]; then SECRET_ARGS=(--set-secrets "$SECRETS"); else SECRET_ARGS=(--clear-secrets); fi
 if [ -n "$IMAGE" ]; then
   FROM=(--image "$IMAGE")

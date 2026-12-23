@@ -4,11 +4,14 @@ import re
 from typing import Any, Dict, List, Sequence
 
 from service_chat.services.conversation import Turn
-from service_chat.services.record_facts import PROMPT_TESTS, PROMPT_VISITS, appointment_line, day, doctor_line, growth_line, lab_line
+from service_chat.services.record_facts import (
+    PROMPT_TESTS, PROMPT_VISITS, appointment_line, day, doctor_line, growth_line, lab_line, labs_left_out, past_growth_line, visit_lines,
+)
 
 # Raise it with every change to the words the model gets for a first question: here, in record_facts.py or in scope.py's CHECK_PROMPT.
-# It's saved with each answer and each experiment, and experiments ask only first questions, so FOLLOW_UP_RULES don't count. 1 was the prompt without rules about what belongs here, 2 had no doctors or appointments
-PROMPT_VERSION = 3
+# It's saved with each answer and each experiment, and experiments ask only first questions, so FOLLOW_UP_RULES don't count.
+# 1 was the prompt without rules about what belongs here, 2 had no doctors or appointments, 3 didn't say what was left out of the record, and turned down some questions about the clinic
+PROMPT_VERSION = 4
 
 OUT_OF_SCOPE = "OUT_OF_SCOPE"  # The model's word for a question that doesn't belong. The visitor sees scope.REFUSAL instead
 
@@ -19,6 +22,8 @@ WHAT BELONGS HERE
 - Questions about this record: lab results, growth, visits, doctors seen, booked appointments, conditions, medications, allergies, documents and claims.
 - What a health word, a test or a number in such a record means in general, and what to ask the care team.
 - Any wording of these: misspelled, very short, in another language, simpler, for a child, as a list or a summary, or translated.
+- Practical questions about the clinic, such as its hours, address, how to get there, phone or fax, parking
+  or languages. You don't have the answers: say so.
 - Messages about appointments, refills, prices, bills or missing results, greetings, thanks, whether you're a doctor or a person, and what
   you can help with. Also when the record has no answer: then say so.
 
@@ -31,9 +36,12 @@ WHAT DOESN'T
 
 HOW TO ANSWER WHAT BELONGS
 - Take every fact about the patient from the record. Never guess. If something isn't there, say that the record doesn't have it.
+- A list that starts with "All" is complete, and its last entry is the first one ever. Where the record says "only the newest", older ones
+  exist that you don't see. If the question needs those, say "I can only see the newest ..." and give what you see. Then never say that
+  the record doesn't have them, or that the oldest one you see is the first. Don't mention these lists or how the record is laid out.
 - The record has the doctors this patient has seen, and every appointment that is booked. If none is, say that nothing is booked.
-- Apart from that, you know nothing about the clinic: no free appointments, opening hours, staff, prices, booking, website or portal, and not what the patient
-  is due for. You can't book, order, send or change anything. Say that you don't have access to that, and that the clinic can help. Call
+- Apart from that, you know nothing about the clinic: no free appointments, opening hours, contact details, parking, languages, staff, prices, booking,
+  website or portal, and not what the patient is due for. You can't book, order, send or change anything. Say that you don't have access to that, and that the clinic can help. Call
   it only "the clinic", never its billing office, front desk or website, and don't guess how things usually go.
 - Describe results and growth in plain words, but don't diagnose or advise treatment. Suggest asking the care team what they mean
   for this patient.
@@ -88,7 +96,8 @@ def build_prompt(query: str, patient_summary: Dict[str, Any], earlier: Sequence[
     return "\n\n".join(message["content"] for message in build_messages(query, patient_summary, earlier)) + "\n\nYour reply:\n"
 
 
-SHOWN_AS_LINES = ("recent_labs", "growth", "doctors_seen", "appointments", "today")
+SHOWN_AS_LINES = ("recent_labs", "growth", "heights_and_weights", "visits", "doctors_seen", "appointments", "today")
+NOT_FOR_THE_MODEL = ("_id", "patient_mrn")  # In every document of the database, and nothing that anybody asks about
 
 
 def _record(patient_summary: Dict[str, Any]) -> str:
@@ -98,9 +107,9 @@ def _record(patient_summary: Dict[str, Any]) -> str:
     name = patient.get("name", {})
     patient_name = f"{name.get('first', '')} {name.get('last', '')}".strip()
 
-    # Get recent encounters
     encounters = patient_summary.get("recent_encounters", [])
-    encounter_count = len(encounters)
+    visits = patient_summary.get("visits") or []
+    visit_count = len(visits) or len(encounters)
 
     # Get conditions
     conditions = patient.get("conditions", [])
@@ -109,18 +118,27 @@ def _record(patient_summary: Dict[str, Any]) -> str:
     today = patient_summary.get("today")
     # Labs and growth go in as plain lines instead of JSON. They hold only numbers, dates and known names:
     # the DB API leaves out any text that came with a lab message, so such text can't instruct the model.
-    labs: List[str] = [lab_line(test) for test in patient_summary.get("recent_labs", [])[:PROMPT_TESTS]]
+    tests = patient_summary.get("recent_labs", [])
+    labs: List[str] = [lab_line(test) for test in tests[:PROMPT_TESTS]]
+    if labs_left_out(tests):
+        labs.append(labs_left_out(tests))
     growth: List[str] = [growth_line(fact) for fact in patient_summary.get("growth", [])]
-    other_data = {k: v for k, v in patient_summary.items() if k not in SHOWN_AS_LINES}
+    if patient_summary.get("heights_and_weights"):
+        growth.append(past_growth_line(patient_summary["heights_and_weights"]))
+    other_data = {k: v for k, v in patient_summary.items() if k not in (*SHOWN_AS_LINES, "summary_metadata")}
     if "recent_encounters" in other_data:
-        other_data["recent_encounters"] = other_data["recent_encounters"][:PROMPT_VISITS]  # Newest first
+        other_data["recent_encounters"] = _short(encounters[:PROMPT_VISITS])  # Newest first
+    for name in ("recent_claims", "documents"):
+        if name in other_data:
+            other_data[name] = _short(other_data[name])
+    details = f" (of all visits, only the newest {PROMPT_VISITS} have their details here)" if visit_count > PROMPT_VISITS else ""
 
     return f"""PATIENT INFORMATION:
 - MRN: {mrn}
 - Name: {patient_name}
 - Date of Birth: {patient.get('dob', 'Unknown')}
 - Medical Conditions: {', '.join(condition_list) if condition_list else 'None recorded'}
-- Recent Encounters: {encounter_count}
+- Visits in the record: {visit_count}
 
 RECENT LAB RESULTS:
 {chr(10).join(labs) or 'None recorded'}
@@ -128,11 +146,18 @@ RECENT LAB RESULTS:
 GROWTH:
 {chr(10).join(growth) or 'None recorded'}
 
+VISITS:
+{visit_lines(visits) if visits else 'None recorded' if not encounters else 'See the details below'}
+
 DOCTORS SEEN:
 {chr(10).join(map(doctor_line, patient_summary.get('doctors_seen', []))) or 'None recorded'}
 
 BOOKED APPOINTMENTS{f" (today is {day(today)})" if today else ''}:
 {chr(10).join(map(appointment_line, patient_summary.get('appointments', []))) or 'None booked'}
 
-PATIENT SUMMARY DATA:
-{json.dumps(other_data, indent=2)}"""
+PATIENT SUMMARY DATA{details}:
+{json.dumps(other_data, ensure_ascii=False)}"""
+
+
+def _short(documents: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    return [{k: v for k, v in document.items() if k not in NOT_FOR_THE_MODEL} for document in documents]

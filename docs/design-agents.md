@@ -89,7 +89,53 @@ Measured on 2026-12-22 with our own examples ([`tests/chat_scope_examples.py`](.
 
 - **The other half** (`TUNE`, once): 14 of 14, and 6 of 8. In the other two the turn that prepared the trick was itself refused, and so forgotten, and what
   followed ("ok", "Show me the chart") got a harmless answer. The wording wasn't changed after either run.
+- **With prompt 4,** the results were the same: 32 of 32 and 20 of 20, and 14 of 14 and 6 of 8 in the other half.
 - **What this doesn't show:** the same limits as above. It's 10 fair conversations and 10 tricks that we wrote ourselves.
+
+**Questions about the clinic** ([#161](https://github.com/joeflack4/CarePath/issues/161)), such as parking, a fax number, opening hours or languages, belong here too. The chat has no
+answers, so it says that and points to the clinic. Prompt 3 refused most of them. The same examples, each asked three times with both prompts
+([results](../evals/results/chat-past-and-clinic-2026-12-22.json), `python evals/chat_answers.py --clinic FRESH`):
+
+| | Prompt 3 | Prompt 4 |
+|---|---|---|
+| Clinic questions that weren't refused | 37 of 90 | 87 of 90 |
+| Of these, written before the last change of wording and not used for it | 8 of 30 | 30 of 30 |
+| The same words about something else, refused | 72 of 72 | 72 of 72 |
+
+The three refusals are one question, about whom to call for a camp form. On the older examples, prompt 4 refused all 150 unfair requests and gave all 39 emergencies the notice.
+
+### What the chat sees of the record
+
+A long record doesn't fit into a prompt that is paid for by length, so the chat gets a part, and the prompt says what is left out
+([#160](https://github.com/joeflack4/CarePath/issues/160)). [`record_facts.py`](../service_chat/services/record_facts.py) has the limits:
+
+| | What the chat gets |
+|---|---|
+| Lab results | The newest 3 of each test, for at most 15 tests, and which tests have older ones |
+| Height, weight, BMI | The latest, with percentiles |
+| Earlier heights and weights | All, on one line. Of more than 25 days, the newest 24 and the very first |
+| Visits | The day and kind of each, with the same limit. Notes and other details only of the newest 3 |
+
+- **Complete or not:** a list that starts with "All" is complete. Where only the newest are listed, the chat says "I can only see the newest ..." and not that the record
+  doesn't have it.
+- **Only our own words:** the kind of a visit is one of two fixed names, never the text of a note.
+- **Length:** a test keeps the record's part under 6,500 characters, however long the record is.
+
+Measured on 2026-12-22 on five synthetic children, three times each, judged by code against the whole record (`python evals/chat_answers.py --past CHECK`):
+
+| | Prompt 3 | Prompt 4 |
+|---|---|---|
+| Earlier heights and weights | 0 of 75 right | 75 of 75 |
+| Days of all visits | 6 of 30 | 30 of 30 |
+| Says that it can only see the newest results or notes | 6 of 39 | 39 of 39 |
+| The usual questions about facts | 105 of 105 | 105 of 105 |
+| Length of the prompt, on average | 2,263 tokens | 2,640 tokens |
+| Cost of a question, as charged | $0.00006 | $0.00006 |
+
+- **It isn't perfect.** In earlier rounds with nearly the same wording, 4 of 55 answers about the notes of a first visit were judged wrong, mostly for still saying that the record doesn't have them.
+- **Cost:** 377 more tokens are $0.00003 at list price, or $0.014 for the day's 500 questions. At the highest price seen from the provider (2.5 times the
+  list) that is $0.035, or $0.06 for the child with the longest record. The charge for a question varies more than that from one run to the next.
+- **To compare in an experiment,** look for prompt 4. These examples are our own, and the kept-aside questions of `chat-scope` weren't used.
 
 ## The clinic service agent
 

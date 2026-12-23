@@ -203,7 +203,7 @@ curl -X POST http://localhost:8002/triage -H "$AUTH" -H "Content-Type: applicati
 - **Every question** goes through [all the checks](design-agents.md#what-the-chat-answers), whatever came before, and counts in the account's limit.
 - **At most 10 questions** (`MAX_TURNS` in [`conversations.py`](../carepath_common/conversations.py)), the refused ones too. Then the answer is 409.
 - **Two at once:** both are answered and kept, in the order in which their answers were ready. Neither knew of the other.
-- **A first question** gets exactly the same words as before there were conversations, so experiments, which ask only first questions, stay comparable.
+- **A first question** gets the same words whether or not a conversation follows, so experiments, which ask only first questions, stay comparable.
 
 A 404 or 409 about the conversation isn't counted in the limit.
 
@@ -216,13 +216,14 @@ Measured with the live model on 2026-12-22, the check included:
 | Conversations of 1 to 3 questions | $0.00008 to $0.00016 | $0.04 to $0.08 |
 | Conversations of 10 ordinary questions | $0.00009 to $0.00013 | $0.05 to $0.06 |
 | Conversations of 10 questions of about 2,000 characters | $0.00037 | $0.18 |
-| **The most, worked out:** the same, with every answer at its longest, nothing cached and the highest price seen | $0.0021 | **$1.06** |
+| **The most, worked out:** the same, with every answer at its longest, nothing cached and the highest price seen | $0.0022 | **$1.12** |
 
-- **Before conversations** that most was $0.57 a day. A question grows from about 2,200 to 3,500 tokens over ten ordinary questions, but most of that is
+- **Before conversations** that most was $0.57 a day. Prompt 4 ([#160](https://github.com/joeflack4/CarePath/issues/160)) added $0.06, for up to 606 more tokens a question. The
+  other rows were measured with prompt 3. Single questions cost the same with both, $0.00006. A question grows from about 2,200 to 3,500 tokens over ten ordinary questions, but most of that is
   text the provider has just seen, which it charges at 2% of the price or less.
 - **The price changes:** the list says $0.075 for a million tokens in and $0.30 out, at both Fireworks and Cloudflare. Of eight test calls each, all of Cloudflare's
   cost that. Fireworks, which is asked first, charged that for three, 1.25 times as much for four and 2.5 times as much for one. The most uses 2.5 times. At
-  list price it would be $0.42.
+  list price it would be $0.44.
 - **Not in the most:** calls that fail and are tried again, a higher price than we've seen, and text in symbols that take two tokens a character, which would
   bring it to about $3.35.
 - **The 500** is `TRIAGE_MAX_PER_DAY` on the live site. It's counted in memory, so a restart starts it over.

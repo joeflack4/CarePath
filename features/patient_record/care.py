@@ -64,6 +64,16 @@ def doctor_of(visit: Record, doctors: Dict[str, Record]) -> Optional[str]:
     return describe(provider)["doctor"] if provider else None
 
 
+def visit_kind(visit: Record) -> str:
+    """One of our own names, never the words of the note."""
+    return "Well-child visit" if "Well-child" in (visit.get("notes") or "") else "Clinic visit"
+
+
+def visit_kinds(visits: List[Record]) -> List[Dict[str, str]]:
+    """The day and kind of every visit, newest first."""
+    return [{"date": visit["start"][:10], "kind": visit_kind(visit)} for visit in sorted(visits, key=lambda v: v["start"], reverse=True)]
+
+
 def doctors_seen(visits: List[Record], doctors: Dict[str, Record]) -> List[Dict[str, Any]]:
     """Each doctor with the days of the visits, newest first."""
     seen: Dict[str, List[str]] = {}

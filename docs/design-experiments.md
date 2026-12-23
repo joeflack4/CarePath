@@ -295,6 +295,8 @@ Nothing is written to the database.
 - `chat-follow-ups-2026-12-22.json` has 10 fair conversations and 10 tricks over several turns, twice each. The session that built follow-up questions
   ([#117](https://github.com/joeflack4/CarePath/issues/117)) also wrote these examples, so they show that it works, not how well it does with other
   people's. No experiment measures several turns yet. The results are in [design-agents.md](design-agents.md#what-the-chat-answers).
+- `chat-past-and-clinic-2026-12-22.json` compares prompts 3 and 4 on examples written for that change. The results are under
+  [what the chat sees](design-agents.md#what-the-chat-sees-of-the-record).
 
 **What is shown:**
 

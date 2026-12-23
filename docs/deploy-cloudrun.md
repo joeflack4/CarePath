@@ -149,6 +149,13 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
 
   If the database can't be reached at the start, the app uses memory, and says so in its log and on the page. To switch it off, take
   `AGENTS_DATABASE_URL` out of `secrets` in `deploy/targets.json` and merge.
+- **Where it runs:** the clinic service agent's loop runs in CarePath's own copy of MultiPaaS, a separate agent service: `carepath-agents` for the live
+  site and `carepath-uat-agents` for UAT, each with its own database, keys and Google identity. It calls CarePath back for every tool. Staging's agents are
+  scripted, in the app. See [design-agents.md](design-agents.md).
+  - **Go back to the app's own loop:** set `"enabled": false` under `agents` of `cloudrun` in `deploy/targets.json`, and merge.
+  - **Newer version of the service:** change the image in `agents/Dockerfile`, run `evals/agent_runs.py` through it, and merge.
+  - **Limits:** in dollars, for each case and each day, under `agents` in `deploy/targets.json`.
+  - **How it was set up,** once: `python scripts/setup_agent_service.py uat`, then `cloudrun`, with the app's Python. `--dry-run` shows what it would do.
 - **Recorded runs** come with the app. `python evals/agent_runs.py --repeat 5 --save` records a new set.
 
 ## MongoDB and Postgres

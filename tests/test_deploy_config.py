@@ -94,3 +94,20 @@ def test_uat_is_closed_and_shares_no_secret_with_the_live_site():
     known = set(ChatSettings.model_fields) | set(DbSettings.model_fields) | set(AgentSettings.model_fields) \
         | set(CombinedSettings.model_fields) | set(LimitSettings.model_fields)
     assert set(env) <= known, "misspelled setting"
+
+
+def test_agent_services_have_their_own_keys_and_low_limits():
+    assert "agents" not in TARGETS["staging"]  # Its agents are scripted
+    seen = set()
+    for name in ("uat", "cloudrun"):
+        target, agents = TARGETS[name], TARGETS[name]["agents"]
+        assert type(agents["enabled"]) is bool and agents["env"]["AGENTS_CLIENT"] == "carepath"
+        assert re.fullmatch(r"[a-z][a-z0-9-]{4,28}[a-z0-9]", agents["identity"])  # Google allows 6 to 30 characters
+        assert set(agents["secrets"]) == {"AGENTS_APP_KEY", "AGENTS_PASS_KEY", "AGENTS_DATABASE_URL", "AGENTS_MODEL_API_KEY"}
+        assert all(re.fullmatch(r"[\w-]+:(latest|\d+)", ref) for ref in agents["secrets"].values())
+        assert agents["secrets"]["AGENTS_DATABASE_URL"] != target["secrets"]["AGENTS_DATABASE_URL"]
+        assert not set(agents["secrets"].values()) & seen, "UAT and the live site share a secret"
+        seen |= set(agents["secrets"].values())
+        # Money: ask Joe before raising these
+        assert 0 < float(agents["env"]["AGENTS_USD_PER_RUN"]) <= 0.01
+        assert 0 < float(agents["env"]["AGENTS_USD_PER_DAY"]) <= 0.5

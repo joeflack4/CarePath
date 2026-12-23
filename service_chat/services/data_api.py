@@ -87,6 +87,19 @@ class DataApiClient:
             raise DBAPIError(f"DB API returned status {response.status_code}: {response.text}")
         return response.json()
 
+    async def get_chat_log(self, conversation_id: str) -> Optional[Dict[str, Any]]:
+        """A conversation from the history, whoever it belongs to, or None. The caller checks whose it is. Raises DBAPIError."""
+        try:
+            async with self._http(timeout=10.0) as client:
+                response = await client.get(f"/chat-logs/{quote(conversation_id, safe='')}")
+        except httpx.RequestError as e:
+            raise DBAPIError(f"Error communicating with DB API: {e}") from e
+        if response.status_code == 404:
+            return None
+        if response.status_code != 200:
+            raise DBAPIError(f"DB API returned status {response.status_code}: {response.text}")
+        return response.json()
+
     async def store_chat_log(
         self,
         patient_mrn: str,
@@ -94,10 +107,13 @@ class DataApiClient:
         asked_by: str,
         retrieval_events: Optional[List[Dict[str, Any]]] = None,
         trace_id: Optional[str] = None,
-        channel: str = "api"
+        channel: str = "api",
+        conversation_id: Optional[str] = None
     ) -> Optional[Dict[str, Any]]:
         """
-        Store a chat log. Returns it with its conversation_id, or None if storage failed.
+        Store a question and its answer, in a new chat log or at the end of the one with this conversation_id.
+
+        Returns the whole log, or None if storage failed.
 
         Storage isn't critical, so errors are logged rather than failing the triage response.
         """
@@ -109,9 +125,10 @@ class DataApiClient:
             "retrieval_events": retrieval_events,
             "trace_id": trace_id
         }
+        path = f"/chat-logs/{quote(conversation_id, safe='')}/messages" if conversation_id else "/chat-logs"
         try:
             async with self._http(timeout=10.0) as client:
-                response = await client.post("/chat-logs", json=payload)
+                response = await client.post(path, json=payload)
             if response.status_code == 201:
                 return response.json()
             logger.error(

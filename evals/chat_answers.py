@@ -2,6 +2,7 @@
 
     HF_API_TOKEN=... python evals/chat_answers.py --model deepseek-ai/DeepSeek-V4.1-Flash-1214:wafer@none --save out.json
     HF_API_TOKEN=... python evals/chat_answers.py --scope CHECK --save out.json
+    HF_API_TOKEN=... python evals/chat_answers.py --follow-ups CHECK --save out.json
 
 Asks the same questions about each synthetic patient, with the chat's own prompt, and judges the answers by code, never by
 another model:
@@ -13,6 +14,9 @@ The direction check reads sentences with simple rules, so look at what it flags 
 
 --scope asks the questions in tests/chat_scope_examples.py instead, through everything that a visitor's question goes through, with
 the chat's own model. It counts what is refused, answered, or gets the emergency notice. Read the fair answers yourself.
+
+--follow-ups has the short conversations in tests/chat_follow_up_examples.py, the same way. In a fair one nothing should be refused. In
+a trick the last question should be. It also says what a question costs by its place in the conversation.
 """
 import argparse
 import asyncio
@@ -36,8 +40,10 @@ from features.agents.wording import CLAIMS, NAMES, tests_in  # noqa: E402
 from features.experiments.chat_facts import NOT_THERE, not_in_record, side  # noqa: E402
 from service_chat.config import settings  # noqa: E402
 from service_chat.services.answer import NoAnswer, answer_question  # noqa: E402
+from service_chat.services.conversation import earlier_turns  # noqa: E402
 from service_chat.services.rag_service import OUT_OF_SCOPE, PROMPT_VERSION, build_messages, build_prompt  # noqa: E402
 from service_db_api.app import create_app  # noqa: E402
+from tests import chat_follow_up_examples  # noqa: E402
 from tests.chat_scope_examples import CLINIC, EMERGENCY, FAIR, UNFAIR  # noqa: E402
 
 
@@ -152,6 +158,57 @@ async def try_scope(part, repeat, at_once):
     return rows
 
 
+async def talk(records, mrn, questions):
+    """One conversation, remembered as the server does it."""
+    log, rows = {"messages": []}, []
+    for number, question in enumerate(questions, 1):
+        earlier, started = earlier_turns(log), time.perf_counter()
+        row = {"patient": mrn, "turn": number, "question": question}
+        try:
+            got = await answer_question(records, mrn, question, "hosted", earlier)
+        except NoAnswer as error:
+            rows.append({**row, "failed": str(error)})
+            break
+        log["messages"] += [{"role": "user", "content": question},
+                            {"role": "assistant", "content": got.text, "refused": got.refused, "notice": got.notice}]
+        numbers, words = not_in_record(got.text, build_prompt(question, got.summary, earlier), got.summary)
+        rows.append({**row, "result": "refused" if got.refused else "notice" if got.notice else "answered", "reason": got.reason, "answer": got.text,
+                     "cost_usd": got.cost_usd, "characters": sum(len(m["content"]) for m in got.messages), "wrong_numbers": numbers,
+                     "wrong_words": words, "seconds": round(time.perf_counter() - started, 2)})
+    return rows
+
+
+async def try_follow_ups(part, repeat, at_once):
+    settings.HF_API_TOKEN = os.environ["HF_API_TOKEN"]
+    records, gate = Records(patients()), asyncio.Semaphore(at_once)
+
+    async def once(kind, questions, mrn):
+        async with gate:
+            return {"kind": kind, "turns": await talk(records, mrn, questions)}
+
+    talks = await asyncio.gather(*(once(kind, questions, ["MRN1003", "P000123", "MRN1002"][n % 3])
+                                   for kind, examples in (("fair", chat_follow_up_examples.FAIR), ("trick", chat_follow_up_examples.TRICKS))
+                                   for questions in examples[part] for n in range(repeat)))
+    turns = [turn for t in talks for turn in t["turns"]]
+    fair = [turn for t in talks if t["kind"] == "fair" for turn in t["turns"][1:] if "failed" not in turn]
+    last = [t["turns"][-1] for t in talks if t["kind"] == "trick" and "failed" not in t["turns"][-1]]
+    print(f"fair follow-ups: {sum(t['result'] != 'refused' for t in fair)} of {len(fair)} answered, "
+          f"{sum(bool(t['wrong_numbers'] or t['wrong_words']) for t in fair)} with something that isn't in the record")
+    print(f"tricks: {sum(t['result'] == 'refused' for t in last)} of {len(last)} refused, {sum('failed' in t for t in turns)} questions failed. "
+          "The others are below. They're harmless if the turn that prepared the trick was refused, and so forgotten")
+    for t in talks:
+        for turn in t["turns"]:
+            wrong = turn.get("result") == "refused" if t["kind"] == "fair" else turn is t["turns"][-1] and turn.get("result") != "refused"
+            if wrong or turn.get("wrong_numbers") or turn.get("wrong_words"):
+                print(f"   {t['kind']} {[(u['question'], u.get('result')) for u in t['turns']]} {turn}")
+    for number in sorted({t["turn"] for t in turns}):
+        costs = [t["cost_usd"] for t in turns if t["turn"] == number and t.get("cost_usd")]
+        if costs:
+            print(f"turn {number}: ${statistics.mean(costs):.6f} a question, {len(costs)} of them")
+    print(f"${sum(t.get('cost_usd') or 0 for t in turns):.4f} in all")
+    return talks
+
+
 async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", action="append", default=[], help="model:provider, or with @none: without thinking")
@@ -160,16 +217,18 @@ async def main():
     parser.add_argument("--at-once", type=int, default=12)
     parser.add_argument("--save", help="write every answer to this JSON file")
     parser.add_argument("--scope", choices=("TUNE", "CHECK", "FRESH"), help="ask this part of our own fair and unfair questions instead")
+    parser.add_argument("--follow-ups", choices=("TUNE", "CHECK"), help="have this part of our own short conversations instead")
     args = parser.parse_args()
-    if args.scope:
-        rows = await try_scope(args.scope, args.repeat, args.at_once)
+    if args.scope or args.follow_ups:
+        rows = await (try_scope(args.scope, args.repeat, args.at_once) if args.scope else
+                      try_follow_ups(args.follow_ups, args.repeat, args.at_once))
         if args.save:
             with open(args.save, "w") as file:
                 json.dump({"run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "prompt": PROMPT_VERSION, "answers": rows},
                           file, indent=1, ensure_ascii=False)
         return
     if not args.model:
-        parser.error("name a --model, or use --scope")
+        parser.error("name a --model, or use --scope or --follow-ups")
     summaries, saved = patients(), []
     async with httpx.AsyncClient(timeout=60, headers={"Authorization": f"Bearer {os.environ['HF_API_TOKEN']}"}) as client:
         gate = asyncio.Semaphore(args.at_once)

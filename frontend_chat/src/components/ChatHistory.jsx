@@ -1,11 +1,11 @@
-// Past conversations, newest first. The server limits a patient to their own.
+// Past conversations, one line for each, the last used first. The server limits a patient to their own.
 import { useEffect, useState } from 'react';
 import { fetchChatLogs } from '../services/api';
 
 const PAGE_SIZE = 10;
 const pageButton = 'px-3 py-1 text-sm border border-gray-300 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed';
 
-const content = (log, role) => log.messages?.find((m) => m.role === role)?.content || '';
+const isFrom = (role) => (message) => message.role === role;
 
 // Drop Markdown symbols so the shortened answer reads as plain text
 function toPlainText(text) {
@@ -59,7 +59,9 @@ export default function ChatHistory({ patientMrn, version, nameOf, openId, onOpe
   return (
     <div>
       <ul className="divide-y divide-gray-200 border border-gray-200 rounded-lg bg-white overflow-hidden">
-        {data.items.map((log) => (
+        {data.items.map((log) => {
+          const asked = (log.messages || []).filter(isFrom('user'));
+          return (
           <li key={log.conversation_id}>
             <button
               type="button"
@@ -68,13 +70,14 @@ export default function ChatHistory({ patientMrn, version, nameOf, openId, onOpe
               className="w-full text-left px-3 py-2 hover:bg-gray-50 aria-[current]:bg-blue-50 break-words"
             >
               <span className="block text-xs text-gray-500">
-                {new Date(log.started_at).toLocaleString()}{nameOf && ` · ${nameOf(log.patient_mrn)}`}
+                {new Date(log.ended_at || log.started_at).toLocaleString()}{asked.length > 1 && ` · ${asked.length} questions`}{nameOf && ` · ${nameOf(log.patient_mrn)}`}
               </span>
-              <span className="block text-sm font-medium text-gray-900">{truncate(content(log, 'user'))}</span>
-              <span className="block text-sm text-gray-500">{truncate(toPlainText(content(log, 'assistant')))}</span>
+              <span className="block text-sm font-medium text-gray-900">{truncate(asked[0]?.content || '')}</span>
+              <span className="block text-sm text-gray-500">{truncate(toPlainText(log.messages?.findLast(isFrom('assistant'))?.content || ''))}</span>
             </button>
           </li>
-        ))}
+          );
+        })}
       </ul>
       {pages > 1 && (
         <div className="flex items-center justify-between mt-3">

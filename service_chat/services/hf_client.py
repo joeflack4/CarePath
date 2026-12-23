@@ -9,6 +9,7 @@ import httpx
 
 from carepath_common import providers
 from service_chat.config import settings
+from service_chat.services.conversation import Turn
 from service_chat.services.rag_service import build_messages, build_prompt
 
 logger = logging.getLogger(__name__)
@@ -202,7 +203,7 @@ def _model_asked(response: httpx.Response) -> str:
         return settings.HF_CHAT_MODEL
 
 
-async def generate_response_hosted(query: str, patient_summary: Dict[str, Any]) -> Generated:
+async def generate_response_hosted(query: str, patient_summary: Dict[str, Any], earlier: Sequence[Turn] = ()) -> Generated:
     """
     Answer a question about a patient with the hosted model.
 
@@ -214,7 +215,7 @@ async def generate_response_hosted(query: str, patient_summary: Dict[str, Any]) 
         ModelUnavailable: If no provider gave an answer
     """
     said = await generate_hosted(
-        build_messages(query, patient_summary), max_tokens=settings.HF_MAX_NEW_TOKENS, temperature=settings.HF_TEMPERATURE,
+        build_messages(query, patient_summary, earlier), max_tokens=settings.HF_MAX_NEW_TOKENS, temperature=settings.HF_TEMPERATURE,
         attempt_seconds=settings.HF_ATTEMPT_SECONDS, total_seconds=settings.HF_TIMEOUT_SECONDS,
     )
     return said if said.complete else said._replace(text=shorten_to_last_sentence(said.text))

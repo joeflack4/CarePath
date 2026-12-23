@@ -1,5 +1,5 @@
-// The conversation: the question box and its answer, or a past conversation from the history.
-import { useEffect, useState } from 'react';
+// A conversation: its questions and answers, and the box for the next question below them.
+import { useEffect, useRef, useState } from 'react';
 import Answer from './Answer';
 import PassOn from '../inbox/PassOn';
 import SearchMenu from './SearchMenu';
@@ -46,8 +46,8 @@ function Timer({ startedAt, finishedAt }) {
 }
 
 // Technical ids, for the admin only
-function Details({ conversationId, traceId, llmMode, inferenceMs, answer }) {
-  const { refused, reason, provider, prompt_version: promptVersion } = answer || {};
+function Details({ conversationId, turn }) {
+  const { refused, reason, provider, promptVersion, traceId, llmMode, inferenceMs } = turn;
   return (
     <details className="mt-4 pt-3 border-t border-gray-200 text-xs text-gray-500">
       <summary className="cursor-pointer font-medium">Details</summary>
@@ -72,49 +72,91 @@ function Notice({ text }) {
 // An answer to a possible emergency starts with the notice, which is shown as a box instead
 const withoutNotice = (text, notice) => (notice && text.startsWith(notice) ? text.slice(notice.length).trim() : text);
 
-function Exchange({ question, answer, notice, children }) {
-  const text = withoutNotice(answer, notice);
+function Asked({ text }) {
   return (
-    <div className="bg-white p-4 sm:p-6 rounded-lg border border-gray-200">
-      <h3 className="text-sm font-medium text-gray-500 mb-1">Your question</h3>
-      <p className="mb-4 whitespace-pre-wrap break-words" data-testid="asked">{question}</p>
-      <h3 className="text-sm font-medium text-gray-500 mb-2">Response</h3>
-      {notice && <div className={text ? 'mb-3' : ''}><Notice text={notice} /></div>}
-      {text && <Answer text={text} />}
-      {children}
+    <div className="ml-auto w-fit max-w-[85%] rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
+      <h3 className="sr-only">Your question</h3>
+      <p className="whitespace-pre-wrap break-words" data-testid="asked">{text}</p>
     </div>
   );
 }
 
-export function PastConversation({ log, who, isAdmin }) {
-  const [question, answer] = ['user', 'assistant'].map((role) => log.messages?.find((m) => m.role === role));
+function Turn({ turn, conversationId, isAdmin }) {
+  const text = withoutNotice(turn.text, turn.notice);
   return (
-    <div className="space-y-2">
-      <p className="text-sm text-gray-600">
-        Past conversation{who && ` about ${who}`}, {new Date(log.started_at).toLocaleString()}
-      </p>
-      <Exchange question={question?.content || 'No message'} answer={answer?.content || 'No response'} notice={answer?.notice}>
-        {isAdmin && (
-          <Details conversationId={log.conversation_id} traceId={log.trace_id}
-            llmMode={answer?.model_name} inferenceMs={answer?.latency_ms} answer={answer} />
+    <>
+      <Asked text={turn.question} />
+      <div className="bg-white p-4 sm:p-6 rounded-lg border border-gray-200">
+        <h3 className="sr-only">Response</h3>
+        {turn.notice && <div className={text ? 'mb-3' : ''}><Notice text={turn.notice} /></div>}
+        {text && <Answer text={text} />}
+        {turn.notKept && (
+          <p className="mt-3 text-sm text-amber-800">This answer couldn&apos;t be saved, so the assistant won&apos;t remember it.</p>
         )}
-      </Exchange>
+        {isAdmin && <Details conversationId={conversationId} turn={turn} />}
+      </div>
+    </>
+  );
+}
+
+/** Every question and answer so far, and the question that is on its way */
+export function Thread({ chat, isAdmin }) {
+  const { turns, pending, conversationId, error, startedAt, finishedAt } = chat;
+  const last = useRef(null);
+
+  // Bring a new question, and then its answer, into view
+  useEffect(() => {
+    if (startedAt) last.current?.scrollIntoView({ block: 'nearest' });
+  }, [startedAt, finishedAt]);
+
+  if (!turns.length && !pending) return null;
+  return (
+    <div className="space-y-4">
+      <ol role="log" aria-label="Conversation" className="space-y-6">
+        {turns.map((turn, i) => (
+          <li key={i} ref={!pending && i === turns.length - 1 ? last : null} className="space-y-3">
+            <Turn turn={turn} conversationId={conversationId} isAdmin={isAdmin} />
+          </li>
+        ))}
+        {pending && <li ref={last}><Asked text={pending} /></li>}
+      </ol>
+      {startedAt && !error && <Timer key={startedAt} startedAt={startedAt} finishedAt={finishedAt} />}
     </div>
   );
 }
 
-export default function Chat({ chat, name, blockedBy, isAdmin, modes, mode, onModeChange, onDraft, onSend, onRetry, onPass }) {
-  const { draft, asked, response, error, isLoading, startedAt, finishedAt } = chat;
+const FEW_LEFT = 3;
 
-  function handleSubmit(e) {
-    e.preventDefault();
+export default function Chat({ chat, name, blockedBy, isAdmin, modes, mode, onModeChange, onDraft, onSend, onNewChat, onPass }) {
+  const { draft, turns, turnsLeft, error, isLoading } = chat;
+  const last = isLoading || error ? null : turns.at(-1); // The answer to the question that `chat.route` is about
+
+  function submit() {
     if (blockedBy || isLoading || !draft.trim()) return;
     onSend(draft, isAdmin ? mode : null);
   }
 
+  const about = name ? `about ${name}'s health records` : 'about your health records';
   return (
     <div className="space-y-4">
-      <form onSubmit={handleSubmit} className="space-y-3">
+      <Thread chat={chat} isAdmin={isAdmin} />
+
+      {/* The routing may notice an emergency before the answer is there, or when the answer doesn't */}
+      {chat.route?.notice && !last?.notice && <Notice text={chat.route.notice} />}
+      {last && !last.refused && chat.route?.offer && <PassOn offer={chat.route.offer} state={chat.passed} onPass={onPass} />}
+
+      {error && (
+        <div role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg break-words">
+          <strong>Error:</strong> {error.message}
+          {error.over ? (
+            <button type="button" className="ml-4 underline" onClick={() => onNewChat(draft)}>Ask in a new chat</button>
+          ) : (
+            <button type="button" className="ml-4 underline" disabled={!!blockedBy} onClick={submit}>Try again</button>
+          )}
+        </div>
+      )}
+
+      <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="space-y-3">
         <div>
           <label htmlFor="query" className="block text-sm font-medium text-gray-700 mb-1">
             Your Question
@@ -123,12 +165,17 @@ export default function Chat({ chat, name, blockedBy, isAdmin, modes, mode, onMo
             id="query"
             value={draft}
             onChange={(e) => onDraft(e.target.value)}
-            placeholder={name ? `Ask a question about ${name}'s health records...` : 'Ask a question about your health records...'}
-            rows={4}
+            placeholder={turns.length ? 'Ask a follow-up question...' : `Ask a question ${about}...`}
+            rows={turns.length ? 3 : 4}
             maxLength={2000}
-            className="w-full p-4 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none resize-none"
-            disabled={isLoading}
+            className="w-full p-4 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none resize-none read-only:bg-gray-100"
+            readOnly={isLoading} // Unlike "disabled", this keeps the keyboard in the box
           />
+          {turnsLeft > 0 && turnsLeft <= FEW_LEFT && (
+            <p className="mt-1 text-sm text-gray-700">
+              {turnsLeft === 1 ? 'You can ask 1 more question' : `You can ask ${turnsLeft} more questions`} in this chat.
+            </p>
+          )}
           <p className="mt-1 text-xs text-gray-500">
             Don&apos;t enter real personal or health information.{' '}
             {isAdmin
@@ -166,29 +213,7 @@ export default function Chat({ chat, name, blockedBy, isAdmin, modes, mode, onMo
             </div>
           )}
         </div>
-
-        {startedAt && !error && <Timer key={startedAt} startedAt={startedAt} finishedAt={finishedAt} />}
       </form>
-
-      {error && (
-        <div role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg break-words">
-          <strong>Error:</strong> {error}
-          <button type="button" className="ml-4 underline" onClick={onRetry}>Try again</button>
-        </div>
-      )}
-
-      {response && (
-        <Exchange question={asked} answer={response.response} notice={response.notice}>
-          {isAdmin && (
-            <Details conversationId={response.conversation_id} traceId={response.trace_id}
-              llmMode={response.llm_mode} inferenceMs={response.inference_time_ms} answer={response} />
-          )}
-        </Exchange>
-      )}
-
-      {/* The routing may notice an emergency before the answer is there, or when the answer doesn't */}
-      {chat.route?.notice && !response?.notice && <Notice text={chat.route.notice} />}
-      {response && !response.refused && chat.route?.offer && <PassOn offer={chat.route.offer} state={chat.passed} onPass={onPass} />}
     </div>
   );
 }

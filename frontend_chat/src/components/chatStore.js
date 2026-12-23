@@ -3,11 +3,15 @@
 import { useCallback, useRef, useState } from 'react';
 import { passOn, routeQuestion } from '../inbox/api';
 import useLimit from '../limits/useLimit';
-import { submitChat } from '../services/api';
+import { fetchChatLog, submitChat } from '../services/api';
+import { turnFromResponse, turnsFromLog } from './conversation';
 
 const EMPTY = {
-  draft: '', asked: null, response: null, error: null, isLoading: false,
-  startedAt: null, finishedAt: null, past: null, request: 0,
+  draft: '', turns: [], // The conversation so far, oldest first. See conversation.js
+  conversationId: null, turnsLeft: null, // Null until the server has said it
+  opened: null, // The saved conversation this was opened from
+  pending: null, error: null, isLoading: false, // `pending` is the question on its way. `error` is {message, over}
+  startedAt: null, finishedAt: null, request: 0,
   route: null, passed: null, // Whether this question can be passed on to the clinic, and whether it was
 };
 
@@ -29,6 +33,15 @@ export default function useChats() {
     setChats((old) => ({ ...old, [mrn]: { ...EMPTY, draft, request } }));
   }, []);
 
+  /** Show a conversation from the history, to read or to go on with. An answer still on its way is dropped. */
+  const open = useCallback((mrn, log) => {
+    const request = ++requests.current;
+    setChats((old) => ({
+      ...old,
+      [mrn]: { ...EMPTY, turns: turnsFromLog(log), conversationId: log.conversation_id, turnsLeft: log.turns_left, opened: log, request },
+    }));
+  }, []);
+
   // Only for the answer it was asked about
   const patch = useCallback((mrn, request, updates) => {
     setChats((old) => (old[mrn]?.request === request ? { ...old, [mrn]: { ...old[mrn], ...updates } } : old));
@@ -36,9 +49,10 @@ export default function useChats() {
 
   /** `offer`: also ask whether the question can be passed on, or may be an emergency. For patients */
   const send = useCallback(async (mrn, question, llmMode, offer = false) => {
+    const { conversationId, turns } = read(mrn);
     const request = ++requests.current;
     update(mrn, {
-      asked: question, response: null, error: null, past: null,
+      draft: '', pending: question, error: null,
       isLoading: true, startedAt: Date.now(), finishedAt: null, request, route: null, passed: null,
     });
     // Asked beside the question and never waited for. A failure shows nothing: the answer is what was asked for
@@ -47,22 +61,33 @@ export default function useChats() {
     const sentAt = performance.now();
     let result;
     try {
-      result = { response: await submitChat(mrn, question, llmMode || null) };
-      showLimit(result.response.usage, sentAt); // Counted when it arrived, not when the answer was ready
+      const response = await submitChat(mrn, question, llmMode || null, conversationId);
+      result = {
+        turns: [...turns, turnFromResponse(question, response)],
+        conversationId: response.conversation_id || conversationId,
+        turnsLeft: response.turns_left ?? null,
+      };
+      showLimit(response.usage, sentAt); // Counted when it arrived, not when the answer was ready
+      // Another browser tab asked something in between, and the assistant knows of it. So show it here too
+      if (response.turn > result.turns.length) {
+        fetchChatLog(response.conversation_id)
+          .then((log) => patch(mrn, request, { turns: turnsFromLog(log), turnsLeft: log.turns_left })).catch(() => {});
+      }
     } catch (err) {
       if (err.usage) {
         showLimit(err.usage);
-        result = { startedAt: null }; // The notice says why. What was typed is still in the box
+        result = { startedAt: null, draft: question }; // The notice says why. What was typed is back in the box
       } else {
-        result = { error: err.message };
+        // `over`: this conversation can't go on, because it's gone or full
+        result = { draft: question, error: { message: err.message, over: !!conversationId && [404, 409].includes(err.status) } };
         refresh(); // It may have been counted before it failed
       }
     }
     setAnswered((count) => count + 1); // A dropped answer is in the history too
     setChats((old) => (old[mrn]?.request === request
-      ? { ...old, [mrn]: { ...old[mrn], ...result, isLoading: false, finishedAt: Date.now() } }
+      ? { ...old, [mrn]: { ...old[mrn], ...result, pending: null, isLoading: false, finishedAt: Date.now() } }
       : old));
-  }, [update, patch, track, refresh]);
+  }, [read, update, patch, track, refresh]);
 
   const pass = useCallback(async (mrn, { request, route }) => {
     patch(mrn, request, { passed: 'sending' });
@@ -74,5 +99,5 @@ export default function useChats() {
     }
   }, [patch]);
 
-  return { read, update, newChat, send, pass, answered, limit };
+  return { read, update, newChat, open, send, pass, answered, limit };
 }

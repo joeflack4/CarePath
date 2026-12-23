@@ -1,6 +1,6 @@
 // The Chat tab: the assistant, with past conversations in a panel beside it (over it on a phone).
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import Chat, { PastConversation } from './Chat';
+import Chat, { Thread } from './Chat';
 import ChatHistory from './ChatHistory';
 import useChats from './chatStore';
 import LimitNotice from '../limits/LimitNotice';
@@ -52,7 +52,7 @@ function Panel({ narrow, onClose, children }) {
 export default function ChatPage({ role, patient, patients = [], ask, onAskDone }) {
   const isAdmin = role === 'admin';
   const mrn = patient?.mrn || null;
-  const { read, update, newChat, send, pass, answered, limit } = useChats();
+  const { read, update, newChat, open: openLog, send, pass, answered, limit } = useChats();
   const chat = read(mrn);
   const narrow = useSyncExternalStore(watchWidth, isNarrow);
   const [showHistory, setShowHistory] = useState(false);
@@ -83,6 +83,12 @@ export default function ChatPage({ role, patient, patients = [], ask, onAskDone 
 
   const nameOf = (number) => patients.find((p) => p.mrn === number)?.name
     || (number === mrn && patient?.name) || number;
+  const { opened } = chat;
+  // Why the conversation on the page can't go on, or null
+  let over = null;
+  if (opened && opened.asked_by !== role) over = 'The patient started this conversation, so only they can go on with it.';
+  else if (opened && opened.patient_mrn !== mrn) over = `To go on with this conversation, choose ${nameOf(opened.patient_mrn)} at the top and open it again.`;
+  else if (chat.turnsLeft === 0) over = 'This chat has reached its limit of questions. Start a new chat to ask more. This one stays in your history.';
   const showEveryone = isAdmin && (everyone || !mrn);
 
   function closeHistory() {
@@ -91,7 +97,7 @@ export default function ChatPage({ role, patient, patients = [], ask, onAskDone 
   }
 
   function open(log) {
-    update(mrn, { past: log });
+    openLog(mrn, log);
     if (narrow) closeHistory();
   }
 
@@ -103,7 +109,7 @@ export default function ChatPage({ role, patient, patients = [], ask, onAskDone 
             {isAdmin ? (mrn ? `Ask about ${patient.name || mrn}` : 'Chat') : 'Ask about your health'}
           </h2>
           <div className="flex gap-2">
-            {(chat.asked || chat.past || chat.draft) && (
+            {(chat.turns.length > 0 || chat.pending || chat.draft) && (
               <button type="button" className={button} onClick={() => newChat(mrn)}>New chat</button>
             )}
             <button type="button" ref={historyButton} className={button} aria-expanded={showHistory}
@@ -113,15 +119,22 @@ export default function ChatPage({ role, patient, patients = [], ask, onAskDone 
 
         <LimitNotice id="chat-limit" limit={limit} />
 
-        {chat.past ? (
-          <PastConversation log={chat.past} isAdmin={isAdmin}
-            who={isAdmin ? nameOf(chat.past.patient_mrn) : null} />
+        {opened && (
+          <p className="text-sm text-gray-600">
+            Past conversation{isAdmin && ` about ${nameOf(opened.patient_mrn)}`}, {new Date(opened.started_at).toLocaleString()}
+          </p>
+        )}
+        {over ? (
+          <>
+            <Thread chat={chat} isAdmin={isAdmin} />
+            <p role="note" className="rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm text-gray-800">{over}</p>
+          </>
         ) : mrn ? (
           <Chat chat={chat} name={isAdmin ? patient?.name || mrn : null}
             blockedBy={stopped(limit) ? 'chat-limit' : null}
             onDraft={(draft) => update(mrn, { draft })} onSend={(question, llmMode) => send(mrn, question, llmMode, !isAdmin)}
             onPass={() => pass(mrn, chat)}
-            onRetry={() => newChat(mrn, chat.asked)} isAdmin={isAdmin}
+            onNewChat={(draft) => newChat(mrn, draft)} isAdmin={isAdmin}
             modes={modes} mode={mode} onModeChange={setMode} />
         ) : (
           <p className="text-sm text-gray-600">Choose a patient at the top to ask a question.</p>
@@ -142,7 +155,7 @@ export default function ChatPage({ role, patient, patients = [], ask, onAskDone 
             </div>
           )}
           <ChatHistory patientMrn={showEveryone ? null : mrn} version={answered}
-            nameOf={showEveryone ? nameOf : null} openId={chat.past?.conversation_id} onOpen={open} />
+            nameOf={showEveryone ? nameOf : null} openId={chat.conversationId} onOpen={open} />
         </Panel>
       )}
     </div>

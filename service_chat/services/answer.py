@@ -7,10 +7,11 @@ to it: the visitors' limit and the chat history.
 import asyncio
 import logging
 import time
-from typing import Any, Dict, List, NamedTuple, Optional
+from typing import Any, Dict, List, NamedTuple, Optional, Sequence
 
 from service_chat.config import settings
 from service_chat.services import llm_client, scope
+from service_chat.services.conversation import Turn
 from service_chat.services.data_api import DataApiClient
 from service_chat.services.hf_client import ModelUnavailable
 from service_chat.services.rag_service import OUT_OF_SCOPE, PROMPT_VERSION, build_messages
@@ -46,16 +47,18 @@ def _sum(*costs: Optional[float]) -> Optional[float]:
     return None if None in costs else sum(costs)
 
 
-async def answer_question(data_api: DataApiClient, mrn: str, question: str, mode: str) -> ChatAnswer:
+async def answer_question(data_api: DataApiClient, mrn: str, question: str, mode: str, earlier: Sequence[Turn] = ()) -> ChatAnswer:
     """
     Answer a question about one patient, or refuse it if it doesn't belong in this app.
+
+    `earlier` is the conversation so far. Every rule and check applies to each question, whatever came before.
 
     Raises PatientNotFoundError or DBAPIError if there is no record to answer from, and NoAnswer if no model answers.
     """
     started = time.perf_counter()
     summary = await data_api.get_patient_summary(mrn)
     record_ms = round((time.perf_counter() - started) * 1000, 2)
-    messages = build_messages(question, summary)
+    messages = build_messages(question, summary, earlier)
     model = settings.HF_CHAT_MODEL.partition(":")[0] if mode == "hosted" else mode
 
     def answer(text: str, *, refused=False, reason=None, notice=None, cost: Optional[float] = 0.0, provider=None, unchecked=False):
@@ -65,7 +68,8 @@ async def answer_question(data_api: DataApiClient, mrn: str, question: str, mode
         return answer(scope.REFUSAL, refused=True, reason="The question has words that a fixed rule turns down")
 
     check, said = await asyncio.gather(
-        scope.check(mode, question), llm_client.generate_response(mode, question, summary), return_exceptions=True)
+        scope.check(mode, question, [turn.question for turn in earlier]),
+        llm_client.generate_response(mode, question, summary, earlier), return_exceptions=True)
     if isinstance(check, BaseException):
         raise check  # A mistake in our code. The check handles its own trouble
     failed = isinstance(said, BaseException)

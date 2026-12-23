@@ -124,6 +124,7 @@ test.describe('under a chat answer', () => {
     await page.route('**/api/inbox/route', () => {}) // Never answered
     await ask(page, 'MRN1001')
     await expect(page.getByText(/^Total time:/)).toBeVisible()
+    await page.getByLabel('Your Question').fill('Another one')
     await expect(page.getByRole('button', { name: 'Submit' })).toBeEnabled()
   })
 

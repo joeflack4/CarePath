@@ -29,8 +29,9 @@ AUTH="Authorization: Bearer $SESSION"
 - `GET /encounters` - List encounters
 - `GET /claims` - List claims
 - `GET /documents` - List documents
-- `GET /chat-logs` - List chat logs, newest first
+- `GET /chat-logs` - List chat logs, one for each conversation, the last used first
 - `POST /chat-logs` - Store a chat log (only the chat service, with the service token)
+- `POST /chat-logs/{conversation_id}/messages` - Add a question and its answer to one (the same)
 - `/auth/...` - Sign in, sign out and who is signed in
 
 `GET /patients/{mrn}` and its summary also find the synthetic children (`MRN1001` to `MRN1005`), who exist only in the
@@ -484,9 +485,16 @@ curl -X POST http://localhost:8001/chat-logs -H "X-Service-Token: $SERVICE_TOKEN
 
 ---
 
+### POST /chat-logs/{conversation_id}/messages
+
+Add a question and its answer to the end of a conversation. Body: `patient_mrn` and `asked_by`, which must be the log's own, `messages`, and
+optionally `retrieval_events`, as above. Answers 201 with the whole log, or 404. Earlier messages are never changed, and of two requests at once neither is lost.
+
+---
+
 ### GET /chat-logs
 
-List chat conversation logs with optional filtering.
+List chat conversation logs with optional filtering, the last used first. `turns_left` says how many more questions a conversation may have.
 
 **Query Parameters:**
 - `patient_mrn` (string, optional): Filter by patient MRN

@@ -45,8 +45,8 @@ def test_only_the_chat_service_creates_chat_logs(db_client):
     created = db_client.post("/chat-logs", json=body, headers=service)
     assert created.status_code == 201
     log = created.json()
-    assert db_client.get(f"/chat-logs/{log['conversation_id']}").json() == log
-    assert db_client.get("/chat-logs").json()["items"][0] == log  # Newest first
+    assert db_client.get(f"/chat-logs/{log['conversation_id']}").json() == {**log, "turns_left": 9}
+    assert db_client.get("/chat-logs").json()["items"][0]["conversation_id"] == log["conversation_id"]  # Last used first
     assert db_client.post("/chat-logs", json={**body, "messages": []}, headers=service).status_code == 400
 
 

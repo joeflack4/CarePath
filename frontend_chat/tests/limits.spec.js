@@ -59,6 +59,7 @@ test('nothing extra shows below 10 questions, and the counter comes with the 10t
   await expect(notice(page)).toContainText('10 of 20 questions used this hour')
   await expect(notice(page)).toContainText('Asking more blocks the chat')
   await expect(page.getByRole('status')).toHaveText('10 of 20 questions used this hour.')
+  await box(page).fill('Another one')
   await expect(submit(page)).toBeEnabled()
 })
 

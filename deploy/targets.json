@@ -20,7 +20,7 @@
     }
   },
   "uat": {
-    "enabled": true,
+    "enabled": false,
     "service": "carepath-uat",
     "copy_from": "carepath-live-readonly-database-url",
     "env": {

@@ -46,6 +46,13 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$IMAGE" ]; then IMAGE="$(scripts/cloudrun.sh previous cloudrun)"; fi
+          # A version from before config.yaml has no limit on the paid chat unless it's told, so tell every version
+          for NAME in TRIAGE_MAX_PER_MINUTE TRIAGE_MAX_PER_DAY; do
+            VALUE="$(sed -nE "s/^  $NAME: ([1-9][0-9]*)( .*)?$/\1/p" config.yaml)"
+            if [ -z "$VALUE" ]; then echo "::error::$NAME isn't in config.yaml"; exit 1; fi
+            jq --arg name "$NAME" --arg value "$VALUE" '.cloudrun.env[$name] = $value' deploy/targets.json > targets.new
+            mv targets.new deploy/targets.json
+          done
           scripts/cloudrun.sh deploy cloudrun "$IMAGE"
       - name: Check the live service
         env:

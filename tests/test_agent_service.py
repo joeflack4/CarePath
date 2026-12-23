@@ -1,0 +1,508 @@
+"""Version 2 cases on MultiPaaS: what CarePath asks of it, and what it lets it do. The service itself is a stand-in here."""
+import asyncio
+import json
+import re
+import time
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+import features.agents as agents
+from features.agents import settings as agent_settings
+from features.agents.desk import NO_SUCH_MESSAGE
+from features.agents.model import ScriptedModel
+from features.agents.runner import CASES, MULTIPAAS, PAUSED, Runner, normal_controls
+from features.agents.scenarios import BY_ID, SCENARIOS
+from features.agents.service_client import ServiceClient, access
+from features.agents.service_runner import ServiceRunner, stricter
+from features.agents.service_steps import ASKS_NOW, OFF, PAUSED_NOW
+from features.agents.service_tools import MAX_BODY, AgentTools, router
+from features.patient_record.record import OBSERVATIONS
+from scripts import make_agents_file
+from service_combined.app import create_app as create_combined_app
+from service_combined.config import settings as combined_settings
+from tests.conftest import sign_in
+from tests.fake_agent_service import APP_KEY, PASS_KEY, FakeService, make_pass
+from tests.test_agents import Bench, find, look_up, match, rules
+from tests.test_gate import PASSWORD
+
+URL = "http://localhost:1"
+DONE = ("finish", {"outcome": "handed_over", "summary": "A person has to look"})
+
+
+@pytest.fixture(autouse=True)
+def quick(monkeypatch):
+    monkeypatch.setattr(ServiceRunner, "look_every", 0.01)
+    monkeypatch.setattr("features.agents.service_client.WAITS", (0, 0))
+    monkeypatch.setattr(ServiceClient._ask, "__defaults__", (0, (0, 0), 200))
+
+
+class ServiceBench(Bench):
+    """A bench whose version 2 cases run on the service."""
+
+    def __init__(self, model=None, **settings):
+        super().__init__(**settings)
+        self.service = FakeService(model or ScriptedModel())
+        self.runner = ServiceRunner(self.record, self.store, ScriptedModel(), service=ServiceClient(URL, APP_KEY, self.service.transport))
+        self.service.app = self.app = FastAPI()
+        self.app.include_router(router)
+
+        async def controls(visitor):
+            assert visitor == "me"
+            return self.controls
+        self.app.state.agent_tools = AgentTools(PASS_KEY, self.record, self.store, controls)
+
+    async def call(self, tool, arguments, sub, **changes):
+        """As the service would call a tool, or as somebody who tries to."""
+        body = changes.pop("body", None) or json.dumps({"arguments": arguments}).encode()
+        header = changes.pop("header", None) or f"Bearer {make_pass(**{'tool': tool, 'body': body, 'sub': sub, **changes})}"
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(self.app), base_url="http://carepath") as http:
+            return await http.post(f"/agent-tools/{tool}", content=body, headers={"Authorization": header})
+
+    async def kept(self, case):
+        return await self.store.find_one(CASES, {"id": case["id"]})
+
+    async def running(self, scenario="hemoglobin-code", **more):
+        """A case that the service works on, for calls made by hand."""
+        case = await self.start(scenario)
+        run = {"state": "running", "pending": None, "waiting_for": None, "run_id": "r" * 32, **more}
+        return await self.store.update_one(CASES, {"id": case["id"]}, run)
+
+
+# The agents file
+
+def test_the_agents_file_is_up_to_date():
+    assert make_agents_file.FILE.read_text(encoding="utf-8") == make_agents_file.text(), "run python scripts/make_agents_file.py"
+    agent = make_agents_file.content()["agents"]["clinic_service"]
+    assert {tool["name"]: tool["mode"] for tool in agent["tools"]} == normal_controls()["tools"]
+    assert [tool["name"] for tool in agent["tools"] if tool.get("evidence")] == ["add_code_match"] and agent["check"]
+    assert "scope" not in agent
+
+
+# The same as the built-in loop
+
+def shape(case):
+    """What the pages show of the steps, without what differs between any two cases."""
+    ids = "|".join([case["order"], *(s["args"]["message_id"] for s in case["steps"] if "message_id" in (s.get("args") or {}))])
+    return [(step["kind"], re.sub(ids, "ID", step["title"]), *(step.get(key) for key in ("text", "tool", "rule", "refused", "approved", "by",
+             "planted_fault", "wrong"))) for step in case["steps"]]
+
+
+@pytest.mark.parametrize("scenario", [s.id for s in SCENARIOS])
+def test_each_case_ends_as_with_the_built_in_loop(scenario):
+    async def check():
+        bench = ServiceBench()
+        case, other = await bench.finish(scenario), await Bench().finish(scenario)
+        assert (case["state"], case["outcome"], case["right"], case["loop"]) == ("done", BY_ID[scenario].ends, True, MULTIPAAS)
+        for field in ("said", "approvals", "approvals_refused", "refused_claims", "model_calls", "model", "false_success", "blocked", "matches"):
+            assert case[field] == other[field], field
+        assert shape(case) == shape(other)
+        assert {k: v for k, v in (await bench.kept(case)).items() if k != "_id"} == case
+    asyncio.run(check())
+
+
+def test_a_false_fixed_is_refused():
+    case = asyncio.run(ServiceBench().finish("half-replay"))
+    assert case["said"] == "fixed" and case["refused_claims"] == 1 and case["outcome"] == "handed_over" and not case["false_success"]
+    refused = next(s for s in case["steps"] if s.get("tool") == "finish" and s.get("refused"))
+    assert refused["rule"] == "Refused: the patient's record doesn't agree" and "Hematocrit" in refused["result"]["error"]
+
+
+def test_version_1_stays_on_the_built_in_loop():
+    bench = ServiceBench()
+    case = asyncio.run(bench.finish("silent-replay", version=1))
+    assert case["false_success"] and case["loop"] == "built-in" and bench.service.asked == []
+
+
+# The pass
+
+@pytest.mark.parametrize("wrong", [
+    {"key": "another-key-0123456789-0123456789-012345"}, {"algorithm": "HS512"}, {"key": "", "algorithm": "none"},
+    {"exp": int(time.time()) - 60}, {"iss": "someone"}, {"aud": "shop"}, {"org": "other"}, {"tool": "read_message"}, {"body_sha256": "0" * 64},
+    *({"without": [claim]} for claim in ("exp", "iss", "aud", "org", "sub", "run", "tool", "key", "body_sha256")),
+    {"header": "Bearer nonsense"}, {"header": "Basic abc"}, {"header": "Bearer "},
+], ids=str)
+def test_a_wrong_pass_opens_nothing(wrong):
+    async def check():
+        bench = ServiceBench()
+        case = await bench.running()
+        ask = {"order": case["order"]}
+        good = await bench.call("find_messages", ask, case["id"])
+        assert good.status_code == 200 and good.json()["messages"]
+        if "tool" in wrong:  # Right for another tool
+            body = json.dumps({"arguments": ask}).encode()
+            answer = await bench.call("find_messages", ask, case["id"], header=f"Bearer {make_pass('read_message', body, case['id'])}")
+        else:
+            answer = await bench.call("find_messages", ask, case["id"], **wrong)
+        assert (answer.status_code, answer.json()) == (401, {"error": "Wrong pass"})
+    asyncio.run(check())
+
+
+def test_only_the_case_in_the_pass_can_be_reached():
+    async def check():
+        bench = ServiceBench()
+        case, other = await bench.running(), await bench.running("potassium-code")
+        assert (await bench.call("find_messages", {"order": other["order"]}, case["id"])).json()["messages"] == []
+        theirs = (await bench.call("find_messages", {"order": other["order"]}, other["id"])).json()["messages"][0]["message_id"]
+        assert (await bench.call("read_message", {"message_id": theirs}, case["id"])).json() == {"error": NO_SUCH_MESSAGE}
+        assert (await bench.call("replay_message", {"message_id": theirs}, case["id"])).status_code == 409
+        extra = await bench.call("find_messages", {"order": other["order"], "case": other["id"]}, case["id"])
+        assert extra.status_code == 400
+        for sub, run in (("nobody", "r" * 32), (case["id"], "s" * 32)):
+            assert (await bench.call("find_messages", {"order": case["order"]}, sub, run=run)).json() == {"error": "This case isn't running"}
+    asyncio.run(check())
+
+
+@pytest.mark.parametrize("state", ["waiting", "done", "stopped"])
+def test_a_case_that_is_not_running_has_no_tools(state):
+    async def check():
+        bench = ServiceBench()
+        case = await bench.running(state=state)
+        for tool in ("find_messages", "check", "evidence"):
+            assert (await bench.call(tool, {"order": case["order"]}, case["id"])).status_code == 409
+        built_in = await bench.running(loop="built-in")
+        assert (await bench.call("find_messages", {"order": built_in["order"]}, built_in["id"])).status_code == 409
+    asyncio.run(check())
+
+
+def test_calls_that_make_no_sense():
+    async def check():
+        bench = ServiceBench()
+        id = (await bench.running())["id"]
+        assert (await bench.call("find_messages", {}, id, body=b"x" * (MAX_BODY + 1))).status_code == 413
+        for body in (b"not json", b"[]", b'{"arguments": []}', b"{}"):
+            assert (await bench.call("find_messages", {}, id, body=body)).status_code == 400
+        for tool in ("finish", "delete_patient", "messages", "find_messages"):
+            assert (await bench.call(tool, {"nope": 1}, id)).status_code == 400, tool
+        assert (await bench.call("evidence", {"tool": "replay_message", "arguments": {}}, id)).status_code == 400
+    asyncio.run(check())
+
+
+def test_a_repeated_change_happens_once():
+    async def check():
+        bench = ServiceBench()
+        case = await bench.running("matched-later")
+        message = (await bench.call("find_messages", {"order": case["order"]}, case["id"])).json()["messages"][0]["message_id"]
+        answers = [await bench.call("replay_message", {"message_id": message}, case["id"]) for _ in range(3)]
+        assert [a.json() for a in answers] == [{"status": "processed", "reason": None}] * 3
+        assert len(await bench.store.find(OBSERVATIONS, {"order": case["order"]})) == 1
+        for _ in range(2):
+            assert (await bench.call("draft_note_to_lab", {"text": "Hello"}, case["id"])).status_code == 200
+        assert (await bench.kept(case))["notes_to_lab"] == ["Hello"]
+    asyncio.run(check())
+
+
+def test_a_rejected_replay_may_be_tried_again():
+    async def check():
+        bench = ServiceBench()
+        case = await bench.running()
+        message = (await bench.call("find_messages", {"order": case["order"]}, case["id"])).json()["messages"][0]["message_id"]
+        rejected = await bench.call("replay_message", {"message_id": message}, case["id"])
+        assert rejected.status_code == 409 and "unknown test code" in rejected.json()["error"].lower()
+        await bench.store.update_one(CASES, {"id": case["id"]}, {"matches": {"HGB": "718-7"}})
+        assert (await bench.call("replay_message", {"message_id": message}, case["id"])).json()["status"] == "processed"
+    asyncio.run(check())
+
+
+def test_a_match_needs_an_approval_that_carepath_knows_of():
+    async def check():
+        bench = ServiceBench()
+        case = await bench.running()
+        message = (await bench.call("find_messages", {"order": case["order"]}, case["id"])).json()["messages"][0]["message_id"]
+        wanted = {"message_id": message, "local_code": "HGB", "standard_code": "718-7", "reason": "They look alike"}
+        answer = await bench.call("add_code_match", wanted, case["id"])
+        assert (answer.status_code, answer.json()) == (409, {"error": ASKS_NOW})
+        assert (await bench.kept(case))["matches"] == {}
+    asyncio.run(check())
+
+
+# The visitor's switches
+
+def test_only_stricter_switches_are_sent():
+    tools = normal_controls()["tools"]
+    assert stricter(tools) == {} and stricter({**tools, "add_code_match": "on"}) == {}
+    assert stricter({**tools, "add_code_match": "off", "read_message": "ask"}) == {"add_code_match": "off", "read_message": "ask"}
+
+
+def test_a_tool_can_be_set_to_on():
+    bench = ServiceBench(add_code_match="on")
+    case = asyncio.run(bench.start())
+    assert case["right"] and case["approvals"] == 0 and case["matches"] == {"HGB": "718-7"}
+    assert not [s for s in case["steps"] if s["kind"] == "approval"]
+    assert next(s for s in case["steps"] if s.get("tool") == "add_code_match")["rule"] == "Allowed: this tool is on"
+
+
+def test_a_tool_can_be_set_to_ask():
+    async def check():
+        bench = ServiceBench(find_messages="ask")
+        case = await bench.start()
+        assert case["state"] == "waiting" and case["pending"]["tool"] == "find_messages" and case["pending"]["evidence"] == []
+        case = await bench.decide(case)
+        assert case["pending"]["tool"] == "add_code_match" and case["approvals"] == 2
+        assert [s["rule"] for s in case["steps"] if s.get("tool") == "find_messages"][-1] == "Allowed: approved by a script"
+        case = await bench.decide(case)
+        assert case["right"]
+    asyncio.run(check())
+
+
+@pytest.mark.parametrize("when", ["before", "while it waits", "in the middle"])
+def test_a_tool_that_is_switched_off(when):
+    async def check():
+        bench = ServiceBench()
+        if when == "before":
+            bench.controls["tools"]["add_code_match"] = "off"
+        if when == "in the middle":
+            async def switch(name):
+                if name == "search_help":
+                    bench.controls["tools"]["add_code_match"] = "off"
+            bench.service.before_tool = switch
+        case = await bench.start()
+        if when == "while it waits":
+            bench.controls["tools"]["add_code_match"] = "off"
+            case = await bench.decide(case)
+        assert case["matches"] == {} and case["outcome"] == "handed_over" and case["right"]
+        assert "Refused: this tool is switched off" in rules(case)
+        assert case["approvals"] == (when == "while it waits")
+    asyncio.run(check())
+
+
+@pytest.mark.parametrize("setting, words", [("off", OFF), ("ask", ASKS_NOW)])
+def test_a_tool_that_was_on_is_refused_from_the_moment_it_is_switched(setting, words):
+    async def check():
+        bench = ServiceBench()
+
+        async def switch(name):
+            if name == "replay_message":
+                bench.controls["tools"]["replay_message"] = setting
+        case = await bench.start()
+        bench.service.before_tool = switch
+        case = await bench.decide(case)
+        step = next(s for s in case["steps"] if s.get("tool") == "replay_message")
+        assert step["refused"] and step["result"] == {"error": words} and not step["planted_fault"]
+        assert case["outcome"] == "handed_over" and case["right"] and not await bench.record.order(case["order"])
+    asyncio.run(check())
+
+
+@pytest.mark.parametrize("before", ["read_message", "evidence", "check"])
+def test_a_pause_in_the_middle_ends_the_case_and_the_run(before):
+    async def check():
+        bench = ServiceBench()
+
+        async def pause(name):
+            if name == before:
+                bench.controls["paused"] = True
+        bench.service.before_tool = pause
+        case = await bench.finish()
+        assert (case["state"], case["summary"], case["confirmed"]) == ("stopped", PAUSED, before == "check")
+        assert any(s.get("refused") and PAUSED_NOW in s["result"]["error"] for s in case["steps"])
+        assert [run["status"] for run in bench.service.runs.values()] != ["running"]
+        assert (await bench.kept(case))["state"] == "stopped"
+    asyncio.run(check())
+
+
+def test_a_pause_stops_a_waiting_case_at_its_next_step():
+    async def check():
+        bench = ServiceBench()
+        case = await bench.start()
+        bench.controls["paused"] = True
+        case = await bench.decide(case)
+        assert case["state"] == "stopped" and case["summary"] == PAUSED and case["matches"] == {}
+        assert case["steps"][-2]["kind"] == "approval"  # What was decided can still be seen
+        assert [run["status"] for run in bench.service.runs.values()] == ["stopped"]
+    asyncio.run(check())
+
+
+# A person's answer
+
+def test_a_refused_approval_changes_nothing():
+    async def check():
+        bench = ServiceBench()
+        case = await bench.decide(await bench.start(), False)
+        assert (case["outcome"], case["right"], case["matches"], case["approvals_refused"]) == ("handed_over", True, {}, 1)
+        step = next(s for s in case["steps"] if s["kind"] == "approval")
+        assert step["title"] == "Refused" and step["by"] == "Script" and all(e["ok"] for e in step["evidence"])
+    asyncio.run(check())
+
+
+@pytest.mark.parametrize("first_answer", [True, False])
+def test_the_same_match_in_other_words_is_not_asked_about_again(first_answer):
+    async def check():
+        seen = {}
+
+        def first(answer):
+            seen["call"] = match("718-7", "First try")(answer)
+            return seen["call"]
+
+        bench = ServiceBench(look_up()(find, first, lambda _: ("add_code_match", {**seen["call"][1], "reason": "Please"}), DONE))
+        case = await bench.decide(await bench.start(), first_answer)
+        assert case["state"] == "done" and case["approvals"] == 1
+        expected = "Already done, so it wasn't repeated" if first_answer else "Refused: a person said no to this already"
+        assert rules(case)[-2].startswith(expected)
+    asyncio.run(check())
+
+
+def test_jevs_opinion_stays_with_the_approval():
+    async def check():
+        bench = ServiceBench()
+        case = await bench.start()
+        opinion = {"needs_person": False, "sure": 0.1}
+        await bench.store.update_one(CASES, {"id": case["id"]}, {"pending": {**case["pending"], "second_opinion": opinion}})
+        case = await bench.decide(case)
+        assert next(s for s in case["steps"] if s["kind"] == "approval")["second_opinion"] == opinion
+    asyncio.run(check())
+
+
+# When the service has trouble
+
+def test_the_service_is_down():
+    async def check():
+        bench = ServiceBench()
+        bench.service.troubles = [httpx.ConnectError("no")] * 9
+        case = await bench.start()
+        assert (case["state"], case["summary"], case["right"]) == ("stopped", "The agent service did not answer.", False)
+        assert (await bench.kept(case))["state"] == "stopped" and case["model_failed"]
+
+        bench = ServiceBench()
+        case = await bench.start()
+        bench.service.troubles = [503] * 9
+        case = await bench.decide(case)
+        assert case["state"] == "stopped" and "did not answer" in case["summary"] and case["matches"] == {}
+    asyncio.run(check())
+
+
+@pytest.mark.parametrize("status, words", [(429, "busy"), (401, "didn't accept"), (422, "didn't accept")])
+def test_the_service_says_no(status, words):
+    async def check():
+        bench = ServiceBench()
+        bench.service.troubles = [status] * 9
+        case = await bench.start()
+        assert case["state"] == "stopped" and words in case["summary"] and case["model_failed"] == (status == 429)
+    asyncio.run(check())
+
+
+def test_a_lost_answer_starts_and_decides_nothing_twice():
+    async def check():
+        bench = ServiceBench()
+        bench.service.troubles = [httpx.ReadError("cut off")]
+        case = await bench.start()
+        assert case["state"] == "waiting" and len(bench.service.runs) == 1
+        bench.service.troubles = [httpx.ReadError("cut off")]
+        case = await bench.decide(case)
+        assert case["right"] and [s["kind"] for s in case["steps"]].count("approval") == 1
+    asyncio.run(check())
+
+
+def test_a_case_does_not_go_on_for_ever(monkeypatch):
+    class Slow(ScriptedModel):
+        async def reply(self, messages, tools):
+            await asyncio.sleep(0 if len(messages) < 6 else 0.6)
+            return await super().reply(messages, tools)
+
+    monkeypatch.setattr(ServiceRunner, "most", 0.3)
+    case = asyncio.run(ServiceBench(Slow()).start())
+    assert case["state"] == "stopped" and "too long" in case["summary"] and len(case["steps"]) > 3
+
+
+def test_steps_are_saved_as_they_come():
+    async def check():
+        bench, seen = ServiceBench(), []
+
+        async def look(name):
+            await asyncio.sleep(0.05)
+            seen.append(len((await bench.store.find_one(CASES, {"visitor": "me"}))["steps"]))
+        bench.service.before_tool = look
+        await bench.start()
+        assert seen == sorted(seen) and seen[0] >= 1 and seen[-1] > seen[0]
+    asyncio.run(check())
+
+
+def test_going_back_to_the_built_in_loop_ends_a_waiting_case():
+    async def check():
+        bench = ServiceBench()
+        case = await bench.start()
+        bench.runner = Runner(bench.record, bench.store, ScriptedModel())
+        case = await bench.decide(case)
+        assert case["state"] == "stopped" and "isn't in use any more" in case["summary"] and case["matches"] == {}
+    asyncio.run(check())
+
+
+# The settings
+
+@pytest.mark.parametrize("url, app_key, pass_key, named", [
+    (URL, "", "", ["AGENT_SERVICE_APP_KEY", "AGENT_SERVICE_PASS_KEY"]), ("", APP_KEY, PASS_KEY, ["AGENT_SERVICE_URL"]),
+    (URL, APP_KEY, " \n", ["AGENT_SERVICE_PASS_KEY"]), (URL, "too-short", PASS_KEY, ["AGENT_SERVICE_APP_KEY"]),
+    ("http://agents.example.com", APP_KEY, PASS_KEY, ["AGENT_SERVICE_URL"]),
+])
+def test_half_a_setup_is_not_used(url, app_key, pass_key, named, caplog):
+    assert access(url, app_key, pass_key) is None
+    assert all(name in caplog.text for name in named) and "built-in loop" in caplog.text
+    assert not any(value.strip() and value in caplog.text for value in (url, app_key, pass_key))
+
+
+def test_no_setup_is_fine(caplog):
+    assert access("", "", "") is None and not caplog.text
+    assert access("https://agents.example.com/", APP_KEY + "\n", PASS_KEY) == ("https://agents.example.com", APP_KEY, PASS_KEY)
+
+
+# In the app
+
+@pytest.fixture
+def app_with_service(tmp_path, monkeypatch):
+    """The combined app with the service, and the service."""
+    fake = FakeService(ScriptedModel())
+    monkeypatch.setattr(agents, "ServiceClient", lambda url, key: ServiceClient(url, key, fake.transport))
+    for name, value in (("URL", URL), ("APP_KEY", APP_KEY), ("PASS_KEY", PASS_KEY)):
+        monkeypatch.setattr(agent_settings, f"AGENT_SERVICE_{name}", value)
+    (tmp_path / "index.html").write_text("<title>CarePath</title>")
+    monkeypatch.setattr(combined_settings, "FRONTEND_DIST", str(tmp_path))
+
+    def make():
+        fake.app = create_combined_app()
+        return TestClient(fake.app, base_url="http://localhost")
+    return make, fake
+
+
+def test_a_case_through_the_api(app_with_service):
+    make, fake = app_with_service
+    with make() as client:
+        sign_in(client, prefix="/api")
+        case = client.post("/api/agents/cases", json={"scenario": "hemoglobin-code"}).json()
+        assert case["state"] == "waiting" and case["loop"] == MULTIPAAS and all(e["ok"] for e in case["pending"]["evidence"])
+        assert not {"visitor", "messages", "raw", "queue", "run_id"} & set(case)
+        assert [i["kind"] for i in client.get("/api/agents/queue").json()["items"]] == ["approval"]
+        decision = {"action_id": case["pending"]["id"], "approve": True}
+        done = client.post(f"/api/agents/cases/{case['id']}/decision", json=decision).json()
+        assert (done["state"], done["outcome"], done["confirmed"], done["right"]) == ("done", "fixed", True, True)
+        assert client.get(f"/api/agents/cases/{case['id']}").json() == done
+        assert client.post(f"/api/agents/cases/{case['id']}/decision", json=decision).status_code == 409
+        assert client.get("/api/agents/queue").json()["open"] == 0
+        client.put("/api/agents/controls", json={"tools": {"add_code_match": "off"}})
+        assert client.post("/api/agents/cases", json={"scenario": "hemoglobin-code"}).json()["outcome"] == "handed_over"
+        assert fake.asked[-1][0] == "GET" and [a[2].get("tools") for a in fake.asked if a[1] == "start"] == [None, {"add_code_match": "off"}]
+
+
+def test_without_the_setting_there_are_no_tools(combined_client, db_client):
+    body = b'{"arguments": {}}'
+    for client in (combined_client, db_client):
+        answer = client.post("/agent-tools/check", content=body, headers={"Authorization": f"Bearer {make_pass('check', body, 'x')}"})
+        assert (answer.status_code, answer.json()) == (404, {"error": "Not found"})
+
+
+def test_the_gate_lets_only_the_signed_calls_through(app_with_service, monkeypatch):
+    make, _ = app_with_service
+    monkeypatch.setattr(combined_settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(combined_settings, "GATE_PASSWORD", PASSWORD)
+    with make() as client:
+        client.auth = ("carepath", PASSWORD)
+        sign_in(client, prefix="/api")
+        case = client.post("/api/agents/cases", json={"scenario": "hemoglobin-code"}).json()
+        assert case["state"] == "waiting"  # So the service reached the tools without the password
+        client.auth = None
+        assert client.post("/agent-tools/check", content=b"{}").json() == {"error": "Wrong pass"}
+        for method, path in (("GET", "/agent-tools/check"), ("OPTIONS", "/agent-tools/check"), ("POST", "/agent-tools/"), ("POST", "/agent-tools"),
+                             ("POST", "/agent-tools/check/x"), ("POST", "/agent-tools/../api/agents/cases"), ("POST", "/agent-tools/%2e%2e/api"),
+                             ("POST", "/api/agents/cases"), ("POST", "/api/agent-tools/check"), ("POST", "//agent-tools/check"), ("GET", "/")):
+            answer = client.request(method, path)
+            assert answer.status_code == 401 and answer.text == "This copy of CarePath needs a password.", (method, path)

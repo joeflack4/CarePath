@@ -23,6 +23,10 @@ from features.agents.review_cases import REVIEW_CASES
 from features.agents.runner import CASES, VERSIONS, Limits, NotWaiting, Runner, normal_controls
 from features.agents.scenarios import BY_ID, SCENARIOS
 from features.agents.second_opinion import MODEL, Jev, SecondOpinions, compared, tally
+from features.agents.service_client import ServiceClient, access
+from features.agents.service_runner import ServiceRunner
+from features.agents.service_tools import AgentTools
+from features.agents.service_tools import router as service_router
 from features.base import Feature
 from features.lab_feed.ingest import Ingest
 from features.patient_record.record import PatientRecord
@@ -52,6 +56,10 @@ class Settings(AppSettings):
     AGENT_KEEP_CONTROLS: int
     AGENT_CONTROLS_PER_MINUTE: int
     AGENTS_DATABASE_URL: str = ""  # Postgres, for the agents' cases and switches only. Empty: the app's own store
+    # MultiPaaS, for the loop of version 2 cases. All three or none: without them the built-in loop runs every case
+    AGENT_SERVICE_URL: str = ""
+    AGENT_SERVICE_APP_KEY: str = ""
+    AGENT_SERVICE_PASS_KEY: str = ""
     TRUST_X_FORWARDED_FOR: bool = False  # Only behind a proxy that appends the real client address
 
 
@@ -353,17 +361,18 @@ async def lifespan(app):
     app.state.agent_controls_limiter = RateLimiter("Too many changes. Please wait a minute and try again.")
     jev = Jev(settings.TYPESAFE_API_KEY) if real and settings.TYPESAFE_API_KEY else None
     opinion_limiter = RateLimiter()
+    allowed = access(settings.AGENT_SERVICE_URL, settings.AGENT_SERVICE_APP_KEY, settings.AGENT_SERVICE_PASS_KEY)
+    service = ServiceClient(allowed.url, allowed.app_key) if allowed else None
     async with _open_store(app.state.store) as store:
         second = SecondOpinions(jev, store, lambda: _within(opinion_limiter, settings.AGENT_SECOND_OPINIONS_PER_DAY)) if jev else None
-        app.state.agents = Runner(
-            PatientRecord(app.state.store), store, model,
-            Limits(settings.AGENT_MAX_MODEL_CALLS, settings.AGENT_MAX_COST_USD),
-            on_rest=lambda case: messages.follow_case(store, case), second=second,
-        )
+        parts = (PatientRecord(app.state.store), store, model, Limits(settings.AGENT_MAX_MODEL_CALLS, settings.AGENT_MAX_COST_USD))
+        more = {"on_rest": lambda case: messages.follow_case(store, case), "second": second}
+        app.state.agents = ServiceRunner(*parts, service=service, **more) if service else Runner(*parts, **more)
+        app.state.agent_tools = AgentTools(allowed.pass_key, *parts[:2], lambda who: _controls(store, who)) if service else None
         app.state.review_limiter = RateLimiter()
         app.state.new_results = _on_new_results(app, Reviewer(PatientRecord(app.state.store), store, quick, second))
         app.state.quick_model = quick if real else None
-        logger.info("Agents use the model %s, and keep their cases in %s", model.name, store.name)
+        logger.info("Agents use the model %s, and keep their cases in %s. Loop: %s", model.name, store.name, app.state.agents.loop(max(VERSIONS)))
         try:
             yield
         finally:
@@ -372,6 +381,8 @@ async def lifespan(app):
                 await quick.close()
             if jev:
                 await jev.close()
+            if service:
+                await service.close()
 
 
-feature = Feature("agents", router, lifespan)
+feature = Feature("agents", router, lifespan, outside=service_router)

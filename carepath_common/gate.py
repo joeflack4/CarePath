@@ -1,12 +1,13 @@
 """
 A password in front of everything that staging and UAT serve: the page, its files and every API address.
 
-The live site has none. HTTP Basic, with any user name. See docs/deploy-cloudrun.md.
+The live site has none. HTTP Basic, with any user name. The one exception is the agent service's signed calls (SIGNED). See docs/deploy-cloudrun.md.
 """
 import base64
 import binascii
 import hashlib
 import hmac
+import re
 import time
 from collections import deque
 from typing import Deque, Dict
@@ -22,6 +23,7 @@ OPEN = ("", "production")
 MIN_PASSWORD = 16
 MAX_WRONG = 10  # Wrong passwords from one address before it must wait
 WRONG_SECONDS = 300
+SIGNED = re.compile(r"/agent-tools/[a-z_]{1,60}")  # The agent service calls these (POST), with a signed pass that the route checks
 IN_PROCESS = "carepath.in_process"  # Set on the app's own calls to itself. Nothing from the network can set it
 
 
@@ -72,6 +74,8 @@ class Gate:
             return await self.app(scope, receive, send)
         if scope["type"] != "http":  # The app has no websockets
             return await send({"type": "websocket.close", "code": 1008})
+        if scope["method"] == "POST" and SIGNED.fullmatch(scope["path"]):
+            return await self.app(scope, receive, send)
         refusal = self._refusal(Request(scope))
         if refusal:
             return await refusal(scope, receive, send)

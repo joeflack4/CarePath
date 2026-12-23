@@ -1,0 +1,175 @@
+"""
+Runs version 2 cases through MultiPaaS, a service that has the loop: it asks the model, applies the rules and calls CarePath's tools.
+
+CarePath keeps the rest: the data, the tools (service_tools.py), the visitor's switches, approvals, and the check of the result.
+Two write to a case meanwhile. The tools write its matches and notes, and this writes everything else.
+"""
+import asyncio
+import logging
+from datetime import datetime, timedelta, timezone
+from typing import Any, Awaitable, Callable, Dict, Optional
+
+from features.agents.desk import OUTCOMES, TOOLS, Desk
+from features.agents.model import ModelError
+from features.agents.runner import BUILT_IN, CASES, MULTIPAAS, PAUSED, GetControls, Runner
+from features.agents.service_client import Run, ServiceClient
+from features.agents.service_steps import DONE, NO_AGAIN, OFF_NOW, ON, first_claim, met_a_pause, steps_of, taken_away, words
+
+logger = logging.getLogger(__name__)
+BY_TOOLS = ("matches", "notes_to_lab")  # The fields that only the tools write
+STRICTNESS = ("on", "ask", "off")
+RUNNING, WAITING = "running", "waiting_for_approval"  # A run's status
+MODEL_IS_DOWN = "The model couldn't be reached"  # The service's words
+SIGN_OF_LIFE = timedelta(seconds=20)
+
+Save = Callable[[], Awaitable[None]]
+
+
+class Halt(Exception):
+    """The case has to stop here. The message says why, for the visitor."""
+
+
+def stricter(settings: Dict[str, str]) -> Dict[str, str]:
+    """The visitor's switches that are stricter than the agents file. The service can't be asked for looser ones."""
+    return {tool.name: settings[tool.name] for tool in TOOLS
+            if tool.name in settings and STRICTNESS.index(settings[tool.name]) > STRICTNESS.index(tool.normal)}
+
+
+class ServiceRunner(Runner):
+    """Like Runner, and it still runs version 1 with the built-in loop, as well as cases that began there."""
+
+    look_every = 1.0  # Seconds. As often as the page asks for the steps
+    hold = 25.0  # Seconds that one request stays open. On Cloud Run the service only works while one is
+    most = 150.0  # Seconds for one start or decision. Less than Cloud Run's 300 and messages.STUCK_AFTER
+
+    def __init__(self, *args: Any, service: ServiceClient, **more: Any):
+        super().__init__(*args, **more)
+        self.service = service
+
+    def loop(self, version: int) -> str:
+        return MULTIPAAS if version == 2 else BUILT_IN
+
+    def _decided(self, case: Dict[str, Any], pending: Dict[str, Any], approve: bool, by: str) -> None:
+        if case.get("loop") != MULTIPAAS:
+            return super()._decided(case, pending, approve, by)
+        case["queue"] = [{"approval": pending["id"], "approve": approve, "by": by}]
+
+    async def _work(self, case: Dict[str, Any], controls: GetControls) -> Dict[str, Any]:
+        if case.get("loop") != MULTIPAAS:
+            return await super()._work(case, controls)
+        save, why = self._saver(case, leave=BY_TOOLS), None
+        try:
+            async with asyncio.timeout(self.most) as limit:
+                await self._bring_messages_back(case)
+                await self._follow(case, controls, save)
+        except Halt as halt:
+            why = str(halt)
+        except ModelError as error:
+            case["model_failed"], why = error.transient, f"{error}."
+        except Exception as error:
+            if isinstance(error, TimeoutError) and limit.expired():
+                why = "It took too long, so this case stopped here."
+            else:
+                logger.exception("Agent case %s failed", case["id"])
+                why = "Something went wrong in the app."
+        if why:
+            await self._halt(case, why)
+        case.update({field: value for field, value in (await self.store.find_one(CASES, {"id": case["id"]}) or {}).items() if field in BY_TOOLS})
+        return await self._rest(case, save)
+
+    async def _follow(self, case: Dict[str, Any], controls: GetControls, save: Save) -> None:
+        """Start the run or pass on a decision, and stay with the run until it ends or a person has to decide."""
+        rules = await controls()
+        if rules["paused"]:
+            raise Halt(PAUSED)
+        if case["queue"]:
+            decision = case["queue"].pop(0)
+            await save()  # The tools want to see on the case that a person approved
+            run = await self.service.decide(case["run_id"], decision["approval"], decision["approve"], decision["by"])
+        else:
+            run = await self.service.start(case["id"], case["request"], stricter(rules["tools"]))
+        while True:
+            self._take(case, run)
+            if run["status"] == RUNNING:
+                await save()
+                run = await self._until_it_rests(case, run["id"], controls, save)
+                continue
+            if run["status"] != WAITING:
+                self._ended(case, run)
+                return
+            asked, rules = run["approval"], await controls()
+            args = words(asked["arguments"])
+            if rules["paused"]:
+                raise Halt(PAUSED)
+            answer = await self._own_answer(case, asked["tool"], args, rules["tools"])
+            if not answer:
+                self._wait(case, asked["id"], asked["tool"], args, asked["evidence"])
+                await save()
+                return
+            run = await self.service.decide(run["id"], asked["id"], answer in (ON, DONE), answer)
+
+    async def _until_it_rests(self, case: Dict[str, Any], id: str, controls: GetControls, save: Save) -> Run:
+        """Keep one request open, so that the service goes on working. Meanwhile show the steps, and notice a pause."""
+        held = asyncio.create_task(self.service.get(id, wait=self.hold))
+        try:
+            while True:
+                await asyncio.wait({held}, timeout=self.look_every)
+                if held.done():
+                    return held.result()
+                if (await controls())["paused"]:
+                    raise Halt(PAUSED)
+                seen, run = len(case["steps"]), await self.service.look(id)
+                if run and run["status"] == RUNNING:
+                    self._take(case, run)
+                quiet = datetime.now(timezone.utc) - datetime.fromisoformat(case["updated_at"])
+                if len(case["steps"]) != seen or quiet > SIGN_OF_LIFE:
+                    await save()
+        finally:
+            held.cancel()
+            await asyncio.gather(held, return_exceptions=True)
+
+    async def _own_answer(self, case: Dict[str, Any], tool: str, args: Dict[str, str], settings: Dict[str, str]) -> Optional[str]:
+        """The service asks whenever the agents file or the run says so. If CarePath knows the answer, no person is asked."""
+        if settings[tool] == "off":
+            return OFF_NOW
+        if Desk.what(tool, args) in case["said_no"]:  # Other reasons for the same change don't make it another one
+            return NO_AGAIN
+        if await self._desk(case).done_before(tool, args):
+            return DONE
+        return ON if settings[tool] == "on" else None
+
+    def _take(self, case: Dict[str, Any], run: Run) -> None:
+        """Bring the case up to date with its run."""
+        steps = steps_of(run, case["planted_fault"])
+        if len(steps) < len(case["steps"]):
+            steps = case["steps"]  # The service hasn't noted the decision yet that we just passed on
+        for old, new in zip(case["steps"], steps):
+            if old["kind"] == new["kind"] == "approval" and old.get("second_opinion"):
+                new["second_opinion"] = old["second_opinion"]
+        case.update(
+            run_id=run["id"], model="scripted" if run["model"] == "mock" else run["model"], steps=steps, said=first_claim(steps),
+            model_calls=run["model_calls"], cost_usd=run["cost_usd"], refused_claims=run["refused_claims"],
+            blocked=case["blocked"] or taken_away(steps),
+        )
+
+    def _ended(self, case: Dict[str, Any], run: Run) -> None:
+        if met_a_pause(case["steps"]):  # The model was quicker than we were to stop the run
+            self._stop(case, PAUSED)
+            return
+        if run["status"] == "done" and run["outcome"] in OUTCOMES:
+            case.update(state="done", outcome=run["outcome"], summary=run["answer"])
+            return
+        case["model_failed"] = run["reason"] == MODEL_IS_DOWN
+        self._stop(case, f"{(run['reason'] or 'The agent service ended the case').rstrip('.')}.")
+
+    async def _halt(self, case: Dict[str, Any], why: str) -> None:
+        """End the run too. If that fails, its tools are refused anyway, because the case isn't running any more."""
+        if case["run_id"]:
+            try:
+                run = await self.service.stop(case["run_id"])
+                self._take(case, run)
+                if run["status"] == "done":  # It was quicker
+                    return self._ended(case, run)
+            except Exception as error:
+                logger.warning("The run of agent case %s could not be stopped: %s", case["id"], type(error).__name__)
+        self._stop(case, why)

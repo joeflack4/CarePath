@@ -29,6 +29,9 @@ os.environ.update(
     EXPERIMENT_WORKFLOWS="",
     AGENTS_DATABASE_URL="",
     TYPESAFE_API_KEY="",
+    AGENT_SERVICE_URL="",
+    AGENT_SERVICE_APP_KEY="",
+    AGENT_SERVICE_PASS_KEY="",
 )
 
 import pytest  # noqa: E402

@@ -88,12 +88,16 @@ class Expected(NamedTuple):
     wait: Optional[int] = None  # Seconds: until the block ends, or for one let through, until the hour does
 
 
+def place_of(person):
+    """Where someone is. For IPv6, the /64 network is one address."""
+    if ":" in person.address:
+        return ":".join(person.address.split(":")[:4])  # The addresses here are all written out in full
+    return person.address
+
+
 def account_of(person):
-    """An account at an address. For IPv6, the /64 network is one address."""
-    address = person.address
-    if ":" in address:
-        address = ":".join(address.split(":")[:4])  # The addresses here are all written out in full
-    return person.mrn, address
+    """An account at an address."""
+    return person.mrn, place_of(person)
 
 
 class Statement:
@@ -113,13 +117,13 @@ class Statement:
     def ask(self, person, at):
         config = self.config
         # The limits for each address and for everyone come first. What they refuse counts towards nothing
-        recent = [t for t in self.minute.get(person.address, []) if at < t + MINUTE]
+        recent = [t for t in self.minute.get(place_of(person), []) if at < t + MINUTE]
         self.day = [t for t in self.day if at < t + DAY]
         if config.per_minute and len(recent) >= config.per_minute:
             return Expected("minute")
         if config.per_day and len(self.day) >= config.per_day:
             return Expected("day")
-        self.minute[person.address] = recent + [at]
+        self.minute[place_of(person)] = recent + [at]
         self.day.append(at)
 
         if not config.limit:
@@ -356,8 +360,6 @@ def several_visitors(world, rounds=60):
         Person(mrn, f"12.{n}"),  # The same patient, elsewhere
         Person(mrn, f"{network}:0:0:0:1"), Person(mrn, f"{network}:ffff:0:0:9"),  # One IPv6 connection
     ]
-    if world.config.per_minute:
-        people = people[:4]  # The limit per minute is for each address as written
     telling = [int(h * HOUR) for h in world.config.hours] + [MINUTE, HOUR, DAY]
     for _ in range(rounds):
         move = world.rng.random()
@@ -386,6 +388,10 @@ def minute_boundary(world):
         world.ask(person, world.config.per_minute - 1)
         world.ask(neighbour)  # The limit is for the address, whoever signs in
         world.ask(world.someone(), 2)
+        network = f"2001:db8:{world.rng.randrange(1, 0xffff):x}"
+        for last in range(1, world.config.per_minute + 2):  # One IPv6 connection that changes its address each time
+            world.ask(Person(person.mrn, f"{network}:1:0:0:0:{last:x}"))
+        world.ask(Person(person.mrn, f"{network}:2:0:0:0:1"))  # Another connection
         world.until(started + MINUTE + edge)
         world.ask(person, 3)
 

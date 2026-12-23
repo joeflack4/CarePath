@@ -17,6 +17,7 @@ from features.experiments.base import Experiment
 from features.experiments.budget import Budget
 from features.experiments.chat import open_chat
 from features.experiments.proof import HEADER, GitHubWorkflows, NotAllowed
+from features.experiments.recorded import recorded_tests
 from features.experiments.runner import Limits, NotNow, Runner
 
 logger = logging.getLogger(__name__)
@@ -49,6 +50,11 @@ settings = Settings()
 
 # What is acceptable and what we aim for, by measure. Only shown: nothing here changes how a run is asked or judged
 TARGETS = yaml.safe_load((Path(__file__).parents[2] / "agent-metrics.yaml").read_text(encoding="utf-8"))
+
+
+# Recorded tests whose measures are the ones that agent-metrics.yaml means. The early chat tests share ids with the chat-facts
+# experiment, but asked other questions and judged them otherwise, so they aren't held against its values
+WITH_TARGETS = ("lost-results", "rate-limits")
 
 
 def _targets(measure_id: str) -> Optional[Dict[str, Any]]:
@@ -110,6 +116,14 @@ async def list_experiments(request: Request):
     runner = request.app.state.experiments
     runs = await runner.runs()
     return {"items": [_describe(runner, e, runs) for e in runner.experiments.values()], **await _status(runner)}
+
+
+@router.get("/recorded")
+def list_recorded():
+    """The tests that were run before experiments or beside them, from their files. Before "/{id}", which would take it."""
+    return {"items": [{**test, "groups": [{**group, "rows": [
+        {**row, "measures": [{**m, "targets": _targets(m["id"]) if test["id"] in WITH_TARGETS else None} for m in row["measures"]]}
+        for row in group["rows"]]} for group in test["groups"]]} for test in recorded_tests()]}
 
 
 @router.get("/{id}")

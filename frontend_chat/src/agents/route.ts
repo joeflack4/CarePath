@@ -9,6 +9,7 @@ export type Route =
   | { page: 'case'; id: string }
   | { page: 'controls' }
   | { page: 'experiments' }
+  | { page: 'recorded'; id: string }
   | { page: 'experiment'; id: string }
   | { page: 'experiment-run'; id: string; show: string }
   | { page: 'experiment-session'; id: string; n: number };
@@ -28,6 +29,7 @@ export function readRoute(path: string): Route {
   if (page === 'case' && first) return { page, id: first };
   if (page === 'runs' && first && Number(second)) return { page, scenario: first, version: Number(second) };
   if (page === 'queue' || page === 'try' || page === 'controls') return { page };
+  if (page === 'recorded' && first) return { page, id: first };
   if (page === 'experiments') return first ? { page: 'experiment', id: first } : { page };
   if (page === 'experiment-runs' && first) {
     if (Number(second) > 0) return { page: 'experiment-session', id: first, n: Number(second) };
@@ -50,3 +52,4 @@ export const experimentHref = (id: string) => `#agents/experiments/${part(id)}`;
 export const experimentRunHref = (id: string, show = 'all') =>
   `#agents/experiment-runs/${part(id)}${show === 'all' ? '' : `/show/${part(show)}`}`;
 export const experimentSessionHref = (id: string, n: number) => `#agents/experiment-runs/${part(id)}/${n}`;
+export const recordedHref = (id: string) => `#agents/recorded/${part(id)}`;

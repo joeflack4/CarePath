@@ -1,10 +1,10 @@
 // All experiments: what each one asks, when it last ran and what its latest rates are.
 import { linkButton } from '../components/patient/Panel';
-import { fetchExperiments } from './api';
+import { fetchExperiments, fetchRecorded } from './api';
 import { About, Rates, RunBadges, RunningNotice } from './experimentBits';
 import { PACE } from './experimentFormat';
 import { count, day, time } from './format';
-import { experimentHref, experimentRunHref } from './route';
+import { experimentHref, experimentRunHref, recordedHref } from './route';
 import { targetsOf } from './targets';
 import type { Experiment } from './types';
 import { ErrorNote, Loading, Notice } from './ui';
@@ -45,6 +45,35 @@ function Card({ experiment }: { experiment: Experiment }) {
   );
 }
 
+// Loaded apart, so that a problem with one doesn't hide the other
+function Recorded() {
+  const { data, error, reload } = useLoad('recorded', fetchRecorded);
+  return (
+    <section aria-labelledby="recorded-title" className="space-y-3">
+      <div>
+        <h3 id="recorded-title" className="text-xl font-semibold text-gray-900">Recorded tests</h3>
+        <p className="mt-1 max-w-prose text-gray-700">
+          Tests of the agents, the chat and the app that were run by hand, with the numbers they gave then. They aren’t runs of the
+          experiments above, so they are in no chart over time.
+        </p>
+      </div>
+      {error && <ErrorNote error={error} onRetry={reload} />}
+      {!data && !error && <Loading what="the recorded tests" />}
+      {data && (
+        <ul aria-label="Recorded tests" className="space-y-3">
+          {data.items.map((test) => (
+            <li key={test.id} className="rounded-xl border border-gray-200 bg-white p-4">
+              <p><a className={linkButton} href={recordedHref(test.id)}>{test.title}</a></p>
+              <p className="mt-1 text-sm text-gray-700">{test.question}</p>
+              <p className="mt-1 text-sm text-gray-600">Recorded {day(test.run_at)}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export default function ExperimentsPage() {
   const { data, error, stalled, reload } = useLoad(
     'experiments', fetchExperiments, (found) => !!found?.items.some((e) => e.last_run?.state === 'running'), PACE,
@@ -69,6 +98,7 @@ export default function ExperimentsPage() {
           {data.items.map((e) => <Card key={e.id} experiment={e} />)}
         </>
       )}
+      <Recorded />
     </>
   );
 }

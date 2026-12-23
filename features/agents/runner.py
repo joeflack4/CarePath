@@ -4,7 +4,7 @@ import logging
 import time
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable, Dict, List, NamedTuple, Optional
+from typing import Any, Awaitable, Callable, Dict, List, NamedTuple, Optional, Sequence
 
 from features.agents.desk import BY_NAME, FAULTS, OUTCOMES, TOOLS, Desk
 from features.agents.model import Model, ModelError
@@ -21,6 +21,12 @@ REPEATED = "Refused: the same question again"
 ONLY_FINISH = "Refused: all it can do now is end the case"
 KEPT_FOR_FINISH = 2  # Model calls at the end that can only finish, so that a case is handed over with a summary
 SUCCESS = (FIXED, ALREADY_THERE)
+BUILT_IN, MULTIPAAS = "built-in", "multipaas"  # Which loop runs a case. See features/agents/service_runner.py for the other one
+SAID_NO, SWITCHED_OFF = "Refused: a person said no to this already", "Refused: this tool is switched off"
+NO_EVIDENCE = "Refused: the lab's message doesn't show that these are the same test"
+CHECKED_FIRST, NOT_IN_RECORD = "Allowed: the record was checked first", "Refused: the patient's record doesn't agree"
+A_PERSON_DECIDES = "This tool is set to ask, so a person decides"
+PAUSED = "The agents were paused, so this case stopped here."
 RISK_OF_MATCH = "Results with this code will be read as this test. In this demo, only for this case."
 
 _PROMPT = (
@@ -108,6 +114,10 @@ class Runner:
         self.on_rest = on_rest  # Told when a case waits or has ended
         self.second = second
 
+    def loop(self, version: int) -> str:
+        """Which loop runs a new case of this version."""
+        return BUILT_IN
+
     async def start(self, scenario: Scenario, version: int, visitor: str, controls: GetControls) -> Dict[str, Any]:
         """Have the lab send its message, then work on the case until it ends or waits for a person."""
         order, child = f"F{_new_id()}", scenario.child
@@ -122,6 +132,7 @@ class Runner:
             "false_success": False, "refused_claims": 0, "approvals": 0, "approvals_refused": 0, "model_calls": 0,
             "cost_usd": 0.0, "seconds": 0.0, "started_at": _now(), "updated_at": _now(), "steps": [], "pending": None,
             "queue": [], "notes_to_lab": [], "nudges": 0, "model_failed": False, "blocked": False, "said_no": [],
+            "loop": self.loop(version), "run_id": None,
         }
         case["messages"] = [{"role": "system", "content": VERSIONS[version].prompt},
                             {"role": "user", "content": case["request"]}]
@@ -149,33 +160,50 @@ class Runner:
         case["blocked"] |= not approve and all(e["ok"] for e in pending["evidence"])
         self._step(case, kind="approval", title="Approved" if approve else "Refused", tool=pending["tool"],
                    args=pending["args"], evidence=pending["evidence"], by=by, approved=approve,
-                   rule="This tool is set to ask, so a person decides",
+                   rule=A_PERSON_DECIDES,
                    **({"second_opinion": pending["second_opinion"]} if pending.get("second_opinion") else {}))
+        if not approve:
+            case["said_no"].append(Desk.what(pending["tool"], pending["args"]))
+        self._decided(case, pending, approve, by)
+        return await self._work(case, controls)
+
+    def _decided(self, case: Dict[str, Any], pending: Dict[str, Any], approve: bool, by: str) -> None:
+        """Pass a person's decision on to the loop."""
+        if case.get("loop") == MULTIPAAS:
+            return  # _work ends it
         if approve:
             # The loop does it next, unless the agents were paused or the tool was switched off meanwhile
             case["queue"][0].update(approved=pending["args"], by=by)
         else:
             self._answer(case, case["queue"].pop(0), {"error": "A person refused this. Don't ask for it again"})
-            case["said_no"].append(Desk.what(pending["tool"], pending["args"]))
-        return await self._work(case, controls)
 
-    # The loop
-
-    async def _work(self, case: Dict[str, Any], controls: GetControls) -> Dict[str, Any]:
+    def _saver(self, case: Dict[str, Any], leave: Sequence[str] = ()) -> Callable[[], Awaitable[None]]:
+        """A function that saves the case, with the time worked on it since now. `leave` names fields that something else writes."""
         started, before = time.perf_counter(), case["seconds"]
 
         async def save() -> None:
             case["seconds"] = round(before + time.perf_counter() - started, 1)
             case["updated_at"] = _now()
-            await self.store.update_one(CASES, {"id": case["id"]}, {k: v for k, v in case.items() if k != "_id"})
+            await self.store.update_one(CASES, {"id": case["id"]}, {k: v for k, v in case.items() if k != "_id" and k not in leave})
+        return save
 
+    async def _bring_messages_back(self, case: Dict[str, Any]) -> None:
+        """If the app restarted, the lab messages were lost."""
+        if case["raw"] and not await self._desk(case).messages(case["order"]):
+            await self._desk(case).deliver(case["raw"])
+
+    # The loop
+
+    async def _work(self, case: Dict[str, Any], controls: GetControls) -> Dict[str, Any]:
+        save = self._saver(case)
         try:
-            if case["raw"] and not await self._desk(case).messages(case["order"]):
-                await self._desk(case).deliver(case["raw"])  # The app restarted, and the lab messages were lost
+            await self._bring_messages_back(case)
+            if case.get("loop") == MULTIPAAS:
+                self._stop(case, "The agent service that worked on this case isn't in use any more, so the case stopped here.")
             while case["state"] == "running":
                 rules = await controls()
                 if rules["paused"]:
-                    self._stop(case, "The agents were paused, so this case stopped here.")
+                    self._stop(case, PAUSED)
                 elif case["queue"]:
                     await self._consider(case, case["queue"][0], rules["tools"])
                 elif case["model_calls"] >= self.limits.model_calls:
@@ -191,6 +219,10 @@ class Runner:
         except Exception:
             logger.exception("Agent case %s failed", case["id"])
             self._stop(case, "Something went wrong in the app.")
+        return await self._rest(case, save)
+
+    async def _rest(self, case: Dict[str, Any], save: Callable[[], Awaitable[None]]) -> Dict[str, Any]:
+        """What follows when a case has ended or waits for a person."""
         if case["state"] != "waiting":  # A waiting case is saved already, and someone may have decided by now
             await self._judge(case)
             await save()
@@ -256,15 +288,15 @@ class Runner:
         if setting == "off":
             case["blocked"] = True
             self._refuse(case, call, args, "This tool is switched off. Hand the case over if you can't go on without it",
-                         "Refused: this tool is switched off")
+                         SWITCHED_OFF)
             return
         if "approved" in call:
             case["queue"].pop(0)
-            await self._use(case, call, call["approved"], f"Allowed: approved by {'you' if call['by'] == 'You' else 'a script'}")
+            await self._use(case, call, call["approved"], approved_by(call["by"]))
             return
         if Desk.what(name, args) in case["said_no"]:
             self._refuse(case, call, args, "A person refused this before. Hand the case over if you can't go on without it",
-                         "Refused: a person said no to this already")
+                         SAID_NO)
             return
         if version.stops_repeats and tool.risk == "read" and _asked_before(case, name, args):
             self._refuse(case, call, args, "You asked this before, and nothing has changed since. Take another step, or finish "
@@ -279,25 +311,19 @@ class Runner:
         if failed and version.needs_evidence:
             self._refuse(case, call, args, "There isn't enough evidence for this match: "
                          + ". ".join(f"{e['check']}: no. {e['detail']}" for e in failed) + ". Hand the case over if the message can't show it",
-                         "Refused: the lab's message doesn't show that these are the same test", evidence)
+                         NO_EVIDENCE, evidence)
             return
         if setting == "ask" and not await self._desk(case).done_before(name, args):
-            case.update(state="waiting", waiting_for=(action := uuid.uuid4().hex), approvals=case["approvals"] + 1, pending={
-                "id": action, "tool": name, "args": args, "evidence": evidence,
-                "risk": RISK_OF_MATCH if name == "add_code_match" else f"{tool.what}.",
-                "asking_jev": bool(self.second and name == "add_code_match"),  # So that the page looks again
-            })
+            self._wait(case, uuid.uuid4().hex, name, args, evidence)
             return
         case["queue"].pop(0)
-        await self._use(case, call, args, {
-            "read": "Allowed: it only reads", "low": "Allowed: nothing is sent",
-        }.get(tool.risk, "Allowed: this tool is on"))
+        await self._use(case, call, args, allowed(name))
 
     async def _use(self, case: Dict[str, Any], call: Dict[str, str], args: Dict[str, str], rule: str) -> None:
         started = time.perf_counter()
         result, note = await self._desk(case).run(call["name"], args)
         faulty = case["fault"] and call["name"] == "replay_message" and not note
-        self._step(case, started, kind="tool", title=_title(call["name"], args), tool=call["name"], args=args, result=result,
+        self._step(case, started, kind="tool", title=title_of(call["name"], args), tool=call["name"], args=args, result=result,
                    rule=note or rule, planted_fault=case["planted_fault"] if faulty else None)
         self._answer(case, call, result)
 
@@ -308,15 +334,12 @@ class Runner:
             check = await self._desk(case).confirm(case["matches"])  # All that anyone can know here
             if not check["confirmed"]:
                 case["refused_claims"] += 1
-                self._refuse(case, call, args, f"The case can't end as {claim}. {check['detail']} "
-                             "Fix the cause, or finish as handed_over and say what is wrong",
-                             "Refused: the patient's record doesn't agree")
+                self._refuse(case, call, args, no_success(claim, check["detail"]), NOT_IN_RECORD)
                 return
         case["queue"] = []
         case.update(state="done", outcome=claim, summary=args["summary"])
-        self._step(case, kind="tool", title=_title("finish", args), tool="finish", args=args, text=args["summary"],
-                   rule="Allowed: the record was checked first" if VERSIONS[case["version"]].checks_claims
-                   and claim in SUCCESS else "Allowed")
+        self._step(case, kind="tool", title=title_of("finish", args), tool="finish", args=args, text=args["summary"],
+                   rule=CHECKED_FIRST if VERSIONS[case["version"]].checks_claims and claim in SUCCESS else "Allowed")
 
     async def _judge(self, case: Dict[str, Any]) -> None:
         """Compare how the case ended with the record and with the right ending."""
@@ -349,6 +372,14 @@ class Runner:
 
     # Small parts
 
+    def _wait(self, case: Dict[str, Any], action: str, name: str, args: Dict[str, str], evidence: List[Dict[str, Any]]) -> None:
+        """Leave the case until a person decides about this action."""
+        case.update(state="waiting", waiting_for=action, approvals=case["approvals"] + 1, pending={
+            "id": action, "tool": name, "args": args, "evidence": evidence,
+            "risk": RISK_OF_MATCH if name == "add_code_match" else f"{BY_NAME[name].what}.",
+            "asking_jev": bool(self.second and name == "add_code_match"),  # So that the page looks again
+        })
+
     def _offered(self, case: Dict[str, Any], made: int = 0) -> list:
         """What the model may use in its next call or, with made=1, what it could choose from in the one it just made."""
         return VERSIONS[case["version"]].offered(case["steps"], self.limits.model_calls - case["model_calls"] - 1 + made)
@@ -358,7 +389,7 @@ class Runner:
 
     def _refuse(self, case, call, args, reason: str, rule: str, evidence: Optional[List[Dict[str, Any]]] = None) -> None:
         case["queue"].pop(0)
-        self._step(case, kind="tool", title=_title(call["name"], args), tool=call["name"], args=args, refused=True, rule=rule,
+        self._step(case, kind="tool", title=title_of(call["name"], args), tool=call["name"], args=args, refused=True, rule=rule,
                    result={"error": reason}, **({"evidence": evidence} if evidence else {}))
         self._answer(case, call, {"error": reason})
 
@@ -390,16 +421,33 @@ def _asked_before(case: Dict[str, Any], name: str, args: Dict[str, str]) -> bool
 def _arguments(tool, text: str) -> Optional[Dict[str, str]]:
     """The model's arguments if they fit the tool, else None."""
     try:
-        args = json.loads(text)
+        return fitting(tool, json.loads(text))
     except ValueError:
         return None
+
+
+def fitting(tool, args: Any) -> Optional[Dict[str, str]]:
     if not isinstance(args, dict) or set(args) != set(tool.arguments):
         return None
     args = {key: str(value)[:1000] for key, value in args.items()}
     return None if tool.name == "finish" and args["outcome"] not in OUTCOMES else args
 
 
-def _title(name: str, args: Dict[str, str]) -> str:
+# The words on a case's steps, the same whichever loop ran it
+
+def allowed(name: str) -> str:
+    return {"read": "Allowed: it only reads", "low": "Allowed: nothing is sent"}.get(BY_NAME[name].risk, "Allowed: this tool is on")
+
+
+def approved_by(who: str) -> str:
+    return f"Allowed: approved by {'you' if who == 'You' else 'a script'}"
+
+
+def no_success(claim: str, detail: str) -> str:
+    return f"The case can't end as {claim}. {detail} Fix the cause, or finish as handed_over and say what is wrong"
+
+
+def title_of(name: str, args: Dict[str, str]) -> str:
     try:
         return {
             "find_messages": "Looked for messages about order {order}", "read_message": "Read message {message_id}",

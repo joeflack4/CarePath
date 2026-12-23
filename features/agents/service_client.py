@@ -56,6 +56,13 @@ class ServiceClient:
     async def close(self) -> None:
         await self._http.aclose()
 
+    async def wake(self) -> None:
+        """Have the service start if it's asleep, which takes 13 seconds. Somebody may be about to start a case."""
+        try:
+            await self._http.get("/api/health", timeout=PATIENCE)
+        except httpx.HTTPError as error:
+            logger.warning("The agent service didn't wake up (%s)", type(error).__name__)
+
     async def start(self, case: str, message: str, tools: Dict[str, str]) -> Run:
         """Start a case's run. Asking again returns the same run. `tools`: stricter modes than in the agents file."""
         body = {"request_id": f"case-{case}", "agent": AGENT, "user_id": case, "message": message, **({"tools": tools} if tools else {})}

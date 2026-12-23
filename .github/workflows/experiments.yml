@@ -2,13 +2,17 @@
 # The app recognises this file on main by GitHub's signed token, so no key is stored. See docs/design-experiments.md.
 #   gh workflow run experiments.yml -f experiment=chat-facts                  what it would cost
 #   gh workflow run experiments.yml -f experiment=chat-facts -f start=true    a real run
+#   gh workflow run experiments.yml -f experiment=weekly                      what the weekly round would cost
+# Every Monday it runs the weekly round by itself. If that fails, or a measure got clearly worse, GitHub emails the owner.
 name: Experiments
 
 on:
+  schedule:
+    - cron: "17 0 * * 1"  # Shortly after midnight UTC, when the day's limit is fresh
   workflow_dispatch:
     inputs:
       experiment:
-        description: Its id, as on the Experiments page
+        description: Its id, as on the Experiments page, or weekly for the weekly round
         default: chat-facts
       part:
         description: Which part, if it has several
@@ -25,8 +29,10 @@ permissions:
   contents: read
   id-token: write
 
+# One at a time. The next one waits. Estimates start nothing, so they needn't wait, nor push out one that does
 concurrency:
-  group: experiments
+  group: ${{ github.event_name == 'workflow_dispatch' && !inputs.start && format('experiments-estimate-{0}', github.run_id) || 'experiments' }}
+  cancel-in-progress: false
 
 jobs:
   run:
@@ -40,15 +46,21 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
-      - run: pip install httpx==0.28.1
+      - run: pip install httpx==0.28.1 PyYAML==6.0.3
       - name: Run it
         env:
-          EXPERIMENT: ${{ inputs.experiment }}
+          EXPERIMENT: ${{ github.event_name == 'schedule' && 'weekly' || inputs.experiment }}
           PART: ${{ inputs.part }}
           CONTINUE: ${{ inputs.continue }}
-          START: ${{ inputs.start }}
+          START: ${{ github.event_name == 'schedule' || inputs.start }}
         run: |
           set -euo pipefail
+          if [ "$EXPERIMENT" = weekly ]; then
+            ARGS=(--url https://jf4.dev/carepath)
+            if [ "$START" != "true" ]; then ARGS+=(--estimate); fi
+            python -u evals/experiment_weekly.py "${ARGS[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit
+          fi
           ARGS=(--url https://jf4.dev/carepath --experiment "$EXPERIMENT")
           if [ -n "$PART" ]; then ARGS+=(--part "$PART"); fi
           if [ "$START" != "true" ]; then ARGS+=(--estimate)

@@ -44,6 +44,36 @@ Leave `FALL_BACK_TO_MEMORY` off when several copies run, as on AWS: each would s
 
 A free Atlas cluster is paused after 30 days without a connection. Resume it in Atlas, and then run `gh workflow run deploy.yml`.
 
+## Backups
+
+Only the Postgres database needs them: the rest is sample data in memory.
+
+- **Every night** at 08:41 UTC, [`backup.yml`](../.github/workflows/backup.yml) saves the live database to a file, with a user that can only read. It restores
+  the file into a throwaway database, compares the two, and only then stores it. Now: `gh workflow run backup.yml`.
+- **Where:** the private Google Cloud bucket `carepath-backups-358109219573`, for 30 days. The workflow may add files there, but not read, change or delete
+  them. It costs nothing while the project stores less than 5 GB in all.
+- **Left out:** the chat's limits, and the secret behind their address hashes. After a restore, everyone starts with a fresh count.
+- **If it fails,** GitHub sends its usual email. The run's page says what went wrong.
+- **For the last 6 hours,** Neon itself is quicker: its Free plan can restore to any moment since then (Backup & restore, in its console).
+
+**Setting it up,** once, by the owner of the Google Cloud project: `scripts/backup_bucket.sh`.
+
+**Restoring.** This throws away what the database holds. Try it on a new, empty Neon project first, without `--replace`:
+
+```bash
+gcloud storage ls gs://carepath-backups-358109219573
+```
+
+```bash
+gcloud storage cp gs://carepath-backups-358109219573/agents-....jsonl.gz .
+```
+
+```bash
+TARGET_DATABASE_URL="$(security find-generic-password -s carepath-neon-url -w)" python scripts/backup_database.py restore agents-....jsonl.gz --replace
+```
+
+It's all or nothing: if anything fails, the database stays as it was. The app needs no restart.
+
 ## Switching MongoDB on
 
 1. In [Atlas](https://cloud.mongodb.com), make a project just for CarePath and a **free** cluster on Google Cloud, in Iowa (`us-central1`) if it's offered, close to the app.

@@ -158,9 +158,9 @@ export default function ExperimentRunPage({ id, show }: { id: string; show: stri
             <ol aria-label="Sessions" className="divide-y divide-gray-100">
               {listed.map((s) => (
                 <li key={s.id} className="space-y-1.5 py-3">
-                  <p>
+                  <p className="wrap-anywhere">
                     <a className={linkButton} href={experimentSessionHref(run.id, s.n)}>{s.n}. {s.question}</a>
-                    <span className="ml-2 text-sm text-gray-600">{s.patient}</span>
+                    <span className="ml-2 inline-block text-sm text-gray-600">{s.patient}</span>
                   </p>
                   <Verdicts session={s} measures={run.measures} />
                 </li>

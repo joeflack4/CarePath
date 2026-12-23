@@ -52,9 +52,11 @@ function useAddress(me) {
   const [wanted, setWanted] = useState(() => readAddress(window.location.hash));
   const [lastMrn, setLastMrn] = useState(wanted.mrn);
   const admin = me.role === 'admin';
+  const readRef = useRef(window.location.hash); // The address that `wanted` belongs to
 
   useEffect(() => {
     const update = () => {
+      readRef.current = window.location.hash;
       const next = readAddress(window.location.hash);
       setWanted(next);
       if (next.mrn) setLastMrn(next.mrn);
@@ -66,7 +68,7 @@ function useAddress(me) {
   const address = admin
     ? { ...wanted, mrn: wanted.mrn || lastMrn }
     : { ...wanted, page: PAGES.find((p) => p.id === wanted.page)?.adminOnly ? 'home' : wanted.page, mrn: me.patient.mrn, everyone: false, outside: false };
-  return [address, wanted];
+  return [address, wanted, readRef];
 }
 
 /** The admin's list. It's loaded again for an unknown patient, who may be new. */
@@ -86,7 +88,7 @@ function usePatients(admin, mrn) {
 
 function SignedIn({ me, takeFocus, onSignOut }) {
   const admin = me.role === 'admin';
-  const [typed, wanted] = useAddress(me);
+  const [typed, wanted, readRef] = useAddress(me);
   const { patients, failed, retry } = usePatients(admin, typed.mrn);
   // With no patient in the address, the admin starts on the first one in the list
   const address = { ...typed, mrn: typed.mrn || patients[0]?.mrn || null };
@@ -103,8 +105,14 @@ function SignedIn({ me, takeFocus, onSignOut }) {
 
   useEffect(() => {
     // Doesn't add a step for the back button, or tell the listener in useAddress
-    if (text !== null && window.location.hash !== `#${text}`) window.history.replaceState(null, '', `#${text}`);
-  }, [text, wanted]);
+    // An address changes a moment before the listener hears of it. Back pressed just as the patient list arrives
+    // must not be undone by writing the old address over the new one
+    if (window.location.hash !== readRef.current) return;
+    if (text !== null && window.location.hash !== `#${text}`) {
+      window.history.replaceState(null, '', `#${text}`);
+      readRef.current = window.location.hash;
+    }
+  }, [text, wanted, readRef]);
 
   useEffect(() => {
     if (takeFocus) main.current.focus();

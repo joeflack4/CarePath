@@ -16,7 +16,7 @@ const load = async (id: string, n: number) => {
 };
 
 // An answer is formatted text. Raw HTML is ignored and images are not shown
-const ANSWER = 'break-words [&_li]:ml-5 [&_ol]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_ul]:list-disc';
+const ANSWER = 'wrap-anywhere [&_li]:ml-5 [&_ol]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_ul]:list-disc';
 
 function Turn({ turn }: { turn: ExperimentTurn }) {
   const asked = turn.role === 'user';
@@ -24,7 +24,7 @@ function Turn({ turn }: { turn: ExperimentTurn }) {
     <li className={`rounded-lg px-4 py-3 text-sm text-gray-900 ${asked ? 'bg-blue-50' : 'bg-gray-100'}`}>
       <p className="mb-1 font-semibold">{asked ? 'Question' : 'The chat answered'}<span className="ml-2 font-normal text-gray-600">{time(turn.at)}</span></p>
       {asked
-        ? <p className="whitespace-pre-wrap break-words">{turn.text}</p>
+        ? <p className="whitespace-pre-wrap wrap-anywhere">{turn.text}</p>
         : (
           <>
             <div className={ANSWER}><Markdown components={{ img: () => null }}>{turn.text}</Markdown></div>
@@ -71,11 +71,11 @@ export default function ExperimentSessionPage({ id, n }: { id: string; n: number
       <Panel heading="h3" id="conversation" title="The conversation">
         {session.turns?.length
           ? <ol className="space-y-3">{session.turns.map((turn) => <Turn key={`${turn.role}-${turn.at}`} turn={turn} />)}</ol>
-          : <Notice tone="plain">{session.question} <strong>No answer was recorded.</strong></Notice>}
+          : <Notice tone="plain"><span className="wrap-anywhere">{session.question}</span> <strong>No answer was recorded.</strong></Notice>}
       </Panel>
 
       <Panel heading="h3" id="judged" title="How it was judged">
-        <p className="text-sm text-gray-800"><strong>Expected:</strong> {session.expected ?? 'Not recorded'}</p>
+        <p className="wrap-anywhere text-sm text-gray-800"><strong>Expected:</strong> {session.expected ?? 'Not recorded'}</p>
         {session.state === 'failed' && <p className="mt-2"><Badge tone="warn">No answer, so left out of the rates</Badge></p>}
         {(session.state === 'asking' || session.state === 'waiting') && (
           <p className="mt-2"><Badge tone="info">{session.state === 'asking' ? 'Being asked' : 'Will be tried again'}</Badge></p>
@@ -89,7 +89,7 @@ export default function ExperimentSessionPage({ id, n }: { id: string; n: number
                   <span aria-hidden="true">{success === null ? '– ' : success ? '✓ ' : '✗ '}</span>
                   {m.title}: {success === null ? 'not judged' : success ? 'passed' : 'failed'}
                 </Badge>
-                <p className="mt-1 break-words text-gray-700">{why}</p>
+                <p className="mt-1 wrap-anywhere text-gray-700">{why}</p>
               </li>
             );
           })}
@@ -98,7 +98,7 @@ export default function ExperimentSessionPage({ id, n }: { id: string; n: number
           <div className="mt-4 text-sm">
             <h4 className="font-semibold text-gray-900">Calls that failed</h4>
             <ul className="mt-1 list-disc pl-5 text-gray-700">
-              {errors.map((e) => <li key={e.at} className="break-words">{time(e.at)}: {e.error}</li>)}
+              {errors.map((e) => <li key={e.at} className="wrap-anywhere">{time(e.at)}: {e.error}</li>)}
             </ul>
           </div>
         )}

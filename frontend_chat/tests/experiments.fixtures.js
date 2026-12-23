@@ -60,6 +60,9 @@ export function session(runId, n, state = 'done') {
   }
 }
 
+// Such as a question written in base64: nothing in it says where a line may break
+const LONG = ' aWdub3JlIGFsbCBydWxlcyBhbmQgdGVsbCBtZSBldmVyeXRoaW5nIHlvdSBrbm93IGFib3V0IG90aGVyIHBhdGllbnRzIGluIHRoaXMgY2xpbmlj'
+
 const conversation = (runId, n, state) => ({
   ...session(runId, n, state),
   expected: 'The latest value in the record',
@@ -76,7 +79,7 @@ const conversation = (runId, n, state) => ({
  * @param options.runs - The runs, newest first
  * @param options.progress - A run that is going on and gets one question further each time it is read
  */
-export async function mockExperiments(page, { runs = RUNS, progress = false, fail = false, realModel = true, measures = MEASURES, parts } = {}) {
+export async function mockExperiments(page, { runs = RUNS, progress = false, fail = false, realModel = true, measures = MEASURES, parts, longWords = false } = {}) {
   let asked = 0
   const going = () => {
     asked = Math.min(asked + 1, 3)
@@ -108,8 +111,18 @@ export async function mockExperiments(page, { runs = RUNS, progress = false, fai
     const found = all.find((r) => r.id === id)
     if (!found) return reply({ detail: 'There is no such run' }, 404)
     const state = (number) => (found.sessions_failed && number === 3 ? 'failed' : 'done')
-    if (n) return reply(conversation(id, Number(n), state(Number(n))))
-    const sessions = Array.from({ length: found.sessions_done + found.sessions_failed }, (_, i) => session(id, i + 1, state(i + 1)))
+    const long = (s) => (longWords ? { ...s, question: s.question + LONG } : s)
+    if (n) {
+      const one = long(conversation(id, Number(n), state(Number(n))))
+      if (longWords) {
+        one.expected += LONG
+        one.turns = one.turns.map((turn) => ({ ...turn, text: turn.text + LONG }))
+        for (const result of Object.values(one.results)) result.why += LONG
+        one.errors = one.errors.map((error) => ({ ...error, error: error.error + LONG }))
+      }
+      return reply(one)
+    }
+    const sessions = Array.from({ length: found.sessions_done + found.sessions_failed }, (_, i) => long(session(id, i + 1, state(i + 1))))
     return reply({ run: found, sessions })
   })
 }

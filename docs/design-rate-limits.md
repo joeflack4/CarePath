@@ -54,7 +54,7 @@ with the rest of the data, and in memory it's lost on a restart.
 
 ## Settings
 
-| Setting | Default | |
+| Setting | In [`config.yaml`](../config.yaml) | |
 |---|---|---|
 | `CHAT_MAX_PER_HOUR` | 20 | 0 switches the limit off, as the tests do |
 | `CHAT_WARN_AT` | 10 | The page shows a counter from this question on |

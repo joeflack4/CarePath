@@ -32,7 +32,7 @@ HF_API_TOKEN=... python evals/chat_answers.py --model deepseek-ai/DeepSeek-V4.1-
 
 - `@none` switches hidden thinking off. In the app that is `HF_REASONING_EFFORT`. Leave it empty for a model that has to think.
 - Always name the provider. Otherwise another one may answer, at another price and with other rules about data.
-- Then set `HF_CHAT_MODEL`, and for the agent run `evals/tool_calling.py` and `evals/agent_runs.py` and set `AGENT_MODEL`.
+- Then set `HF_CHAT_MODEL` in [`config.yaml`](../config.yaml), and for the agent run `evals/tool_calling.py` and `evals/agent_runs.py` and set `AGENT_MODEL`.
 
 ---
 

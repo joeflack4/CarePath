@@ -8,6 +8,7 @@ from features.experiments import Settings as ExperimentSettings
 from features.auth import Settings as AuthSettings
 from features.limits import Settings as LimitSettings
 from carepath_common.gate import checked_password
+from carepath_common.settings import file_values
 from service_chat.config import LLM_MODES
 from service_chat.config import Settings as ChatSettings
 from service_combined.config import Settings as CombinedSettings
@@ -58,6 +59,19 @@ def test_staging_is_closed_and_reaches_nothing_of_the_live_site():
     assert set(env) <= known, "misspelled setting"
 
 
+def test_the_live_site_takes_the_limits_of_config_yaml():
+    values = file_values()
+    assert not set(TARGETS["cloudrun"]["env"]) & set(values), "one place for each value"
+    assert values["TRIAGE_MAX_PER_DAY"] > 0 and values["TRIAGE_MAX_PER_MINUTE"] > 0
+
+
+def test_every_setting_that_a_target_sets_is_known():
+    known = {name for cls in (ChatSettings, DbSettings, AgentSettings, ExperimentSettings, CombinedSettings, LimitSettings,
+                              AuthSettings) for name in cls.model_fields}
+    for name, target in TARGETS.items():
+        assert set(target.get("env", {})) <= known, f"misspelled setting in {name}"
+
+
 def test_the_live_site_stays_open():
     live = TARGETS["cloudrun"]
     assert checked_password(live["env"].get("ENVIRONMENT", ""), "") == ""
@@ -74,8 +88,8 @@ def test_uat_is_closed_and_shares_no_secret_with_the_live_site():
     # Only the copy step gets the address of the live database, and it's one that can only read
     assert uat["copy_from"].endswith("-readonly-database-url") and uat["copy_from"] not in names
     # It uses the paid model, so with much smaller limits than the live site
-    assert int(env["TRIAGE_MAX_PER_DAY"]) <= int(live["env"]["TRIAGE_MAX_PER_DAY"]) / 10
-    assert int(env["AGENT_CASES_PER_DAY"]) <= AgentSettings.model_fields["AGENT_CASES_PER_DAY"].default / 5
+    assert 0 < int(env["TRIAGE_MAX_PER_DAY"]) <= file_values()["TRIAGE_MAX_PER_DAY"] / 10
+    assert int(env["AGENT_CASES_PER_DAY"]) <= file_values()["AGENT_CASES_PER_DAY"] / 5
     assert not {"EXPERIMENT_WORKFLOWS", "EXPERIMENT_OPEN"} & set(env)  # No runs of experiments
     known = set(ChatSettings.model_fields) | set(DbSettings.model_fields) | set(AgentSettings.model_fields) \
         | set(CombinedSettings.model_fields) | set(LimitSettings.model_fields)

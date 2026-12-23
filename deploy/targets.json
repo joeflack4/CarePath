@@ -11,6 +11,7 @@
       "DEFAULT_LLM_MODE": "mock",
       "TRUST_X_FORWARDED_FOR": "true",
       "TRIAGE_MAX_PER_MINUTE": "120",
+      "TRIAGE_MAX_PER_DAY": "0",
       "CHAT_MAX_PER_HOUR": "0",
       "AGENT_CASES_PER_MINUTE": "120",
       "LOGIN_MAX_PER_MINUTE": "600"
@@ -46,8 +47,6 @@
     "env": {
       "DATA_STORE": "memory",
       "DEFAULT_LLM_MODE": "hosted",
-      "TRIAGE_MAX_PER_MINUTE": "10",
-      "TRIAGE_MAX_PER_DAY": "500",
       "TRUST_X_FORWARDED_FOR": "true",
       "EXPERIMENT_WORKFLOWS": "joeflack4/CarePath/.github/workflows/experiments.yml@refs/heads/main"
     },

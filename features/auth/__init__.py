@@ -4,10 +4,10 @@ from typing import Any, Dict, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
-from pydantic_settings import BaseSettings
 
 from carepath_common.access import SESSION_COOKIE, User, current_user, session_id
 from carepath_common.limits import RateLimiter, client_address
+from carepath_common.settings import AppSettings
 from features.addresses import settings as address_settings
 from features.auth.sessions import SESSION_SECONDS
 from features.base import Feature
@@ -19,14 +19,9 @@ from service_db_api.db.base import DataStore, get_store
 router = APIRouter()
 
 
-class Settings(BaseSettings):
-    LOGIN_MAX_PER_MINUTE: int = 120  # Per client address
+class Settings(AppSettings):
+    LOGIN_MAX_PER_MINUTE: int
     TRUST_X_FORWARDED_FOR: bool = False  # Only behind a proxy that appends the real client address
-
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
-        extra = "ignore"
 
 
 settings = Settings()

@@ -7,9 +7,9 @@ from typing import Any, Dict, Optional
 import yaml
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from pydantic_settings import BaseSettings
 
 from carepath_common.access import require_admin
+from carepath_common.settings import AppSettings
 from features.agents.model import HostedModel
 from features.base import Feature
 from features.experiments import chat_facts, chat_scope, scope_judge
@@ -26,23 +26,17 @@ router = APIRouter(dependencies=[Depends(require_admin)])
 EXPERIMENTS = (chat_scope.EXPERIMENT, chat_facts.EXPERIMENT)
 
 
-class Settings(BaseSettings):
+class Settings(AppSettings):
     # Who may start and continue runs: workflow files on GitHub with their branch, comma-separated. Empty: nobody
     EXPERIMENT_WORKFLOWS: str = ""
     EXPERIMENT_OPEN: bool = False  # Any admin may, for a copy on your own computer. Has no effect on Cloud Run
-    # For all runs together. Ask Joe before raising them
-    EXPERIMENT_DAILY_USD: float = 0.05
-    EXPERIMENT_RUNS_PER_DAY: int = 12
-    EXPERIMENT_MAX_SESSIONS: int = 200  # For one run
-    EXPERIMENT_AT_ONCE: int = 4  # Questions in one step
-    EXPERIMENT_KEEP_RUNS: int = 300  # After that no run starts. Nothing is deleted by itself
+    EXPERIMENT_DAILY_USD: float
+    EXPERIMENT_RUNS_PER_DAY: int
+    EXPERIMENT_MAX_SESSIONS: int
+    EXPERIMENT_AT_ONCE: int
+    EXPERIMENT_KEEP_RUNS: int
     HF_API_TOKEN: str = ""  # For the model that judges, where code can't
     K_REVISION: str = "local"  # Cloud Run sets it. It names one deploy
-
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
-        extra = "ignore"
 
 
 settings = Settings()

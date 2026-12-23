@@ -8,10 +8,10 @@ from typing import Any, Dict, List, Literal, Optional, Sequence
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from pydantic_settings import BaseSettings
 
 from carepath_common.access import require_admin
 from carepath_common.limits import RateLimiter, client_address
+from carepath_common.settings import AppSettings
 from features.agents import messages
 from features.agents.desk import ACTIONS, FAULTS, TOOLS
 from carepath_common.providers import FALLBACK_PROVIDERS
@@ -36,29 +36,23 @@ CONTROLS = "agent_controls"
 JEV_IS_GONE = timedelta(seconds=10)  # It answers in 2, or the app stopped meanwhile
 
 
-class Settings(BaseSettings):
+class Settings(AppSettings):
     DEFAULT_LLM_MODE: str = "hosted"  # The chat's setting. With "mock" the agents are scripted too
     HF_API_TOKEN: str = ""  # Without it, the agents are scripted
-    # Pinned to a provider. Run evals/tool_calling.py and evals/agent_runs.py before changing it
-    AGENT_MODEL: str = "deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai"
-    AGENT_REASONING_EFFORT: str = "none"  # Hidden thinking is paid for too. Empty for a model that can't switch it off
-    AGENT_MAX_MODEL_CALLS: int = 12  # For one case
-    AGENT_MAX_COST_USD: float = 0.01  # For one case
-    AGENT_CASES_PER_MINUTE: int = 5  # Per client address
-    AGENT_CASES_PER_DAY: int = 100  # All clients together
-    AGENT_REVIEWS_PER_DAY: int = 200  # New results whose explanation a model writes. After that, fixed wording only
+    AGENT_MODEL: str
+    AGENT_REASONING_EFFORT: str
+    AGENT_MAX_MODEL_CALLS: int
+    AGENT_MAX_COST_USD: float
+    AGENT_CASES_PER_MINUTE: int
+    AGENT_CASES_PER_DAY: int
+    AGENT_REVIEWS_PER_DAY: int
     TYPESAFE_API_KEY: str = ""  # For second opinions from Jev. Without it, the rules work alone
-    AGENT_SECOND_OPINIONS_PER_DAY: int = 500
-    AGENT_KEEP_CASES: int = 500  # The oldest go first
-    AGENT_KEEP_CONTROLS: int = 2000  # Visitors whose switches are remembered, if they aren't the normal ones
-    AGENT_CONTROLS_PER_MINUTE: int = 30  # Changes to the switches, per client address
+    AGENT_SECOND_OPINIONS_PER_DAY: int
+    AGENT_KEEP_CASES: int
+    AGENT_KEEP_CONTROLS: int
+    AGENT_CONTROLS_PER_MINUTE: int
     AGENTS_DATABASE_URL: str = ""  # Postgres, for the agents' cases and switches only. Empty: the app's own store
     TRUST_X_FORWARDED_FOR: bool = False  # Only behind a proxy that appends the real client address
-
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
-        extra = "ignore"
 
 
 settings = Settings()

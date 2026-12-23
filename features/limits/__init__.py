@@ -5,10 +5,10 @@ from typing import Any, Dict, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
-from pydantic_settings import BaseSettings
 
 from carepath_common.access import User, require_admin, require_service, require_user
 from carepath_common.limits import client_address
+from carepath_common.settings import AppSettings
 from features.base import Feature
 from features.limits import policy
 from features.limits.accounts import Accounts
@@ -20,16 +20,11 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-class Settings(BaseSettings):
-    CHAT_MAX_PER_HOUR: int = Field(20, ge=0)  # Questions, for each account at each address. 0 means no limit
-    CHAT_WARN_AT: int = 10  # From this question on, the page shows how many are left
-    CHAT_BLOCK_HOURS: str = "1,2,6,24"  # For the first offense, the second and so on. One more pauses the account
+class Settings(AppSettings):
+    CHAT_MAX_PER_HOUR: int = Field(ge=0)
+    CHAT_WARN_AT: int
+    CHAT_BLOCK_HOURS: str
     TRUST_X_FORWARDED_FOR: bool = False  # Only behind a proxy that appends the real client address
-
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
-        extra = "ignore"
 
     @field_validator("CHAT_BLOCK_HOURS")
     @classmethod

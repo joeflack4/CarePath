@@ -2,16 +2,16 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic_settings import BaseSettings
+from carepath_common.settings import AppSettings
 
 
-class Settings(BaseSettings):
+class Settings(AppSettings):
     """Application settings loaded from environment variables."""
 
     # Where data lives: "mongo", or "memory" (synthetic data, lost on restart)
     DATA_STORE: Literal["mongo", "memory"] = "mongo"
     SYNTHETIC_DATA_DIR: str = str(Path(__file__).resolve().parent.parent / "data" / "synthetic")
-    MEMORY_MAX_CHAT_LOGS: int = 200  # Oldest are dropped first
+    MEMORY_MAX_CHAT_LOGS: int
 
     # MongoDB settings
     MONGODB_URI: str = "mongodb://localhost:27017"
@@ -32,11 +32,6 @@ class Settings(BaseSettings):
     API_PORT_DB_API: int = 8001
     CORS_ORIGINS: str = "*"  # Comma-separated
     LOG_LEVEL: str = "INFO"
-
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
-        extra = "ignore"  # Ignore extra env vars from shared .env file
 
 
 # Global settings instance

@@ -2,6 +2,7 @@
 *
 !agent-metrics.yaml
 !carepath_common
+!config.yaml
 !data/synthetic
 !evals/results
 !features

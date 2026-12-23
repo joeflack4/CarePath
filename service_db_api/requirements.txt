@@ -7,4 +7,4 @@ pymongo==4.20.3
 pydantic-settings==2.16.4
 asyncpg==0.32.0
 PyJWT[crypto]==2.15.1
-PyYAML==6.0.3  # For agent-metrics.yaml
+PyYAML==6.0.3  # For config.yaml and agent-metrics.yaml

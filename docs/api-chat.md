@@ -64,7 +64,7 @@ The main AI assistant endpoint. Accepts a patient MRN and a question, retrieves 
 | `llm_mode` | string | No | Admin only. One of the modes from `GET /llm-modes`. Others are refused with a 400 |
 
 A 429 means too many questions. If `detail` is text, it was too many in a minute, or for everyone in a day
-(`TRIAGE_MAX_PER_MINUTE`, `TRIAGE_MAX_PER_DAY`; off unless set). If it has `error` and `usage`, the account is over its own limit, and
+(`TRIAGE_MAX_PER_MINUTE`, `TRIAGE_MAX_PER_DAY` in [`config.yaml`](../config.yaml); 0 is off). If it has `error` and `usage`, the account is over its own limit, and
 blocked or paused. `usage` is in every answer too. See [design-rate-limits.md](design-rate-limits.md).
 
 ---
@@ -212,7 +212,7 @@ A 404 or 409 about the conversation isn't counted in the limit.
 The history keeps every word, and the page shows it. Only what the model gets is shortened ([#118](https://github.com/joeflack4/CarePath/issues/118)), in
 [`shorten.py`](../service_chat/services/shorten.py):
 
-- **When:** a question would need more than 6,000 tokens. That is half of `CHAT_CONTEXT_TOKENS`, our own window of 12,000. The model's is many times larger, but
+- **When:** a question would need more than 6,000 tokens. That is half of `CHAT_CONTEXT_TOKENS` in [`config.yaml`](../config.yaml), our own window of 12,000. The model's is many times larger, but
   every question pays for what is sent, and old turns would drown the rules. 6,000 is room for about 24 ordinary questions, or 5 of the longest.
 - **The count** is the provider's own: each answer is kept with the tokens it counted (`tokens_in`), which gives the size of the next prompt.
 - **Notes instead of the oldest turns:** a short call of the same model sums them up, and later notes add to earlier ones. They're kept with the conversation (`notes`), so
@@ -392,6 +392,8 @@ The chat service behavior is controlled by environment variables:
 | `Qwen3-4B-Thinking-2507` | transformers | Full model name (same as `qwen`) | ~6-7 min on CPU |
 
 ### GGUF Settings (for `LLM_MODE=gguf`)
+
+All but the number of threads are set in [`config.yaml`](../config.yaml).
 
 | Variable | Default | Description |
 |----------|---------|-------------|

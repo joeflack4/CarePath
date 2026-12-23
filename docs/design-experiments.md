@@ -70,6 +70,8 @@ gh workflow run experiments.yml -f experiment=chat-facts -f start=true   # A rea
 
 ## Limits
 
+The settings named here are in [`config.yaml`](../config.yaml). The weekly round's $0.03 is `EXPERIMENT_WEEKLY_MAX_USD`.
+
 | Limit | Value | Setting |
 |---|---|---|
 | Cost of all runs in a day (UTC) | $0.05 | `EXPERIMENT_DAILY_USD` |
@@ -177,8 +179,8 @@ A miss is "poor" only with 30 samples or more, except for the measures marked `c
 **On the pages,** each result of a run stands beside its acceptable value and target: *below acceptable*, *acceptable* or *target reached*. A miss
 says so when chance could explain it (the likely range includes the acceptable value), or when there were too few questions. A run that doesn't
 count, or a mock run, isn't judged. The chart draws the acceptable value when one measure is shown alone. The API reads the file when the app
-starts and adds `targets` to each of an experiment's measures; nothing about asking or judging depends on it. A change of the file alone doesn't
-deploy the app, so deploy it by hand (`gh workflow run deploy.yml`).
+starts and adds `targets` to each of an experiment's measures; nothing about asking or judging depends on it. Merging a change
+of the file deploys it.
 
 ## The experiments
 

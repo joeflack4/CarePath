@@ -12,7 +12,8 @@
       "TRUST_X_FORWARDED_FOR": "true",
       "TRIAGE_MAX_PER_MINUTE": "120",
       "CHAT_MAX_PER_HOUR": "0",
-      "AGENT_CASES_PER_MINUTE": "120"
+      "AGENT_CASES_PER_MINUTE": "120",
+      "LOGIN_MAX_PER_MINUTE": "600"
     },
     "secrets": {
       "GATE_PASSWORD": "carepath-staging-password:latest",

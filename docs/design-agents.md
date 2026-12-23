@@ -151,6 +151,28 @@ record, and believes what its tools answer. Version 2 can read it, and the same 
 doesn't agree, the claim is refused and counted, and the agent may try again or hand over. The evidence rule and the rule about
 repeated questions came with version 2 too.
 
+### Where the loop runs
+
+The loop asks the model, applies the rules and calls the tools. There are two, and a setting picks one:
+
+| | Built-in ([`runner.py`](../features/agents/runner.py)) | MultiPaaS, CarePath's own copy of a separate service ([`service_runner.py`](../features/agents/service_runner.py)) |
+|---|---|---|
+| **Runs** | Version 1 always, and version 2 without the setting | Version 2, once `AGENT_SERVICE_URL`, `AGENT_SERVICE_APP_KEY` and `AGENT_SERVICE_PASS_KEY` are all set |
+| **Model and limits for a case** | `AGENT_...` in `config.yaml` | The service's own settings (`AGENTS_...`), so change both |
+
+- **CarePath keeps** the data, the tools, the visitor's switches, approvals, the pages, the planted faults, the check of the result, and the limits a
+  minute and a day. A case looks the same on the page. `loop` in its answer says which one ran it.
+- **Version 1 stays built in.** It's kept to show what happens without some rules that the service always applies.
+- **Tools:** the service calls `POST /agent-tools/{tool}` ([`service_tools.py`](../features/agents/service_tools.py)) with a signed pass, good for one
+  call and a minute. The case comes from the pass, never from what the model wrote. No sign-in or gate password applies there, and it's a 404 without the setting.
+- **Switches:** the stricter ones go along when a run starts. CarePath also reads them at every call, so a pause or a switch counts at once. A tool set to
+  on that the service asks about is approved by CarePath, and the step says that the tool is on. A match also needs an approval that CarePath itself has on record.
+- **Going back:** take the settings away. Cases that still wait on the service then end as stopped.
+- **If the service can't be reached,** the case ends as stopped and says so. It gets 150 seconds in all for a start or a decision.
+- **The agent there** is described in [`agents/agents.json`](../agents/agents.json). After a change to the prompt or the tools, run
+  `python scripts/make_agents_file.py` and deploy the service again. A test fails if the file is out of date.
+- **To compare the two:** `python evals/agent_runs.py --service URL` ([how](../evals/agent_runs.py)).
+
 ## Which model
 
 **DeepSeek V4.1 Flash with its thinking off, at Fireworks, then Cloudflare,** for the agent and for the chat. It's paid from the same Hugging
@@ -409,6 +431,8 @@ Under `/agents`, for the admin only. Shapes are in [`frontend_chat/src/agents/ty
 | `GET /agents/cases`, `GET /agents/cases/{id}` | This visitor's cases. 404 for another visitor's |
 | `POST /agents/cases` | `{"scenario", "version"}`. Runs until the case ends or waits. 409 while paused, 429 over a limit |
 | `POST /agents/cases/{id}/decision` | `{"action_id", "approve"}`. 409 if that action isn't waiting |
+
+`POST /agent-tools/{tool}`, outside `/agents`, is only for the service that [runs the loop](#where-the-loop-runs).
 
 The routes for the queue and lab review are under `/agents` too (`/queue`, `/queue/{id}/close`, `/reviews`), for the admin only. `/inbox` is the patient's
 own, or a chosen patient's for the admin. `/inbox/route` and `/inbox/requests` serve the button under a chat answer.

@@ -61,6 +61,8 @@ async def items(mrn: str, user: User = Depends(require_user)):
   weren't there. `get_own_or_404` in `service_db_api/routers/_listing.py` does both.
 - **Before sign-in:** set `checks_access_itself=True` on the `Feature`, protect each route yourself, and add the open ones to the
   list in `tests/test_access.py`. That test goes through every route and fails for one that's open and not listed.
+- **For another service of ours:** give the `Feature` an `outside` router. Its routes are served at the root without a sign-in, so each must check a
+  signature or key itself. Add them to the same list, and to `SIGNED` in `carepath_common/gate.py` if staging and UAT need them.
 
 Signing in needs no password, so anyone can be the admin. Limit what a caller can write or spend.
 

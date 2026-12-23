@@ -119,7 +119,7 @@ features/              Self-contained features (see docs/adding-a-feature.md)
   agents/              The clinic service agent, lab review, their rules, and the recorded runs
   inbox/               A patient's messages, and passing a request on to the clinic
 carepath_common/       Web setup shared by the services
-evals/                 Tests of real models: tool calling, and the agent's recorded runs
+evals/                 Tests of real models (tool calling, the agent's recorded runs) and of the rate limits
 frontend_chat/         React frontend and browser tests
 data/synthetic/        Synthetic data
 infra/terraform/       AWS infrastructure

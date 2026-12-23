@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { history, mockExperiments, SCOPE } from '../frontend_chat/tests/experiments.fixtures.js';
+import { mockLimits } from '../frontend_chat/tests/limits.fixtures.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium } = createRequire(path.join(ROOT, 'frontend_chat/package.json'))('@playwright/test');
@@ -546,6 +547,14 @@ gif('admin-dropdown-video', 'admin', `#home/${MATEO}`, async (page, user) => {
   await page.keyboard.type('chi', { delay: 160 });
   await sleep(900);
   await user.click(page.getByRole('option', { name: /^Chidi Okafor/ }), 1700);
+});
+
+screenshots('admin-screens-limits', 'admin', `#home/${MATEO}`, async (page) => {
+  await mockLimits(page); // Made-up blocks: nobody is blocked in a copy of the app that has just started
+  await page.goto(`${APP}/#limits`);
+  await page.getByRole('list', { name: 'Blocked and paused accounts' }).waitFor();
+  await settled(page); // The tab's underline moves over
+  await shot(page, 'admin-limits', { part: [page.getByRole('banner'), page.locator('main')], pad: 0 });
 });
 
 screenshots('agents-screens', 'admin', '#agents', async (page) => {

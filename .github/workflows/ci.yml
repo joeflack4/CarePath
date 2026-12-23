@@ -152,7 +152,7 @@ jobs:
           # The tests use the mock model and no database, whatever is configured. They also ask more in a minute than one visitor may
           docker run -d --name carepath -p 8080:8080 --memory 512m --env-file cloudrun.env \
             -e DEFAULT_LLM_MODE=mock -e DATA_STORE=memory \
-            -e TRIAGE_MAX_PER_MINUTE=100 -e CHAT_MAX_PER_HOUR=0 -e AGENT_CASES_PER_MINUTE=100 carepath
+            -e TRIAGE_MAX_PER_MINUTE=100 -e CHAT_MAX_PER_HOUR=0 -e LOGIN_MAX_PER_MINUTE=600 -e AGENT_CASES_PER_MINUTE=100 carepath
           curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8080/api/health
           curl -fsS http://localhost:8080/ | grep -i "synthetic data" > /dev/null
           test "$(docker exec carepath id -u)" != "0"

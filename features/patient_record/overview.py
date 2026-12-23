@@ -3,7 +3,7 @@ from datetime import date
 from typing import Any, Dict, List, Optional
 
 from features.growth_chart.growth import NAMES, UNITS, parent_summary, read_growth
-from features.patient_record.care import appointments, doctor_of, doctors_seen, providers, today
+from features.patient_record.care import appointments, doctor_of, doctors_seen, providers, today, visit_kind, visit_kinds
 from features.patient_record.record import CAREPATH, LABS, VITALS, PatientRecord
 from features.patient_record.resources import FLAGS, Resource, patient_name
 from service_db_api.db.base import Record
@@ -79,6 +79,18 @@ def growth_facts(vitals: List[Record], patient: Resource) -> List[Dict[str, Any]
     return facts
 
 
+def heights_and_weights(vitals: List[Record], patient: Resource) -> List[Dict[str, Any]]:
+    """Every day with a height or a weight, newest first."""
+    if patient.get("gender") not in ("male", "female") or not patient.get("birthDate"):
+        return []
+    series = read_growth([r["resource"] for r in vitals], patient["birthDate"], patient["gender"])["series"]
+    days: Dict[str, Dict[str, Any]] = {}
+    for measure in ("height", "weight"):
+        for reading in series[measure]:
+            days.setdefault(reading["date"], {"date": reading["date"]})[measure] = reading["value"]
+    return [days[day] for day in sorted(days, reverse=True)]
+
+
 def timeline(encounters: List[Record], vitals: List[Record], labs: List[Record], patient: Resource,
              doctors: Dict[str, Record]) -> List[Dict]:
     """Visits, with who was seen and what was measured, and lab orders, newest first."""
@@ -93,7 +105,7 @@ def timeline(encounters: List[Record], vitals: List[Record], labs: List[Record],
         "id": visit["encounter_id"],
         "kind": "visit",
         "at": visit["start"],
-        "title": "Well-child visit" if "Well-child" in (visit.get("notes") or "") else "Clinic visit",
+        "title": visit_kind(visit),
         "detail": ", ".join(filter(None, [doctor_of(visit, doctors), visit.get("location")])),
         "items": measured.get(visit["start"][:10], []),
     } for visit in encounters]
@@ -186,16 +198,17 @@ async def as_chat_patient(record: PatientRecord, mrn: str) -> Optional[Dict[str,
 
 
 async def care_context(record: PatientRecord, mrn: str, visits: List[Record]) -> Dict[str, Any]:
-    """Doctors seen and booked appointments for the assistant's patient summary, and the day they are true for."""
+    """Visits, doctors seen and booked appointments for the assistant's patient summary, and the day they are true for."""
     doctors = await providers(record.store)
-    return {"today": today().isoformat(), "doctors_seen": doctors_seen(visits, doctors), "appointments": appointments(mrn, doctors)}
+    return {"today": today().isoformat(), "visits": visit_kinds(visits), "doctors_seen": doctors_seen(visits, doctors),
+            "appointments": appointments(mrn, doctors)}
 
 
 async def chat_context(record: PatientRecord, mrn: str) -> Dict[str, Any]:
     """Recent labs and growth for the assistant's patient summary."""
     resource = await record.patient(mrn)
     if not resource:
-        return {"recent_labs": [], "growth": []}
+        return {"recent_labs": [], "growth": [], "heights_and_weights": []}
     labs = []
     for test in lab_tests(await record.observations(mrn, LABS)):
         results = [{
@@ -208,5 +221,6 @@ async def chat_context(record: PatientRecord, mrn: str) -> Dict[str, Any]:
             "corrected": r["corrected"],
             "text_result": r["value"] is None,  # The text itself stays out
         } for r in test["results"][-CHAT_RESULTS_PER_TEST:]]
-        labs.append({"test": test["name"], "loinc": test["loinc"], "results": results})
-    return {"recent_labs": labs, "growth": growth_facts(await record.observations(mrn, VITALS), resource)}
+        labs.append({"test": test["name"], "loinc": test["loinc"], "results": results, "in_record": len(test["results"])})
+    vitals = await record.observations(mrn, VITALS)
+    return {"recent_labs": labs, "growth": growth_facts(vitals, resource), "heights_and_weights": heights_and_weights(vitals, resource)}

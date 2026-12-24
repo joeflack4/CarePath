@@ -13,6 +13,7 @@ from features.agents.desk import OUTCOMES, TOOLS, Desk
 from features.agents.model import ModelError
 from features.agents.runner import BUILT_IN, CASES, MULTIPAAS, PAUSED, GetControls, Runner
 from features.agents.service_client import Run, ServiceClient
+from features.agents.service_file import AGENT_VERSION
 from features.agents.service_steps import DONE, NO_AGAIN, OFF_NOW, ON, first_claim, met_a_pause, steps_of, taken_away, words
 
 logger = logging.getLogger(__name__)
@@ -94,6 +95,7 @@ class ServiceRunner(Runner):
             run = await self.service.decide(case["run_id"], decision["approval"], decision["approve"], decision["by"])
         else:
             run = await self.service.start(case["id"], case["request"], stricter(rules["tools"]))
+            self._compare_versions(case, run)
         while True:
             self._take(case, run)
             if run["status"] == RUNNING:
@@ -113,6 +115,14 @@ class ServiceRunner(Runner):
                 await save()
                 return
             run = await self.service.decide(run["id"], asked["id"], answer in (ON, DONE), answer)
+
+    @staticmethod
+    def _compare_versions(case: Dict[str, Any], run: Run) -> None:
+        """Only at the start: a run that waited for a person while a new version was deployed rightly names the old one."""
+        theirs = case["agent_version"] = run.get("agent_version")
+        if theirs != AGENT_VERSION:
+            logger.error("The agent service has version %s of the agent, but this app has %s. Deploy both from the same commit",
+                         theirs, AGENT_VERSION)
 
     async def _until_it_rests(self, case: Dict[str, Any], id: str, controls: GetControls, save: Save) -> Run:
         """Keep one request open, so that the service goes on working. Meanwhile show the steps, and notice a pause."""

@@ -64,7 +64,7 @@ with the same image, and the live site follows only if it works. It has a passwo
 - **What visitors typed:** the live database holds none of it. So that this stays true of the copy, only listed fields are copied, and a test fails when a new one
   appears. Rate limits and their address key are left out. Browsers' ids are replaced, so cases made on the live site are in UAT's database but in nobody's list there.
 - **Model:** the real one, with its own token and small limits: 50 questions, 20 cases and 20 reviews a day.
-- **Tests after a deploy:** closed without the password, one real question, the database and copied experiments are there, and the whole visits in `journeys.spec.js`.
+- **Tests after a deploy:** closed without the password, one real question, the database and copied experiments are there, one agent case in the agent service, and the whole visits in `journeys.spec.js`.
 
 **How it was set up,** once, by the owner of the accounts:
 
@@ -154,6 +154,8 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
   scripted, in the app. See [design-agents.md](design-agents.md).
   - **Go back to the app's own loop:** set `"enabled": false` under `agents` of `cloudrun` in `deploy/targets.json`, and merge.
   - **Newer version of the service:** change the image in `agents/Dockerfile`, run `evals/agent_runs.py` through it, and merge.
+  - **"The agent service has version … of the agent" in the log:** the app and the service were deployed from different commits. A rollback goes back with the app
+    only, so expect it then if the agent changed. Otherwise deploy again: `gh workflow run deploy.yml`. During a deploy it can show for a few minutes.
   - **Limits:** in dollars, for each case and each day, under `agents` in `deploy/targets.json`.
   - **How it was set up,** once: `python scripts/setup_agent_service.py uat`, then `cloudrun`, with the app's Python. `--dry-run` shows what it would do.
 - **Recorded runs** come with the app. `python evals/agent_runs.py --repeat 5 --save` records a new set.

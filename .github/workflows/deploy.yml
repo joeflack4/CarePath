@@ -179,6 +179,14 @@ jobs:
           pip install --quiet httpx==0.28.1
           python -u scripts/live_check.py "$LIVE_URL" --tries 2 --wait 90 | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # One case, less than $0.001. Fails if the app and the agent service have different versions of the agent
+      - name: Check the agent service
+        if: needs.switches.outputs.cloudrun == 'true'
+        run: |
+          set -euo pipefail
+          pip install --quiet httpx==0.28.1
+          python -u scripts/check_agents.py "$LIVE_URL" cloudrun | tee -a "$GITHUB_STEP_SUMMARY"
+
       # Only a warning here. The daily check fails on it
       - name: Check that the providers still offer the model
         if: needs.switches.outputs.cloudrun == 'true'

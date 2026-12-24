@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from carepath_common.access import User, check_patient, require_user
 from carepath_common.limits import RateLimiter, client_address
+from carepath_common.settings import AppSettings
 from features.agents import messages
 from features.agents import settings as agent_settings
 from features.agents.wording import NAMES
@@ -18,13 +19,20 @@ from features.visitors import visitor
 from service_db_api.db.base import get_store
 
 router = APIRouter()
-REQUESTS_PER_MINUTE = 20  # Per client address
-PASSED_ON_PER_DAY = 300  # All clients together
-MODEL_CHOICES_PER_DAY = 500  # As many as the chat answers. After that the rules choose
+
+
+class Settings(AppSettings):
+    INBOX_REQUESTS_PER_MINUTE: int
+    INBOX_PASSED_ON_PER_DAY: int
+    INBOX_MODEL_CHOICES_PER_DAY: int
+
+
+settings = Settings()
 
 
 def _limit(request: Request) -> None:
-    request.app.state.inbox_limiter.check(client_address(request, agent_settings.TRUST_X_FORWARDED_FOR), REQUESTS_PER_MINUTE, 0)
+    request.app.state.inbox_limiter.check(client_address(request, agent_settings.TRUST_X_FORWARDED_FOR),
+                                           settings.INBOX_REQUESTS_PER_MINUTE, 0)
 
 
 @router.get("")
@@ -59,7 +67,7 @@ async def who_handles(body: Text, request: Request):
     """
     model = request.app.state.quick_model
     try:
-        request.app.state.choice_limiter.check("all", 0, MODEL_CHOICES_PER_DAY)
+        request.app.state.choice_limiter.check("all", 0, settings.INBOX_MODEL_CHOICES_PER_DAY)
     except HTTPException:
         model = None
     return (await choose(model, body.text))._asdict()
@@ -78,7 +86,7 @@ async def pass_on(body: Ask, request: Request, user: User = Depends(require_user
         raise HTTPException(status_code=403, detail="Only a patient can ask for this")
     if body.test is not None and body.test not in NAMES:
         raise HTTPException(status_code=400, detail="Choose a test that CarePath knows")
-    request.app.state.passed_on_limiter.check("all", 0, PASSED_ON_PER_DAY)
+    request.app.state.passed_on_limiter.check("all", 0, settings.INBOX_PASSED_ON_PER_DAY)
     patient = await PatientRecord(store).patient(user.mrn)
     which = f": {body.test}" if body.test else ""
     title, reason = (f"Look for a missing result{which}", "The patient says that it hasn't arrived.") if body.to == "clinic" else (

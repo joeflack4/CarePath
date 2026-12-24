@@ -9,7 +9,7 @@ import httpx
 
 from carepath_common import providers
 from service_chat.config import settings
-from service_chat.services.rag_service import build_messages, build_prompt
+from service_chat.services.rag_service import build_messages
 
 logger = logging.getLogger(__name__)
 
@@ -46,107 +46,6 @@ def shorten_to_last_sentence(text: str) -> str:
     return f"{kept}\n\n{SHORTENED_NOTE}"
 
 
-async def generate_response_hf_smollm2(
-    query: str,
-    patient_summary: Dict[str, Any]
-) -> str:
-    """
-    Generate a response using HF SmolLM2 via free HF Inference API.
-
-    This function:
-    - Builds a prompt using the RAG service
-    - Calls the free HF Inference API endpoint
-    - Returns the generated text
-
-    Args:
-        query: User's question
-        patient_summary: Patient data from service_db_api
-
-    Returns:
-        str: LLM-generated response
-
-    Raises:
-        httpx.TimeoutException: If request times out
-        httpx.HTTPStatusError: If API returns non-2xx status
-        Exception: For other errors
-    """
-    start_time = time.time()
-
-    # Build the prompt from RAG service
-    prompt = build_prompt(query, patient_summary)
-    logger.info(f"Built prompt for HF SmolLM2 API (length={len(prompt)} chars)")
-
-    # Prepare request
-    url = f"https://router.huggingface.co/hf-inference/models/{settings.HF_SMOLLM2_MODEL_ID}"
-    headers = {
-        "Authorization": f"Bearer {settings.HF_API_TOKEN}",
-        "Content-Type": "application/json"
-    }
-    payload = {
-        "inputs": prompt,
-        "parameters": {
-            "max_new_tokens": settings.HF_MAX_NEW_TOKENS,
-            "temperature": settings.HF_TEMPERATURE,
-            "return_full_text": False
-        }
-    }
-
-    # Make request with timeout
-    async with httpx.AsyncClient(timeout=settings.HF_TIMEOUT_SECONDS) as client:
-        logger.info(f"Calling HF SmolLM2 API (model={settings.HF_SMOLLM2_MODEL_ID}, timeout={settings.HF_TIMEOUT_SECONDS}s)")
-
-        try:
-            response = await client.post(url, headers=headers, json=payload)
-            response.raise_for_status()
-        except httpx.TimeoutException as e:
-            elapsed = time.time() - start_time
-            logger.error(f"HF API timeout after {elapsed:.1f}s")
-            raise Exception(f"Hugging Face API timed out after {elapsed:.1f}s. Try again or select a different model.")
-        except httpx.HTTPStatusError as e:
-            elapsed = time.time() - start_time
-            logger.error(f"HF API returned {e.response.status_code}: {e.response.text}")
-
-            # Provide helpful error messages
-            if e.response.status_code == 401:
-                raise Exception("Invalid Hugging Face API token. Please check your HF_API_TOKEN.")
-            elif e.response.status_code == 404:
-                raise Exception(f"Model '{settings.HF_SMOLLM2_MODEL_ID}' not found or not available on free tier.")
-            elif e.response.status_code == 503:
-                raise Exception(f"Model '{settings.HF_SMOLLM2_MODEL_ID}' is loading. Please wait a moment and try again.")
-            elif e.response.status_code == 429:
-                raise Exception("Hugging Face API rate limit exceeded. Please wait and try again.")
-            else:
-                raise Exception(f"Hugging Face API error ({e.response.status_code}): {e.response.text}")
-
-    # Parse response
-    try:
-        result = response.json()
-
-        # Handle different response formats
-        if isinstance(result, list) and len(result) > 0:
-            # Format: [{"generated_text": "..."}]
-            generated_text = result[0].get("generated_text", "")
-        elif isinstance(result, dict):
-            # Format: {"generated_text": "..."}
-            generated_text = result.get("generated_text", "")
-        else:
-            # Unexpected format
-            logger.warning(f"Unexpected HF API response format: {type(result)}")
-            generated_text = str(result)
-
-        if not generated_text:
-            raise Exception("Empty response from Hugging Face API")
-
-        elapsed = time.time() - start_time
-        logger.info(f"HF API response received in {elapsed:.1f}s (length={len(generated_text)} chars)")
-
-        return generated_text.strip()
-
-    except Exception as e:
-        logger.error(f"Failed to parse HF API response: {e}")
-        raise Exception(f"Failed to parse Hugging Face API response: {e}")
-
-
 async def generate_hosted(
     messages: List[Dict[str, str]], *, max_tokens: int, temperature: float,
     attempt_seconds: float, total_seconds: float, waits: Sequence[float] = (1,)
@@ -180,7 +79,7 @@ async def generate_hosted(
         choice = result["choices"][0]
         text = choice["message"]["content"].replace("\x00", "").strip()  # A database can't keep that character
     except (ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
-        logger.error(f"The model's answer can't be read: {response.text[:300]}")
+        logger.error(f"The model's answer can't be read ({type(error).__name__}, {len(response.text)} characters)")
         raise ModelUnavailable("The model's answer can't be read") from error
     if not text:
         raise ModelUnavailable("The model's answer was empty")

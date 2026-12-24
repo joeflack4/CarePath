@@ -39,6 +39,9 @@ is blocked from the chat ([design-rate-limits.md](design-rate-limits.md)) can si
 - **Answers:** 401 when not signed in. 403 for another patient, with the same words whether or not that patient exists.
   Ids that don't name a patient (a chat log, a document) answer 404 when they belong to someone else.
 - **No caching** of anything about a patient: `Cache-Control: no-store`.
+- **Logs without patient details:** [`log_privacy.py`](../carepath_common/log_privacy.py) cleans every line the app writes, the access log and
+  errors included: record numbers, contact details and dates of birth become `[hidden]`. Questions and answers are never logged. A name inside
+  free text wouldn't be recognised, so don't log any. Google's own request log still has the address of each request, and some hold a record number.
 - **The growth chart** stays a SMART app that reads through the FHIR server with a token. For a signed-in user it connects by
   itself, because they've already been let in. The page with access choices stays as an option, to show how it works. A launch,
   a token and an open chart all need a user who may see that patient, and signing out ends them. If the visitor says no there,

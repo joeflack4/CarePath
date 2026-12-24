@@ -34,6 +34,11 @@ agents:  # docs/design-agents.md. Money: ask Joe before raising a limit
   AGENT_KEEP_CONTROLS: 2000  # Visitors whose switches are remembered, if they aren't the normal ones
   AGENT_CONTROLS_PER_MINUTE: 30  # Changes to the switches, for each client address
 
+inbox:  # A patient's messages, and passing a request on to the clinic. Money: ask Joe before raising the last one
+  INBOX_REQUESTS_PER_MINUTE: 20  # For each client address
+  INBOX_PASSED_ON_PER_DAY: 300  # All visitors together
+  INBOX_MODEL_CHOICES_PER_DAY: 500  # Who should handle a question. Keep it at TRIAGE_MAX_PER_DAY, since each answer in the chat asks once. After that, fixed rules choose
+
 experiments:  # docs/design-experiments.md. Money: ask Joe before raising them
   EXPERIMENT_DAILY_USD: 0.05  # All runs in a day (UTC) together
   EXPERIMENT_WEEKLY_MAX_USD: 0.03  # A whole weekly round, whatever was lost to a deploy included

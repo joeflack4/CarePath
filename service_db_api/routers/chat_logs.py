@@ -46,12 +46,14 @@ class Notes(BaseModel):
 class RetrievalEventCreate(BaseModel):
     """A retrieval event during the conversation."""
     step_id: int
-    query_type: str  # "db_query", "fts", "vector"
+    query_type: str  # "db_query", "fts", "vector", "tool"
     query: str  # Description or actual query
     endpoint: Optional[str] = None  # e.g., "/patients/{mrn}/summary"
     latency_ms: Optional[float] = None
     results: Optional[List[dict]] = None  # For FTS/vector results
-    record_count: Optional[int] = None  # For db_query results
+    record_count: Optional[int] = None  # For db_query and tool results
+    arguments: Optional[dict] = None  # Of a tool call, only those that passed the tool's checks
+    status: Optional[str] = None  # Of a tool call: "ok", "refused", "failed" or "over_limit"
 
 
 class ChatLogCreate(BaseModel):

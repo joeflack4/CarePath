@@ -55,6 +55,14 @@ class Settings(AppSettings):
     VECTOR_TOP_K: int  # The most passages added to a question
     VECTOR_TIMEOUT_SECONDS: float  # After this, the question is answered without them
 
+    # Tools over MCP that read what the prompt leaves out (docs/design-tools.md). Off: nothing of it is loaded
+    ENABLE_CHAT_TOOLS: bool = False
+    CHAT_TOOL_MAX_STEPS: int  # Rounds of looking up for one question
+    CHAT_TOOL_MAX_CALLS: int  # Lookups for one question
+    CHAT_TOOL_SECONDS: float  # For all of it. After this, the question is answered without tools
+    CHAT_TOOL_RESULT_CHARACTERS: int  # Of one result
+    CHAT_TOOL_MAX_COST_USD: float  # For one question
+
     # Logging
     LOG_LEVEL: str = "INFO"
 

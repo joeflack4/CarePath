@@ -60,8 +60,16 @@ class LiveChat:
 
         settings, hosted = self._settings, self.costs_money
         search = {"vector_context": {"top_k": settings.VECTOR_TOP_K}} if settings.ENABLE_VECTOR_CONTEXT else {}
+        tools = {}
+        if settings.ENABLE_CHAT_TOOLS and hosted:
+            from service_chat.services.answer import chat_tools
+            loop = chat_tools()
+            if loop:
+                tools = {"chat_tools": {"rules": fingerprint([loop.TOOL_RULES]), "steps": settings.CHAT_TOOL_MAX_STEPS,
+                                        "calls": settings.CHAT_TOOL_MAX_CALLS, "characters": settings.CHAT_TOOL_RESULT_CHARACTERS}}
         return {
             **search,
+            **tools,
             "prompt": rag_service.PROMPT_VERSION,
             # The rules, the check of the question and the fixed words that visitors get
             "prompt_fingerprint": fingerprint([rag_service.build_prompt("", {}), scope.CHECK_PROMPT, scope.EMERGENCY_WORDS,
@@ -97,7 +105,11 @@ class LiveChat:
         # With search by meaning on, the passages are part of what the chat was given, and are kept with the record
         snippets = [(m.title, m.text) for m in answer.search.matches] if answer.search else []
         record = {**answer.summary, "found_passages": snippets} if snippets else answer.summary
-        return Answer(answer.text, record, rag_service.build_prompt("", answer.summary, snippets=snippets),
+        shown = rag_service.build_prompt("", answer.summary, snippets=snippets)
+        if answer.looked and answer.looked.results:  # What was looked up is part of what the chat was given too
+            record = {**record, "looked_up": list(answer.looked.results)}
+            shown = "\n\n".join([shown, *answer.looked.results])
+        return Answer(answer.text, record, shown,
                       round(time.perf_counter() - started, 2), cost, estimated, answer.provider, answer.refused, answer.reason)
 
 

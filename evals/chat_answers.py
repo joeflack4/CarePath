@@ -121,6 +121,11 @@ class Records:
     async def get_patient_summary(self, mrn):
         return self._summaries[mrn]
 
+    async def read(self, path, params=None):  # For the chat's tools, if ENABLE_CHAT_TOOLS is set (docs/design-tools.md)
+        with TestClient(create_app(service_token="for-this-test-only-0123456789")) as app:
+            app.post("/auth/login", json={"role": "admin"})
+            return app.get(path, params=params).json()
+
 
 async def try_scope(part, repeat, at_once):
     """Every example of one part through the chat's own function."""

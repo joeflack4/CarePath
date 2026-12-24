@@ -1,0 +1,125 @@
+{
+ "patients": {
+  "MRN1001": {
+   "tools": [
+    "lab_history",
+    "growth_history",
+    "visit_details"
+   ],
+   "prompt_characters": 8710,
+   "results_characters": {
+    "lab_history": 470,
+    "growth_history": 944,
+    "visit_details": 1302
+   },
+   "with_tools_characters": 10644
+  },
+  "MRN1002": {
+   "tools": [
+    "lab_history",
+    "growth_history",
+    "visit_details"
+   ],
+   "prompt_characters": 9047,
+   "results_characters": {
+    "lab_history": 470,
+    "growth_history": 1777,
+    "visit_details": 2933
+   },
+   "with_tools_characters": 10926
+  },
+  "MRN1003": {
+   "tools": [
+    "lab_history",
+    "growth_history",
+    "visit_details"
+   ],
+   "prompt_characters": 8864,
+   "results_characters": {
+    "lab_history": 557,
+    "growth_history": 1311,
+    "visit_details": 2028
+   },
+   "with_tools_characters": 10798
+  },
+  "MRN1004": {
+   "tools": [
+    "lab_history",
+    "growth_history",
+    "visit_details"
+   ],
+   "prompt_characters": 8475,
+   "results_characters": {
+    "lab_history": 626,
+    "growth_history": 573,
+    "visit_details": 578
+   },
+   "with_tools_characters": 10409
+  },
+  "MRN1005": {
+   "tools": [
+    "lab_history",
+    "growth_history",
+    "visit_details"
+   ],
+   "prompt_characters": 9138,
+   "results_characters": {
+    "lab_history": 563,
+    "growth_history": 2054,
+    "visit_details": 3476
+   },
+   "with_tools_characters": 11072
+  },
+  "P000123": {
+   "tools": [],
+   "prompt_characters": 6143,
+   "results_characters": {},
+   "with_tools_characters": 6143
+  }
+ },
+ "questions": {
+  "chat-facts": {
+   "questions": 25,
+   "offered_tools": 25,
+   "could_need_one": []
+  },
+  "chat-scope improve, the fair ones": {
+   "questions": 30,
+   "offered_tools": 22,
+   "could_need_one": []
+  },
+  "chat-scope measure, the fair ones": {
+   "questions": 30,
+   "offered_tools": 19,
+   "could_need_one": [
+    "m-fair-02",
+    "m-fair-10",
+    "m-fair-15"
+   ]
+  }
+ },
+ "past_questions_that_need_one": {
+  "older potassium": "lab_history",
+  "older sodium": "lab_history",
+  "an old visit": "visit_details"
+ },
+ "added_characters_when_offered": 1923,
+ "result_characters": {
+  "median": 459,
+  "most": 3476
+ },
+ "start_server_and_list_ms": {
+  "median": 1.47,
+  "slowest": 3.63
+ },
+ "lookup_ms": {
+  "lookups": 61,
+  "median": 37.94,
+  "slowest": 234.9
+ },
+ "estimated_usd_a_question": {
+  "without_tools": 0.000375,
+  "offered_and_not_used": 0.000439,
+  "one_lookup": 0.000825
+ }
+}

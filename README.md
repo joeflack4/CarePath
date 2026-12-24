@@ -40,6 +40,7 @@ CarePath AI is a multi-service healthcare demo built with Python and FastAPI, de
 - **Mock LLM mode** for testing and development. Questions about labs and growth get fixed wording filled in from the record
 - **One patient record** in FHIR R4, shared by a pediatric growth chart (SMART on FHIR) and an HL7 v2 lab feed
 - **Search by meaning** in documents and visit notes, with Postgres and pgvector, and a small model run locally. Built, and off ([design](docs/design-search.md))
+- **Tools over MCP** that let the model look up what the prompt leaves out, such as older results and visit notes. Built, and off ([design](docs/design-tools.md))
 - **Demo sign-in** as a synthetic patient or the admin, with access checked on the server for every request
 - **Tracing with OpenTelemetry**: the steps of each question and how long they took, without what identifies a patient
 - **Logs without patient details:** record numbers, contact details, questions and answers stay out of them. It's a demo, not a claim of HIPAA compliance
@@ -185,7 +186,7 @@ These depend on where a copy runs, or decide who gets in. Each is an environment
 
 | For | Settings |
 |---|---|
-| Model and search | `DEFAULT_LLM_MODE`, `ALLOWED_LLM_MODES`, `LLM_BACKEND`, `MODEL_CACHE_DIR`, `GGUF_N_THREADS`, `ENABLE_VECTOR_CONTEXT` (off everywhere; `VECTOR_TOP_K` and `VECTOR_TIMEOUT_SECONDS` are in `config.yaml`) |
+| Model and search | `DEFAULT_LLM_MODE`, `ALLOWED_LLM_MODES`, `LLM_BACKEND`, `MODEL_CACHE_DIR`, `GGUF_N_THREADS`, `ENABLE_VECTOR_CONTEXT` (off everywhere; `VECTOR_TOP_K` and `VECTOR_TIMEOUT_SECONDS` are in `config.yaml`), `ENABLE_CHAT_TOOLS` (off everywhere; `CHAT_TOOL_MAX_STEPS`, `CHAT_TOOL_MAX_CALLS`, `CHAT_TOOL_SECONDS`, `CHAT_TOOL_RESULT_CHARACTERS` and `CHAT_TOOL_MAX_COST_USD` are in `config.yaml`) |
 | Data | `DATA_STORE`, `SYNTHETIC_DATA_DIR`, `MONGODB_DB_NAME`, `MONGODB_SEED_IF_EMPTY`, `MONGODB_REFRESH_DAYS`, `MONGODB_CHAT_LOG_DAYS`, `FALL_BACK_TO_MEMORY` |
 | Addresses and ports | `APP_URL`, `AGENT_SERVICE_URL`, `DB_API_BASE_URL`, `CORS_ORIGINS`, `CHAT_API_PORT`, `API_PORT_DB_API`, `MLLP_PORT`, `FRONTEND_DIST` |
 | Access | `ENVIRONMENT`, `TRUST_X_FORWARDED_FOR`, `PAGE_IS_ELSEWHERE`, `EXPERIMENT_WORKFLOWS`, `EXPERIMENT_OPEN`, `MATCH_CHECK_WORKFLOWS` |
@@ -222,6 +223,7 @@ Full API documentation with request/response examples:
 - **[Design: agents](docs/design-agents.md)** - What agents may do, how their work is checked, and what isn't built yet
 - **[Design: experiments](docs/design-experiments.md)** - Tests of the chat on the live site: what a run is, how it's judged, its limits, and the API
 - **[Search by meaning](docs/design-search.md)** - What it searches, how to turn it on, and what was measured
+- **[Tools over MCP](docs/design-tools.md)** - What the model may look up, how one patient stays apart, limits, and what was measured
 - **[Databases](docs/databases.md)** - What MongoDB and Postgres are each used for, and why
 - **[Adding a feature](docs/adding-a-feature.md)** - Where a new page, API and storage go
 - **[User guide pictures](docs/user-guide-media.md)** - Taking the user guide's screenshots and GIFs again

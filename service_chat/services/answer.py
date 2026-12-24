@@ -40,6 +40,17 @@ class ChatAnswer(NamedTuple):
     notes: Notes = Notes()  # What stood for the oldest turns of a long conversation
     new_notes: bool = False  # They were made for this question. The caller keeps them with the conversation
     search: Optional[vector_context.Found] = None  # What search by meaning found. None if it didn't search
+    looked: Optional[Any] = None  # What happened with the tools (tools/loop.Looked). None if none were offered
+
+
+def chat_tools() -> Optional[Any]:
+    """The tool loop. Imported only while the switch is on, so nothing of it costs anything while it's off."""
+    try:
+        from service_chat.tools import loop
+    except ImportError as error:
+        logger.error("Tools are on, but can't be loaded (%s). See service_chat/requirements-mcp.txt", type(error).__name__)
+        return None
+    return loop
 
 
 class NoAnswer(Exception):
@@ -70,18 +81,19 @@ async def answer_question(data_api: DataApiClient, mrn: str, question: str, mode
     told = shorten.Told(build_messages(question, summary), past.notes)
     model = settings.HF_CHAT_MODEL.partition(":")[0] if mode == "hosted" else mode
     found: Optional[vector_context.Found] = None
+    looked = None
 
     def answer(text: str, *, refused=False, reason=None, notice=None, cost: Optional[float] = 0.0, provider=None, unchecked=False,
                tokens_in=None, tokens_out=None):
         return ChatAnswer(text, refused, reason, notice, PROMPT_VERSION, model, provider, cost, summary, told.messages, record_ms, unchecked,
-                          tokens_in, tokens_out, told.notes, told.new, found)
+                          tokens_in, tokens_out, told.notes, told.new, found, looked)
 
     ruled = scope.by_rules(question)
     if ruled == scope.OTHER:  # So clear that no model needs to be asked
         return answer(scope.REFUSAL, refused=True, reason="The question has words that a fixed rule turns down")
 
     async def shorten_and_answer():
-        nonlocal told, found
+        nonlocal told, found, looked
         snippets = []
         # The local models have no room for more than the record, and get neither passages nor more than the last turn
         if settings.ENABLE_VECTOR_CONTEXT and mode in ("hosted", "mock"):
@@ -95,7 +107,18 @@ async def answer_question(data_api: DataApiClient, mrn: str, question: str, mode
         if past.turns and mode in ("hosted", "mock"):  # The local models get only the last turn
             told = await shorten.tell(mode, question, summary, past, in_a_hurry=ruled == scope.EMERGENCY, snippets=snippets)
         with span("chat: answer", SpanKind.CLIENT, mode=mode, prompt_version=PROMPT_VERSION) as step:
-            said = await llm_client.generate_response(mode, question, summary, past.turns, told.messages)
+            spent = 0.0
+            # Only the hosted model can call tools. Somebody who may be in danger isn't kept waiting for a lookup
+            if settings.ENABLE_CHAT_TOOLS and mode == "hosted" and ruled != scope.EMERGENCY:
+                tools = chat_tools()
+                looked = await tools.answer(data_api.read, mrn, summary, told.messages) if tools else None
+                if looked:
+                    note(step, lookups=len(looked.calls), stopped=looked.stopped)
+                    spent = looked.cost_usd
+            said = looked.said if looked and looked.said else None
+            if said is None:  # Without tools: as the chat has always answered
+                said = await llm_client.generate_response(mode, question, summary, past.turns, told.messages)
+                said = said._replace(cost_usd=_sum(spent, said.cost_usd))
             note(step, model=said.model, provider=said.provider, tokens_in=said.tokens_in, tokens_out=said.tokens_out, cost_usd=said.cost_usd)
             return said
 

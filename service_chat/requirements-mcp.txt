@@ -1,0 +1,3 @@
+# Tools over MCP (docs/design-tools.md). Not installed by default: build an image with --build-arg MCP_TOOLS=true,
+# or install this beside the other requirements.
+mcp==2.4.1

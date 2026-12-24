@@ -16,7 +16,7 @@ from carepath_common import telemetry
 from carepath_common.access import require_user
 from carepath_common.gate import Gate, checked_password
 from carepath_common.web import add_cors, add_no_store
-from features import FEATURES
+from features import FEATURES, patient_record
 from features.base import include_features, start_features
 from service_chat.config import settings as chat_settings
 from service_chat.routers import triage
@@ -60,6 +60,8 @@ def create_app() -> FastAPI:
     # The full DB API, writes included. Only the chat API can reach it. They share a token that never leaves this process.
     service_token = secrets.token_urlsafe(32)
     db_app = create_db_app(store, service_token)
+    if chat_settings.ENABLE_CHAT_TOOLS:  # They read the whole of a patient's labs and growth. Only for this process's chat
+        include_features(db_app, (patient_record.feature,))
     data_api = DataApiClient(
         "http://db-api", service_token, httpx.ASGITransport(app=db_app, raise_app_exceptions=False)
     )

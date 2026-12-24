@@ -51,7 +51,7 @@ jobs:
         with:
           persist-credentials: false
       # What the images install. If a hole has no fix yet: --ignore-vuln ID, with the reason and a date here
-      - run: pipx run pip-audit==2.10.1 -r service_chat/requirements.txt -r service_chat/requirements-vector.txt -r service_db_api/requirements.txt
+      - run: pipx run pip-audit==2.10.1 -r service_chat/requirements.txt -r service_chat/requirements-vector.txt -r service_chat/requirements-mcp.txt -r service_db_api/requirements.txt
 
   frontend:
     name: Frontend lint and build

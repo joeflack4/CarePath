@@ -132,6 +132,7 @@ export default function CaseView({ detail, children }: { detail: CaseDetail; chi
                 {confirmation.confirmed ? 'The result is there.' : 'The result is not there as it should be.'}
               </p>
               <p className="text-sm text-gray-800">{confirmation.detail}</p>
+              {detail.code_matches?.some((m) => m.undone) && <Notice tone="warn">That was so when the case ended. A code match has been undone since, and its results were taken back.</Notice>}
               {confirmation.results.length > 0 && (
                 <DataTable caption="Results checked in the record" columns={['Test', 'Lab sent', 'Record has', 'Match']}>
                   {confirmation.results.map((r, i) => (

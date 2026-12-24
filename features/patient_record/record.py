@@ -11,12 +11,13 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Iterable, List, Optional
 
-from features.patient_record.resources import Resource, problems
+from features.patient_record.resources import Resource, interpretation, problems
 from service_db_api.db.base import DataStore, DuplicateRecordError, Record
 
 PATIENTS = "fhir_patients"
 OBSERVATIONS = "fhir_observations"
 
+IN_ERROR = "entered-in-error"  # The status of a result that was taken back
 LABS = "laboratory"
 VITALS = "vital-signs"
 
@@ -30,6 +31,20 @@ SEED_SECONDS = 120
 
 class ChangedMeanwhileError(Exception):
     """Raised when someone else changed the record first."""
+
+
+def taken_back(record: Record) -> bool:
+    return record["resource"]["status"] == IN_ERROR
+
+
+def _with_value(resource: Resource, value: Resource) -> Resource:
+    """A result with an earlier value of its own, and the flag that fits it."""
+    kept = {k: v for k, v in resource.items() if k not in ("valueQuantity", "valueString", "interpretation")}
+    limits = (resource.get("referenceRange") or [None])[0]
+    if "valueQuantity" in value and limits:
+        number, low, high = value["valueQuantity"]["value"], limits["low"]["value"], limits["high"]["value"]
+        kept["interpretation"] = interpretation("L" if number < low else "H" if number > high else "N")
+    return {**kept, **value, "status": "corrected"}
 
 
 class PatientRecord:
@@ -62,9 +77,11 @@ class PatientRecord:
     # Observations. A record holds: id, mrn, category, order, panel, message_key, version, previous, resource
 
     async def observations(self, mrn: str, category: Optional[str] = None) -> List[Record]:
-        """A patient's observations, oldest first."""
+        """A patient's observations, oldest first. Lab results that were taken back are only there if no category is asked for."""
         filters = {"mrn": mrn, **({"category": category} if category else {})}
         found = await self.store.find(OBSERVATIONS, filters)
+        if category == LABS:
+            found = [r for r in found if not taken_back(r)]
         return sorted(found, key=lambda r: (r["resource"]["effectiveDateTime"], r["id"]))
 
     async def observation(self, id: str) -> Optional[Record]:
@@ -73,6 +90,10 @@ class PatientRecord:
     async def order(self, order: str) -> List[Record]:
         """The results of one lab order."""
         return await self.store.find(OBSERVATIONS, {"order": order})
+
+    async def results(self, order: str) -> List[Record]:
+        """The results of one lab order that count: without those that were taken back."""
+        return [r for r in await self.order(order) if not taken_back(r)]
 
     async def add(self, resource: Resource, category: str, **details: Any) -> bool:
         """Add an observation. Returns False if its id is already there, and then changes nothing."""
@@ -107,6 +128,20 @@ class PatientRecord:
             },
         )
         if not updated:
+            raise ChangedMeanwhileError(f"Observation {current['id']} was changed by someone else")
+
+    async def take_back(self, current: Record, **details: Any) -> None:
+        """
+        A result turned out not to belong here. It goes back to the value it had before, if it had one.
+
+        Otherwise it stays, marked as entered in error, and no longer counts. Fails if it changed since it was read.
+        """
+        if current["previous"]:
+            await self.correct(current, _with_value(current["resource"], current["previous"][-1]), **details)
+            return
+        resource = {**current["resource"], "status": IN_ERROR, "meta": {"versionId": str(current["version"] + 1)}}
+        if not await self.store.update_one(OBSERVATIONS, {"id": current["id"], "version": current["version"]},
+                                           {"version": current["version"] + 1, **details, "resource": resource}):
             raise ChangedMeanwhileError(f"Observation {current['id']} was changed by someone else")
 
     @staticmethod

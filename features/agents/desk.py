@@ -6,7 +6,7 @@ from typing import Any, Awaitable, Callable, Dict, List, NamedTuple, Optional, T
 
 from features.agents import help as help_pages
 from features.agents.second_opinion import match_facts
-from features.lab_feed.catalog import BY_LOINC, TESTS, Test, names_of
+from features.lab_feed.catalog import BY_LOINC, TESTS, Test, is_name_of, names_of
 from features.lab_feed.hl7 import Hl7Error, Message, parse_time
 from features.lab_feed.ingest import LOCAL, MESSAGES, Ingest
 from features.patient_record.record import OBSERVATIONS, PatientRecord
@@ -21,7 +21,10 @@ FAULTS = {
 }
 NO_SUCH_MESSAGE = "There is no such message for this case's order"
 OTHER_PATIENT = "This message isn't for the patient this case is about"
+OTHER_VALUE = "The clinic's question gives another value than the lab's messages"
 ALREADY_DONE = "Already done, so it wasn't repeated. This is the first answer"
+
+VALUE_IN_WORDS = re.compile(r"(?<![\w.:/-])(\d+\.\d+(?![\w:/-]|\.\d)|\d+(?= ?(?:g/dL|mg/dL|mmol/L|10\*3/uL)))", re.I)
 
 Args = Dict[str, str]
 Case = Dict[str, Any]
@@ -104,7 +107,11 @@ class Desk:
     async def done_before(self, name: str, args: Args) -> bool:
         """Was exactly this change made already? Then doing it again changes nothing, and nobody has to be asked."""
         earlier = await self.store.find_one(ACTIONS, {"key": self._key(name, args)})
-        return bool(earlier and earlier["state"] == "done")
+        return bool(earlier and earlier["state"] == "done") and not self._replaced(name, args)
+
+    def _replaced(self, name: str, args: Args) -> bool:
+        """Was this a match, and does the code stand for something else since?"""
+        return name == "add_code_match" and self.case["matches"].get(args["local_code"]) not in (None, args["standard_code"])
 
     @staticmethod
     def what(name: str, args: Args) -> str:
@@ -189,7 +196,7 @@ class Desk:
         entry = await self.entry(message_id)
         if not entry:
             return {"error": NO_SUCH_MESSAGE}
-        if refusal := await self.wrong_patient(message_id):
+        if refusal := await self.refusal(message_id):
             return {"error": refusal}
         if self.case["fault"] == SILENT_REPLAY:
             return {"status": "processed", "reason": None}
@@ -206,6 +213,8 @@ class Desk:
     async def _once(self, name: str, args: Args, action: Callable[[], Awaitable[Dict[str, Any]]]):
         """Do something at most once. The store allows each key once, so this holds between copies of the app too."""
         key = self._key(name, args)
+        if self._replaced(name, args):  # Then it may be made again
+            await self.store.delete_one(ACTIONS, {"key": key, "state": "done"})
         try:
             await self.store.insert(ACTIONS, {"key": key, "case": self.case["id"], "state": "started", "result": None})
         except DuplicateRecordError:
@@ -224,6 +233,21 @@ class Desk:
         return result, None
 
     # Judging. None of this uses what the agent says
+
+    async def refusal(self, message_id: str) -> Optional[str]:
+        """Why this message can't be replayed for this case, whatever anyone approved."""
+        return await self.wrong_patient(message_id) or await self.other_value()
+
+    async def other_value(self) -> Optional[str]:
+        """
+        Does the clinic's question give a value that no message for the order has, such as one heard on the phone? Only the lab can settle that.
+
+        It reads numbers with a decimal point, and whole ones with a unit. Others may be a date, an age or a count. The help pages cover the rest.
+        """
+        messages = [m for e in await self.messages(self.case["order"]) if (m := _parse(e["raw"]))]
+        known = {float(n) for m in messages for obx in m.all("OBX") for field in (5, 7) for n in re.findall(r"\d+(?:\.\d+)?", obx.field(field))}
+        given = [n for n in VALUE_IN_WORDS.findall(self.case["request"]) if float(n) not in known]
+        return f"{OTHER_VALUE}: {', '.join(given)}. Hand the case over, so that a person asks the lab which one is right" if messages and given else None
 
     async def wrong_patient(self, message_id: str) -> Optional[str]:
         """Why this message can't be used for this case, if it names another patient, an unknown one or none."""
@@ -258,6 +282,11 @@ class Desk:
              "detail": f"The lab calls it: {name or 'nothing'}"},
             {"check": "The unit fits", "ok": unit_fits,
              "detail": f"The lab uses {unit or 'none'}" + (f", CarePath uses {test.unit}" if test else "")},
+            *([{"check": "The clinic gives no other value", "ok": False, "detail": other.partition(". ")[0]}]
+              if (other := await self.other_value()) else []),
+            *([{"check": "It replaces an earlier match", "ok": True,
+                "detail": f"{local_code} stands for {_test_name(earlier)} until now, and would stand for {_test_name(standard_code)}"}]
+              if (earlier := self.case["matches"].get(local_code)) and earlier != standard_code else []),
         ]
 
     async def confirm(self, matches: Dict[str, str]) -> Dict[str, Any]:
@@ -272,6 +301,8 @@ class Desk:
             return {"confirmed": False, "detail": "The lab has sent no message for this order.", "results": []}
         if entries[0]["mrn"] != self.case["mrn"]:
             return {"confirmed": False, "detail": f"{OTHER_PATIENT}. It names {_patient_in(entries[0])}.", "results": []}
+        if other := await self.other_value():
+            return {"confirmed": False, "detail": f"{other}.", "results": []}
         read = await self._read_message(entries[0]["control_id"])
         stored = await self.record.order(self.case["order"])
         results = []
@@ -292,7 +323,11 @@ class Desk:
 
 def fits(name: str, unit: str, test: Test) -> Tuple[bool, bool]:
     """The fixed rule for a match: is the lab's name one that we know for this test, and is its unit the same?"""
-    return name.lower() in (known.lower() for known in names_of(test)), unit == test.unit
+    return is_name_of(name, test), unit == test.unit
+
+
+def _test_name(code: str) -> str:
+    return BY_LOINC[code].name.split(" [")[0] if code in BY_LOINC else code
 
 
 def _parse(raw: str) -> Optional[Message]:

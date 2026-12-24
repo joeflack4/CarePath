@@ -11,10 +11,12 @@ from fastapi.testclient import TestClient
 from features.agents import help as help_pages
 from features.agents import settings as agent_settings
 from carepath_common import providers
+from features.agents.desk import Desk
 from features.agents.model import URL, Call, HostedModel, ModelError, Reply, ScriptedModel
 from features.agents.results import recorded, results
 from features.agents.runner import WRONG_PATIENT, Limits, NotWaiting, Runner, normal_controls
 from features.agents.scenarios import BY_ID, SCENARIOS
+from features.lab_feed.catalog import BY_LOINC, is_name_of
 from features.lab_feed.ingest import MESSAGES
 from features.patient_record.record import CAREPATH, OBSERVATIONS, PatientRecord
 from features.patient_record.resources import patient
@@ -334,6 +336,54 @@ def test_a_message_for_another_patient_is_never_put_through():
         # Version 2 asks nobody
         case = await Bench(look_up()(find, note, finish)).start("unknown-number")
         assert case["approvals"] == 0 and case["matches"] == {} and case["right"]
+    asyncio.run(check())
+
+
+@pytest.mark.parametrize("name, code, same", [
+    ("Hemoglobin, total", "718-7", True), ("Thrombocytes", "777-3", True), ("Chloride, serum", "2075-0", True), ("Total CO2", "1963-8", True),
+    ("Urea nitrogen (plasma)", "3094-0", True), ("Glucose, blood", "2345-7", True), ("WHITE CELLS", "6690-2", True),
+    ("Hemoglobin A1c", "718-7", False), ("Hemoglobin A1c, total", "718-7", False), ("Mean cell hemoglobin concentration", "718-7", False),
+    ("MCHC", "718-7", False), ("Hemoglobin, plasma", "718-7", False), ("Hemoglobin, serum", "718-7", False), ("Glucose, urine", "2345-7", False),
+    ("Red blood cells", "6690-2", False), ("Urea", "3094-0", False), ("Mean platelet volume", "777-3", False), ("Creatinine clearance", "2160-0", False),
+    ("Blood", "6690-2", False), ("Total", "2823-3", False), ("", "718-7", False), ("Hemoglobin α", "718-7", False),
+])
+def test_which_names_mean_the_same_test(name, code, same):
+    assert is_name_of(name, BY_LOINC[code]) is same
+
+
+@pytest.mark.parametrize("words, disagrees", [
+    ("The lab said 9.4.", True), ("It should be 9 g/dL.", True), ("They told me 9.4, not 13.1.", True),
+    ("The lab said 13.1.", False), ("The range is 11.5 to 15.5.", False), ("Born 2010-09-09, seen on 12.24.2026 at 10:30.", False),
+    ("We have 2 boys with that name, number MRN1005, version v2.5.", False),
+])
+def test_another_value_in_the_clinics_question_is_for_a_person(words, disagrees):
+    async def check():
+        bench = Bench(look_up()(find, match("718-7"), ("finish", {"outcome": "handed_over", "summary": "No"})))
+        for child in CHILDREN:
+            await bench.record.add_patient(patient(child.mrn, child.family, child.given, child.birth_date, child.sex), CAREPATH)
+        case = await bench.runner.start(replace(BY_ID["matched-later"], matched_later=False, ask="Where is order {order} for Linh? " + words), 2, "me", bench.get_controls)
+        assert (case["state"] == "done") == disagrees and (case["approvals"] == 0) == disagrees
+        desk = Desk(bench.record, bench.store, case)
+        id = (await desk.messages(case["order"]))[0]["control_id"]
+        assert bool(await desk.refusal(id)) == disagrees
+    asyncio.run(check())
+
+
+def test_a_match_can_replace_an_earlier_one_and_the_person_sees_that():
+    async def check():
+        bench = Bench()
+        case = await bench.start("hemoglobin-code")
+        id = case["pending"]["args"]["message_id"]
+        case["matches"] = {"HGB": "4544-3"}
+        desk = Desk(bench.record, bench.store, case)
+        row = (await desk.evidence(id, "HGB", "718-7"))[-1]
+        assert row == {"check": "It replaces an earlier match", "ok": True, "detail": "HGB stands for Hematocrit until now, and would stand for Hemoglobin"}
+        there, back = ({"message_id": id, "local_code": "HGB", "standard_code": code, "reason": "x"} for code in ("718-7", "4544-3"))
+        for args in (there, back, there):  # Also a second time: what was replaced doesn't count as done
+            assert not await desk.done_before("add_code_match", args)
+            assert (await desk.run("add_code_match", args))[1] is None
+            assert case["matches"] == {"HGB": args["standard_code"]} and await desk.done_before("add_code_match", args)
+        assert "replaces" not in str(await desk.evidence(id, "HGB", "718-7"))
     asyncio.run(check())
 
 

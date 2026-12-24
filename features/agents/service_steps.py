@@ -2,8 +2,9 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from features.agents.desk import ALREADY_DONE, OTHER_PATIENT
-from features.agents.runner import (A_PERSON_DECIDES, CHECKED_FIRST, NO_EVIDENCE, NOT_IN_RECORD, SAID_NO, SUCCESS, SWITCHED_OFF, WRONG_PATIENT, allowed,
+from features.agents.desk import ALREADY_DONE, OTHER_PATIENT, OTHER_VALUE
+from features.agents.runner import (A_PERSON_DECIDES, CHECKED_FIRST, NO_EVIDENCE, NOT_IN_RECORD, SAID_NO, SUCCESS, SWITCHED_OFF, VALUES_DISAGREE,
+                                    WRONG_PATIENT, allowed,
                                     approved_by, no_success, title_of)
 
 # What CarePath tells the service when it refuses a tool call, and the rule that the case shows for it
@@ -70,8 +71,8 @@ def _tool(step: Step, earlier: List[Step], fault: Optional[str]) -> Step:
     refused, rule, said = step["refused"], step["rule"], str(step["result"].get("error", ""))
     if said in SWITCHED:
         refused, rule = True, SWITCHED[said]
-    elif said.startswith(OTHER_PATIENT):
-        refused, rule = True, WRONG_PATIENT
+    elif said.startswith((OTHER_PATIENT, OTHER_VALUE)):
+        refused, rule = True, WRONG_PATIENT if said.startswith(OTHER_PATIENT) else VALUES_DISAGREE
     elif rule == WITHOUT_EVIDENCE:
         rule = WERE_PAUSED if PAUSED_NOW in said else NO_EVIDENCE
     elif rule.startswith("Allowed"):

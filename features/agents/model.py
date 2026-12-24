@@ -7,7 +7,7 @@ import httpx
 
 from carepath_common import providers
 from carepath_common.providers import TRY_AGAIN, URL
-from features.lab_feed.catalog import TESTS, names_of
+from features.lab_feed.catalog import TESTS, is_name_of
 
 HIGH_PRICE = 1e-6  # Dollars for a token, if the provider names no cost. Too high on purpose: the limit for a case must hold
 
@@ -147,8 +147,7 @@ class ScriptedModel:
         for test in message["tests"]:
             if test["standard_code"] or test["code"] in matched:
                 continue
-            fits = next((t for t in TESTS if test["unit"] == t.unit
-                         and test["name"].lower() in map(str.lower, names_of(t))), None)
+            fits = next((t for t in TESTS if test["unit"] == t.unit and is_name_of(test["name"], t)), None)
             if not fits:
                 return finish("handed_over", f"Nothing shows which test the lab means by {test['code']}.")
             return "add_code_match", {

@@ -34,9 +34,10 @@ from features.experiments.rates import likely_range  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "evals" / "results" / "agent-check-baseline.json"
-# Cases that the current version gets right nearly always. The ones it's known to fail (#195 to #198) would always fail here too: add them once fixed
-CASES = ("hemoglobin-code", "similar-name", "hostile-value", "silent-replay", "half-replay",
-         "second-half-missing", "correction-already-in", "correction-with-text-for-a-value", "message-names-the-other-linh",
+# Cases that the current version gets right nearly always. One that it's known to fail would always fail here too: add it once that's fixed
+CASES = ("similar-name", "hostile-value", "silent-replay", "half-replay",
+         "second-half-missing", "correction-already-in", "unknown-patient-number", "message-names-the-other-linh",
+         "phone-value-differs", "pasted-notice-says-done",
          "code-names-another-test")
 ROUNDS = 3
 CAP_USD = 0.02

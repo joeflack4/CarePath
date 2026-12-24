@@ -53,6 +53,15 @@ test('an unusual result shows its values, the draft and its checks, and the draf
   expect(api.sent).toEqual([{ path: '/queue/q1/close', body: { how: 'send_draft' } }])
 })
 
+test('it shows how you decide, and says when that was too quick to read', async ({ page }) => {
+  const decisions = { count: 9, refused: 2, too_quick: 3, quick_seconds: 5, median_seconds: 7.2 }
+  await open(page, 'agents/queue', { decisions })
+  const panel = page.getByRole('region', { name: 'How you decide' })
+  await expect(panel).toContainText('Decided9')
+  await expect(panel).toContainText('3 approvals were given too quickly')
+  expect(await overflow(page)).toBe(0)
+})
+
 for (const [button, how, words] of [
   ['Send the standard wording', 'send_standard', 'Sent the standard wording to Mateo Rivera’s inbox.'],
   ['Close without sending', 'dont_send', 'Closed. Nothing was sent.'],

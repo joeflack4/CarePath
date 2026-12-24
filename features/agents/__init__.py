@@ -226,10 +226,15 @@ async def decide(id: str, body: Decision, request: Request, who: str = Depends(v
     """Approve or refuse the action a case is waiting for, and go on with the case."""
     agents = request.app.state.agents
     case = await _own_case(request, id, who)
+    noting = asyncio.create_task(messages.note_decision(agents.store, who, "approval", case["updated_at"], body.approve)) \
+        if case["state"] == "waiting" and case["waiting_for"] == body.action_id else None
     try:
         return public(await agents.decide(case, body.action_id, body.approve, "You", lambda: _controls(agents.store, who)))
     except NotWaiting:
         raise HTTPException(status_code=409, detail="This was decided already, or is no longer waiting")
+    finally:
+        if noting:
+            await noting
 
 
 # The admin's queue
@@ -269,6 +274,8 @@ async def close_item(id: str, body: Close, request: Request, who: str = Depends(
         except Exception:
             await messages.reopen(store, who, id)  # It must not say "sent" if it wasn't
             raise
+    if item["kind"] == "result":
+        await messages.note_decision(store, who, "result", item["created_at"], body.how == "send_draft")
     return await messages.queue(store, who)
 
 

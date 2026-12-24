@@ -190,7 +190,7 @@ export interface Review {
 export type QueueKind = 'approval' | 'handover' | 'result' | 'request';
 export type Urgency = 'urgent' | 'soon' | 'routine';
 
-/** Something that waits for the admin. GET /agents/queue answers {items: QueueItem[], open: number}, most urgent first */
+/** Something that waits for the admin. GET /agents/queue answers {items: QueueItem[], open: number, decisions: Habits}, most urgent first */
 export interface QueueItem {
   id: string;
   kind: QueueKind; // approval, handover: a case. result: a review. request: a patient asked for something
@@ -204,6 +204,15 @@ export interface QueueItem {
   resolution: string | null; // How it was closed, in words
   case_id: string | null; // For approval and handover: #agents/case/<id>
   review: Review | null; // For result
+}
+
+/** How this visitor decided so far, in the answer of GET /agents/queue. The last 100 decisions about approvals and results */
+export interface Habits {
+  count: number;
+  refused: number; // Approvals refused, and results where the model's words weren't sent
+  too_quick: number; // A yes in less than quick_seconds
+  quick_seconds: number;
+  median_seconds: number | null;
 }
 
 /** POST /agents/queue/{id}/close. An approval is closed by deciding in its case. 409 if it's closed already */

@@ -1,7 +1,7 @@
 // The calls to /agents. Every one goes through request(), which adds the session.
 import { featureUrl, request } from '../services/api';
 import type {
-  CaseDetail, CaseSummary, CloseHow, Controls, ControlsChange, QueueItem, Results, ReviewOutcome, ReviewScenario, Scenarios,
+  CaseDetail, CaseSummary, CloseHow, Controls, ControlsChange, Habits, QueueItem, Results, ReviewOutcome, ReviewScenario, Scenarios,
   SecondOpinionTrial, Experiment, ExperimentConversation, ExperimentRun, ExperimentSession, ExperimentStatus,
   RecordedTest,
 } from './types';
@@ -29,7 +29,7 @@ export const decide = (caseId: string, actionId: string, approve: boolean) =>
 export const fetchControls = () => get<Controls>('/controls');
 export const saveControls = (change: ControlsChange) => send<Controls>('PUT', '/controls', change);
 
-export const fetchQueue = () => get<{ items: QueueItem[]; open: number }>('/queue');
+export const fetchQueue = () => get<{ items: QueueItem[]; open: number; decisions?: Habits }>('/queue');
 export const closeItem = (id: string, how: CloseHow) => send<unknown>('POST', `/queue/${part(id)}/close`, { how });
 export const fetchReviewScenarios = () => list<ReviewScenario>('/reviews/scenarios');
 export const runReview = (scenario: string) => send<ReviewOutcome>('POST', '/reviews', { scenario });

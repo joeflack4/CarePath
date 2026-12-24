@@ -40,7 +40,7 @@ const scenarios = [
 ]
 
 /** Answers the queue and review calls. Call it after mockAgents, so that it comes first. `fail` is a status for "METHOD /path" */
-export async function mockQueue(page, { items = queueItems(), fail = {} } = {}) {
+export async function mockQueue(page, { items = queueItems(), fail = {}, decisions } = {}) {
   const state = { items, sent: [] }
   await page.route(/\/api\/agents\/(queue|reviews)/, async (route) => {
     const request = route.request()
@@ -50,7 +50,7 @@ export async function mockQueue(page, { items = queueItems(), fail = {} } = {}) 
     if (method !== 'GET') state.sent.push({ path, body: request.postDataJSON() })
     if (fail[`${method} ${path}`]) return json({ detail: 'No' }, fail[`${method} ${path}`])
 
-    if (path === '/queue') return json({ items: state.items, open: state.items.filter((i) => i.state === 'open').length })
+    if (path === '/queue') return json({ items: state.items, open: state.items.filter((i) => i.state === 'open').length, decisions })
     if (path === '/reviews/scenarios') return json({ items: scenarios })
     if (path === '/reviews') {
       const sent = request.postDataJSON().scenario === 'routine'

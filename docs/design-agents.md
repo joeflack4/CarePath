@@ -316,8 +316,7 @@ Admin pages, in TypeScript ([#71](https://github.com/joeflack4/CarePath/issues/7
 | **Try it** | Start a case from a fixed list, with a planted fault if you like. Approve or refuse. See the result in the patient's record |
 | **Controls** | On, ask or off for each tool, and a pause. They affect only your own cases |
 
-*Later:* a button that turns a failure into a test case and runs it on both versions, a check that blocks a pull request when results get
-worse, how fast approvals are given, and traces in OpenTelemetry ([#6](https://github.com/joeflack4/CarePath/issues/6)).
+*Later:* a button that turns a failure into a test case and runs it on both versions, and traces in OpenTelemetry ([#6](https://github.com/joeflack4/CarePath/issues/6)).
 
 The app ships with recorded runs, so the pages are never empty. In recorded runs a script plays the person who approves: it
 approves only the right change. The page says so.
@@ -368,6 +367,8 @@ couldn't read "both are above their ranges", or two tests in one sentence. Now 2
 - **Patient inbox** ([#74](https://github.com/joeflack4/CarePath/issues/74)): a tab with the number of unread messages. Each says whether it's standard wording, or a model's words that a
   person approved.
 - **Admin queue** ([#75](https://github.com/joeflack4/CarePath/issues/75)): one list, most urgent first, each with a reason and the evidence.
+- **How you decide** ([#91](https://github.com/joeflack4/CarePath/issues/91)): the queue also counts a visitor's last 100 decisions: how long they took, how many were a no, and how many
+  yeses came in under 5 seconds, too quickly to have read the evidence. It only shows this. It blocks nobody.
 - **Nothing leaves the app.** There is no email or text message code, so it can't reach a real person by mistake.
 - Both belong to one browser, like cases. To see both sides, sign in as the admin and then as the patient in the same browser.
 

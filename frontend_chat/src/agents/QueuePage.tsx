@@ -3,10 +3,10 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { linkButton, plainButton, primaryButton } from '../components/patient/Panel';
 import { closeItem, fetchReviewScenarios, runReview } from './api';
 import { EvidenceList } from './CaseView';
-import { count, modelName, money, time } from './format';
+import { count, modelName, money, seconds, time } from './format';
 import { caseHref } from './route';
 import { SecondOpinion } from './SecondOpinion';
-import type { CloseHow, QueueItem, QueueKind, Review, ReviewOutcome, SecondOpinion as Opinion, Urgency } from './types';
+import type { CloseHow, Habits, QueueItem, QueueKind, Review, ReviewOutcome, SecondOpinion as Opinion, Urgency } from './types';
 import { Badge, ErrorNote, Loading, Notice, Panel } from './ui';
 import useLoad from './useLoad';
 
@@ -183,6 +183,34 @@ function TryIt({ onRan }: { onRan: () => void }) {
   );
 }
 
+// People who are asked often start to approve without reading. So show them how they decide
+function YourDecisions({ habits }: { habits: Habits }) {
+  return (
+    <Panel heading="h4" id="decisions" title="How you decide">
+      <dl className="flex flex-wrap gap-x-10 gap-y-3">
+        {[
+          ['Decided', String(habits.count)],
+          ['Of these, refused or not sent as written', String(habits.refused)],
+          ['Half were decided within', seconds(habits.median_seconds ?? 0)],
+          [`Approved in under ${habits.quick_seconds} seconds`, String(habits.too_quick)],
+        ].map(([name, value]) => (
+          <div key={name} className="flex flex-col-reverse">
+            <dt className="text-sm text-gray-700">{name}</dt>
+            <dd className="text-2xl font-semibold tabular-nums text-gray-900">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {habits.too_quick > 0 && (
+        <div className="mt-3">
+          <Notice tone="warn">
+            {count(habits.too_quick, 'approval was', 'approvals were')} given too quickly to have read the evidence. A wrong code match changes how every later result is read.
+          </Notice>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 const done = (how: CloseHow, name: string): string => ({
   done: 'Marked as done.',
   send_draft: `Sent the draft to ${name}’s inbox.`,
@@ -191,7 +219,7 @@ const done = (how: CloseHow, name: string): string => ({
 })[how];
 
 interface Props {
-  queue: ReturnType<typeof useLoad<{ items: QueueItem[]; open: number }>>;
+  queue: ReturnType<typeof useLoad<{ items: QueueItem[]; open: number; decisions?: Habits }>>;
 }
 
 export default function QueuePage({ queue }: Props) {
@@ -252,6 +280,8 @@ export default function QueuePage({ queue }: Props) {
             )}
         </section>
       )}
+
+      {data?.decisions && data.decisions.count > 0 && <YourDecisions habits={data.decisions} />}
 
       {closed.length > 0 && (
         <details className="rounded-xl border border-gray-200 bg-white px-5 py-3">

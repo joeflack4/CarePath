@@ -34,6 +34,7 @@ COPIED = {
         request right run_id said said_no scenario seconds started_at state steps summary title updated_at version visitor waiting_for""",
     "agent_actions": "case key result state",
     "agent_controls": "changed_at paused tools visitor",
+    "agent_decisions": "approved at id kind seconds visitor",
     "agent_inbox": "at id mrn read ref text title visitor written_by",
     "agent_opinions": "at cost_usd id jev kind model rules seconds sure",
     "agent_queue": "case_id created_at id key kind mrn patient_name reason resolution review state title urgency visitor",

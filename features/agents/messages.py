@@ -1,14 +1,20 @@
 """Patients' inboxes and the admin's queue. Both stay inside the app: there is no code here that sends anything anywhere."""
+import logging
+import statistics
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 from service_db_api.db.base import DataStore, DuplicateRecordError, Record
 
-INBOX, QUEUE = "agent_inbox", "agent_queue"
+INBOX, QUEUE, DECISIONS = "agent_inbox", "agent_queue", "agent_decisions"
+logger = logging.getLogger(__name__)
+
 URGENCY = {"urgent": 0, "soon": 1, "routine": 2}
 KEEP = 1000  # Of each, for all visitors together
 STUCK_AFTER = timedelta(minutes=3)  # A case that has been running for longer died with the app
+
+QUICK = 5  # Seconds. Nobody reads the evidence in less
 
 
 def now() -> str:
@@ -96,7 +102,29 @@ async def queue(store: DataStore, visitor: str) -> Dict[str, Any]:
             await close(store, visitor, item["id"], item["resolution"])
     waiting = sorted((i for i in found if i["state"] == "open"), key=lambda i: (URGENCY[i["urgency"]], i["created_at"]))
     items: List[Record] = [*waiting, *(i for i in found if i["state"] == "closed")]
-    return {"items": [{k: v for k, v in i.items() if k not in ("_id", "key", "visitor")} for i in items], "open": len(waiting)}
+    return {"items": [{k: v for k, v in i.items() if k not in ("_id", "key", "visitor")} for i in items], "open": len(waiting),
+            "decisions": await habits(store, visitor)}
+
+
+# How a person decides
+
+async def note_decision(store: DataStore, visitor: str, kind: str, asked_at: str, approved: bool) -> None:
+    """Remember how long a person took. The decision itself has been made already, so a failure here changes nothing."""
+    try:
+        seconds = (datetime.now(timezone.utc) - datetime.fromisoformat(asked_at)).total_seconds()
+        await store.insert(DECISIONS, {"id": uuid.uuid4().hex, "visitor": visitor, "kind": kind, "approved": approved,
+                                       "seconds": round(max(seconds, 0), 1), "at": now()})
+        await _trim(store, DECISIONS, "at", {})
+    except Exception as error:
+        logger.warning("A decision could not be counted: %s", type(error).__name__)
+
+
+async def habits(store: DataStore, visitor: str) -> Dict[str, Any]:
+    """This visitor's last 100 decisions: how fast, how many were a no, and how many yeses came too quickly to have read anything."""
+    found = await store.find(DECISIONS, {"visitor": visitor}, sort_desc="at", limit=100)
+    return {"count": len(found), "refused": sum(not d["approved"] for d in found), "quick_seconds": QUICK,
+            "too_quick": sum(d["approved"] and d["seconds"] < QUICK for d in found),
+            "median_seconds": round(statistics.median(d["seconds"] for d in found), 1) if found else None}
 
 
 async def _still_waits(store: DataStore, case_id: str) -> bool:

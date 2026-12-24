@@ -13,7 +13,7 @@ lists the decisions and the open issues. The full design, with its measurements,
 | 1 | **The patient's record decides whether work is done.** The agent's own claim is shown beside it | Agents often say "fixed" when nothing changed, and another model is a poor judge of that ([study](https://arxiv.org/abs/2606.09863)) | [Built](design-agents.md#checking-the-result) |
 | 2 | **Rules run on the server, outside the model** | A prompt is only a request, and hidden instructions in a message can sway a model | [Built](design-agents.md#tools) |
 | 3 | **Each tool is on, ask or off.** Cases can be paused | Someone has to be able to stop one tool quickly | [Built](design-agents.md#tools) |
-| 4 | **A person approves only risky steps,** and approves one exact change | People stop reading when they're asked too often | [Built](design-agents.md#tools); showing how approvals are used: [#91](https://github.com/joeflack4/CarePath/issues/91) |
+| 4 | **A person approves only risky steps,** and approves one exact change | People stop reading when they're asked too often | [Built](design-agents.md#tools). The queue shows how approvals are used, and counts those given too quickly to have read them |
 | 5 | **No action happens twice** | A step can work and still time out, and then a retry would repeat it | [Built](design-agents.md#not-twice) |
 | 6 | **The agent works for a clinic,** on lost lab results | The work is useful, can be checked, and needs no medical advice | [Built](design-agents.md#the-clinic-service-agent) |
 | 7 | **A version covers the prompt, model, rules and help pages together** | Changing any one can break the others | Built. Releasing in steps: [#95](https://github.com/joeflack4/CarePath/issues/95) |

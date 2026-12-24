@@ -34,6 +34,8 @@ INDEXES = (
     ("agent_actions", "key", True),
     ("agent_actions", "case", False),
     ("agent_controls", "visitor", True),
+    ("agent_decisions", "id", True),
+    ("agent_decisions", "visitor", False),
     ("agent_inbox", "id", True),
     ("agent_inbox", "ref", True),
     ("agent_inbox", "visitor", False),

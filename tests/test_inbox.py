@@ -1,9 +1,10 @@
 """The lab review agent, the patient's inbox, the admin's queue and passing requests on. No real model is used here."""
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from features.agents import messages
 from features.agents.messages import INBOX, QUEUE, ask_person, close, inbox, queue, tell_patient
 from features.agents.model import ModelError, Reply, ScriptedModel
 from evals.word_checks import check, tally
@@ -353,6 +354,30 @@ def test_cases_show_up_in_the_queue(target):
     item = target.db("/agents/queue").json()["items"][0]
     assert item["kind"] == "handover" and item["state"] == "open"
     assert target.send(f"/agents/queue/{item['id']}/close", json={"how": "done"}).json()["open"] == 0
+
+
+def test_the_queue_counts_how_decisions_are_made(target):
+    assert target.db("/agents/queue").json()["decisions"] == {
+        "count": 0, "refused": 0, "quick_seconds": 5, "too_quick": 0, "median_seconds": None}
+    for approve in (True, False):
+        case = target.send("/agents/cases", json={"scenario": "hemoglobin-code"}).json()
+        body = {"action_id": case["pending"]["id"], "approve": approve}
+        assert target.send(f"/agents/cases/{case['id']}/decision", json=body).status_code == 200
+        assert target.send(f"/agents/cases/{case['id']}/decision", json=body).status_code == 409  # Not counted twice
+    found = target.db("/agents/queue").json()["decisions"]
+    assert (found["count"], found["refused"], found["too_quick"]) == (2, 1, 1) and 0 <= found["median_seconds"] < 5
+
+
+def test_a_decision_after_reading_is_not_too_quick():
+    async def check():
+        store = MemoryStore(db_settings.SYNTHETIC_DATA_DIR)
+        long_ago = (datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat()
+        await messages.note_decision(store, "me", "approval", long_ago, True)
+        await messages.note_decision(store, "somebody else", "approval", long_ago, False)
+        await messages.note_decision(store, "me", "approval", "not a time", True)  # Only a warning
+        found = await messages.habits(store, "me")
+        assert (found["count"], found["refused"], found["too_quick"]) == (1, 0, 0) and 119 < found["median_seconds"] < 125
+    asyncio.run(check())
 
 
 def test_a_visitor_has_an_id_before_the_page_asks_for_anything(combined_client):

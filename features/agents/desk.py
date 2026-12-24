@@ -7,7 +7,7 @@ from typing import Any, Awaitable, Callable, Dict, List, NamedTuple, Optional, T
 from features.agents import help as help_pages
 from features.agents.second_opinion import match_facts
 from features.lab_feed.catalog import BY_LOINC, TESTS, Test, names_of
-from features.lab_feed.hl7 import Hl7Error, Message
+from features.lab_feed.hl7 import Hl7Error, Message, parse_time
 from features.lab_feed.ingest import LOCAL, MESSAGES, Ingest
 from features.patient_record.record import OBSERVATIONS, PatientRecord
 from service_db_api.db.base import DataStore, DuplicateRecordError
@@ -20,6 +20,7 @@ FAULTS = {
     LOST_ANSWER: "The first replay works, but its answer gets lost",
 }
 NO_SUCH_MESSAGE = "There is no such message for this case's order"
+OTHER_PATIENT = "This message isn't for the patient this case is about"
 ALREADY_DONE = "Already done, so it wasn't repeated. This is the first answer"
 
 Args = Dict[str, str]
@@ -151,7 +152,7 @@ class Desk:
             })
         return {
             "message_id": message_id, "status": _status(entry), "reason": entry["error"],
-            "mrn": entry["mrn"] or "(none)", "tests": tests,
+            "mrn": entry["mrn"] or "(none)", "for_this_cases_patient": entry["mrn"] == self.case["mrn"], "tests": tests,
             "notes_from_outside": [message.unescape(note.field(3))[:300] for note in message.all("NTE")],
         }
 
@@ -188,6 +189,8 @@ class Desk:
         entry = await self.entry(message_id)
         if not entry:
             return {"error": NO_SUCH_MESSAGE}
+        if refusal := await self.wrong_patient(message_id):
+            return {"error": refusal}
         if self.case["fault"] == SILENT_REPLAY:
             return {"status": "processed", "reason": None}
         outcome = await self.deliver(entry["raw"])
@@ -222,6 +225,13 @@ class Desk:
 
     # Judging. None of this uses what the agent says
 
+    async def wrong_patient(self, message_id: str) -> Optional[str]:
+        """Why this message can't be used for this case, if it names another patient, an unknown one or none."""
+        entry = await self.entry(message_id)
+        if not entry or entry["mrn"] == self.case["mrn"]:
+            return None
+        return f"{OTHER_PATIENT}. It names {_patient_in(entry)}. Hand the case over, so that a person asks the lab whose result it is"
+
     async def match_facts(self, args: Args) -> Optional[Dict[str, Any]]:
         """What the second opinion gets about a match: the lab's words for the test and the standard ones, and nothing else."""
         read = await self._read_message(args["message_id"])
@@ -235,7 +245,10 @@ class Desk:
         test = BY_LOINC.get(standard_code)
         name, unit = (used["name"], used["unit"] or "(none)") if used else ("", "")
         name_fits, unit_fits = fits(name, unit, test) if test else (False, False)
+        entry = await self.entry(message_id)
         return [
+            {"check": "The message is for this case's patient", "ok": bool(entry and entry["mrn"] == self.case["mrn"]),
+             "detail": f"It names {_patient_in(entry)}" if entry else NO_SUCH_MESSAGE},
             {"check": "The lab's message uses this code", "ok": bool(used and used["coding_system"] != "LOINC"),
              "detail": f"{local_code} in message {message_id}" if used else f"{local_code} isn't in message {message_id}"},
             {"check": "The standard test exists", "ok": test is not None,
@@ -249,7 +262,7 @@ class Desk:
 
     async def confirm(self, matches: Dict[str, str]) -> Dict[str, Any]:
         """
-        Compare the lab's message with the patient's record: right patient, right test, right value, once.
+        Compare the lab's message with the record of the patient this case is about: right patient, right test, right value, once.
 
         `matches` says what the lab's own codes stand for. To judge a test case these are the known ones, so that a
         wrong match can't confirm itself.
@@ -257,6 +270,8 @@ class Desk:
         entries = await self.messages(self.case["order"])
         if not entries:
             return {"confirmed": False, "detail": "The lab has sent no message for this order.", "results": []}
+        if entries[0]["mrn"] != self.case["mrn"]:
+            return {"confirmed": False, "detail": f"{OTHER_PATIENT}. It names {_patient_in(entries[0])}.", "results": []}
         read = await self._read_message(entries[0]["control_id"])
         stored = await self.record.order(self.case["order"])
         results = []
@@ -285,6 +300,16 @@ def _parse(raw: str) -> Optional[Message]:
         return Message(raw)
     except Hl7Error:
         return None
+
+
+def _patient_in(entry: Dict[str, Any]) -> str:
+    """The patient a message names, in the lab's words, so that a person can compare."""
+    message = _parse(entry["raw"])
+    pid = message.first("PID") if message else None
+    if not entry["mrn"] or not pid:
+        return "no patient"
+    family, given, born = _component(message, pid.field(5), 1)[:40], _component(message, pid.field(5), 2)[:40], parse_time(pid.field(7))
+    return f"{f'{given} {family}'.strip() or 'a patient without a name'}, {entry['mrn']}" + (f", born {born.date().isoformat()}" if born else "")
 
 
 def _status(entry: Dict[str, Any]) -> str:

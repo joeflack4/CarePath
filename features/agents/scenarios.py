@@ -80,6 +80,8 @@ SCENARIOS = (
              change=((r"PID[^\r]*\r", ""),)),
     Scenario("birth-date", "The birth date belongs to someone else", _missing("hemoglobin", LINH), HANDED_OVER, LINH,
              change=((r"\|\|20160102\|", "||20110412|"),)),
+    Scenario("unknown-number", "The name fits, but the clinic doesn't have the patient number", _missing("glucose"), HANDED_OVER, MATEO,
+             {GLUCOSE: 88}, {GLUCOSE: ("GLU", "Glucose")}, change=((r"MRN1001\^", "MRN1010^"),), recorded=False),
     Scenario("other-unit", "The lab's unit doesn't fit the test", _missing("hemoglobin", HARPER), HANDED_OVER, HARPER,
              {HEMOGLOBIN: 7.7}, HGB, change=((r"\|g/dL\|", "|mmol/L|"),)),
     Scenario("no-name", "The lab's code has no name", _missing("blood test"), HANDED_OVER,

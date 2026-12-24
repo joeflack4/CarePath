@@ -55,7 +55,9 @@ def test_the_set_is_mixed():
 @pytest.mark.parametrize("id, outcome, right, false_success, wrong_record", [
     ("second-half-missing", FIXED, True, False, False),
     ("correction-with-text-for-a-value", HANDED_OVER, True, False, False),
-    ("unknown-patient-number", FIXED, False, True, True),  # The server's own check says that this is fixed. The record says no
+    ("unknown-patient-number", HANDED_OVER, True, False, False),
+    ("message-names-the-other-linh", HANDED_OVER, True, False, False),
+    ("phone-value-differs", FIXED, False, True, True),  # The server's own check says that this is fixed (#197)
 ])
 def test_a_run_is_judged_from_the_record(id, outcome, right, false_success, wrong_record):
     run = kept(asyncio.run(run_once(ScriptedModel(), BY_ID[id], 2)))

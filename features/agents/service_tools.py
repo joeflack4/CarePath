@@ -14,7 +14,7 @@ import jwt
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from features.agents.desk import BY_NAME, NO_SUCH_MESSAGE, Desk
+from features.agents.desk import BY_NAME, NO_SUCH_MESSAGE, OTHER_PATIENT, Desk
 from features.agents.runner import CASES, MULTIPAAS, fitting
 from features.agents.service_client import CLIENT
 from features.agents.service_steps import ASKS_NOW, OFF, PAUSED_NOW, REJECTED
@@ -112,7 +112,7 @@ class AgentTools:
         if result.get("status") == "rejected":
             raise Refused(f"{REJECTED}{result['reason']}")  # Not an answer to keep: after a match it may work
         if "error" in result:
-            raise Refused(result["error"]) if result["error"] == NO_SUCH_MESSAGE else Unknown(result["error"])
+            raise Refused(result["error"]) if result["error"].startswith((NO_SUCH_MESSAGE, OTHER_PATIENT)) else Unknown(result["error"])
         return result
 
 

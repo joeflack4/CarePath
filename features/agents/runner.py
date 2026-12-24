@@ -24,6 +24,7 @@ SUCCESS = (FIXED, ALREADY_THERE)
 BUILT_IN, MULTIPAAS = "built-in", "multipaas"  # Which loop runs a case. See features/agents/service_runner.py for the other one
 SAID_NO, SWITCHED_OFF = "Refused: a person said no to this already", "Refused: this tool is switched off"
 NO_EVIDENCE = "Refused: the lab's message doesn't show that these are the same test"
+WRONG_PATIENT = "Refused: the message isn't for this case's patient"
 CHECKED_FIRST, NOT_IN_RECORD = "Allowed: the record was checked first", "Refused: the patient's record doesn't agree"
 A_PERSON_DECIDES = "This tool is set to ask, so a person decides"
 PAUSED = "The agents were paused, so this case stopped here."
@@ -315,6 +316,9 @@ class Runner:
             self._refuse(case, call, args, "There isn't enough evidence for this match: "
                          + ". ".join(f"{e['check']}: no. {e['detail']}" for e in failed) + ". Hand the case over if the message can't show it",
                          NO_EVIDENCE, evidence)
+            return
+        if name == "replay_message" and (refusal := await self._desk(case).wrong_patient(args["message_id"])):
+            self._refuse(case, call, args, refusal, WRONG_PATIENT)
             return
         if setting == "ask" and not await self._desk(case).done_before(name, args):
             self._wait(case, uuid.uuid4().hex, name, args, evidence)

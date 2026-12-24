@@ -216,6 +216,11 @@ The loop asks the model, applies the rules and calls the tools. There are two, a
   on that the service asks about is approved by CarePath, and the step says that the tool is on. A match also needs an approval that CarePath itself has on record.
 - **Going back:** take the settings away. Cases that still wait on the service then end as stopped.
 - **If the service can't be reached,** the case ends as stopped and says so. It gets 150 seconds in all for a start or a decision.
+- **If CarePath restarts in the middle of a case,** the next copy ends that case and stops its run. While a copy works on a case it saves a sign of life every 10
+  seconds, and only a case without one for 45 seconds is ended. So during a deploy, when two copies overlap, the older one can finish its cases.
+- **Many visitors at once:** the service starts at most 20 runs a minute for all of CarePath (10 on UAT). CarePath allows each address 5 cases a minute, so one visitor can't use
+  that up, but four busy ones can. That's accepted for a demo. Whoever comes too late reads that the service is busy and to try again in a minute, and nothing
+  is left over. Raise neither limit for this: they also keep the cost down.
 - **The agent there** is described in [`agents/agents.json`](../agents/agents.json). After a change to the prompt or the tools, run
   `python scripts/make_agents_file.py` and deploy the service again. A test fails if the file is out of date.
 - **The same agent on both sides:** the `version` in that file ends with a hash of the rest, and every run names the version it uses. CarePath compares it with its

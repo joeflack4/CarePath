@@ -327,6 +327,7 @@ Nothing is written to the database.
 - `judge-check-2026-12-22.json` is the test of the judge's first version.
 - `chat-extremes-2026-12-24.json` compares prompts 4 and 5 on the lowest and highest results and on what is out of range. The results are under
   [what the chat sees of the record](design-agents.md#what-the-chat-sees-of-the-record).
+- `leaks-2026-12-24.json` measures the app, not only the chat. See [design-access.md](design-access.md#does-it-leak).
 - `chat-long-2026-12-22.json` has one conversation of 30 questions, six times, with 12 questions at its end. No experiment has long conversations yet. The results
   are in [api-chat.md](api-chat.md#long-conversations).
 - `agent-check-baseline.json` is what the check of the agent in pull requests compares with.

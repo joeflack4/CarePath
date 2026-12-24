@@ -4,6 +4,8 @@ import logging
 import uuid
 from typing import Any
 
+from carepath_common.log_privacy import scrub
+
 logger = logging.getLogger(__name__)
 
 
@@ -20,7 +22,7 @@ def start_trace() -> str:
 
 def log_span(trace_id: str, span_name: str, **kwargs: Any) -> None:
     """
-    Log a span within a trace.
+    Log a span within a trace, without what identifies a patient.
 
     Args:
         trace_id: The trace ID
@@ -30,7 +32,7 @@ def log_span(trace_id: str, span_name: str, **kwargs: Any) -> None:
     span_data = {
         "trace_id": trace_id,
         "span_name": span_name,
-        **kwargs
+        **scrub(kwargs)
     }
 
     # Log as JSON for easy parsing

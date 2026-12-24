@@ -135,11 +135,11 @@ class DataApiClient:
             if response.status_code == 201:
                 return response.json()
             logger.error(
-                "Failed to store chat log: status=%s, response=%s, trace_id=%s",
-                response.status_code, response.text, trace_id
+                "Failed to store chat log: status=%s, trace_id=%s",  # Its answer may quote the question
+                response.status_code, trace_id
             )
         except Exception as e:
-            logger.error("Error storing chat log: %s, trace_id=%s", e, trace_id)
+            logger.error("Error storing chat log: %s, trace_id=%s", type(e).__name__, trace_id)
         return None
 
 

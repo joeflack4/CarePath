@@ -4,17 +4,21 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from carepath_common.log_privacy import PrivateFormatter
+
 LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 
 
 def configure_logging(level: str) -> None:
-    """Use one timestamped format for the app and for uvicorn's access log."""
-    logging.basicConfig(level=getattr(logging, level), format=LOG_FORMAT, force=True)
+    """Use one timestamped format for the app and for uvicorn's access log, without what identifies a patient."""
+    logging.basicConfig(level=getattr(logging, level), force=True)
+    for root_handler in logging.getLogger().handlers:
+        root_handler.setFormatter(PrivateFormatter(LOG_FORMAT))
     access_logger = logging.getLogger("uvicorn.access")
     access_logger.setLevel(logging.INFO)
     access_logger.handlers.clear()
     handler = logging.StreamHandler()
-    handler.setFormatter(logging.Formatter(LOG_FORMAT))
+    handler.setFormatter(PrivateFormatter(LOG_FORMAT))
     access_logger.addHandler(handler)
     access_logger.propagate = False
 

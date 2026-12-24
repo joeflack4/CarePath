@@ -42,6 +42,16 @@ jobs:
           TEST_MONGODB_URI: mongodb://localhost:27017
           TEST_POSTGRES_URL: postgresql://postgres@localhost:5432/postgres
 
+  python-packages:
+    name: Python packages without known holes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # What the images install. If a hole has no fix yet: --ignore-vuln ID, with the reason and a date here
+      - run: pipx run pip-audit==2.10.1 -r service_chat/requirements.txt -r service_db_api/requirements.txt
+
   frontend:
     name: Frontend lint and build
     runs-on: ubuntu-latest

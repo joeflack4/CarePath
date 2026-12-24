@@ -9,7 +9,6 @@ from carepath_common.access import User, check_patient, require_admin, require_u
 from carepath_common.conversations import MAX_TURNS, started_by, turns_in, turns_left
 from service_chat.config import settings
 from service_chat.tracing import start_trace, log_span
-from service_chat.scrub_phi import scrub
 from service_chat.limits import count_question, limit_triage
 from service_chat.services.answer import NoAnswer, answer_question
 from service_chat.services.conversation import Past, past_of
@@ -110,10 +109,7 @@ async def triage(
 
     # Start trace
     trace_id = start_trace()
-    log_span(trace_id, "request_received", patient_mrn=request.patient_mrn)
-
-    # Scrub PHI before logging (MVP: no-op, but structure is in place)
-    scrubbed_request = scrub(request.dict())
+    log_span(trace_id, "request_received", characters=len(request.query))  # Never the question itself
 
     # Track retrieval events during this request
     retrieval_events: List[Dict[str, Any]] = []
@@ -128,8 +124,7 @@ async def triage(
             log_span(
                 trace_id,
                 "error",
-                error_type="patient_not_found",
-                patient_mrn=request.patient_mrn
+                error_type="patient_not_found"
             )
             raise HTTPException(
                 status_code=404,
@@ -268,7 +263,7 @@ async def triage(
             trace_id,
             "error",
             error_type="unexpected_error",
-            error_message=str(e)
+            error_message=type(e).__name__  # Its text may quote the question
         )
         raise HTTPException(
             status_code=500,

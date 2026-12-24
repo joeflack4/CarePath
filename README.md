@@ -42,7 +42,7 @@ CarePath AI is a multi-service healthcare demo built with Python and FastAPI, de
 - **Vector database integration** scaffold (Pinecone, not wired in MVP)
 - **Demo sign-in** as a synthetic patient or the admin, with access checked on the server for every request
 - **Simple distributed tracing** with trace IDs
-- **PHI scrubbing** placeholder for HIPAA compliance
+- **Logs without patient details:** record numbers, contact details, questions and answers stay out of them. It's a demo, not a claim of HIPAA compliance
 
 ### Architecture
 
@@ -196,7 +196,6 @@ And outside the app's settings:
 - **Cloud Run's size** (memory, instances): [`scripts/cloudrun.sh`](scripts/cloudrun.sh). Ask Joe before raising it.
 - **Where to deploy:** the repository's variables on GitHub (`GCP_...`) that [`deploy.yml`](.github/workflows/deploy.yml) reads.
 - **AWS:** `DEPLOY_...` in `.env`, and Terraform's variables ([guide](infra/terraform/README.md)).
-- **Still fixed in the code:** the inbox's limits, including 500 model choices a day, in [`features/inbox`](features/inbox/__init__.py).
 
 ### API Documentation
 

@@ -195,7 +195,7 @@ docker build --platform linux/amd64 --target chat-api \
 
 ### Deployment Workflow
 
-See `notes/ai-service-upgrade.md` for detailed step-by-step deployment instructions.
+This is for the local models only, which no deployment uses now. The [notes from the first upgrade](../notes/issues/5-high/improve-chat-performance/chat-upgrade.md) have more detail.
 
 **Quick Steps**:
 
@@ -565,5 +565,4 @@ python -c "from service_chat.services.model_manager import download_model_if_nee
 - Hugging Face Hub: https://huggingface.co/docs/hub/index
 - Transformers Library: https://huggingface.co/docs/transformers/index
 - PyTorch: https://pytorch.org/docs/stable/index.html
-- Deployment Options: `notes/rollout-options.md`
-- Upgrade Guide: `notes/ai-service-upgrade.md`
+- Deployment Options: [deploy-rollout-options.md](deploy-rollout-options.md)

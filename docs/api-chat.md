@@ -101,16 +101,7 @@ curl -X POST http://localhost:8002/triage -H "$AUTH" \
 }
 ```
 
-**Response (Real LLM Mode - Qwen3-4B-Thinking-2507):**
-```json
-{
-  "response": "Based on your medical records, I can see that your doctor changed your diabetes medication during your visit on January 15, 2024. Your recent HbA1c test showed a level of 7.2%, which indicates your diabetes is reasonably well controlled. However, the medication change from Metformin 500mg to Metformin 850mg was likely made to achieve even better blood sugar control and bring your HbA1c closer to the target range of below 7%. This adjustment is a common practice when patients are tolerating their current medication well but could benefit from slightly more aggressive management. If you have concerns about this change or experience any side effects, I recommend discussing them with Dr. Sarah Chen at your next appointment.",
-  "trace_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-  "patient_mrn": "P000123",
-  "llm_mode": "Qwen3-4B-Thinking-2507",
-  "conversation_id": "CONV-2024-01-20-P000123-b2c3d4e5"
-}
-```
+With the live model the answer has the same fields. `llm_mode` is then `hosted`, and `provider` says who served it.
 
 ---
 
@@ -159,7 +150,7 @@ print(f"Trace ID: {data['trace_id']}")
 | `response` | string | The AI-generated response to the user's query |
 | `trace_id` | string | Unique identifier for request tracing and debugging |
 | `patient_mrn` | string | Echo of the patient MRN from the request |
-| `llm_mode` | string | The LLM mode used (`mock` or `Qwen3-4B-Thinking-2507`) |
+| `llm_mode` | string | The LLM mode used (`hosted`, `mock` or a [local one](#llm-mode-options)) |
 | `conversation_id` | string | ID of the stored chat log (can be used to retrieve the interaction via `GET /chat-logs/{conversation_id}`) |
 | `turn` | number or null | Which question of the conversation this was. Null if it couldn't be saved, so later questions won't know of it |
 | `turns_left` | number or null | How many more questions the conversation may have |
@@ -339,7 +330,7 @@ When the chat service cannot reach the database API.
 4. **Prompt Built**: The rules go in a system message. The patient's data, the earlier turns and the question go in the user message, marked as data
 5. **LLM Response Generated**:
    - **Mock mode**: Returns a placeholder response (fast, for testing)
-   - **Qwen mode**: Generates a real response using the Qwen3-4B model (slower, ~5-15s on CPU)
+   - **Local modes** (`gguf`, `qwen`): A model on this computer. It takes minutes on a CPU
    - **Hosted mode**: Asks the hosted model, and beside it, in a second short call, whether the question belongs in this app. See
      [what the chat answers](design-agents.md#what-the-chat-answers)
 6. **Chat Log Stored**: The question, answer and retrieval events are added to the conversation, or start a new one
@@ -376,7 +367,7 @@ The chat service behavior is controlled by environment variables:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `LLM_MODE` | `mock` | LLM mode (see options below) |
+| `DEFAULT_LLM_MODE` | `hosted` | LLM mode (see options below) |
 | `DB_API_BASE_URL` | `http://localhost:8001` | URL of the database API service |
 | `MODEL_CACHE_DIR` | `./models` | Directory for downloaded models |
 | `VECTOR_MODE` | `mock` | Vector DB mode (future use) |
@@ -386,12 +377,13 @@ The chat service behavior is controlled by environment variables:
 
 | Mode | Backend | Description | Typical Latency |
 |------|---------|-------------|-----------------|
+| `hosted` | Hugging Face | What the live site uses. Needs `HF_API_TOKEN` | 1-2 s |
 | `mock` | - | Returns static test response | <100ms |
-| `gguf` | llama-cpp-python | Fast quantized inference (recommended) | ~2-3 min on CPU |
+| `gguf` | llama-cpp-python | The faster of the local models | ~2-3 min on CPU |
 | `qwen` | transformers | HuggingFace transformers | ~6-7 min on CPU |
 | `Qwen3-4B-Thinking-2507` | transformers | Full model name (same as `qwen`) | ~6-7 min on CPU |
 
-### GGUF Settings (for `LLM_MODE=gguf`)
+### GGUF Settings (for `DEFAULT_LLM_MODE=gguf`)
 
 All but the number of threads are set in [`config.yaml`](../config.yaml).
 
@@ -405,28 +397,28 @@ All but the number of threads are set in [`config.yaml`](../config.yaml).
 
 ### Example Configurations
 
-**Fast local development (recommended):**
+**Local development, with fixed answers and no account:**
 ```bash
-LLM_MODE=gguf make run-chat
+DEFAULT_LLM_MODE=mock make run-chat
 ```
 
-**Testing with mock responses:**
+**A model on this computer:**
 ```bash
-LLM_MODE=mock make run-chat
+DEFAULT_LLM_MODE=gguf make run-chat
 ```
 
-**Using transformers backend:**
+**The transformers backend:**
 ```bash
-LLM_MODE=qwen make run-chat
+DEFAULT_LLM_MODE=qwen make run-chat
 # or
-LLM_MODE=Qwen3-4B-Thinking-2507 make run-chat
+DEFAULT_LLM_MODE=Qwen3-4B-Thinking-2507 make run-chat
 ```
 
 **Custom GGUF model:**
 ```bash
 GGUF_MODEL_REPO=Qwen/Qwen2.5-3B-Instruct-GGUF \
 GGUF_MODEL_FILE=qwen2.5-3b-instruct-q4_k_m.gguf \
-LLM_MODE=gguf make run-chat
+DEFAULT_LLM_MODE=gguf make run-chat
 ```
 
 ---
@@ -438,10 +430,7 @@ Every request generates a unique `trace_id` that can be used for:
 - Correlating requests across services
 - Performance monitoring
 
-Search logs by trace ID:
-```bash
-grep "a1b2c3d4-e5f6-7890-abcd-ef1234567890" logs/*.log
-```
+To find a request by its trace ID in the live site's log, see the [runbook](runbook.md#find-a-request-by-its-trace-id).
 
 ---
 
@@ -449,6 +438,7 @@ grep "a1b2c3d4-e5f6-7890-abcd-ef1234567890" logs/*.log
 
 | LLM Mode | Model | Typical Latency | Notes |
 |----------|-------|-----------------|-------|
+| `hosted` | DeepSeek V4.1 Flash | 1-2 s | The live site's |
 | `mock` | - | <100ms | For testing and development |
 | `gguf` | Qwen2.5-1.5B-Instruct | ~2-3 min | Recommended for CPU inference |
 | `qwen` | Qwen3-4B-Thinking | ~6-7 min | Slower, higher quality reasoning |
@@ -458,10 +448,8 @@ grep "a1b2c3d4-e5f6-7890-abcd-ef1234567890" logs/*.log
 - Transformers (4B params, FP16): ~6-7 min for 128 tokens
 
 For production deployments:
-- **Recommended**: Use `gguf` mode with smaller quantized models
-- Model is cached after first load
-- GGUF uses Metal GPU on Mac for acceleration
-- Consider GPU instances for faster inference in cloud
+- **Use `hosted`**, as the live site does: 1 to 2 seconds for an answer ([how it was chosen](models.md#choosing-the-hosted-model))
+- The local models are only for trying things out. They're loaded once, and `gguf` uses the GPU of a Mac
 
 ---
 
@@ -469,4 +457,3 @@ For production deployments:
 
 - **[Database API Documentation](api-db.md)** - Data endpoints used by this service
 - **[Model Management](models.md)** - How to configure and deploy LLM models
-- **[AI Service Upgrade Guide](../notes/chat-upgrade.md)** - Deploying with real LLM

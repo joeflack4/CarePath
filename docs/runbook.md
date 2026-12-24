@@ -102,6 +102,18 @@ gcloud logging read 'resource.labels.service_name="carepath" AND textPayload:"PU
 
 The lines are the steps of one question: received, answered (time, provider, tokens, cost), saved, done. They hold no question, answer or record number.
 
+## See where the time went
+
+Each request to the API leaves a trace, with the steps of a chat question inside it: reading the record, checking the question, the answer, saving.
+Open [Trace explorer](https://console.cloud.google.com/traces/explorer?project=portfolio-demos-517703) and filter by the service `carepath`, or by the
+attribute `carepath.trace_id` for the `trace_id` of one answer. It has times and percentiles, and shows failed steps in red.
+
+- Requests are named by their route, such as `GET /api/patients/{mrn}/summary`. No record number, question or answer is kept.
+- Google keeps traces for 30 days, and the first 2.5 million steps a month are free. We make far fewer.
+- The last steps before the app falls asleep can arrive minutes late, or be lost, because Cloud Run gives a sleeping app no time to send them.
+- To see them on your own computer: `TRACES=console`, which prints a line for each step. To switch them off: remove `TRACES` from
+  [`deploy/targets.json`](../deploy/targets.json). Code: [`telemetry.py`](../carepath_common/telemetry.py).
+
 ## Change its size
 
 The app has one instance with 1 CPU and 512 MiB, set in [`scripts/cloudrun.sh`](../scripts/cloudrun.sh). It serves up to 40 requests at once. **More costs money, so

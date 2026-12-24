@@ -9,6 +9,9 @@ import logging
 import time
 from typing import Any, Dict, List, NamedTuple, Optional
 
+from opentelemetry.trace import SpanKind
+
+from carepath_common.telemetry import note, span
 from service_chat.config import settings
 from service_chat.services import llm_client, scope, shorten
 from service_chat.services.conversation import Notes, Past
@@ -60,7 +63,8 @@ async def answer_question(data_api: DataApiClient, mrn: str, question: str, mode
     Raises PatientNotFoundError or DBAPIError if there is no record to answer from, and NoAnswer if no model answers.
     """
     started = time.perf_counter()
-    summary = await data_api.get_patient_summary(mrn)
+    with span("chat: read the record"):
+        summary = await data_api.get_patient_summary(mrn)
     record_ms = round((time.perf_counter() - started) * 1000, 2)
     told = shorten.Told(build_messages(question, summary), past.notes)
     model = settings.HF_CHAT_MODEL.partition(":")[0] if mode == "hosted" else mode
@@ -78,11 +82,19 @@ async def answer_question(data_api: DataApiClient, mrn: str, question: str, mode
         nonlocal told
         if past.turns and mode in ("hosted", "mock"):  # The local models get only the last turn
             told = await shorten.tell(mode, question, summary, past, in_a_hurry=ruled == scope.EMERGENCY)
-        return await llm_client.generate_response(mode, question, summary, past.turns, told.messages)
+        with span("chat: answer", SpanKind.CLIENT, mode=mode, prompt_version=PROMPT_VERSION) as step:
+            said = await llm_client.generate_response(mode, question, summary, past.turns, told.messages)
+            note(step, model=said.model, provider=said.provider, tokens_in=said.tokens_in, tokens_out=said.tokens_out, cost_usd=said.cost_usd)
+            return said
 
-    check, said = await asyncio.gather(
-        scope.check(mode, question, [turn.question for turn in past.turns],
-                    [turn.question for turn in shorten.look_up(question, past.turns[:-scope.CHECK_EARLIER])]), shorten_and_answer(), return_exceptions=True)
+    async def check_question():
+        with span("chat: check the question", SpanKind.CLIENT, mode=mode) as step:
+            found = await scope.check(mode, question, [turn.question for turn in past.turns],
+                                      [turn.question for turn in shorten.look_up(question, past.turns[:-scope.CHECK_EARLIER])])
+            note(step, kind=found.kind, failed=found.failed, cost_usd=found.cost_usd)
+            return found
+
+    check, said = await asyncio.gather(check_question(), shorten_and_answer(), return_exceptions=True)
     if isinstance(check, BaseException):
         raise check  # A mistake in our code. The check handles its own trouble
     failed = isinstance(said, BaseException)

@@ -29,6 +29,7 @@
       "ENVIRONMENT": "uat",
       "DATA_STORE": "memory",
       "DEFAULT_LLM_MODE": "hosted",
+      "TRACES": "gcp",
       "TRUST_X_FORWARDED_FOR": "true",
       "TRIAGE_MAX_PER_MINUTE": "10",
       "TRIAGE_MAX_PER_DAY": "50",
@@ -66,6 +67,7 @@
     "env": {
       "DATA_STORE": "memory",
       "DEFAULT_LLM_MODE": "hosted",
+      "TRACES": "gcp",
       "TRUST_X_FORWARDED_FOR": "true",
       "EXPERIMENT_WORKFLOWS": "joeflack4/CarePath/.github/workflows/experiments.yml@refs/heads/main"
     },

@@ -415,6 +415,25 @@ def test_without_a_message_that_fits_the_request_stays_for_a_person(combined_cli
     assert combined_client.get("/api/agents/queue").json()["open"] == 2
 
 
+def test_a_person_can_change_the_words_and_they_are_checked_like_the_models(combined_client):
+    outcome = combined_client.post("/api/agents/reviews", json={"scenario": "far-high"}).json()
+    item = combined_client.get("/api/agents/queue").json()["items"][0]
+    path = f"/api/agents/queue/{item['id']}"
+    assert combined_client.post(f"{path}/close", json={"how": "send_own"}).status_code == 400  # Nothing was written
+    good = item["review"]["draft"] + " We will see you on your next visit."
+    assert combined_client.post(f"{path}/words", json={"text": f" {good} \n"}).json()["passed"]
+    bad = combined_client.post(f"{path}/words", json={"text": good + " Don't worry, stop taking your medicine. It was 3.3."}).json()
+    assert not bad["passed"] and sum(not check["ok"] for check in bad["checks"]) >= 2
+    assert combined_client.post(f"{path}/close", json={"how": "send_own"}).status_code == 400  # The last words count
+    assert combined_client.post(f"{path}/words", json={"text": good}).json()["passed"]
+    after = combined_client.post(f"{path}/close", json={"how": "send_own"}).json()
+    assert after["open"] == 0 and after["decisions"]["refused"] == 1
+    assert combined_client.post(f"{path}/words", json={"text": good}).status_code == 409
+    message = combined_client.get(f"/api/inbox?patient={outcome['mrn']}").json()["items"][0]
+    assert (message["text"], message["written_by"]) == (good, "person")
+    assert combined_client.post("/api/agents/queue/other/words", json={"text": good}).status_code == 404
+
+
 def test_a_visitor_has_an_id_before_the_page_asks_for_anything(combined_client):
     from tests.conftest import sign_in
 

@@ -394,7 +394,8 @@ couldn't read "both are above their ranges", or two tests in one sentence. Now 2
 
 - **Patient inbox** ([#74](https://github.com/joeflack4/CarePath/issues/74)): a tab with the number of unread messages. Each says whether it's standard wording, or a model's words that a
   person approved.
-- **Admin queue** ([#75](https://github.com/joeflack4/CarePath/issues/75)): one list, most urgent first, each with a reason and the evidence.
+- **Admin queue** ([#75](https://github.com/joeflack4/CarePath/issues/75)): one list, most urgent first, each with a reason and the evidence. For an unusual result a person can also write
+  their own words. They have to pass the same checks as the model's, and what is sent is the text that the server checked ([#90](https://github.com/joeflack4/CarePath/issues/90)).
 - **How you decide** ([#91](https://github.com/joeflack4/CarePath/issues/91)): the queue also counts a visitor's last 100 decisions: how long they took, how many were a no, and how many
   yeses came in under 5 seconds, too quickly to have read the evidence. It only shows this. It blocks nobody.
 - **Nothing leaves the app.** There is no email or text message code, so it can't reach a real person by mistake.

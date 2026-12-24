@@ -9,6 +9,7 @@ import { fetchInbox, markRead } from './api';
 const WRITERS: Record<InboxMessage['written_by'], string> = {
   standard: 'Standard wording',
   model: 'Written by an AI model and approved by a person',
+  person: 'Written by a person at the clinic',
 };
 
 function Message({ message, unread, onOpen }: { message: InboxMessage; unread: boolean; onOpen: () => void }) {

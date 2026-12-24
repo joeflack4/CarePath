@@ -61,7 +61,7 @@ async def mark_read(store: DataStore, visitor: str, mrn: str, id: str) -> bool:
 async def ask_person(store: DataStore, visitor: str, kind: str, ref: str, **details: Any) -> str:
     """Add something to the admin's queue, or bring what is there for the same `ref` up to date. Returns its id."""
     key = f"{visitor}:{ref}"
-    item: Record = {"kind": kind, "urgency": "soon", "mrn": None, "patient_name": None, "case_id": None, "review": None, "to": None, "test": None,
+    item: Record = {"kind": kind, "urgency": "soon", "mrn": None, "patient_name": None, "case_id": None, "review": None, "own": None, "to": None, "test": None,
                     "state": "open", "resolution": None, **details}
     changed = await store.update_one(QUEUE, {"key": key}, item)
     if changed:
@@ -78,6 +78,11 @@ async def ask_person(store: DataStore, visitor: str, kind: str, ref: str, **deta
 async def add_draft(store: DataStore, visitor: str, id: str, review: Record) -> None:
     """Add a model's words to an item, unless a person was quicker."""
     await store.update_one(QUEUE, {"id": id, "visitor": visitor, "state": "open"}, {"review": review})
+
+
+async def keep_own_words(store: DataStore, visitor: str, id: str, own: Optional[Record]) -> bool:
+    """Words that a person wrote for the patient and that passed the checks. None: the last ones didn't."""
+    return await store.update_one(QUEUE, {"id": id, "visitor": visitor, "state": "open"}, {"own": own}) is not None
 
 
 async def reopen(store: DataStore, visitor: str, id: str) -> None:

@@ -57,6 +57,11 @@ export async function mockQueue(page, { items = queueItems(), fail = {}, decisio
       if (!sent) state.items = [item({ id: 'q9', kind: 'result', urgency: 'urgent', title: 'A new high potassium', reason: 'Unusual.', review }), ...state.items]
       return json({ sent, mrn: sent ? 'MRN1002' : 'MRN1001', patient_name: sent ? 'Chidi Okafor' : 'Mateo Rivera', queue_id: sent ? null : 'q9', second_opinion: sent ? { ...doubt, needs_person: false, sure: 0.03 } : request.postDataJSON().scenario === 'falling' ? doubt : null })
     }
+    if (path.endsWith('/words')) {
+      const { text } = request.postDataJSON()
+      const ok = !text.includes('worry')
+      return json({ text, passed: ok, checks: [{ check: 'It doesn’t reassure or alarm', ok, detail: ok ? 'It does neither' : 'It says “don’t worry”' }, { check: 'It is short', ok: true, detail: 'Yes' }] })
+    }
     if (path.endsWith('/look')) return json({ case_id: found })
     const close = path.match(/^\/queue\/([^/]+)\/close$/)
     if (close) {

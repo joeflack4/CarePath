@@ -30,7 +30,7 @@ passed on from the chat.
 ![The queue, with an unusual result and the words a model wrote about it](../media/user-guide/agents-queue.png)
 
 For an unusual result, the page shows why it was flagged, what a model wrote for the patient, and what the server checked in those words. You
-choose: send them, send the standard wording, or close it. Until then the patient hears nothing. To try it, pick a result at the top of
+choose: send them, send the standard wording, or close it. With **Change the words** you write your own. They have to pass the same checks before you can send them. Until then the patient hears nothing. To try it, pick a result at the top of
 the page and choose **Have the lab send it**.
 
 When a patient misses a result, choose **Have the agent look for it**. It takes the lab's newest rejected message for that patient and works on it as

@@ -235,7 +235,14 @@ export interface Habits {
 }
 
 /** POST /agents/queue/{id}/close. An approval is closed by deciding in its case. 409 if it's closed already */
-export type CloseHow = 'done' | 'send_draft' | 'send_standard' | 'dont_send'; // done: handover and request. The others: result
+export type CloseHow = 'done' | 'send_draft' | 'send_own' | 'send_standard' | 'dont_send'; // done: handover and request. The others: result
+
+/** POST /agents/queue/{id}/words {text}: may a person send these words? What passed can be sent with send_own */
+export interface CheckedWords {
+  text: string;
+  passed: boolean;
+  checks: Evidence[];
+}
 
 /** GET /agents/reviews/scenarios answers {items: ReviewScenario[]}. POST /agents/reviews {scenario} runs one */
 export interface ReviewScenario {
@@ -259,7 +266,7 @@ export interface InboxMessage {
   text: string;
   at: string;
   read: boolean; // POST /inbox/{id}/read (204), by the patient only
-  written_by: 'standard' | 'model'; // Fixed wording, or a model's words that a person approved
+  written_by: 'standard' | 'model' | 'person'; // Fixed wording, or a model's words that a person approved
 }
 
 /** POST /inbox/route {text} answers this. It starts nothing, and the text isn't kept */

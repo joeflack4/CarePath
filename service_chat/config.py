@@ -49,13 +49,11 @@ class Settings(AppSettings):
     HF_TEMPERATURE: float
     CHAT_CONTEXT_TOKENS: int  # What a conversation may use of the window. At half of it, older turns are summed up (services/shorten.py)
 
-    # Vector DB settings
-    VECTOR_MODE: str = "mock"  # "mock" or "pinecone"
-
-    # Pinecone settings (for future use)
-    PINECONE_API_KEY: str = ""
-    PINECONE_ENVIRONMENT: str = ""
-    PINECONE_INDEX_NAME: str = "carepath-documents"
+    # Search by meaning in documents and visit notes (docs/design-search.md). Off: nothing of it is loaded
+    ENABLE_VECTOR_CONTEXT: bool = False
+    VECTOR_DATABASE_URL: str = ""  # Postgres with pgvector. A secret
+    VECTOR_TOP_K: int  # The most passages added to a question
+    VECTOR_TIMEOUT_SECONDS: float  # After this, the question is answered without them
 
     # Logging
     LOG_LEVEL: str = "INFO"

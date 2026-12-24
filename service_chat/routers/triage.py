@@ -194,6 +194,16 @@ async def triage(
             "latency_ms": answer.record_ms,
             "record_count": 1
         })
+        if answer.search:  # Which passages, never their text
+            retrieval_events.append({
+                "step_id": 2,
+                "query_type": "vector",
+                "query": "Search by meaning in the patient's documents and visit notes" + (": failed" if answer.search.failed else ""),
+                "latency_ms": answer.search.latency_ms,
+                "results": [{"doc_id": m.source_id, "source": m.source, "chunk": m.chunk, "score": round(m.score, 4)}
+                            for m in answer.search.matches],
+                "record_count": len(answer.search.matches)
+            })
 
         # Build messages for chat log storage
         now = datetime.utcnow().isoformat() + "Z"

@@ -39,7 +39,7 @@ CarePath AI is a multi-service healthcare demo built with Python and FastAPI, de
 - **An AI agent with tools** that fixes missing lab results with a person's approval, checked against the record and measured on recorded runs
 - **Mock LLM mode** for testing and development. Questions about labs and growth get fixed wording filled in from the record
 - **One patient record** in FHIR R4, shared by a pediatric growth chart (SMART on FHIR) and an HL7 v2 lab feed
-- **Vector database integration** scaffold (Pinecone, not wired in MVP)
+- **Search by meaning** in documents and visit notes, with Postgres and pgvector, and a small model run locally. Built, and off ([design](docs/design-search.md))
 - **Demo sign-in** as a synthetic patient or the admin, with access checked on the server for every request
 - **Tracing with OpenTelemetry**: the steps of each question and how long they took, without what identifies a patient
 - **Logs without patient details:** record numbers, contact details, questions and answers stay out of them. It's a demo, not a claim of HIPAA compliance
@@ -183,11 +183,11 @@ These depend on where a copy runs, or decide who gets in. Each is an environment
 
 | For | Settings |
 |---|---|
-| Model and search | `DEFAULT_LLM_MODE`, `ALLOWED_LLM_MODES`, `LLM_BACKEND`, `MODEL_CACHE_DIR`, `GGUF_N_THREADS`, `VECTOR_MODE`, `PINECONE_INDEX_NAME`, `PINECONE_ENVIRONMENT` |
+| Model and search | `DEFAULT_LLM_MODE`, `ALLOWED_LLM_MODES`, `LLM_BACKEND`, `MODEL_CACHE_DIR`, `GGUF_N_THREADS`, `ENABLE_VECTOR_CONTEXT` (off everywhere; `VECTOR_TOP_K` and `VECTOR_TIMEOUT_SECONDS` are in `config.yaml`) |
 | Data | `DATA_STORE`, `SYNTHETIC_DATA_DIR`, `MONGODB_DB_NAME`, `MONGODB_SEED_IF_EMPTY`, `MONGODB_REFRESH_DAYS`, `MONGODB_CHAT_LOG_DAYS`, `FALL_BACK_TO_MEMORY` |
 | Addresses and ports | `APP_URL`, `AGENT_SERVICE_URL`, `DB_API_BASE_URL`, `CORS_ORIGINS`, `CHAT_API_PORT`, `API_PORT_DB_API`, `MLLP_PORT`, `FRONTEND_DIST` |
 | Access | `ENVIRONMENT`, `TRUST_X_FORWARDED_FOR`, `PAGE_IS_ELSEWHERE`, `EXPERIMENT_WORKFLOWS`, `EXPERIMENT_OPEN` |
-| Secrets | `HF_API_TOKEN`, `TYPESAFE_API_KEY`, `AGENTS_DATABASE_URL`, `AGENT_SERVICE_APP_KEY`, `AGENT_SERVICE_PASS_KEY`, `MONGODB_URI`, `PINECONE_API_KEY`, `SERVICE_TOKEN`, `GATE_PASSWORD` |
+| Secrets | `HF_API_TOKEN`, `TYPESAFE_API_KEY`, `AGENTS_DATABASE_URL`, `AGENT_SERVICE_APP_KEY`, `AGENT_SERVICE_PASS_KEY`, `MONGODB_URI`, `VECTOR_DATABASE_URL`, `SERVICE_TOKEN`, `GATE_PASSWORD` |
 | Other | `LOG_LEVEL`, `TRACES`. `K_REVISION` is set by Cloud Run |
 
 And outside the app's settings:
@@ -219,6 +219,7 @@ Full API documentation with request/response examples:
 - **[Limits in the chat](docs/design-rate-limits.md)** - How many questions an account may ask, and what happens beyond that
 - **[Design: agents](docs/design-agents.md)** - What agents may do, how their work is checked, and what isn't built yet
 - **[Design: experiments](docs/design-experiments.md)** - Tests of the chat on the live site: what a run is, how it's judged, its limits, and the API
+- **[Search by meaning](docs/design-search.md)** - What it searches, how to turn it on, and what was measured
 - **[Databases](docs/databases.md)** - What MongoDB and Postgres are each used for, and why
 - **[Adding a feature](docs/adding-a-feature.md)** - Where a new page, API and storage go
 - **[User guide pictures](docs/user-guide-media.md)** - Taking the user guide's screenshots and GIFs again
@@ -240,5 +241,5 @@ Run `make help` for every command.
 - **Configuration:** pydantic-settings
 - **Frontend:** React, Vite, Tailwind
 - **LLM:** DeepSeek V4.1 Flash (hosted by Hugging Face); optional local Qwen models
-- **Vector DB (Future):** Pinecone
+- **Search by meaning (off):** Postgres with pgvector, bge-small-en-v1.5 with ONNX Runtime
 - **Infrastructure:** Docker, GitHub Actions, GCP Cloud Run, AWS EKS, Terraform

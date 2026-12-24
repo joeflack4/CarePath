@@ -45,6 +45,14 @@ async def chat_lifespan(app: FastAPI):
     except Exception as e:
         logger.error("Failed to load model during startup: %s", e)
         raise
+    searching = settings.ENABLE_VECTOR_CONTEXT
+    if searching:  # Imported only then, so that nothing of it costs anything while it's off
+        from service_chat.services import vector_context
+        await vector_context.start()
     app.state.model_ready = True
     logger.info("Ready to serve requests")
-    yield
+    try:
+        yield
+    finally:
+        if searching:
+            await vector_context.close()

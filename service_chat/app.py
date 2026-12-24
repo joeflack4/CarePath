@@ -33,8 +33,7 @@ def create_app() -> FastAPI:
             "service": "CarePath Chat API",
             "version": "0.1.0",
             "description": "AI-powered chat service for patient assistance",
-            "default_llm_mode": settings.DEFAULT_LLM_MODE,
-            "vector_mode": settings.VECTOR_MODE
+            "default_llm_mode": settings.DEFAULT_LLM_MODE
         }
 
     return app

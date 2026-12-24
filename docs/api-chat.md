@@ -326,7 +326,7 @@ When the chat service cannot reach the database API.
 
 1. **Request Received**: The `/triage` endpoint receives a patient MRN and query
 2. **Trace Started**: A unique trace ID is generated for request tracking
-3. **Patient Data Fetched**: The service calls `service_db_api` to get the patient summary
+3. **Patient Data Fetched**: The service calls `service_db_api` to get the patient summary. With [search by meaning](design-search.md) on, which it isn't by default, it also picks passages of the patient's documents and visit notes
 4. **Prompt Built**: The rules go in a system message. The patient's data, the earlier turns and the question go in the user message, marked as data
 5. **LLM Response Generated**:
    - **Mock mode**: Returns a placeholder response (fast, for testing)
@@ -370,7 +370,7 @@ The chat service behavior is controlled by environment variables:
 | `DEFAULT_LLM_MODE` | `hosted` | LLM mode (see options below) |
 | `DB_API_BASE_URL` | `http://localhost:8001` | URL of the database API service |
 | `MODEL_CACHE_DIR` | `./models` | Directory for downloaded models |
-| `VECTOR_MODE` | `mock` | Vector DB mode (future use) |
+| `ENABLE_VECTOR_CONTEXT` | `false` | Adds passages that [search by meaning](design-search.md) finds. Needs `VECTOR_DATABASE_URL` |
 | `LOG_LEVEL` | `INFO` | Logging verbosity |
 
 ### LLM Mode Options

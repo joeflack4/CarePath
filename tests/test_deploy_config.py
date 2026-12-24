@@ -39,7 +39,7 @@ def test_cloudrun_settings():
         path = re.fullmatch(r"joeflack4/CarePath/(\.github/workflows/[\w-]+\.yml)@refs/heads/main", workflow)[1]
         assert (Path(__file__).parent.parent / path).exists()
     # Secrets are named here ("secret-name:version"), never written here
-    assert not {"HF_API_TOKEN", "MONGODB_URI", "PINECONE_API_KEY", "AGENTS_DATABASE_URL", "TYPESAFE_API_KEY"} & set(env)
+    assert not {"HF_API_TOKEN", "MONGODB_URI", "VECTOR_DATABASE_URL", "AGENTS_DATABASE_URL", "TYPESAFE_API_KEY"} & set(env)
     assert all(re.fullmatch(r"[\w-]+:(latest|\d+)", ref) for ref in secrets.values())
     if env["DEFAULT_LLM_MODE"] == "hosted":
         assert "HF_API_TOKEN" in secrets

@@ -32,6 +32,8 @@ os.environ.update(
     AGENT_SERVICE_URL="",
     AGENT_SERVICE_APP_KEY="",
     AGENT_SERVICE_PASS_KEY="",
+    ENABLE_VECTOR_CONTEXT="false",
+    VECTOR_DATABASE_URL="",
 )
 
 import pytest  # noqa: E402

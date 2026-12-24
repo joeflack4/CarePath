@@ -232,6 +232,11 @@ A version is one number for the prompt and the rules that came with it. The vers
 - **Every case keeps its version,** and as `agent_version` also a hash of its prompt and tools. So a change without a new number shows up as another row. The help pages and the
   rules in the code aren't in the hash.
 - **The agent service has only version 2.** Any other runs in the app's own loop. The pages look the same.
+- **From a failure to a test case:** a live case that ended wrong has a button for it ([#82](https://github.com/joeflack4/CarePath/issues/82)). The test case keeps how the case ended
+  and what the person answered. Running it tries every version at the same time, each on a throwaway copy of the data, and shows the endings side by side
+  ([`saved_tests.py`](../features/agents/saved_tests.py)). All versions run in the app's own loop there, so that only the version differs. Each counts as a case, so no limit
+  is higher than before. It belongs to the visitor's browser, like cases. To check every change with it, add its scenario to `CASES` in
+  [`agent_check.py`](../evals/agent_check.py).
 - **Not there yet:** running a new version beside the current one on real cases, with tools that change nothing ([#95](https://github.com/joeflack4/CarePath/issues/95)).
 
 ### Undoing a match

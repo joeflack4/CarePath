@@ -332,3 +332,42 @@ test('a second opinion stands beside the approval, and the results show how the 
   await expect(card).toContainText('The fixed rules disagree')
   await expect(card.getByRole('button', { name: 'Approve' })).toBeEnabled()
 })
+
+test.describe('a case that went wrong becomes a test case', () => {
+  // With nothing stubbed. Version 1 believes a replay that did nothing, and version 2 doesn't
+  async function wrongCase(page) {
+    await signIn(page)
+    const model = (await (await page.request.get('/api/agents/scenarios')).json()).model
+    test.skip(model !== 'scripted', 'A real model may do better')
+    const headers = { Origin: new URL(page.url()).origin }
+    let found = await (await page.request.post('/api/agents/cases', { data: { scenario: 'silent-replay', version: 1 }, headers })).json()
+    while (found.state === 'waiting') {
+      const data = { action_id: found.pending.id, approve: true }
+      found = await (await page.request.post(`/api/agents/cases/${found.id}/decision`, { data, headers })).json()
+    }
+    await page.goto(`/#agents/case/${found.id}`)
+  }
+
+  test('it runs on both versions, and the endings stand side by side', async ({ page }) => {
+    await wrongCase(page)
+    await page.getByRole('button', { name: 'Make a test case of it' }).click()
+    await expect(page).toHaveURL(/#agents\/test\//)
+    await expect(page.getByText('Not run yet. It counts as two cases.')).toBeVisible()
+    await page.getByRole('button', { name: 'Run on both versions' }).click()
+    await expect(page.getByRole('row', { name: /^Right ending\? No No Yes$/ })).toBeVisible({ timeout: 30_000 })
+    const headings = page.getByRole('table', { name: 'The endings side by side' }).getByRole('columnheader')
+    await expect(headings).toHaveText(['Measure', 'Your case, version 1', 'Version 1 now', 'Version 2 now'])
+    await expect(page.getByRole('row', { name: /^How it ended False success.* Handed to a person$/ })).toBeVisible()
+    await page.getByRole('link', { name: 'Try it', exact: true }).first().click()
+    await expect(page.getByRole('list', { name: 'Your test cases' })).toContainText('Version 1: wrongVersion 2: right')
+  })
+
+  test('it fits a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await wrongCase(page)
+    await page.getByRole('button', { name: 'Make a test case of it' }).click()
+    await page.getByRole('button', { name: 'Run on both versions' }).click()
+    await expect(page.getByRole('button', { name: 'Run on both versions again' })).toBeVisible({ timeout: 30_000 })
+    expect(await overflow(page)).toBeLessThanOrEqual(0)
+  })
+})

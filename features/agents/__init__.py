@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 from carepath_common.access import require_admin
 from carepath_common.limits import RateLimiter, client_address
 from carepath_common.settings import AppSettings
-from features.agents import audit, messages
+from features.agents import audit, messages, saved_tests
 from features.agents.desk import ACTIONS, FAULTS, TOOLS
 from carepath_common.providers import listed
 from features.agents.model import HostedModel, ScriptedModel
@@ -292,6 +292,55 @@ async def decide(id: str, body: Decision, request: Request, who: str = Depends(v
     finally:
         if noting:
             await noting
+
+
+# Test cases made from cases that went wrong, for this visitor only
+
+class SaveTest(BaseModel):
+    case: str = Field(max_length=50)
+
+
+async def _own_test(request: Request, id: str, who: str) -> Dict[str, Any]:
+    test = await request.app.state.agents.store.find_one(saved_tests.TESTS, {"id": id, "visitor": who})
+    if not test:
+        raise HTTPException(status_code=404, detail="There is no such test case")
+    return test
+
+
+@router.get("/tests")
+async def list_tests(request: Request, who: str = Depends(visitor)):
+    found = await request.app.state.agents.store.find(saved_tests.TESTS, {"visitor": who}, sort_desc="created_at", limit=30)
+    return {"items": [saved_tests.public(test) for test in found]}
+
+
+@router.get("/tests/{id}")
+async def get_test(id: str, request: Request, who: str = Depends(visitor)):
+    return saved_tests.public(await _own_test(request, id, who))
+
+
+@router.post("/tests")
+async def save_test(body: SaveTest, request: Request, who: str = Depends(visitor)):
+    """Make a test case from one of the visitor's own cases that went wrong. No model is asked."""
+    request.app.state.agent_controls_limiter.check(
+        client_address(request, settings.TRUST_X_FORWARDED_FOR), settings.AGENT_CONTROLS_PER_MINUTE, 0)
+    case = await _own_case(request, body.case, who)
+    if problem := saved_tests.why_not(case):
+        raise HTTPException(status_code=400, detail=problem)
+    return saved_tests.public(await saved_tests.save(request.app.state.agents.store, case))
+
+
+@router.post("/tests/{id}/run")
+async def run_test(id: str, request: Request, who: str = Depends(visitor)):
+    """Try the test case on every version. Each counts as a case, so the limits stay what they are."""
+    agents = request.app.state.agents
+    test = await _own_test(request, id, who)
+    if test["scenario"] not in BY_ID:
+        raise HTTPException(status_code=409, detail="What this test case was about isn't in the app any more")
+    if (await _controls(agents.store, who))["paused"]:
+        raise HTTPException(status_code=409, detail="The agents are paused. Switch them on again under Controls.")
+    for _ in VERSIONS:
+        _count_case(request)
+    return saved_tests.public(await saved_tests.run(agents.store, test, agents.model, agents.limits))
 
 
 # The admin's queue

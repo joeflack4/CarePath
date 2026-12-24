@@ -1,12 +1,12 @@
 // A recorded run is shown as it is. A live case is asked for again until it ends or waits for a person.
 import { useState } from 'react';
-import { linkButton, plainButton } from '../components/patient/Panel';
-import { decide, fetchCase, fetchRun } from './api';
+import { linkButton, plainButton, primaryButton } from '../components/patient/Panel';
+import { decide, fetchCase, fetchRun, saveTest } from './api';
 import ApprovalCard from './ApprovalCard';
 import AuditTrail from './AuditTrail';
 import CaseView from './CaseView';
 import CodeMatches from './CodeMatches';
-import { resultsHref, runsHref, tryHref } from './route';
+import { resultsHref, runsHref, testHref, tryHref } from './route';
 import { Back, ErrorNote, Loading, Notice } from './ui';
 import useLoad from './useLoad';
 
@@ -26,6 +26,31 @@ export function RunPage({ id }: { id: string }) {
         </>
       )}
     </>
+  );
+}
+
+/** For a case that went wrong: keep it, and see how each version does on it */
+function MakeTest({ id }: { id: string }) {
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<unknown>(null);
+
+  async function save() {
+    setSaving(true);
+    setProblem(null);
+    try {
+      window.location.hash = testHref((await saveTest(id)).id);
+    } catch (e) {
+      setProblem(e);
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-gray-700">This case ended wrong. Keep it as a test case, and try it on both versions of the agent.</p>
+      <button type="button" className={primaryButton} disabled={saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Make a test case of it'}</button>
+      {problem !== null && <ErrorNote error={problem} doing="save" />}
+    </div>
   );
 }
 
@@ -78,6 +103,7 @@ export function LiveCasePage({ id }: { id: string }) {
       )}
       <CaseView detail={data}>
         {waiting && <ApprovalCard action={data.pending!} onDecide={(approve) => void answer(data.pending!.id, approve)} />}
+        {!deciding && data.right === false && (data.state === 'done' || data.state === 'stopped') && <MakeTest id={id} />}
         {data.state === 'done' && data.confirmed && data.mrn && (
           <p><a className={plainButton} href={`#home/${encodeURIComponent(data.mrn)}`}>See it on {data.patient_name ? `${data.patient_name}’s` : 'the patient’s'} page</a></p>
         )}

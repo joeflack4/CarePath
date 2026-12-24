@@ -1,9 +1,9 @@
 // Start a case from a fixed list, and find the cases this visitor started before.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { linkButton, primaryButton } from '../components/patient/Panel';
-import { fetchCases, fetchScenarios, startCase } from './api';
+import { fetchCases, fetchScenarios, fetchTests, startCase } from './api';
 import { ENDINGS, time, verdict, words } from './format';
-import { caseHref } from './route';
+import { caseHref, testHref } from './route';
 import type { CaseSummary } from './types';
 import { Badge, ErrorNote, Loading, Notice, Panel } from './ui';
 import useLoad from './useLoad';
@@ -63,6 +63,7 @@ function useStart() {
 export default function TryPage() {
   const scenarios = useLoad('scenarios', fetchScenarios);
   const cases = useLoad('cases', fetchCases);
+  const tests = useLoad('tests', fetchTests);
   const { start, starting, error } = useStart();
   const [picked, setPicked] = useState<{ scenario?: string; version?: number }>({});
 
@@ -156,6 +157,29 @@ export default function TryPage() {
           </ul>
         )}
       </Panel>
+
+      {tests.data && tests.data.length > 0 && (
+        <Panel heading="h4" id="tests" title="Your test cases">
+          <ul aria-label="Your test cases" className="divide-y divide-gray-100">
+            {tests.data.map((t) => (
+              <li key={t.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+                <div className="min-w-0">
+                  <a className={linkButton} href={testHref(t.id)}>{t.title}<span className="sr-only">, test case</span></a>
+                  <p className="text-sm text-gray-600">Made from a case on version {t.before.version}, {time(t.created_at)}</p>
+                </div>
+                <span className="flex flex-wrap gap-2">
+                  {t.runs.length === 0 && <Badge tone="plain">Not run yet</Badge>}
+                  {t.runs.map((r) => (
+                    <Badge key={r.version} tone={r.model_failed ? 'plain' : r.right ? 'good' : 'bad'}>
+                      Version {r.version}: {r.model_failed ? 'cut short' : r.right ? 'right' : 'wrong'}
+                    </Badge>
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
     </>
   );
 }

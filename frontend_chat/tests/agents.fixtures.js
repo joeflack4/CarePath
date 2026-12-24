@@ -172,6 +172,7 @@ export async function mockAgents(page, { fail = {} } = {}) {
     if (path === '/runs/run-false') return json(falseRun)
     if (path === '/runs/run-1') return json(detail())
     if (path === '/scenarios') return json(scenarios)
+    if (path === '/tests') return json({ items: [] })
     if (path === '/controls') {
       if (method === 'PUT') {
         if (body.paused !== undefined) state.controls.paused = body.paused

@@ -7,6 +7,7 @@ export type Route =
   | { page: 'run'; id: string }
   | { page: 'try' }
   | { page: 'case'; id: string }
+  | { page: 'test'; id: string }
   | { page: 'controls' }
   | { page: 'experiments' }
   | { page: 'recorded'; id: string }
@@ -27,6 +28,7 @@ export function readRoute(path: string): Route {
   const [page, first = '', second = '', third = ''] = path.split('/').map(decode);
   if (page === 'run' && first) return { page, id: first };
   if (page === 'case' && first) return { page, id: first };
+  if (page === 'test' && first) return { page, id: first };
   if (page === 'runs' && first && Number(second)) return { page, scenario: first, version: Number(second) };
   if (page === 'queue' || page === 'try' || page === 'controls') return { page };
   if (page === 'recorded' && first) return { page, id: first };
@@ -46,6 +48,7 @@ export const tryHref = '#agents/try';
 export const controlsHref = '#agents/controls';
 export const runHref = (id: string) => `#agents/run/${part(id)}`;
 export const caseHref = (id: string) => `#agents/case/${part(id)}`;
+export const testHref = (id: string) => `#agents/test/${part(id)}`;
 export const runsHref = (scenario: string, version: number) => `#agents/runs/${part(scenario)}/${version}`;
 export const experimentsHref = '#agents/experiments';
 export const experimentHref = (id: string) => `#agents/experiments/${part(id)}`;

@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Literal, Optional, Sequence
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from carepath_common.access import require_admin
 from carepath_common.limits import RateLimiter, client_address
@@ -16,7 +16,7 @@ from features.agents import messages
 from features.agents.desk import ACTIONS, FAULTS, TOOLS
 from carepath_common.providers import FALLBACK_PROVIDERS
 from features.agents.model import HostedModel, ScriptedModel
-from features.agents.results import find_run, public, recorded, results
+from features.agents.results import find_run, live, public, recorded, results
 from features.agents.review import Reviewer, control_id_of
 from features.agents.review_cases import BY_ID as REVIEW_BY_ID
 from features.agents.review_cases import REVIEW_CASES
@@ -48,6 +48,7 @@ class Settings(AppSettings):
     AGENT_REASONING_EFFORT: str
     AGENT_MAX_MODEL_CALLS: int
     AGENT_MAX_COST_USD: float
+    AGENT_DEFAULT_VERSION: int
     AGENT_CASES_PER_MINUTE: int
     AGENT_CASES_PER_DAY: int
     AGENT_REVIEWS_PER_DAY: int
@@ -64,6 +65,13 @@ class Settings(AppSettings):
     AGENT_SERVICE_PASS_KEY: str = ""
     TRUST_X_FORWARDED_FOR: bool = False  # Only behind a proxy that appends the real client address
 
+    @field_validator("AGENT_DEFAULT_VERSION")
+    @classmethod
+    def _known(cls, number: int) -> int:
+        if number not in VERSIONS:  # Better no start, which stops a deploy, than cases that can't
+            raise ValueError(f"has to be one of {', '.join(map(str, VERSIONS))}")
+        return number
+
 
 settings = Settings()
 
@@ -71,8 +79,10 @@ settings = Settings()
 # Recorded runs, the same for everyone
 
 @router.get("/results")
-async def get_results():
-    return results(recorded())
+async def get_results(request: Request):
+    """The recorded runs, and only totals of the cases that all visitors started."""
+    cases = await request.app.state.agents.store.find(CASES, leave_out=("messages", "steps", "raw", "queue"))
+    return {**results(recorded()), "live": live(cases), "default_version": settings.AGENT_DEFAULT_VERSION}
 
 
 @router.get("/runs")
@@ -151,7 +161,7 @@ async def change_controls(body: ControlsChange, request: Request, who: str = Dep
 
 class Start(BaseModel):
     scenario: str = Field(max_length=50)
-    version: int = max(VERSIONS)
+    version: Optional[int] = None  # Without it, AGENT_DEFAULT_VERSION
 
 
 class Decision(BaseModel):
@@ -177,6 +187,7 @@ async def scenarios(request: Request):
         "items": [{"id": s.id, "title": s.title, "request": s.ask.format(order="F1A2B3"), "expected": s.ends,
                    "planted_fault": FAULTS.get(s.fault)} for s in SCENARIOS],
         "versions": [{"version": v.number, "label": v.label} for v in VERSIONS.values()],
+        "default_version": settings.AGENT_DEFAULT_VERSION,
         "model": agents.model.name,
         "agent_version": AGENT_VERSION,  # For scripts/check_agents.py
         "survives_restart": agents.store.name != "memory",
@@ -205,7 +216,8 @@ async def get_case(id: str, request: Request, who: str = Depends(visitor)):
 async def start_case(body: Start, request: Request, who: str = Depends(visitor)):
     """Start a case from the fixed list, and work on it until it ends or waits for a person."""
     agents = request.app.state.agents
-    if body.scenario not in BY_ID or body.version not in VERSIONS:
+    version = settings.AGENT_DEFAULT_VERSION if body.version is None else body.version
+    if body.scenario not in BY_ID or version not in VERSIONS:
         raise HTTPException(status_code=400, detail="Choose one of the listed cases and versions")
     if (await _controls(agents.store, who))["paused"]:
         raise HTTPException(status_code=409, detail="The agents are paused. Switch them on again under Controls.")
@@ -213,7 +225,7 @@ async def start_case(body: Start, request: Request, who: str = Depends(visitor))
         client_address(request, settings.TRUST_X_FORWARDED_FOR),
         settings.AGENT_CASES_PER_MINUTE, settings.AGENT_CASES_PER_DAY,
     )
-    case = await agents.start(BY_ID[body.scenario], body.version, who, lambda: _controls(agents.store, who))
+    case = await agents.start(BY_ID[body.scenario], version, who, lambda: _controls(agents.store, who))
     for old in await agents.store.find(CASES, sort_desc="started_at", skip=settings.AGENT_KEEP_CASES):
         while await agents.store.delete_one(ACTIONS, {"case": old["id"]}):
             pass

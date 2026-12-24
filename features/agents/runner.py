@@ -123,6 +123,8 @@ class Runner:
 
     async def start(self, scenario: Scenario, version: int, visitor: str, controls: GetControls) -> Dict[str, Any]:
         """Have the lab send its message, then work on the case until it ends or waits for a person."""
+        from features.agents.service_file import ALL_VERSIONS  # It needs this module
+
         order, child = f"F{_new_id()}", scenario.child
         patient = await self.record.patient(child.mrn)
         case: Dict[str, Any] = {
@@ -136,6 +138,8 @@ class Runner:
             "cost_usd": 0.0, "seconds": 0.0, "started_at": _now(), "updated_at": _now(), "steps": [], "pending": None,
             "queue": [], "notes_to_lab": [], "nudges": 0, "model_failed": False, "blocked": False, "said_no": [],
             "loop": self.loop(version), "run_id": None,
+            # The agent service names its own once it has taken the case
+            "agent_version": ALL_VERSIONS[version] if self.loop(version) == BUILT_IN else None,
         }
         case["messages"] = [{"role": "system", "content": VERSIONS[version].prompt},
                             {"role": "user", "content": case["request"]}]

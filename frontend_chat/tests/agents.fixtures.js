@@ -57,6 +57,11 @@ const totals = (version, extra) => ({
 })
 
 export const results = {
+  default_version: 2,
+  live: [
+    { version: 2, agent_version: '2-aaaaaaaaaaaa', model: 'maker/model:provider', cases: 9, cut_short: 1, right: 8, false_successes: 0, cost_usd: 0.004, median_seconds: 7.5, first: '2026-12-22T10:00:00.000+00:00', last: '2026-12-23T10:00:00.000+00:00' },
+    { version: 1, agent_version: null, model: 'maker/model:provider', cases: 3, cut_short: 0, right: 1, false_successes: 2, cost_usd: 0.001, median_seconds: 6, first: '2026-12-21T10:00:00.000+00:00', last: '2026-12-21T11:00:00.000+00:00' },
+  ],
   versions: [
     totals(1),
     totals(2, { said_fixed: 23, confirmed_fixed: 19, false_successes: 0, refused_claims: 4, right: 37, cost_per_confirmed_usd: 0.00098 }),
@@ -84,6 +89,7 @@ export const scenarios = {
     { id: 'own-code', title: 'The lab used its own code for hemoglobin', request: 'The hemoglobin from order F1A2B3 never arrived.', expected: 'fixed', planted_fault: null },
     { id: 'silent-replay', title: 'A replay that did nothing', request: 'Where is the glucose from order 9C1D?', expected: 'handed_over', planted_fault: 'the_replay_says_ok_and_does_nothing' },
   ],
+  default_version: 2,
   versions: [{ version: 1, label: 'Takes its own word' }, { version: 2, label: 'Checks the record' }],
   model: MODEL,
   survives_restart: false,

@@ -210,6 +210,21 @@ record, and believes what its tools answer. Version 2 can read it, and the same 
 doesn't agree, the claim is refused and counted, and the agent may try again or hand over. The evidence rule and the rule about
 repeated questions came with version 2 too.
 
+### Releasing a new version
+
+A version is one number for the prompt and the rules that came with it. The versions are in `VERSIONS` in [`runner.py`](../features/agents/runner.py), and the app has all of them.
+
+1. **Add it** beside the current one, and compare the two on the test cases: `python evals/agent_runs.py --repeat 5`. Each run gets a throwaway copy of the data, so it changes nothing.
+2. **Deploy it without using it:** `AGENT_DEFAULT_VERSION` in [`config.yaml`](../config.yaml) still names the current one. Under Try it, anyone can choose the new one.
+3. **Release it:** change `AGENT_DEFAULT_VERSION`, on UAT first if you like (`env` in [`deploy/targets.json`](../deploy/targets.json)), and merge.
+4. **Watch it:** "Live cases, by version" on the Results page counts visitors' cases for each version, right endings, false successes, time and cost.
+5. **Go back:** put the old number in, and merge. Cases that wait for a person go on with the version they began with.
+
+- **Every case keeps its version,** and as `agent_version` also a hash of its prompt and tools. So a change without a new number shows up as another row. The help pages and the
+  rules in the code aren't in the hash.
+- **The agent service has only version 2.** Any other runs in the app's own loop. The pages look the same.
+- **Not there yet:** running a new version beside the current one on real cases, with tools that change nothing ([#95](https://github.com/joeflack4/CarePath/issues/95)).
+
 ### Where the loop runs
 
 The loop asks the model, applies the rules and calls the tools. There are two, and a setting picks one:

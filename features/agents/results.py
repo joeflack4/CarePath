@@ -50,6 +50,25 @@ def totals(number: int, runs: List[Dict[str, Any]], recorded_at: str) -> Dict[st
     }
 
 
+def live(cases: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """How visitors' cases ended, for each version of the agent and each model, newest first. A case that the model's provider cut short says nothing about it."""
+    groups: Dict[tuple, List[Dict[str, Any]]] = {}
+    for case in sorted(cases, key=lambda c: c["started_at"], reverse=True):
+        if case["state"] in ("done", "stopped"):
+            groups.setdefault((case["version"], case.get("agent_version"), case["model"]), []).append(case)
+    rows = []
+    for (version, exact, model), ended in groups.items():
+        judged = [c for c in ended if c.get("right") is not None and not c.get("model_failed")]
+        rows.append({
+            "version": version, "agent_version": exact, "model": model, "cases": len(judged), "cut_short": len(ended) - len(judged),
+            "right": sum(c["right"] for c in judged), "false_successes": sum(c["false_success"] for c in judged),
+            "cost_usd": round(sum(c["cost_usd"] for c in judged), 6),
+            "median_seconds": round(statistics.median(c["seconds"] for c in judged), 1) if judged else None,
+            "first": ended[-1]["started_at"], "last": ended[0]["started_at"],
+        })
+    return rows
+
+
 def results(data: Dict[str, Any]) -> Dict[str, Any]:
     runs = data["runs"]
     versions = sorted({r["version"] for r in runs})

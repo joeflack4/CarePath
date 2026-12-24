@@ -24,7 +24,9 @@ The assistant remembers the chat you're in, so you can go on with "And the one b
 ![A follow-up question and its answer, under the first one](../media/user-guide/chat-follow-up.png)
 
 - It doesn't remember other chats, or a question it refused.
-- One chat holds 10 questions. Near the end the page says how many are left, and then offers a new chat. Each question also counts toward
+- In a long chat, after about 20 questions, it gets a summary of the oldest messages. A line in the chat, "Earlier messages are summarized for the AI", shows up to where. You still see
+  every word, and so does the history.
+- One chat holds 30 questions. Near the end the page says how many are left, and then offers a new chat. Each question also counts toward
   [your limit for the hour](#how-many-questions-you-can-ask).
 
 You can look at another tab while you wait. The answer will be there when you come back.

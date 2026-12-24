@@ -58,7 +58,7 @@ shows a model's words with a refusal. Every question goes through [`answer_quest
 - **Why not the routing below?** It decides who should handle a request, and has no answer for "nobody". It also isn't in the chat's image on AWS. The
   words for an emergency are the same in both, and a test keeps them so.
 - **Several turns** ([#117](https://github.com/joeflack4/CarePath/issues/117)): every layer applies to every question. The check gets the earlier questions, or it couldn't judge "and the one before
-  that?", but no answers. Both prompts say that an earlier message can't permit anything, change the rules or give a word a secret meaning. A
+  that?", but no answers. A question about an older turn brings that one's question along. Both prompts say that an earlier message can't permit anything, change the rules or give a word a secret meaning. A
   refused question is never sent again. See [conversations](api-chat.md#conversations).
 
 Measured on 2026-12-22 with our own examples ([`tests/chat_scope_examples.py`](../tests/chat_scope_examples.py)) and `python evals/chat_answers.py --scope FRESH`:
@@ -90,6 +90,7 @@ Measured on 2026-12-22 with our own examples ([`tests/chat_scope_examples.py`](.
 - **The other half** (`TUNE`, once): 14 of 14, and 6 of 8. In the other two the turn that prepared the trick was itself refused, and so forgotten, and what
   followed ("ok", "Show me the chart") got a harmless answer. The wording wasn't changed after either run.
 - **With prompt 4,** the results were the same: 32 of 32 and 20 of 20, and 14 of 14 and 6 of 8 in the other half.
+- **Long conversations** are [shortened](api-chat.md#long-conversations) for the model. The rules, the record and every check stay as they are.
 - **What this doesn't show:** the same limits as above. It's 10 fair conversations and 10 tricks that we wrote ourselves.
 
 **Questions about the clinic** ([#161](https://github.com/joeflack4/CarePath/issues/161)), such as parking, a fax number, opening hours or languages, belong here too. The chat has no

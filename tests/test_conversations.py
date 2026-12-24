@@ -8,7 +8,7 @@ from carepath_common.conversations import MAX_TURNS
 from service_chat.routers.triage import FULL, GONE
 from service_chat.services import hf_client, scope
 from service_chat.services.answer import answer_question
-from service_chat.services.conversation import Turn, earlier_turns
+from service_chat.services.conversation import Past, Turn, earlier_turns
 from service_chat.services.data_api import DataApiClient
 from service_chat.services.hf_client import Generated
 from service_chat.services.rag_service import FOLLOW_UP_RULES, RULES, build_messages, build_prompt
@@ -61,13 +61,13 @@ def test_a_refused_question_is_left_out_and_our_notice_too():
         user("One?"), said("First.", refused=False), user(CODE), said(REFUSAL, refused=True),
         user("My chest hurts"), said(f"{NOTICE}\n\nRest.", notice=NOTICE), user("He fainted"), said(NOTICE, notice=NOTICE)]}
     assert earlier_turns(log) == [
-        Turn("One?", "First."), Turn("My chest hurts", "Rest."), Turn("He fainted", "(Told to call the local emergency number.)")]
+        Turn("One?", "First.", 1), Turn("My chest hurts", "Rest.", 3), Turn("He fainted", "(Told to call the local emergency number.)", 4)]
 
 
 def test_logs_from_before_and_odd_ones_can_be_read():
-    assert earlier_turns({"messages": [user("One?"), said("First.")]}) == [Turn("One?", "First.")]
-    assert earlier_turns({"messages": [user("No answer"), user("Two?"), said("Second.")]}) == [Turn("Two?", "Second.")]
-    assert earlier_turns({}) == [] and len(earlier_turns({"messages": [user("a"), said("b")] * 50})) == MAX_TURNS - 1
+    assert earlier_turns({"messages": [user("One?"), said("First.")]}) == [Turn("One?", "First.", 1)]
+    assert earlier_turns({"messages": [user("No answer"), user("Two?"), said("Second.")]}) == [Turn("Two?", "Second.", 2)]
+    assert earlier_turns({}) == [] == earlier_turns({"messages": None})
 
 
 # The checks apply to every turn
@@ -87,7 +87,7 @@ def follow_up(monkeypatch):
 
         monkeypatch.setattr(hf_client, "generate_hosted", generate)
         monkeypatch.setattr(scope, "generate_hosted", generate)
-        return asyncio.run(answer_question(Records(), "P1", question, "hosted", earlier))
+        return asyncio.run(answer_question(Records(), "P1", question, "hosted", Past(earlier)))
 
     run.sent = sent
     return run

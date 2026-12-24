@@ -2,7 +2,7 @@
 import logging
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
-from typing import Dict, Any, Optional, Sequence, Tuple, Union
+from typing import Dict, Any, List, Optional, Sequence, Tuple, Union
 
 from service_chat.services.conversation import Turn
 from service_chat.services.hf_client import Generated, generate_response_hosted
@@ -242,7 +242,9 @@ async def generate_response_gguf(query: str, patient_summary: Dict[str, Any], ea
     return response
 
 
-async def generate_response(mode: str, query: str, patient_summary: Dict[str, Any], earlier: Sequence[Turn] = ()) -> Generated:
+async def generate_response(
+    mode: str, query: str, patient_summary: Dict[str, Any], earlier: Sequence[Turn] = (), messages: Optional[List[Dict[str, str]]] = None
+) -> Generated:
     """
     Generate a response using the specified LLM mode. For a visitor's question, use answer.answer_question, which also checks it.
 
@@ -255,6 +257,7 @@ async def generate_response(mode: str, query: str, patient_summary: Dict[str, An
         query: User's question
         patient_summary: Patient data from service_db_api
         earlier: The conversation so far
+        messages: The same for the hosted model, as shorten.py chose it
 
     Raises:
         ValueError: If mode is not recognized
@@ -267,7 +270,7 @@ async def generate_response(mode: str, query: str, patient_summary: Dict[str, An
     elif mode in ("qwen", "Qwen3-4B-Thinking-2507"):
         return Generated(generate_response_qwen(query, patient_summary, last), mode)
     elif mode == "hosted":
-        return await generate_response_hosted(query, patient_summary, earlier)
+        return await generate_response_hosted(query, patient_summary, messages)
     else:
         raise ValueError(
             f"Unknown LLM mode: {mode}. "

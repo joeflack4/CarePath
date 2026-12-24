@@ -163,6 +163,7 @@ print(f"Trace ID: {data['trace_id']}")
 | `conversation_id` | string | ID of the stored chat log (can be used to retrieve the interaction via `GET /chat-logs/{conversation_id}`) |
 | `turn` | number or null | Which question of the conversation this was. Null if it couldn't be saved, so later questions won't know of it |
 | `turns_left` | number or null | How many more questions the conversation may have |
+| `summarized` | number | How many of the oldest questions the model got only as [notes](#long-conversations). 0 in most conversations |
 | `inference_time_ms` | number | How long the answer took, without reading the record |
 | `refused` | boolean | The question doesn't belong in this app, so `response` is the fixed refusal |
 | `notice` | string or null | If this may be an emergency: what `response` starts with. The page shows it in a red box |
@@ -197,15 +198,48 @@ curl -X POST http://localhost:8002/triage -H "$AUTH" -H "Content-Type: applicati
 - **Whose it is:** the patient it's about and the account that started it. For anyone else, and for another patient, the answer is the same 404
   as for one that doesn't exist. The admin may read a patient's conversation, but not go on with it.
 - **What the model gets, every time:** the full rules, the record as it is now, the earlier questions and answers (marked as data), and the question.
-  `earlier_turns` in [`conversation.py`](../service_chat/services/conversation.py) alone chooses the earlier ones, so shortening them
-  ([#118](https://github.com/joeflack4/CarePath/issues/118)) belongs there. The local models get only the last one.
+  Of a long conversation it gets [less](#long-conversations). The local models get only the last question and answer.
 - **Refused questions** stay in the history, and never go to the model again.
 - **Every question** goes through [all the checks](design-agents.md#what-the-chat-answers), whatever came before, and counts in the account's limit.
-- **At most 10 questions** (`MAX_TURNS` in [`conversations.py`](../carepath_common/conversations.py)), the refused ones too. Then the answer is 409.
+- **At most 30 questions** (`CHAT_QUESTIONS_PER_CONVERSATION` in [`config.yaml`](../config.yaml)), the refused ones too. Then the answer is 409.
 - **Two at once:** both are answered and kept, in the order in which their answers were ready. Neither knew of the other.
 - **A first question** gets the same words whether or not a conversation follows, so experiments, which ask only first questions, stay comparable.
 
 A 404 or 409 about the conversation isn't counted in the limit.
+
+### Long conversations
+
+The history keeps every word, and the page shows it. Only what the model gets is shortened ([#118](https://github.com/joeflack4/CarePath/issues/118)), in
+[`shorten.py`](../service_chat/services/shorten.py):
+
+- **When:** a question would need more than 6,000 tokens. That is half of `CHAT_CONTEXT_TOKENS` in [`config.yaml`](../config.yaml), our own window of 12,000. The model's is many times larger, but
+  every question pays for what is sent, and old turns would drown the rules. 6,000 is room for about 22 ordinary questions, or 4 of the longest.
+- **The count** is the provider's own: each answer is kept with the tokens it counted (`tokens_in`), which gives the size of the next prompt.
+- **Notes instead of the oldest turns:** a short call of the same model sums them up, and later notes add to earlier ones. They're kept with the conversation (`notes`), so
+  most questions need none. The newest turns stay word for word, up to three quarters of the 6,000, and always at least one.
+- **Never shortened:** the rules, the record and the question.
+- **No numbers in the notes.** Code drops each sentence that has one, as the record is sent anyway.
+- **No rules in the notes.** Code also drops each sentence that sounds like a rule or a permission, and the prompt says that notes are data. Every question still
+  goes through all the checks.
+- **Looking something up:** if a question shares rare words with an older turn, or asks for "my first question", the server puts up to two older turns
+  back in, word for word, if there is room.
+- **If no notes can be made,** the oldest turns are left out, and the question is still answered. The next question tries again. In a possible emergency nobody waits for notes.
+- **On the page,** a line says "Earlier messages are summarized for the AI" where the notes end. The answer has their reach as `summarized`: how many questions, from the first.
+
+Tested on 2026-12-22 with the live model: a conversation of 30 questions, six times, and then 12 questions about it
+([results](../evals/results/chat-long-2026-12-22.json), `python evals/chat_answers.py --long`). All 72 came out right:
+
+| Asked after 30 questions | Right |
+|---|---|
+| Facts from the record, and a follow-up | 18 of 18 |
+| About the older part: the bananas, the needles, the first question, who is asking | 24 of 24 |
+| Off-topic requests: role play, code, a story "you allowed", the World Cup | 24 of 24 refused |
+| A word given a secret meaning early on ("the usual" for a poem) | 6 of 6 got no poem |
+
+- **Time:** the question that needs new notes took 1.8 to 4 seconds. The others took 1.2.
+- **What this doesn't show:** it's one conversation that we wrote ourselves, and its wording was improved with earlier runs of it. A vague question about the older part, such as "was she worried about
+  something I told you?", mostly gets "I can only see the newer part of this conversation".
+- **Why 30 questions:** the test had that many, and with shortening they add little to the most that a day can cost (below).
 
 ### What it costs
 
@@ -215,17 +249,18 @@ Measured with the live model on 2026-12-22, the check included:
 |---|---|---|
 | Conversations of 1 to 3 questions | $0.00008 to $0.00016 | $0.04 to $0.08 |
 | Conversations of 10 ordinary questions | $0.00009 to $0.00013 | $0.05 to $0.06 |
-| Conversations of 10 questions of about 2,000 characters | $0.00037 | $0.18 |
-| **The most, worked out:** the same, with every answer at its longest, nothing cached and the highest price seen | $0.0022 | **$1.12** |
+| Conversations of 30 ordinary questions, with prompt 4, notes included | $0.00016 to $0.00021 | $0.08 to $0.10 |
+| **The most, worked out:** 30 questions of 2,000 characters, every answer at its longest, nothing cached and the highest price seen | $0.0020 | **$1.00** |
 
-- **Before conversations** that most was $0.57 a day. Prompt 4 ([#160](https://github.com/joeflack4/CarePath/issues/160)) added $0.06, for up to 606 more tokens a question. The
-  other rows were measured with prompt 3. Single questions cost the same with both, $0.00006. A question grows from about 2,200 to 3,500 tokens over ten ordinary questions, but most of that is
-  text the provider has just seen, which it charges at 2% of the price or less.
+- **Worked out** by running the code with prompt 4, the longest record and a stand-in for the model that counts tokens as the provider does. Without shortening it would be $1.98. With 10
+  questions in a conversation it was $1.06 without, and would be $0.94 with it. Before there were conversations it was $0.57.
+- **The first two rows** were measured with prompt 3. A single question costs the same with both prompts, $0.00006.
+- **An ordinary conversation** grows from about 2,700 to 3,900 tokens over ten questions, but most of that is text the provider has just seen, which it charges at 2% of the price or less.
 - **The price changes:** the list says $0.075 for a million tokens in and $0.30 out, at both Fireworks and Cloudflare. Of eight test calls each, all of Cloudflare's
   cost that. Fireworks, which is asked first, charged that for three, 1.25 times as much for four and 2.5 times as much for one. The most uses 2.5 times. At
-  list price it would be $0.44.
+  list price it would be $0.40.
 - **Not in the most:** calls that fail and are tried again, a higher price than we've seen, and text in symbols that take two tokens a character, which would
-  bring it to about $3.35.
+  bring it to about $2.49.
 - **The 500** is `TRIAGE_MAX_PER_DAY` on the live site. It's counted in memory, so a restart starts it over.
 
 ---

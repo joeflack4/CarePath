@@ -4,11 +4,12 @@ import { useCallback, useRef, useState } from 'react';
 import { passOn, routeQuestion } from '../inbox/api';
 import useLimit from '../limits/useLimit';
 import { fetchChatLog, submitChat } from '../services/api';
-import { turnFromResponse, turnsFromLog } from './conversation';
+import { summarizedIn, turnFromResponse, turnsFromLog } from './conversation';
 
 const EMPTY = {
   draft: '', turns: [], // The conversation so far, oldest first. See conversation.js
   conversationId: null, turnsLeft: null, // Null until the server has said it
+  summarized: 0, // How many of the oldest questions the assistant gets only as a summary
   opened: null, // The saved conversation this was opened from
   pending: null, error: null, isLoading: false, // `pending` is the question on its way. `error` is {message, over}
   startedAt: null, finishedAt: null, request: 0,
@@ -38,7 +39,7 @@ export default function useChats() {
     const request = ++requests.current;
     setChats((old) => ({
       ...old,
-      [mrn]: { ...EMPTY, turns: turnsFromLog(log), conversationId: log.conversation_id, turnsLeft: log.turns_left, opened: log, request },
+      [mrn]: { ...EMPTY, turns: turnsFromLog(log), conversationId: log.conversation_id, turnsLeft: log.turns_left, summarized: summarizedIn(log), opened: log, request },
     }));
   }, []);
 
@@ -66,6 +67,7 @@ export default function useChats() {
         turns: [...turns, turnFromResponse(question, response)],
         conversationId: response.conversation_id || conversationId,
         turnsLeft: response.turns_left ?? null,
+        summarized: response.summarized || 0,
       };
       showLimit(response.usage, sentAt); // Counted when it arrived, not when the answer was ready
       // Another browser tab asked something in between, and the assistant knows of it. So show it here too

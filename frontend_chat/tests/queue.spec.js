@@ -62,6 +62,23 @@ test('it shows how you decide, and says when that was too quick to read', async 
   expect(await overflow(page)).toBe(0)
 })
 
+test('your own words are checked before they can be sent', async ({ page }) => {
+  const api = await open(page)
+  const item = itemCalled(page, 'Potassium is above its range')
+  await item.getByRole('button', { name: 'Change the words' }).click()
+  const words = item.getByRole('textbox', { name: 'Your words for the patient' })
+  await expect(words).toHaveValue(/^Your potassium was 6.9/)
+  await words.fill('Don’t worry about it.')
+  await item.getByRole('button', { name: 'Check your words' }).click()
+  await expect(item.getByText('1 check failed, so this can’t be sent yet')).toBeVisible()
+  await expect(item.getByRole('button', { name: 'Send your words' })).toHaveCount(0)
+  await words.fill('Your potassium was 6.9. Your care team can explain it.')
+  await item.getByRole('button', { name: 'Check your words' }).click()
+  await item.getByRole('button', { name: 'Send your words' }).click()
+  await expect(page.getByText('Sent your words to Mateo Rivera’s inbox.')).toBeVisible()
+  expect(api.sent.at(-1)).toEqual({ path: '/queue/q1/close', body: { how: 'send_own' } })
+})
+
 test('the agent can look for a result that a patient misses', async ({ page }) => {
   const api = await open(page, 'agents/queue', { found: 'case-new' })
   await expect(page.getByRole('button', { name: 'Have the agent look for it' })).toHaveCount(1)

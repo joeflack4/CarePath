@@ -139,6 +139,17 @@ def facts_for(findings: List[Finding]) -> Tuple[str, Dict[str, Set[str]]]:
     return "\n".join(lines), {f.test: {f.side} for f in findings if f.side}
 
 
+def what_to_explain(findings: List[Finding]) -> Dict[str, Any]:
+    """What words about these results have to agree with, in a form that can be stored."""
+    facts, sides = facts_for(findings)
+    return {"facts": facts, "sides": {test: sorted(where) for test, where in sides.items()}, "corrects": any(f.corrected_from for f in findings)}
+
+
+def check_words(text: str, about: Dict[str, Any], wider: bool) -> List[Dict[str, Any]]:
+    """The same checks, whoever wrote the words."""
+    return check_explanation(text, about["facts"], {test: set(where) for test, where in about["sides"].items()}, about["corrects"], wider)
+
+
 class Reviewer:
     def __init__(self, record: PatientRecord, store: DataStore, model: Model, second: Optional[SecondOpinions] = None,
                  wider_checks: bool = True):
@@ -195,7 +206,7 @@ class Reviewer:
             "results": [{"test": f.test, "shown": f.shown, "range": f.range, "flags": f.flags, "earlier": list(f.earlier)}
                         for f in findings],
             "draft": None, "checks": [], "attempts": 0, "model": self.model.name, "cost_usd": 0.0, "failed": [],
-            "second_opinion": said,
+            "second_opinion": said, "about": what_to_explain(unusual or findings),
         }
         # A person is asked first. If the model is slow or the app stops meanwhile, only the model's words are missing
         queue_id = await ask_person(
@@ -206,7 +217,7 @@ class Reviewer:
         )
         opinion = asyncio.create_task(second_opinion()) if unusual else None  # Meanwhile. The draft doesn't wait for it
         if may_use_model():
-            await self._explain(unusual or findings, review)
+            await self._explain(review)
             await add_draft(self.store, visitor, queue_id, review)
         if opinion and (said := await opinion):
             review["second_opinion"] = said
@@ -222,10 +233,9 @@ class Reviewer:
                 f"{'It is' if one else 'All of them are'} inside the range that came with {'it' if one else 'them'}. Open Home to see "
                 f"{'it' if one else 'them'}, and ask your care team if you have questions.")
 
-    async def _explain(self, unusual: List[Finding], review: Dict[str, Any]) -> None:
+    async def _explain(self, review: Dict[str, Any]) -> None:
         """Have the model write to the patient, and keep only what passes the checks."""
-        facts, sides = facts_for(unusual)
-        corrects = any(f.corrected_from for f in unusual)
+        facts, corrects = review["about"]["facts"], review["about"]["corrects"]
         prompt = PROMPT + (" Say that the lab corrected its earlier value." if corrects else "")
         messages = [{"role": "system", "content": prompt}, {"role": "user", "content": facts}]
         for _ in range(TRIES):
@@ -237,7 +247,7 @@ class Reviewer:
             text = " ".join(reply.text.split())
             review["attempts"] += 1
             review["cost_usd"] = round(review["cost_usd"] + reply.cost_usd, 8)
-            review["checks"] = check_explanation(text, facts, sides, corrects, self.wider_checks)
+            review["checks"] = check_words(text, review["about"], self.wider_checks)
             wrong = [c for c in review["checks"] if not c["ok"]]
             if not wrong:
                 review["draft"] = text

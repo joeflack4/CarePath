@@ -17,7 +17,7 @@ from features.agents.desk import ACTIONS, FAULTS, TOOLS
 from carepath_common.providers import listed
 from features.agents.model import HostedModel, ScriptedModel
 from features.agents.results import find_run, live, public, recorded, results
-from features.agents.review import Reviewer, control_id_of
+from features.agents.review import Reviewer, check_words, control_id_of
 from features.agents.review_cases import BY_ID as REVIEW_BY_ID
 from features.agents.review_cases import REVIEW_CASES
 from features.agents.runner import CASES, VERSIONS, Limits, NotWaiting, Runner, normal_controls
@@ -270,10 +270,10 @@ async def get_queue(request: Request, who: str = Depends(visitor)):
 
 
 class Close(BaseModel):
-    how: Literal["done", "send_draft", "send_standard", "dont_send"]
+    how: Literal["done", "send_draft", "send_own", "send_standard", "dont_send"]
 
 
-RESOLUTIONS = {"done": "Marked as done", "send_draft": "You sent the model's words to the patient",
+RESOLUTIONS = {"done": "Marked as done", "send_draft": "You sent the model's words to the patient", "send_own": "You sent your own words to the patient",
                "send_standard": "You sent the standard wording to the patient", "dont_send": "Closed without telling the patient"}
 
 
@@ -289,13 +289,17 @@ async def close_item(id: str, body: Close, request: Request, who: str = Depends(
         raise HTTPException(status_code=400, detail="This item can't be closed that way")
     if body.how == "send_draft" and not review["draft"]:
         raise HTTPException(status_code=400, detail="There are no words of the model that passed the checks")
+    if body.how == "send_own" and not item.get("own"):
+        raise HTTPException(status_code=400, detail="Your words haven't passed the checks")
     if not await messages.close(store, who, id, RESOLUTIONS[body.how]):
         raise HTTPException(status_code=409, detail="This was closed already")
-    if body.how in ("send_draft", "send_standard"):
-        draft = body.how == "send_draft"
+    # The words, and who wrote them
+    words = {"send_draft": (review and review["draft"], "model"), "send_standard": (review and review["standard"], "standard"),
+             "send_own": (item.get("own"), "person")}.get(body.how)
+    if words:
         try:
-            await messages.tell_patient(store, who, item["mrn"], "About your new lab results", review["draft" if draft else "standard"],
-                                        "model" if draft else "standard", f"lab:{review['control_id']}")
+            await messages.tell_patient(store, who, item["mrn"], "About your new lab results", *words,
+                                        f"lab:{review['control_id']}")
         except Exception:
             await messages.reopen(store, who, id)  # It must not say "sent" if it wasn't
             raise
@@ -333,6 +337,29 @@ async def look_for_result(id: str, request: Request, who: str = Depends(visitor)
     await messages.link_case(agents.store, who, id, case["id"], "The agent looked for it")
     await _drop_old_cases(agents.store)
     return {"case_id": case["id"]}
+
+
+class Words(BaseModel):
+    text: str = Field(max_length=1000)
+
+
+@router.post("/queue/{id}/words")
+async def check_own_words(id: str, body: Words, request: Request, who: str = Depends(visitor)):
+    """Check what a person wrote for the patient, by the rules for a model's words. What passes is kept, and can then be sent."""
+    request.app.state.agent_controls_limiter.check(
+        client_address(request, settings.TRUST_X_FORWARDED_FOR), settings.AGENT_CONTROLS_PER_MINUTE, 0)
+    store = request.app.state.agents.store
+    item = await store.find_one(messages.QUEUE, {"id": id, "visitor": who})
+    if not item:
+        raise HTTPException(status_code=404, detail="There is no such item")
+    if not (item["review"] or {}).get("about"):
+        raise HTTPException(status_code=400, detail="There are no results here to write about")
+    text = " ".join(body.text.split())
+    checks = check_words(text, item["review"]["about"], settings.AGENT_WIDER_WORD_CHECKS)
+    passed = all(check["ok"] for check in checks)
+    if not await messages.keep_own_words(store, who, id, text if passed else None):
+        raise HTTPException(status_code=409, detail="This was closed already")
+    return {"text": text, "passed": passed, "checks": checks}
 
 
 # Lab review

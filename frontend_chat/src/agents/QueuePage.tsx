@@ -1,12 +1,12 @@
 // What waits for a person: approvals, handed over cases, unusual results and patients' requests.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { linkButton, plainButton, primaryButton } from '../components/patient/Panel';
-import { closeItem, fetchReviewScenarios, lookForResult, runReview } from './api';
+import { checkWords, closeItem, fetchReviewScenarios, lookForResult, runReview } from './api';
 import { EvidenceList } from './CaseView';
 import { count, modelName, money, seconds, time } from './format';
 import { caseHref } from './route';
 import { SecondOpinion } from './SecondOpinion';
-import type { CloseHow, Habits, QueueItem, QueueKind, Review, ReviewOutcome, SecondOpinion as Opinion, Urgency } from './types';
+import type { CheckedWords, CloseHow, Habits, QueueItem, QueueKind, Review, ReviewOutcome, SecondOpinion as Opinion, Urgency } from './types';
 import { Badge, ErrorNote, Loading, Notice, Panel } from './ui';
 import useLoad from './useLoad';
 
@@ -25,7 +25,49 @@ const about = (item: QueueItem) => [item.patient_name ?? item.mrn, time(item.cre
 const quote = 'border-l-4 border-gray-300 pl-3 break-words whitespace-pre-wrap text-gray-900';
 const part = 'text-sm font-semibold text-gray-900';
 
-function ResultReview({ review, busy, onClose }: { review: Review; busy: boolean; onClose: (how: CloseHow) => void }) {
+/** The person's own words. The server checks them as it does the model's, and sends only what passed */
+function OwnWords({ id, start, busy, onSend }: { id: string; start: string; busy: boolean; onSend: () => void }) {
+  const [text, setText] = useState(start);
+  const [checked, setChecked] = useState<CheckedWords | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  async function check(event: FormEvent) {
+    event.preventDefault();
+    setChecking(true);
+    setError(null);
+    try {
+      setChecked(await checkWords(id, text));
+    } catch (e) {
+      setError(e);
+    }
+    setChecking(false);
+  }
+
+  const failed = checked?.checks.filter((c) => !c.ok) ?? [];
+  return (
+    <form onSubmit={(event) => void check(event)} className="space-y-3 rounded-lg border border-gray-200 p-3">
+      <label htmlFor={`words-${id}`} className={`block ${part}`}>Your words for the patient</label>
+      <textarea
+        id={`words-${id}`} rows={5} maxLength={1000} value={text} disabled={checking}
+        onChange={(event) => { setText(event.target.value); setChecked(null); }}
+        className="w-full rounded-lg border border-gray-400 bg-white px-3 py-2 text-sm text-gray-900 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-300"
+      />
+      <div role="status">
+        {checked?.passed && <p className="text-sm text-gray-800">Your words passed the {checked.checks.length} checks.</p>}
+        {failed.length > 0 && <p className="text-sm text-gray-800">{count(failed.length, 'check')} failed, so this can’t be sent yet. Change the words and check again.</p>}
+      </div>
+      {failed.length > 0 && <EvidenceList evidence={failed} />}
+      {error !== null && <ErrorNote error={error} doing="save" />}
+      {checked?.passed
+        ? <button type="button" className={primaryButton} disabled={busy} onClick={onSend}>Send your words</button>
+        : <button type="submit" className={plainButton} disabled={busy || checking || !text.trim()}>{checking ? 'Checking…' : 'Check your words'}</button>}
+    </form>
+  );
+}
+
+function ResultReview({ id, review, busy, onClose }: { id: string; review: Review; busy: boolean; onClose: (how: CloseHow) => void }) {
+  const [writing, setWriting] = useState(false);
   return (
     <div className="space-y-4">
       <ul aria-label="Results" className="divide-y divide-gray-200 rounded-lg border border-gray-200">
@@ -71,8 +113,10 @@ function ResultReview({ review, busy, onClose }: { review: Review; busy: boolean
           <button type="button" className={primaryButton} disabled={busy} onClick={() => onClose('send_draft')}>Send this to the patient</button>
         )}
         <button type="button" className={plainButton} disabled={busy} onClick={() => onClose('send_standard')}>Send the standard wording</button>
+        <button type="button" className={plainButton} disabled={busy} aria-expanded={writing} onClick={() => setWriting(!writing)}>Change the words</button>
         <button type="button" className={plainButton} disabled={busy} onClick={() => onClose('dont_send')}>Close without sending</button>
       </div>
+      {writing && <OwnWords id={id} start={review.draft ?? review.standard} busy={busy} onSend={() => onClose('send_own')} />}
     </div>
   );
 }
@@ -100,7 +144,7 @@ function OpenItem({ item, busy, looking, onClose, onLook }: {
         <p className="break-words text-gray-800">{item.reason}</p>
         <p className="mt-1 text-sm text-gray-600">{about(item)}</p>
       </div>
-      {item.review && <ResultReview review={item.review} busy={busy} onClose={onClose} />}
+      {item.review && <ResultReview id={item.id} review={item.review} busy={busy} onClose={onClose} />}
       {(item.case_id || canMark) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {item.to === 'clinic' && (
@@ -221,6 +265,7 @@ function YourDecisions({ habits }: { habits: Habits }) {
 const done = (how: CloseHow, name: string): string => ({
   done: 'Marked as done.',
   send_draft: `Sent the draft to ${name}’s inbox.`,
+  send_own: `Sent your words to ${name}’s inbox.`,
   send_standard: `Sent the standard wording to ${name}’s inbox.`,
   dont_send: 'Closed. Nothing was sent.',
 })[how];

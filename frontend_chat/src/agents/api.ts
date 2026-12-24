@@ -1,7 +1,7 @@
 // The calls to /agents. Every one goes through request(), which adds the session.
 import { featureUrl, request } from '../services/api';
 import type {
-  CaseDetail, CaseSummary, CloseHow, Controls, ControlsChange, Habits, QueueItem, Results, ReviewOutcome, ReviewScenario, Scenarios,
+  CaseDetail, CaseSummary, CheckedWords, CloseHow, Controls, ControlsChange, Habits, QueueItem, Results, ReviewOutcome, ReviewScenario, Scenarios,
   SecondOpinionTrial, Experiment, ExperimentConversation, ExperimentRun, ExperimentSession, ExperimentStatus,
   RecordedTest,
 } from './types';
@@ -31,6 +31,7 @@ export const saveControls = (change: ControlsChange) => send<Controls>('PUT', '/
 
 export const fetchQueue = () => get<{ items: QueueItem[]; open: number; decisions?: Habits }>('/queue');
 export const closeItem = (id: string, how: CloseHow) => send<unknown>('POST', `/queue/${part(id)}/close`, { how });
+export const checkWords = (id: string, text: string) => send<CheckedWords>('POST', `/queue/${part(id)}/words`, { text });
 /** Answers only when the agent's case has ended or waits. case_id is null if no message of the lab fits */
 export const lookForResult = (id: string) => send<{ case_id: string | null }>('POST', `/queue/${part(id)}/look`, {});
 export const fetchReviewScenarios = () => list<ReviewScenario>('/reviews/scenarios');

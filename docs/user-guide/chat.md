@@ -31,6 +31,8 @@ The assistant remembers the chat you're in, so you can go on with "And the one b
 
 You can look at another tab while you wait. The answer will be there when you come back.
 
+The page waits 45 seconds at most. If a reply got lost on the way, it shows the answer from the history, so nothing is asked twice.
+
 If something goes wrong, a red message says so. Your question is back in the box: change it if you like, or choose **Try again** to send it as it is. If the chat itself is gone, because the demo was restarted, choose **Ask in a new chat**.
 
 You can also start from [Home](home.md#ask-about-this) or [Charts](charts.md): **Ask about this** brings you here with a question

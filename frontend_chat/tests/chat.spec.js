@@ -89,6 +89,55 @@ test('a late answer is not shown under a new question', async ({ page }) => {
   await expect(page.getByTestId('asked')).toHaveText('Second question')
 })
 
+test.describe('when a reply gets lost', () => {
+  test.use({ expectedErrors: /ERR_FAILED/ })
+
+  // The server answers, and saves the answer, but the reply gets lost on the way. Counts how often it was asked
+  async function loseReplies(page) {
+    let asked = 0
+    await page.route('**/triage', async (route) => {
+      asked += 1
+      await route.fetch()
+      await route.abort()
+    })
+    return () => asked
+  }
+
+  test('an answer whose reply got lost is found in the history, and not asked for twice', async ({ page }) => {
+    const asked = await loseReplies(page)
+    const question = `What are my medications? (lost ${Date.now()})`
+    await ask(page, question)
+    await expect(answer(page)).toContainText('This is a mock response')
+    await expect(page.getByRole('alert')).toBeHidden()
+
+    // The same for a follow-up, which stays in the conversation
+    await send(page, 'And since when?')
+    await expect(answer(page)).toHaveCount(2)
+    await expect(page.getByTestId('asked')).toHaveText([question, 'And since when?'])
+    expect(asked()).toBe(2)
+  })
+})
+
+test('the page stops waiting for an answer that never arrives, and offers to try again', async ({ page }) => {
+  await page.clock.install()
+  await page.goto('/#chat/MRN1001')
+  await page.reload()
+  await page.route('**/triage', () => {}) // Never answers
+  const question = `Is anyone there? (${Date.now()})`
+  await send(page, question)
+  await expect(page.getByRole('button', { name: 'Submitting...' })).toBeVisible()
+  await page.clock.runFor(40_000) // The server may still be trying
+  await expect(page.getByRole('button', { name: 'Submitting...' })).toBeVisible()
+  await page.clock.runFor(6_000)
+  await expect(page.getByRole('alert')).toContainText('The server did not answer')
+  await expect(page.getByLabel('Your Question')).toHaveValue(question)
+
+  await page.unroute('**/triage')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(answer(page)).toBeVisible()
+  await expect(page.getByTestId('asked')).toHaveText(question)
+})
+
 test('a late answer is not shown after the patient has changed', async ({ page }) => {
   const release = await holdAnswers(page)
   await send(page, 'About the first patient')

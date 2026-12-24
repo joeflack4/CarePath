@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { passOn, routeQuestion } from '../inbox/api';
 import useLimit from '../limits/useLimit';
-import { fetchChatLog, submitChat } from '../services/api';
+import { fetchChatLog, fetchChatLogs, submitChat } from '../services/api';
 import { summarizedIn, turnFromResponse, turnsFromLog } from './conversation';
 
 const EMPTY = {
@@ -15,6 +15,27 @@ const EMPTY = {
   startedAt: null, finishedAt: null, request: 0,
   route: null, passed: null, // Whether this question can be passed on to the clinic, and whether it was
 };
+
+const RECENT_MS = 3 * 60_000;
+
+/**
+ * The saved conversation that has the answer to a question whose reply never arrived, or undefined.
+ * Without it, asking again would count and pay for the question twice.
+ */
+async function findSaved(mrn, question, { conversationId, asked, askedBy, startedAt }) {
+  if (conversationId) {
+    const log = await fetchChatLog(conversationId);
+    return turnsFromLog(log).slice(asked).some((turn) => turn.question === question) ? log : undefined;
+  }
+  const { items } = await fetchChatLogs({ patientMrn: mrn, limit: 10 });
+  const saved = items.find((log) => log.asked_by === askedBy && log.messages[0]?.content === question
+    && new Date(log.started_at).getTime() > startedAt - RECENT_MS); // Clocks differ, and it may be asked often
+  return saved && fetchChatLog(saved.conversation_id);
+}
+
+const fromSaved = (log) => ({
+  turns: turnsFromLog(log), conversationId: log.conversation_id, turnsLeft: log.turns_left ?? null, summarized: summarizedIn(log),
+});
 
 export default function useChats() {
   const [chats, setChats] = useState({});
@@ -52,9 +73,10 @@ export default function useChats() {
   const send = useCallback(async (mrn, question, llmMode, offer = false) => {
     const { conversationId, turns } = read(mrn);
     const request = ++requests.current;
+    const startedAt = Date.now();
     update(mrn, {
       draft: '', pending: question, error: null,
-      isLoading: true, startedAt: Date.now(), finishedAt: null, request, route: null, passed: null,
+      isLoading: true, startedAt, finishedAt: null, request, route: null, passed: null,
     });
     // Asked beside the question and never waited for. A failure shows nothing: the answer is what was asked for
     if (offer) routeQuestion(question).then((route) => patch(mrn, request, { route })).catch(() => {});
@@ -76,7 +98,13 @@ export default function useChats() {
           .then((log) => patch(mrn, request, { turns: turnsFromLog(log), turnsLeft: log.turns_left })).catch(() => {});
       }
     } catch (err) {
-      if (err.usage) {
+      const saved = err.status === 0 && await findSaved(mrn, question, {
+        conversationId, asked: turns.length, askedBy: offer ? 'patient' : 'admin', startedAt,
+      }).catch(() => undefined);
+      if (saved) {
+        result = fromSaved(saved);
+        refresh();
+      } else if (err.usage) {
         showLimit(err.usage);
         result = { startedAt: null, draft: question }; // The notice says why. What was typed is back in the box
       } else {

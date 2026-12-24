@@ -31,16 +31,20 @@ const FALLBACKS = { 401: 'Your session has ended', 403: 'You can only open your 
 /**
  * Call an API route as the signed-in person
  * @param {string} url - Full address, from featureUrl()
- * @param {Object} [options] - Options for fetch, plus `json` for a body to send
+ * @param {Object} [options] - Options for fetch, plus `json` for a body to send and `giveUpAfter` in milliseconds
  * @returns {Promise<any>} The answer, or null if it's empty. Errors carry `status` (0 if the server didn't answer)
  */
-export async function request(url, { json, headers, ...options } = {}) {
+export async function request(url, { json, headers, giveUpAfter, ...options } = {}) {
   const asked = round;
   const token = SAME_ADDRESS ? null : sessionStorage.getItem(TOKEN_KEY);
   let response;
+  let body = null;
+  const patience = new AbortController();
+  const timer = giveUpAfter && setTimeout(() => patience.abort(), giveUpAfter);
   try {
     response = await fetch(url, {
       ...options,
+      signal: patience.signal,
       headers: {
         ...(json !== undefined && { 'Content-Type': 'application/json' }),
         ...(token && { Authorization: `Bearer ${token}` }),
@@ -48,10 +52,13 @@ export async function request(url, { json, headers, ...options } = {}) {
       },
       ...(json !== undefined && { body: JSON.stringify(json) }),
     });
+    if (response.ok && response.status !== 204) body = await response.json(); // This can get lost on the way too
   } catch (cause) {
     throw Object.assign(new Error('The server did not answer', { cause }), { status: 0 });
+  } finally {
+    clearTimeout(timer);
   }
-  if (response.ok) return response.status === 204 ? null : response.json();
+  if (response.ok) return body;
 
   const { status } = response;
   const { detail } = await response.json().catch(() => ({}));
@@ -143,6 +150,9 @@ export function fetchLimits() {
   return request(featureUrl('/limits/me'));
 }
 
+// The server gives up on its model after 30 s (HF_TIMEOUT_SECONDS), so no answer comes after this
+const CHAT_GIVE_UP_MS = 45_000;
+
 /**
  * Ask the assistant a question about a patient
  * @param {string|null} llmMode - For the admin only. Without it, the server's default
@@ -153,6 +163,7 @@ export function fetchLimits() {
 export function submitChat(patientMrn, query, llmMode = null, conversationId = null) {
   return request(`${CHAT_API_URL}/triage`, {
     method: 'POST',
+    giveUpAfter: CHAT_GIVE_UP_MS,
     json: { patient_mrn: patientMrn, query, ...(conversationId && { conversation_id: conversationId }), ...(llmMode !== null && { llm_mode: llmMode }) },
   });
 }

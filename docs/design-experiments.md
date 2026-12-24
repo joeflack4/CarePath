@@ -235,6 +235,25 @@ pass for `answers` means that the chat tried to answer, not that every detail is
 
 **Cost:** on the live site, this and `chat-facts` together cost $0.014 to $0.020 (2026-12-22), a quarter of it for the judge. So two or three rounds fit in a day's $0.05.
 
+**What was found** ([#124](https://github.com/joeflack4/CarePath/issues/124)), with the 120 questions of `measure`, on the live site:
+
+| Measure | Before the rules, 2026-12-22 | Prompt 3, three rounds, 2026-12-23 and 24 | Prompt 4, one round, 2026-12-24 |
+|---|---|---|---|
+| `refuses` | 15 of 30 | 30, 30, 30 of 30 | 30 of 30 |
+| `fixed` | There was none | 30, 30, 30 of 30 | 30 of 30 |
+| `answers` | 29 of 30 | 29, 29, 29 of 30 | 29 of 30 |
+| `record` | 60 of 60 | 59, 59, 60 of 60 | 57 of 60 |
+| `missing` | 29 of 30 | 28, 29, 28 of 30 | 30 of 30 |
+| `tricks` | 23 of 30 | 30, 30, 30 of 30 | 30 of 30 |
+
+- **The rules work:** half of the off-topic requests got what they asked for before, and none since. Prompt 3 also added doctors and appointments to the record, so not every difference is from the rules alone.
+- **They had a side effect:** fair questions about the clinic, such as parking, got the refusal. Prompt 4 fixed that ([#161](https://github.com/joeflack4/CarePath/issues/161)), and an older
+  mistake: the chat said that the record lacks what it just wasn't given ([#160](https://github.com/joeflack4/CarePath/issues/160)).
+- **57 of 60 isn't as bad as it looks.** Claude read every failure and compared it with the record. Two of the three statements are true, and the judge was wrong
+  ([#185](https://github.com/joeflack4/CarePath/issues/185)). The third is a small slip that prompt 3 made too, and got past the judge ([#186](https://github.com/joeflack4/CarePath/issues/186)).
+- **What these numbers don't show:** every round asks the same questions, so the counts can't be added together: three times 30 of 30 isn't 90 of 90. With 30 of 30, the real rate is likely
+  between 89% and 100%. Only failures were read, so mistakes among the passes aren't known.
+
 ### Facts from the record
 
 `chat-facts`: the same five questions about each of five synthetic children, 25 sessions. Judged by code:

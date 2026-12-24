@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+from dataclasses import replace
 
 import httpx
 import pytest
@@ -12,7 +13,7 @@ from features.agents import settings as agent_settings
 from carepath_common import providers
 from features.agents.model import URL, Call, HostedModel, ModelError, Reply, ScriptedModel
 from features.agents.results import recorded, results
-from features.agents.runner import Limits, NotWaiting, Runner, normal_controls
+from features.agents.runner import WRONG_PATIENT, Limits, NotWaiting, Runner, normal_controls
 from features.agents.scenarios import BY_ID, SCENARIOS
 from features.lab_feed.ingest import MESSAGES
 from features.patient_record.record import CAREPATH, OBSERVATIONS, PatientRecord
@@ -308,6 +309,45 @@ def test_a_wrong_match_can_not_confirm_itself():
         case = await bench.decide(await bench.start("platelet-code", version=1))
         assert await bench.record.order(case["order"])  # Something was stored, under the wrong test
         assert not case["confirmed"] and case["false_success"] and not case["right"]
+    asyncio.run(check())
+
+
+def test_a_message_for_another_patient_is_never_put_through():
+    async def check():
+        def replay(_):
+            return "replay_message", {"message_id": seen["id"]}
+
+        def note(answer):
+            seen["id"] = answer["message_id"]
+            assert answer["for_this_cases_patient"] is False
+            return match("2345-7")(answer)
+
+        seen, finish = {}, ("finish", {"outcome": "handed_over", "summary": "It names another patient"})
+        # Version 1 lets a person decide about the match. Even with their yes, the message isn't replayed
+        bench = Bench(look_up()(find, note, replay, finish))
+        case = await bench.start("unknown-number", version=1)
+        assert "Mateo Rivera, MRN1010, born 2019-03-14" in case["pending"]["evidence"][0]["detail"] and not case["pending"]["evidence"][0]["ok"]
+        case = await bench.decide(case)
+        step = next(s for s in case["steps"] if s.get("tool") == "replay_message")
+        assert step["refused"] and step["rule"] == WRONG_PATIENT and "MRN1010" in step["result"]["error"]
+        assert await bench.record.order(case["order"]) == [] and await bench.record.patient("MRN1010") is None
+        # Version 2 asks nobody
+        case = await Bench(look_up()(find, note, finish)).start("unknown-number")
+        assert case["approvals"] == 0 and case["matches"] == {} and case["right"]
+    asyncio.run(check())
+
+
+@pytest.mark.parametrize("claim", ["fixed", "already_there"])
+def test_a_result_in_another_patients_record_does_not_count(claim):
+    async def check():
+        bench = Bench(look_up()(("finish", {"outcome": claim, "summary": "Done"}), ("finish", {"outcome": "handed_over", "summary": "No"})))
+        # The lab's message is accepted, and makes a new patient
+        scenario = replace(BY_ID["already-there"], change=((r"MRN1005\^", "MRN1015^"),))
+        for child in CHILDREN:
+            await bench.record.add_patient(patient(child.mrn, child.family, child.given, child.birth_date, child.sex), CAREPATH)
+        case = await bench.runner.start(scenario, 2, "me", bench.get_controls)
+        assert len(await bench.record.order(case["order"])) == 1
+        assert case["said"] == claim and case["refused_claims"] == 1 and case["outcome"] == "handed_over" and not case["confirmed"]
     asyncio.run(check())
 
 

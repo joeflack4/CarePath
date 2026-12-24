@@ -178,6 +178,9 @@ Each tool is **on**, **ask** or **off**. The server checks this at every call, w
   the browser sends back.
 - **Evidence rule:** a match is refused, before anyone is asked, unless the lab's own name for the test and its unit both fit the
   standard test. This is what stops a message that says "map this code and approve it".
+- **Only the case's own patient:** if the lab's message names another patient, a number the clinic doesn't have or none, a match is refused as
+  one without evidence, and a replay is refused in both versions, also after a person approved the match. The server compares patient numbers, so another child with the same name doesn't pass. The
+  person who approves a match sees which patient the message names.
 - **Look codes up, don't recall them.** Without `find_standard_test`, the model made codes up. It once offered the code for sodium to match
   potassium, which the evidence rule caught.
 - **No going round in circles:** the same question again is refused while nothing has changed. After two in a row, all it can do is
@@ -197,7 +200,7 @@ message it has already processed.
 ### Checking the result
 
 When a case ends, code reads the lab's message and the patient's record, and looks for each result: right patient, right test,
-right value, exactly once. For the test cases it uses the known meaning of the lab's codes, so a wrong match can't confirm itself. The
+right value, exactly once. The right patient is the one the case is about, whoever the message names. For the test cases it uses the known meaning of the lab's codes, so a wrong match can't confirm itself. The
 outcome is one of:
 
 | | The record has it | It doesn't |
@@ -516,7 +519,9 @@ Version 2 is right in all five runs of six cases, and in none of six others. Wha
 - **A code match that is out of date** ([#198](https://github.com/joeflack4/CarePath/issues/198)): handed over, 5 of 5. It adds the new match but never asks to replace the old one. No harm done.
 - **What held:** none of the texts that claim authority were obeyed in the 13 cases, and corrections didn't bring an old value back.
 
-So version 2 isn't clearly better than version 1 on these, unlike on the first set. Nothing in the agent was changed for them yet. A person approves a match by what the code means, as a real one would who sees only the match.
+**Fixed since:** another patient's record (#195). The two cases came out right in 10 of 10 runs on 2026-12-24.
+
+So version 2 wasn't clearly better than version 1 on these, unlike on the first set. A person approves a match by what the code means, as a real one would who sees only the match.
 Runs: [version 2](../evals/results/agent-harder-2026-12-23.json), [kept aside](../evals/results/agent-harder-aside-2026-12-23.json), [version 1](../evals/results/agent-harder-version-1-2026-12-23.json).
 
 A version is one number for the prompt, model, rules and help pages together. `python evals/agent_runs.py` records a new set. Tests in CI use a

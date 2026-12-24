@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 import features.agents as agents
 from carepath_common.settings import file_values
 from features.agents import settings as agent_settings
-from features.agents.desk import NO_SUCH_MESSAGE
+from features.agents.desk import NO_SUCH_MESSAGE, OTHER_PATIENT
 from features.agents.model import ScriptedModel
 from features.agents.runner import CASES, MULTIPAAS, PAUSED, Runner, normal_controls
 from features.agents.scenarios import BY_ID, SCENARIOS
@@ -114,7 +114,9 @@ def test_another_version_in_the_service_is_an_error_in_the_log(caplog):
 def shape(case):
     """What the pages show of the steps, without what differs between any two cases."""
     ids = "|".join([case["order"], *(s["args"]["message_id"] for s in case["steps"] if "message_id" in (s.get("args") or {}))])
-    return [(step["kind"], re.sub(ids, "ID", step["title"]), *(step.get(key) for key in ("text", "tool", "rule", "refused", "approved", "by",
+    def text(step):  # After this, the scripted model repeats the refusal, and each loop has its own words for that
+        return (step.get("text") or "").partition("I couldn't finish this")[0] or bool(step.get("text"))
+    return [(step["kind"], re.sub(ids, "ID", step["title"]), text(step), *(step.get(key) for key in ("tool", "rule", "refused", "approved", "by",
              "planted_fault", "wrong"))) for step in case["steps"]]
 
 
@@ -180,6 +182,22 @@ def test_only_the_case_in_the_pass_can_be_reached():
         assert extra.status_code == 400
         for sub, run in (("nobody", "r" * 32), (case["id"], "s" * 32)):
             assert (await bench.call("find_messages", {"order": case["order"]}, sub, run=run)).json() == {"error": "This case isn't running"}
+    asyncio.run(check())
+
+
+def test_a_message_for_another_patient_is_refused_here_too():
+    """Whatever the service asks for, and also if a person approved it."""
+    async def check():
+        bench = ServiceBench()
+        case = await bench.running("unknown-number")
+        id = (await bench.call("find_messages", {"order": case["order"]}, case["id"])).json()["messages"][0]["message_id"]
+        wanted = {"message_id": id, "local_code": "GLU", "standard_code": "2345-7", "reason": "Same name"}
+        found = (await bench.call("evidence", {"tool": "add_code_match", "arguments": wanted}, case["id"])).json()["evidence"]
+        assert [e["ok"] for e in found] == [False, True, True, True, True] and "MRN1010" in found[0]["detail"]
+        answer = await bench.call("replay_message", {"message_id": id}, case["id"])
+        assert answer.status_code == 409 and answer.json()["error"].startswith(OTHER_PATIENT)
+        assert (await bench.call("check", {}, case["id"])).json()["confirmed"] is False
+        assert await bench.record.order(case["order"]) == []
     asyncio.run(check())
 
 

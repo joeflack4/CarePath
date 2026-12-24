@@ -10,15 +10,19 @@ const LLM_MODE_LABELS = {
   'gguf': 'GGUF (Qwen 1.5B)',
   'qwen': 'Qwen (Transformers)',
   'Qwen3-4B-Thinking-2507': 'Qwen3 4B Thinking',
-  'hosted': 'DeepSeek V4.1 Flash',
+  'hosted': 'Hosted model',
 };
 
-const modelName = (mode) => LLM_MODE_LABELS[mode] || mode;
+// "maker/Some-Model-1B" as "Some Model 1B"
+const readable = (model) => model.split('/').at(-1).replaceAll('-', ' ');
+
+// The server says which model the hosted one is now
+const modelName = (mode, hosted) => (mode === 'hosted' && hosted ? readable(hosted) : LLM_MODE_LABELS[mode] || mode);
 
 // The menu's choices. The empty value leaves the model to the server.
 const modelOptions = (modes) => [
-  { value: '', text: modes.default ? `Server default (${modelName(modes.default)})` : 'Server default' },
-  ...modes.allowed.map((value) => ({ value, text: modelName(value) })),
+  { value: '', text: modes.default ? `Server default (${modelName(modes.default, modes.hosted_model)})` : 'Server default' },
+  ...modes.allowed.map((value) => ({ value, text: modelName(value, modes.hosted_model) })),
 ];
 
 // Milliseconds as "1m 5s"
@@ -47,7 +51,7 @@ function Timer({ startedAt, finishedAt }) {
 
 // Technical ids, for the admin only
 function Details({ conversationId, turn }) {
-  const { refused, reason, provider, promptVersion, traceId, llmMode, inferenceMs } = turn;
+  const { refused, reason, provider, model, promptVersion, traceId, llmMode, inferenceMs } = turn;
   return (
     <details className="mt-4 pt-3 border-t border-gray-200 text-xs text-gray-500">
       <summary className="cursor-pointer font-medium">Details</summary>
@@ -55,7 +59,7 @@ function Details({ conversationId, turn }) {
         <p><strong>Conversation ID:</strong> {conversationId}</p>
         <p><strong>Trace ID:</strong> {traceId}</p>
         <p><strong>LLM Mode:</strong> {llmMode}</p>
-        {provider && <p><strong>Answered by:</strong> {provider}</p>}
+        {provider && <p><strong>Answered by:</strong> {model ? `${readable(model)} at ${provider}` : provider}</p>}
         {promptVersion && <p><strong>Prompt version:</strong> {promptVersion}</p>}
         {reason && <p><strong>{refused ? 'Refused' : 'Emergency notice'}:</strong> {reason}</p>}
         {inferenceMs ? <p><strong>Inference Time:</strong> {formatDuration(inferenceMs)}</p> : null}

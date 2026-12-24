@@ -52,7 +52,8 @@ def test_model_failure_hides_the_cause(target, monkeypatch):
 
 
 def test_callers_cannot_pick_other_models(target):
-    assert target.chat("/llm-modes").json() == {"default": "mock", "allowed": ["mock"]}
+    assert target.chat("/llm-modes").json() == {
+        "default": "mock", "allowed": ["mock"], "hosted_model": settings.HF_CHAT_MODEL.partition(":")[0]}
     assert target.ask(llm_mode="mock").status_code == 200
     assert target.ask(llm_mode="hosted").status_code == 400
     assert target.ask(llm_mode="").status_code == 400

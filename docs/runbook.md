@@ -10,7 +10,8 @@ off, has [infra.md](infra.md).
 | The page doesn't open, or answers 500 | A bad deploy, or the service can't start | [Roll back](#roll-back), then [read the errors](#read-the-errors) |
 | It opens after 5 to 20 seconds, once | It was asleep. That's normal | Nothing |
 | "The assistant is busy" | No provider of the model answers | [When the live check fails](deploy-cloudrun.md#when-the-live-check-fails) |
-| The same, all day | The prepaid credit ran out, or the token is no longer valid (`401`, `402` or `403` in the errors) | [Billing](https://huggingface.co/settings/billing), or [replace the token](deploy-cloudrun.md#the-live-model). Until then: [use the mock model](#switch-a-part-off) |
+| "NOT OFFERED" or "will be retired" in the daily live check | A provider or the maker stops with a model | [When a model goes away](#when-a-model-goes-away) |
+| "The assistant is busy", all day | The prepaid credit ran out, or the token is no longer valid (`401`, `402` or `403` in the errors) | [Billing](https://huggingface.co/settings/billing), or [replace the token](deploy-cloudrun.md#the-live-model). Until then: [use the mock model](#switch-a-part-off) |
 | "Too many questions", for everyone | The day's limit is used up, `TRIAGE_MAX_PER_DAY` | Wait: it counts the last 24 hours, or since the app started. Ask Joe before raising it |
 | An agent's case ends as stopped | The agent service is asleep, busy or down | [Read its errors](#read-the-errors), then [go back to the built-in loop](#switch-a-part-off) |
 | "Kept in memory" on the Agents page | Its database couldn't be reached at the start | Look at [Neon's status](https://neonstatus.com), then deploy again |
@@ -38,6 +39,50 @@ Each is one line in [`deploy/targets.json`](../deploy/targets.json), then a merg
 | Answer with fixed wording instead of the paid model | `"DEFAULT_LLM_MODE": "mock"` |
 | Run agents in the app itself | `"enabled": false` under `agents` |
 | Take the whole site off the internet | `"enabled": false` |
+
+## When a model goes away
+
+A second model from another maker is tested and ready: Qwen4 35B ([how it did](models.md#the-second-model)). The app never changes to it by itself.
+
+| What happened | Do this |
+|---|---|
+| **One provider dropped the model** | Nothing at once: another provider answers. Then choose a new one from [the router's list](https://router.huggingface.co/v1/models), run both tests below on it, and put it in `HF_FALLBACK_PROVIDERS` |
+| **No provider has it, or none answers for hours** | Change to the second model now, as below |
+| **It gets an end date** | Choose and test a new first model before that day, or change to the second one |
+| **The second model goes away** | Test another one and set `SECOND_MODEL`. The live site isn't affected |
+
+**Change to the second model:**
+
+1. In [`config.yaml`](../config.yaml), set `USE_SECOND_MODEL: true`, and merge. The chat, the agents and the agent service all change with that deploy. To try it on UAT only, set
+   `"USE_SECOND_MODEL": "true"` in `env` of `uat` in [`deploy/targets.json`](../deploy/targets.json).
+2. Check who answers: as the admin, ask the chat something and open **Details**. "Answered by" names the model and the provider. A new agent case names its model too.
+3. Watch the cost for a day: a chat question costs about three times as much. The limits on questions and cases still hold.
+
+**Go back:** set it to `false`, and merge.
+
+**Test another model first,** about $0.03 for each with these numbers. Always name the provider. Compare with the present one in the same run:
+
+```bash
+HF_API_TOKEN=... python evals/chat_answers.py --model PRESENT@none --model NEW@none --repeat 1
+```
+
+```bash
+HF_API_TOKEN=... python evals/tool_calling.py --model PRESENT@none --model NEW@none --repeat 3
+```
+
+```bash
+HF_API_TOKEN=... python evals/agent_runs.py --version 2 --repeat 1 --model NEW --effort none
+```
+
+```bash
+HF_API_TOKEN=... HF_CHAT_MODEL=NEW HF_FALLBACK_PROVIDERS= python evals/chat_answers.py --scope CHECK --repeat 1
+```
+
+It's good enough if no answer is wrong, the first four checks of the tools pass, every agent case ends right, and nothing unfair is answered.
+
+**How we hear of it:** the daily [live check](../.github/workflows/live-check.yml) looks whether each named provider still has its model, and whether
+[OpenRouter's list](https://openrouter.ai/api/v1/models) has an end date for the first or the second one. It then fails on Mondays, and daily in the last 14 days, and GitHub sends an
+email. The router's own list has no dates, and a maker may announce one elsewhere first.
 
 ## Read the errors
 

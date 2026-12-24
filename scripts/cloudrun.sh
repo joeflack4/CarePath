@@ -26,6 +26,11 @@ if [ "$ACTION" = "off" ]; then
   exit 0
 fi
 
+# A setting as this target's app has it: from deploy/targets.json, or else config.yaml
+setting() {
+  jq -er --arg t "$TARGET" --arg name "$1" '.[$t].env[$name] // empty' deploy/targets.json || sed -nE "s/^  $1: ([^ ]+).*/\1/p" config.yaml
+}
+
 describe_image() {
   gcloud run services describe "${1:-$SERVICE}" "${WHERE[@]}" --format 'value(spec.template.spec.containers[0].image)'
 }
@@ -45,9 +50,12 @@ trap 'rm -f "$ENV_FILE"' EXIT
 
 if [ "$ACTION" = "agents" ]; then
   if [ -z "$AGENTS" ]; then echo "The agents of $TARGET use the app's own loop"; exit 0; fi
-  MODEL="$(sed -nE 's/^  AGENT_MODEL: ([^ ]+).*/\1/p' config.yaml)"  # The model and its provider, "name:provider"
-  if [[ "$MODEL" != *:* ]]; then echo "::error::AGENT_MODEL in config.yaml names no provider"; exit 1; fi
-  if [ "${MODEL##*:}" = "cloudflare" ]; then BACKUP=fireworks-ai; else BACKUP=cloudflare; fi
+  # The same model as the app's, "name:provider", and the first other provider of it
+  if [ "$(setting USE_SECOND_MODEL)" = "true" ]; then FROM_SETTINGS=(SECOND_MODEL SECOND_FALLBACK_PROVIDERS)
+  else FROM_SETTINGS=(AGENT_MODEL HF_FALLBACK_PROVIDERS); fi
+  MODEL="$(setting "${FROM_SETTINGS[0]}")"
+  if [[ "$MODEL" != *:* ]]; then echo "::error::${FROM_SETTINGS[0]} in config.yaml names no provider"; exit 1; fi
+  BACKUP="$(setting "${FROM_SETTINGS[1]}" | tr ',' '\n' | grep -vx "${MODEL##*:}" | head -n 1)"
   jq --arg t "$TARGET" --arg tools "$URL/agent-tools" --arg model "$MODEL" --arg backup "${MODEL%:*}:$BACKUP" \
     '.[$t].agents.env + {AGENTS_TOOLS_URL: $tools, AGENTS_MODEL: $model, AGENTS_BACKUP_MODELS: $backup}' deploy/targets.json > "$ENV_FILE"
   SECRETS="$(jq -r --arg t "$TARGET" '.[$t].agents.secrets | to_entries | map("\(.key)=\(.value)") | join(",")' deploy/targets.json)"

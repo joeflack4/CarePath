@@ -1,9 +1,12 @@
 """The scripts that check the live site: scripts/live_check.py and scripts/check_providers.py."""
 import importlib.util
+from datetime import date
 from pathlib import Path
 
 import httpx
 import pytest
+
+from carepath_common.settings import file_values
 
 
 def script(name):
@@ -69,6 +72,24 @@ def test_a_dropped_provider_is_noticed():
     assert check_providers.missing(["m:a", "m:b", "m:c"], listed) == ["m:b", "m:c"]
 
 
+def test_an_end_date_is_noticed(monkeypatch, capsys):
+    models = [{"id": "m/one", "hugging_face_id": "M/One", "expiration_date": "2027-03-10"}, {"id": "m/two", "hugging_face_id": "M/Two", "expiration_date": None},
+              {"id": "m/two:free", "hugging_face_id": "M/Two", "expiration_date": "2027-01-01"}, {"id": "x", "hugging_face_id": None, "expiration_date": "2027-01-01"}]
+    monkeypatch.setattr(check_providers, "fetch", lambda url: models)
+
+    def fails(wanted, day):
+        return check_providers.check_end_dates(wanted, date.fromisoformat(day))
+    assert not fails(["M/Two:a"], "2027-02-01") and "no end date" in capsys.readouterr().out
+    assert not fails(["M/One:a", "M/One:b"], "2027-02-02") and capsys.readouterr().out.count("retired on 2027-03-10, in 36 days") == 1
+    assert fails(["M/One:a"], "2027-02-01")  # A Monday
+    assert fails(["M/One:a"], "2027-02-24") and fails(["M/One:a"], "2027-03-11")  # 14 days before, and after
+    monkeypatch.setattr(check_providers, "fetch", lambda url: [{"other": "shape", "hugging_face_id": "M/One"}])
+    assert not fails(["M/One:a"], "2027-02-24") and "can't be read" in capsys.readouterr().out
+    monkeypatch.setattr(check_providers, "fetch", lambda url: None)
+    assert not fails(["M/One:a"], "2027-02-24")
+
+
 def test_the_named_providers_come_from_the_settings():
     names = check_providers.named()
+    assert any(name.startswith(file_values()["SECOND_MODEL"].partition(":")[0]) for name in names)
     assert len(names) >= 2 and all(":" in name for name in names)

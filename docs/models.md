@@ -34,6 +34,27 @@ HF_API_TOKEN=... python evals/chat_answers.py --model deepseek-ai/DeepSeek-V4.1-
 - Always name the provider. Otherwise another one may answer, at another price and with other rules about data.
 - Then set `HF_CHAT_MODEL` in [`config.yaml`](../config.yaml), and for the agent run `evals/tool_calling.py` and `evals/agent_runs.py` and set `AGENT_MODEL`.
 
+### The second model
+
+For when the first one goes away: `SECOND_MODEL`, now **Qwen4 35B at CoreWeave, then DeepInfra**. `USE_SECOND_MODEL: true` puts it in the first one's place, for the chat and the
+agents. The steps are in the [runbook](runbook.md#when-a-model-goes-away). Chosen on 2026-12-24 from three makers other than DeepSeek, all without thinking:
+
+| | DeepSeek V4.1 Flash, Fireworks (in use) | **Qwen4 35B, CoreWeave** | Gemma 4 31B, Friendli | Inkling 2 Mini, DeepInfra |
+|---|---|---|---|---|
+| Chat answers right, of 35 | 35 | **35** | 35 | 35, two cut off |
+| Median time of an answer | 0.9 s | **1.0 s** | 0.7 s | 0.8 s |
+| Cost of an answer | $0.00006 | **$0.00020** | $0.00053 | $0.00014 |
+| First four tool checks, of 12 | 12 | **11** | 12 | 12 |
+| Agent cases that ended right, of 22 | not run again | **22** | 22 | 18 |
+| Cost of an agent case | about $0.0004 | **$0.0006** | $0.0016 | $0.0007 |
+
+- **Why Qwen4:** nothing wrong in the chat or the agent cases, twelve providers, and less than half of Gemma's price. Gemma is the next choice.
+- **At DeepInfra** it also got 22 of 22 agent cases right, for $0.0005 each, and 11 of 12 on the tools. The one miss at each was a replay that it didn't try.
+- **The check of each question** (does it belong here?): 20 of 20 unfair ones refused, 25 of 25 fair ones answered, and 5 of 5 emergencies noticed. In 5 of 56 it wrote more than the
+  one word asked for, which the check couldn't read then. Now it reads the first line.
+- **Small numbers:** one round each. A difference of one or two means nothing. The two checks about weak matches fail for all four models, as for [every one so far](design-agents.md#which-model).
+- **Not checked:** long conversations, answers in Spanish, and what CoreWeave and DeepInfra say about keeping data. The data here is made up.
+
 ---
 
 ## Architecture

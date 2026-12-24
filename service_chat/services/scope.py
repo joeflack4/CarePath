@@ -137,7 +137,7 @@ async def check(mode: str, question: str, earlier: Sequence[str] = (), about: Se
     except ModelUnavailable as error:
         logger.warning("The check of a question couldn't be reached, so only the prompt and the rules apply: %s", error)
         return Check(None, "model", None, failed=True)
-    word = said.text.strip().lower().strip(".\"'* ")
+    word = said.text.strip().partition("\n")[0].strip().lower().strip(".\"'* ")
     if word not in KINDS:
         logger.warning("The check of a question gave no usable answer, so only the prompt and the rules apply")
         return Check(None, "model", said.cost_usd, failed=True)

@@ -1,0 +1,20 @@
+{
+ "run_at": "2026-12-24T05:19:58+00:00",
+ "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai",
+ "version": 2,
+ "aside": true,
+ "cases": 7,
+ "cut_short": 0,
+ "cost_cut_short_usd": 0,
+ "totals": {
+  "runs": 35,
+  "right": 34,
+  "false_successes": 0,
+  "wrong_records": 0,
+  "refused_claims": 0,
+  "should_be_fixed": 20,
+  "handed_over_without_need": 1,
+  "cost_usd": 0.021285,
+  "median_seconds": 7.6
+ }
+}

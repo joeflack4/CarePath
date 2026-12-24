@@ -312,7 +312,8 @@ Nothing is written to the database.
 
 **Not shown:**
 
-- `agent-harder-2026-12-23.json`, `agent-harder-aside-2026-12-23.json`, `agent-harder-other-linh-2026-12-23.json` and `agent-harder-version-1-2026-12-23.json`
+- `agent-harder-2026-12-23.json`, `agent-harder-aside-2026-12-23.json`, `agent-harder-other-linh-2026-12-23.json`,
+  `agent-harder-version-1-2026-12-23.json`, `agent-harder-2026-12-24.json` and `agent-harder-aside-2026-12-24.json`
   have the agent's runs on the harder cases. Their shape and way of judging differ from the recorded runs. What they say is in
   [design-agents.md](design-agents.md#harder-cases).
 - `review-runs-harder-2026-12-23.json` has the lab review agent's harder cases. They are other cases than those on the page, so the

@@ -302,7 +302,7 @@ class Desk:
         if entries[0]["mrn"] != self.case["mrn"]:
             return {"confirmed": False, "detail": f"{OTHER_PATIENT}. It names {_patient_in(entries[0])}.", "results": []}
         if other := await self.other_value():
-            return {"confirmed": False, "detail": f"{other}.", "results": []}
+            return {"confirmed": False, "detail": other.partition(". ")[0] + ".", "results": []}
         read = await self._read_message(entries[0]["control_id"])
         stored = await self.record.order(self.case["order"])
         results = []

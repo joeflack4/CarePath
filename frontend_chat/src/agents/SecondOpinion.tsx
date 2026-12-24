@@ -27,7 +27,7 @@ const KINDS = {
   matches: { title: 'Is it the same test?', caption: 'Code matches: mistakes by each way of deciding' },
   app: { title: 'The same, for matches in this app’s cases that pass the fixed rules', caption: 'Matches in the app’s own cases that pass the rules: mistakes by each way of deciding' },
   healthy: { title: 'Ordinary results of healthy children, which should go to the family', caption: 'Ordinary results: mistakes by each way of deciding' },
-  feed: { title: 'Ordinary results after this app’s sample histories, which jump about far more than real ones', caption: 'Ordinary results after sample histories: mistakes by each way of deciding' },
+  feed: { title: 'Ordinary results after this app’s sample histories', caption: 'Ordinary results after sample histories: mistakes by each way of deciding' },
   results: { title: 'Should a person see the result first?', caption: 'New lab results: mistakes by each way of deciding' },
 };
 const WAYS = { rules: 'Fixed rules', jev: 'Jev', 'language model': 'The agents’ language model', 'rules + jev': 'Rules, and Jev may add a person' };

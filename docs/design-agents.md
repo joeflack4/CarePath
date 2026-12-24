@@ -432,7 +432,7 @@ the code matches in the app's own cases that pass the rules, and ordinary result
 | **New results:** missed, of 35 | 7 | 0 | 0 |
 | Shown to a person for nothing, of 35 | 0 | 0 | 0 |
 | **Healthy children with normal variation:** held back for nothing, of 100 | 0 | 1 | 3 |
-| **After the app's sample histories:** ordinary results held back, of 100 | 0 | 76 | 99 |
+| **After the app's sample histories,** 2026-12-24: ordinary results held back, of 100 | 0 | 1 | 33 |
 | Time, and cost for 1,000 | none | 0.08 s, $0.02 | 0.4 s, $0.02 |
 
 - **Missed** means that nothing was found wrong. A person approves every match anyway, but would get no warning.
@@ -444,8 +444,8 @@ the code matches in the app's own cases that pass the rules, and ordinary result
   and people stop reading warnings that are often wrong.
 - **Jev's limit for results is 0.9.** In a quick check at 0.5, it raised 9 of 50 healthy daily panels whose values wander by a tenth of the range's width.
   On the half for setting limits, 0.9 finds 12 of the 14 results that the rules miss, and 0.5 finds all.
-- **The app's sample histories are the exception.** Their values jump about and often leave their ranges, so Jev has a reason to ask. In the app
-  this is rare, because almost every sample message has something that the rules flag. Steadier histories: [#109](https://github.com/joeflack4/CarePath/issues/109).
+- **The app's sample histories were random until 2026-12-24.** Values jumped about and often left their ranges, so Jev held back 76 of 100 ordinary results and the language model 99.
+  Now each child has a level of their own for each test, and a few unusual results on purpose ([`synthetic.py`](../features/lab_feed/synthetic.py), [#109](https://github.com/joeflack4/CarePath/issues/109)).
 - **What isn't known:** the items are made up, and no clinician has checked their labels.
 - **To try it:** the case "The name and unit fit, but the lab's code says urine", and the lab result "Inside its range, but falling every time". The first
   came after the recorded runs, so it isn't in their totals.

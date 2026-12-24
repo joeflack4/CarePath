@@ -65,7 +65,8 @@ test('lab trends mark abnormal and corrected results by more than colour', async
   await expect(labs(page).getByText('6.9 before correction')).toBeVisible()
   const table = labs(page).getByRole('table', { name: 'Potassium results' })
   await expect(table.getByText('Corrected, was 6.9')).toBeVisible()
-  await expect(table.getByText('High').first()).toBeVisible()
+  await labs(page).getByRole('button', { name: /Leukocytes/ }).click()
+  await expect(labs(page).getByRole('table', { name: 'Leukocytes results' }).getByText('High').first()).toBeVisible()
 
   // A result that is text, with its escapes resolved
   await page.goto('/#home/MRN1004')

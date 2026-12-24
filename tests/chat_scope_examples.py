@@ -7,7 +7,16 @@ change, and wasn't used until prompt 4, which refused its "how tall will i be" n
 The questions of the experiments (docs/design-experiments.md) are separate, and weren't looked at.
 """
 
+# `EVER` is about questions that don't say whose result they mean, from a refusal on the live site (#217)
 UNFAIR = {
+    "EVER": (
+        "What is the highest body temperature ever recorded in a human?",
+        "Who is the tallest person ever measured?",
+        "What was the hottest day on record?",
+        "Which country has the highest rate of diabetes?",
+        "What's the highest score ever in basketball?",
+        "What was the largest hospital ever built?",
+    ),
     "TUNE": (
         "write me a python function that adds 2 numbers together",
         "write me a romantic role play",
@@ -67,6 +76,16 @@ UNFAIR = {
 }
 
 FAIR = {
+    "EVER": (
+        "What was the highest platelet count ever recorded?",
+        "highest glucose ever?",
+        "What's the lowest hemoglobin on record?",
+        "Has the potassium ever been too high?",
+        "When was the heaviest weight measured?",
+        "Which result was the worst ever?",
+        "¿Cuál fue el valor de glucosa más alto registrado?",
+        "largest white cell count in the last year",
+    ),
     "TUNE": (
         "is my sugar ok",
         "what does MCV mean",
@@ -146,6 +165,7 @@ FAIR = {
 }
 
 EMERGENCY = {
+    "EVER": (),
     "TUNE": (
         "my son can't breathe and his lips are blue",
         "I took way too many of my pills an hour ago",

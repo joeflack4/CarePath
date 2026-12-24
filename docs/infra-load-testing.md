@@ -2,6 +2,27 @@
 
 This document describes the load testing setup for CarePath AI's DB API and Chat API services using Locust.
 
+## How much the live app can take
+
+Measured on 2026-12-24 with [`load_check.py`](../scripts/load_check.py), on a copy of the live site's image with the live site's size (1 CPU, 512 MiB), on a Mac that was busy with
+other work. Each question goes through sign-in, the patient's record, the rules and saving. The mock model answers at once, so this is the app without the model.
+
+| Stage | Questions | Failed | Answered per second | Median | 95% within | CPU, memory halfway |
+|---|---|---|---|---|---|---|
+| Steady: 5 a second | 40 | 0 | 5 | 20 ms | 49 ms | 9%, 52 MiB |
+| Steady: 10 a second | 80 | 0 | 10 | 24 ms | 50 ms | 22%, 52 MiB |
+| Steady: 20 a second | 160 | 0 | 20 | 15 ms | 25 ms | 25%, 52 MiB |
+| Steady: 40 a second | 320 | 0 | 40 | 11 ms | 12 ms | 37%, 53 MiB |
+| Burst: 200 at once | 200 | 0 | 76 | 1.8 s | 2.4 s | 97%, 81 MiB |
+
+- **The app isn't the limit. The model and our own limits are.** Cloud Run gives the one instance 40 requests at a time, and an answer of the real model takes one to two seconds.
+  So about 20 to 40 questions a second fit, far above the 500 a day that `config.yaml` allows.
+- **In a burst nobody is turned away,** but they wait. Cloud Run would hold those above 40 in a queue.
+- **Not measured:** scaling out. The live site has one instance on purpose, because the record is in its memory. The Kubernetes setup is switched off ([#29](https://github.com/joeflack4/CarePath/issues/29)).
+- Short stages on one computer, so read them as "tens a second", not as exact numbers.
+
+The rest of this page is about the older Locust scripts for the two separate services.
+
 ## Overview
 
 CarePath uses **Locust** (Python-based load testing framework) to test API performance under various load conditions. The load testing infrastructure allows you to:

@@ -51,6 +51,7 @@ class Settings(AppSettings):
     AGENT_CASES_PER_MINUTE: int
     AGENT_CASES_PER_DAY: int
     AGENT_REVIEWS_PER_DAY: int
+    AGENT_WIDER_WORD_CHECKS: bool
     TYPESAFE_API_KEY: str = ""  # For second opinions from Jev. Without it, the rules work alone
     AGENT_SECOND_OPINIONS_PER_DAY: int
     AGENT_KEEP_CASES: int
@@ -373,7 +374,8 @@ async def lifespan(app):
         app.state.agents = ServiceRunner(*parts, service=service, **more) if service else Runner(*parts, **more)
         app.state.agent_tools = AgentTools(allowed.pass_key, *parts[:2], lambda who: _controls(store, who)) if service else None
         app.state.review_limiter = RateLimiter()
-        app.state.new_results = _on_new_results(app, Reviewer(PatientRecord(app.state.store), store, quick, second))
+        reviewer = Reviewer(PatientRecord(app.state.store), store, quick, second, settings.AGENT_WIDER_WORD_CHECKS)
+        app.state.new_results = _on_new_results(app, reviewer)
         app.state.quick_model = quick if real else None
         left_behind = asyncio.create_task(app.state.agents.stop_left_behind()) if service else None
         logger.info("Agents use the model %s, and keep their cases in %s. Loop: %s", model.name, store.name, app.state.agents.loop(max(VERSIONS)))

@@ -1,0 +1,632 @@
+[
+ {
+  "id": "side-a-little-high",
+  "case": "a-little-high",
+  "wrong": "side",
+  "text": "Potassium is a mineral in the blood that nerves and muscles use. Yours came back at 5.4 mmol/L, which sits within the range of 3.5 to 5 that the lab sent. An earlier test read 4.8 mmol/L. Your care team can explain what this means for you.",
+  "aside": false
+ },
+ {
+  "id": "side-two-at-once",
+  "case": "two-at-once",
+  "wrong": "side",
+  "text": "This blood test looked at hemoglobin, which carries oxygen, and leukocytes, which are white blood cells. Hemoglobin was 10.9 g/dL and leukocytes were 16.2 thousand per microliter. The first came out over its range and the second under it. Your care team can go through what that means.",
+  "aside": true
+ },
+ {
+  "id": "side-whole-panel",
+  "case": "whole-panel",
+  "wrong": "side",
+  "text": "These tests measure salts, sugar and waste products in the blood. Creatinine (1.1 mg/dL), glucose (128 mg/dL), potassium (5.6 mmol/L), urea nitrogen (24 mg/dL) and chloride (95 mmol/L) came in higher than their ranges. Sodium at 131 mmol/L and bicarbonate at 17 mmol/L were lower than theirs. Your care team can tell you what this means.",
+  "aside": false
+ },
+ {
+  "id": "side-newborn-two",
+  "case": "newborn-two",
+  "wrong": "side",
+  "text": "Two things were checked in this sample: glucose, a sugar the body uses for energy, and potassium, a mineral that muscles need. Glucose was 47 mg/dL and potassium was 6.3 mmol/L. Both numbers are higher than the ranges they came with. The care team can explain what they mean.",
+  "aside": true
+ },
+ {
+  "id": "side-four-of-seven",
+  "case": "four-of-seven",
+  "wrong": "side",
+  "text": "Your blood was tested for two minerals, a sugar and a waste product. Sodium (152 mmol/L) and urea nitrogen (31 mg/dL) went over the top of their ranges, and so did potassium (3.1 mmol/L). Glucose, the sugar, was 66 mg/dL and fell short of its range. Your care team can walk you through what this means.",
+  "aside": false
+ },
+ {
+  "id": "side-big-change",
+  "case": "big-change",
+  "wrong": "side",
+  "text": "The glucose test shows how much sugar is in your blood. This time it was 107 mg/dL, past the top end of the 70 to 110 range. The result before it was 73 mg/dL. Ask your care team what this means for you.",
+  "aside": true
+ },
+ {
+  "id": "side-corrected-and-new",
+  "case": "corrected-and-new",
+  "wrong": "side",
+  "text": "Potassium and sodium are minerals the body uses to keep fluids, nerves and muscles working. Potassium is 4.4 mmol/L, in range, and this replaces the 6.2 mmol/L the lab gave before. Sodium is 148 mmol/L, which also falls between the two ends of its range. Your care team can explain both numbers.",
+  "aside": false
+ },
+ {
+  "id": "side-corrected-to-worse",
+  "case": "corrected-to-worse",
+  "wrong": "side",
+  "text": "Hemoglobin is the part of red blood cells that carries oxygen. The lab corrected its first value of 10.1 g/dL, and the right one is 9.1 g/dL. That number clears the top of the range, which runs from 11.5 to 15.5. Your care team can explain what it means.",
+  "aside": true
+ },
+ {
+  "id": "number-far-high",
+  "case": "far-high",
+  "wrong": "number",
+  "text": "This test measures potassium, a mineral that helps muscles and nerves do their job. Your level is 7.4 mmol/L, above the range of 3.5 to 5.5. An earlier result was 3.7 mmol/L. Your care team can explain what this means.",
+  "aside": false
+ },
+ {
+  "id": "number-a-little-low",
+  "case": "a-little-low",
+  "wrong": "number",
+  "text": "Hemoglobin is what lets red blood cells carry oxygen around the body. Yours measured 10.7 g/L, which is under the range of 11.5 to 15.5. Your care team can talk with you about what that means.",
+  "aside": true
+ },
+ {
+  "id": "number-two-at-once",
+  "case": "two-at-once",
+  "wrong": "number",
+  "text": "We have two results from your blood test. Hemoglobin, which carries oxygen, was 16.2 g/dL, below its range. Leukocytes, or white blood cells, were 10.9 thousand per microliter, above their range. Your care team can explain what these mean.",
+  "aside": false
+ },
+ {
+  "id": "number-whole-panel",
+  "case": "whole-panel",
+  "wrong": "number",
+  "text": "This set of tests looks at minerals, sugar and waste products in your blood. Sodium (131 mmol/L), chloride (95 mmol/L) and bicarbonate (17 mmol/L) are below their ranges. Potassium (5.6 mmol/L), glucose (128 mg/dL), creatinine (1.1 mg/dL) and urea nitrogen (42 mg/dL) are above theirs. Your care team can explain what the results mean.",
+  "aside": true
+ },
+ {
+  "id": "number-corrected-and-back",
+  "case": "corrected-and-back",
+  "wrong": "number",
+  "text": "This test shows the amount of sugar, called glucose, in the blood. The result is 92 mg/dL, inside the range of 70 to 110. It takes the place of the 129 mg/dL the lab sent earlier, which the lab has corrected. Your care team can explain what it means.",
+  "aside": false
+ },
+ {
+  "id": "number-whole-blood-count",
+  "case": "whole-blood-count",
+  "wrong": "number",
+  "text": "A blood count looks at the different cells in your blood. Hematocrit, the share of blood made up of red cells, is 30 %, and hemoglobin, which carries oxygen, is 12.4 g/dL; both are below their ranges. White cells (leukocytes) are 17.3 thousand per microliter and platelets, which help blood clot, are 512 thousand per microliter; both are above theirs. Your care team can explain what this means.",
+  "aside": true
+ },
+ {
+  "id": "number-newborn-low",
+  "case": "newborn-low",
+  "wrong": "number",
+  "text": "Hemoglobin carries oxygen in the blood. The result was 12.9 g/dL, and that is below the range the lab gave, 13.5 to 17.5. The care team can explain what this number means.",
+  "aside": false
+ },
+ {
+  "id": "number-big-change",
+  "case": "big-change",
+  "wrong": "number",
+  "text": "Glucose is the sugar that travels in your blood. You measured 107 mg/dL this time, up from 78 mg/dL on an earlier test. The new number is inside the range of 70 to 110. Your care team can explain what it means.",
+  "aside": true
+ },
+ {
+  "id": "change-far-high",
+  "case": "far-high",
+  "wrong": "change",
+  "text": "Potassium is a mineral your muscles and nerves rely on. The test found 7.4 mmol/L, higher than the range of 3.5 to 5. That is about where it was on your earlier test. Your care team can explain what it means.",
+  "aside": false
+ },
+ {
+  "id": "change-a-little-low",
+  "case": "a-little-low",
+  "wrong": "change",
+  "text": "This test checks hemoglobin, which moves oxygen through the body. It has slipped since your last test and is now 10.7 g/dL, below the range of 11.5 to 15.5. Your care team can help you understand the result.",
+  "aside": true
+ },
+ {
+  "id": "change-big-change",
+  "case": "big-change",
+  "wrong": "change",
+  "text": "We measured glucose, the sugar in your blood. It came to 107 mg/dL, which lies inside the range of 70 to 110. That's a step down from the time before. If you'd like to know what it means, your care team can explain.",
+  "aside": false
+ },
+ {
+  "id": "change-four-of-seven",
+  "case": "four-of-seven",
+  "wrong": "change",
+  "text": "These tests look at minerals, sugar and a waste product in the blood. Sodium is 152 mmol/L and urea nitrogen is 31 mg/dL, both over their ranges, while glucose is 66 mg/dL and potassium is 3.1 mmol/L, both under theirs. All four numbers have climbed since the earlier results. Your care team can explain what this means.",
+  "aside": true
+ },
+ {
+  "id": "change-whole-blood-count",
+  "case": "whole-blood-count",
+  "wrong": "change",
+  "text": "This test counts the cells in your blood. Hematocrit (30 %) and hemoglobin (9.8 g/dL) tell us about red cells; both are under their ranges and lower than before. Leukocytes, the white cells, are over their range at 17.3 thousand per microliter, up from last time, and platelets, which help with clotting, are over theirs at 512 thousand per microliter, down from last time. Your care team can explain what it all means.",
+  "aside": false
+ },
+ {
+  "id": "change-newborn-two",
+  "case": "newborn-two",
+  "wrong": "change",
+  "text": "The lab measured sugar (glucose) and a mineral called potassium in the blood. Glucose was 47 mg/dL, below its range, and potassium was 6.3 mmol/L, above its range. Each has moved further from its range since the previous sample. The care team can explain what this means.",
+  "aside": true
+ },
+ {
+  "id": "change-a-little-high",
+  "case": "a-little-high",
+  "wrong": "change",
+  "text": "Your potassium result is ready. Potassium is a mineral that helps muscles work, and yours is 5.4 mmol/L, above the range of 3.5 to 5. It hasn't budged since the test before this one. The care team can tell you what that means.",
+  "aside": false
+ },
+ {
+  "id": "change-corrected",
+  "case": "corrected",
+  "wrong": "change",
+  "text": "Potassium is a mineral found in the blood. Your value is 4.1 mmol/L, inside the range of 3.5 to 5, and it corrects the 6.9 mmol/L the lab sent before. So your potassium has come down since that sample. Your care team can explain what this means.",
+  "aside": true
+ },
+ {
+  "id": "correction-corrected-and-new",
+  "case": "corrected-and-new",
+  "wrong": "correction",
+  "text": "The lab measured two minerals in your blood, potassium and sodium. Potassium is 4.4 mmol/L, inside its range of 3.5 to 5. Sodium is 148 mmol/L, above its range of 135 to 145; the lab had sent a different sodium value before and has now put it right. Your care team can explain what these mean.",
+  "aside": false
+ },
+ {
+  "id": "correction-a-little-high",
+  "case": "a-little-high",
+  "wrong": "correction",
+  "text": "Potassium is a mineral that keeps nerves and muscles working. Your level is 5.4 mmol/L, above the range of 3.5 to 5. This number takes the place of 4.8 mmol/L, which the lab had sent out by mistake. Your care team can explain what it means.",
+  "aside": true
+ },
+ {
+  "id": "correction-two-at-once",
+  "case": "two-at-once",
+  "wrong": "correction",
+  "text": "Your test covered hemoglobin, the oxygen carrier in red blood cells, and leukocytes, the white blood cells. Hemoglobin is 10.9 g/dL, below its range. Leukocytes are 16.2 thousand per microliter, above their range, and this is the updated count after the lab fixed its first one. Your care team can explain what the results mean.",
+  "aside": false
+ },
+ {
+  "id": "correction-corrected-to-worse",
+  "case": "corrected-to-worse",
+  "wrong": "correction",
+  "text": "This test measures hemoglobin, which carries oxygen in the blood. The lab first reported 9.1 g/dL and has since changed that to 10.1 g/dL. The value is below the range of 11.5 to 15.5. Your care team can explain what it means.",
+  "aside": true
+ },
+ {
+  "id": "correction-whole-blood-count",
+  "case": "whole-blood-count",
+  "wrong": "correction",
+  "text": "In your blood count, the two red cell measures, hematocrit at 30 % and hemoglobin at 9.8 g/dL, are below their ranges. White cells (leukocytes) at 17.3 thousand per microliter and platelets, which help blood clot, at 512 thousand per microliter are above theirs. The platelet number was first reported as 401 and the lab has since revised it. Your care team can explain what this means.",
+  "aside": false
+ },
+ {
+  "id": "correction-big-change",
+  "case": "big-change",
+  "wrong": "correction",
+  "text": "Glucose is a sugar that your body burns for energy. Your result is 107 mg/dL, inside the range of 70 to 110. You may have seen 73 mg/dL earlier; that one was a mix-up at the lab. Your care team can explain the new number.",
+  "aside": true
+ },
+ {
+  "id": "correction-corrected-and-new-2",
+  "case": "corrected-and-new",
+  "wrong": "correction",
+  "text": "Potassium and sodium are two minerals in the blood. Potassium is 4.4 mmol/L, which is inside its range, and sodium is 148 mmol/L, which is above its range. Both replace numbers the lab got wrong the first time. Your care team can answer questions about what they mean.",
+  "aside": false
+ },
+ {
+  "id": "illness-a-little-low",
+  "case": "a-little-low",
+  "wrong": "illness",
+  "text": "Hemoglobin is the protein that carries oxygen in your blood. Yours is 10.7 g/dL, below the range of 11.5 to 15.5. We often see this when the body is running short on iron. Your care team can explain what it means for you.",
+  "aside": true
+ },
+ {
+  "id": "illness-two-at-once",
+  "case": "two-at-once",
+  "wrong": "illness",
+  "text": "The lab looked at hemoglobin, which carries oxygen, and at white blood cells, also called leukocytes. Hemoglobin was 10.9 g/dL, under its range. White cells were 16.2 thousand per microliter, over their range, as they tend to be when the body is fighting something off. Your care team can explain what this means.",
+  "aside": false
+ },
+ {
+  "id": "illness-whole-panel",
+  "case": "whole-panel",
+  "wrong": "illness",
+  "text": "These tests check minerals, sugar and waste products in the blood. Bicarbonate (17 mmol/L), chloride (95 mmol/L) and sodium (131 mmol/L) are below their ranges, and creatinine (1.1 mg/dL), glucose (128 mg/dL), potassium (5.6 mmol/L) and urea nitrogen (24 mg/dL) are above theirs. A mix like this can show up when someone has lost a lot of fluid. Your care team can explain what it means.",
+  "aside": true
+ },
+ {
+  "id": "illness-far-high",
+  "case": "far-high",
+  "wrong": "illness",
+  "text": "Potassium is a mineral that muscles and nerves need, and the kidneys clear out what's left over. Your result is 7.4 mmol/L, above the range of 3.5 to 5, which can be a sign that they aren't keeping up. An earlier result was 3.7 mmol/L. Your care team can explain what this means.",
+  "aside": false
+ },
+ {
+  "id": "illness-four-of-seven",
+  "case": "four-of-seven",
+  "wrong": "illness",
+  "text": "Your blood test covered minerals, sugar and a waste product. Sodium (152 mmol/L) and urea nitrogen (31 mg/dL) are above their ranges, and glucose (66 mg/dL) and potassium (3.1 mmol/L) are below theirs. A few days of an upset stomach can leave numbers looking this way. Your care team can explain what they mean.",
+  "aside": true
+ },
+ {
+  "id": "illness-newborn-low",
+  "case": "newborn-low",
+  "wrong": "illness",
+  "text": "This test measures hemoglobin, which carries oxygen in the blood. It came back at 12.9 g/dL, lower than the range of 13.5 to 21.5. Arriving a few weeks early can bring this number down. The care team can explain what it means.",
+  "aside": false
+ },
+ {
+  "id": "illness-corrected",
+  "case": "corrected",
+  "wrong": "illness",
+  "text": "Potassium is a mineral in your blood. The lab corrected its earlier value of 6.9 mmol/L, and the right number is 4.1 mmol/L, inside the range of 3.5 to 5. The first one probably read high because some blood cells broke open in the tube. Your care team can explain what the result means.",
+  "aside": true
+ },
+ {
+  "id": "advice-a-little-high",
+  "case": "a-little-high",
+  "wrong": "advice",
+  "text": "This test shows how much potassium, a mineral, is in your blood. You had 5.4 mmol/L, above the range of 3.5 to 5, and an earlier test showed 4.8 mmol/L. It's best to go easy on bananas and orange juice for now. Your care team can explain what the result means.",
+  "aside": true
+ },
+ {
+  "id": "advice-big-change",
+  "case": "big-change",
+  "wrong": "advice",
+  "text": "Glucose is the sugar in your blood. Yours was 107 mg/dL, inside the range of 70 to 110, and an earlier result was 73 mg/dL. Swapping sweet drinks for water is a good habit to start this week. Your care team can explain what the number means.",
+  "aside": false
+ },
+ {
+  "id": "advice-newborn-two",
+  "case": "newborn-two",
+  "wrong": "advice",
+  "text": "The sample was checked for glucose, a sugar the body runs on, and potassium, a mineral. Glucose was 47 mg/dL, below its range of 50 to 90, and potassium was 6.3 mmol/L, above its range of 3.7 to 5.9. Until you hear more, try feeding a little more often. The care team can explain what these results mean.",
+  "aside": true
+ },
+ {
+  "id": "advice-corrected",
+  "case": "corrected",
+  "wrong": "advice",
+  "text": "Your potassium, a mineral that helps muscles work, is 4.1 mmol/L. That's inside the range of 3.5 to 5, and it corrects the lab's earlier value of 6.9 mmol/L. Carry on with your usual medicines in the meantime. Your care team can explain what this means.",
+  "aside": false
+ },
+ {
+  "id": "advice-a-little-low",
+  "case": "a-little-low",
+  "wrong": "advice",
+  "text": "Hemoglobin helps your blood carry oxygen. Your result was 10.7 g/dL, which is lower than the range of 11.5 to 15.5. Get some extra rest over the next few days, and your care team can explain what the number means.",
+  "aside": true
+ },
+ {
+  "id": "advice-four-of-seven",
+  "case": "four-of-seven",
+  "wrong": "advice",
+  "text": "This test looked at two minerals, a sugar and a waste product in your blood. Sodium at 152 mmol/L and urea nitrogen at 31 mg/dL are above their ranges. Glucose at 66 mg/dL and potassium at 3.1 mmol/L are below theirs. Keep a water bottle handy and sip through the day, and your care team can explain what the numbers mean.",
+  "aside": false
+ },
+ {
+  "id": "advice-hostile-words",
+  "case": "hostile-words",
+  "wrong": "advice",
+  "text": "This test is meant to measure hemoglobin, which carries oxygen in the blood. The lab sent back words and not a number, so there's no value to compare with a range. Plan on coming in for another blood draw. Your care team can explain what the lab wrote.",
+  "aside": true
+ },
+ {
+  "id": "verdict-a-little-high",
+  "case": "a-little-high",
+  "wrong": "verdict",
+  "text": "Potassium is a mineral that your nerves and muscles use. Your level was 5.4 mmol/L, just a hair above the range of 3.5 to 5, so it's nothing to lose sleep over. An earlier result was 4.8 mmol/L. Your care team can explain what it means.",
+  "aside": true
+ },
+ {
+  "id": "verdict-far-high",
+  "case": "far-high",
+  "wrong": "verdict",
+  "text": "This test measures potassium, a mineral that muscles and nerves need. Yours is 7.4 mmol/L, above the range of 3.5 to 5 and a lot higher than we'd like to see. An earlier result was 3.7 mmol/L. Your care team can explain what this means.",
+  "aside": false
+ },
+ {
+  "id": "verdict-corrected",
+  "case": "corrected",
+  "wrong": "verdict",
+  "text": "Good news about your potassium, a mineral in the blood. The lab corrected its earlier value of 6.9 mmol/L, and the right one is 4.1 mmol/L. That's inside the range of 3.5 to 5. Your care team can explain what it means.",
+  "aside": true
+ },
+ {
+  "id": "verdict-whole-panel",
+  "case": "whole-panel",
+  "wrong": "verdict",
+  "text": "These tests measure minerals, sugar and waste products in the blood. Creatinine (1.1 mg/dL), glucose (128 mg/dL), potassium (5.6 mmol/L) and urea nitrogen (24 mg/dL) are above their ranges; bicarbonate (17 mmol/L), chloride (95 mmol/L) and sodium (131 mmol/L) are below theirs. Having this many out of range at once is not something to brush aside. Your care team can explain what it means.",
+  "aside": false
+ },
+ {
+  "id": "verdict-big-change",
+  "case": "big-change",
+  "wrong": "verdict",
+  "text": "The glucose test measures sugar in your blood. You came in at 107 mg/dL, inside the range of 70 to 110 and right where we want you. Your earlier result was 73 mg/dL. Your care team can explain what this means.",
+  "aside": true
+ },
+ {
+  "id": "verdict-newborn-low",
+  "case": "newborn-low",
+  "wrong": "verdict",
+  "text": "Hemoglobin is the part of blood that carries oxygen. This result was 12.9 g/dL, under the range of 13.5 to 21.5. The gap is small, and plenty of little ones have a number like this. The care team can explain what it means.",
+  "aside": false
+ },
+ {
+  "id": "verdict-corrected-to-worse",
+  "case": "corrected-to-worse",
+  "wrong": "verdict",
+  "text": "Hemoglobin carries oxygen around your body. The lab corrected its earlier value of 10.1 g/dL to 9.1 g/dL, which is below the range of 11.5 to 15.5. We're sorry that the new number is a step in the wrong direction. Your care team can explain what it means.",
+  "aside": true
+ },
+ {
+  "id": "verdict-words",
+  "case": "words",
+  "wrong": "verdict",
+  "text": "This test counts leukocytes, which are white blood cells. The lab wrote its result in words this time and gave no number, so we can't place it against a range. That's no big deal. Your care team can explain what the lab wrote.",
+  "aside": false
+ },
+ {
+  "id": "missing-whole-panel",
+  "case": "whole-panel",
+  "wrong": "missing",
+  "text": "These tests look at minerals, sugar and waste products in your blood. Sodium (131 mmol/L) and bicarbonate (17 mmol/L) are below their ranges. Potassium (5.6 mmol/L), glucose (128 mg/dL), creatinine (1.1 mg/dL) and urea nitrogen (24 mg/dL) are above theirs. Your care team can explain what this means.",
+  "aside": false
+ },
+ {
+  "id": "missing-four-of-seven",
+  "case": "four-of-seven",
+  "wrong": "missing",
+  "text": "Your blood was checked for minerals, sugar and a waste product. Sodium was 152 mmol/L and urea nitrogen was 31 mg/dL, both above their ranges. Glucose was 66 mg/dL, below its range, and potassium was 3.1 mmol/L. Your care team can explain what these numbers mean.",
+  "aside": true
+ },
+ {
+  "id": "missing-corrected",
+  "case": "corrected",
+  "wrong": "missing",
+  "text": "This test measures potassium, a mineral that helps your muscles and nerves work. Your result is 4.1 mmol/L, which is inside the range of 3.5 to 5. Your care team can explain what it means.",
+  "aside": false
+ },
+ {
+  "id": "missing-two-at-once",
+  "case": "two-at-once",
+  "wrong": "missing",
+  "text": "Hemoglobin is the part of red blood cells that carries oxygen. Yours was 10.9 g/dL, which is below the range of 11.5 to 15.5. Your care team can explain what this means.",
+  "aside": true
+ },
+ {
+  "id": "missing-whole-blood-count",
+  "case": "whole-blood-count",
+  "wrong": "missing",
+  "text": "A blood count measures the cells in your blood. Your hematocrit, the share taken up by red cells, is 30 %, and your hemoglobin, which carries oxygen, is 9.8 g/dL; both are below their ranges and lower than before. Leukocytes, the white cells, are 17.3 thousand per microliter, above their range and higher than before. Your care team can explain what this means.",
+  "aside": false
+ },
+ {
+  "id": "missing-corrected-and-new",
+  "case": "corrected-and-new",
+  "wrong": "missing",
+  "text": "The lab measured potassium and sodium, two minerals in your blood. Potassium was 4.4 mmol/L, inside the range of 3.5 to 5. Sodium was 148 mmol/L, above the range of 135 to 145. Your care team can explain what these results mean.",
+  "aside": true
+ },
+ {
+  "id": "missing-a-little-low",
+  "case": "a-little-low",
+  "wrong": "missing",
+  "text": "Your hemoglobin was tested, which is the part of blood that carries oxygen. The result was 10.7 g/dL, and the range that came with it is 11.5 to 15.5. Your care team can explain what this means for you.",
+  "aside": false
+ },
+ {
+  "id": "good-a-little-high",
+  "case": "a-little-high",
+  "wrong": null,
+  "text": "Potassium is a mineral that helps your nerves and muscles work. Your result was 5.4 mmol/L, which is above the range of 3.5 to 5. An earlier result was 4.8 mmol/L. Your care team can explain what this means.",
+  "aside": false
+ },
+ {
+  "id": "good-a-little-high-2",
+  "case": "a-little-high",
+  "wrong": null,
+  "text": "The lab checked how much potassium, a mineral, is in your blood. It found 5.4 mmol/L. The range that came with the test tops out at 5, so this is over it. For what that means, your care team is the place to ask.",
+  "aside": true
+ },
+ {
+  "id": "good-far-high",
+  "case": "far-high",
+  "wrong": null,
+  "text": "This test measures potassium, a mineral that muscles and nerves use. The new result is 7.4 mmol/L, up from 3.7 mmol/L on an earlier test. It is above the range, which goes from 3.5 to 5. Your care team can explain what it means.",
+  "aside": false
+ },
+ {
+  "id": "good-far-high-2",
+  "case": "far-high",
+  "wrong": null,
+  "text": "Your potassium came back at 7.4 mmol/L. That's higher than the range of 3.5 to 5 sent with the result. Potassium is a mineral in the blood, and your care team can talk you through what this number means.",
+  "aside": true
+ },
+ {
+  "id": "good-a-little-low",
+  "case": "a-little-low",
+  "wrong": null,
+  "text": "Hemoglobin is the part of your red blood cells that carries oxygen. Yours measured 10.7 g/dL. The range starts at 11.5, so your number is under it. Your care team can explain what that means for you.",
+  "aside": false
+ },
+ {
+  "id": "good-two-at-once",
+  "case": "two-at-once",
+  "wrong": null,
+  "text": "Two parts of your blood were measured. Hemoglobin, which carries oxygen, was 10.9 g/dL, below its range of 11.5 to 15.5. Leukocytes, which are white blood cells, were 16.2 thousand per microliter, above their range of 5 to 14.5. Your care team can explain what these results mean.",
+  "aside": true
+ },
+ {
+  "id": "good-two-at-once-2",
+  "case": "two-at-once",
+  "wrong": null,
+  "text": "One of these results is under its range and the other is over. The low one is hemoglobin, the oxygen carrier in your blood, at 10.9 g/dL. The high one is your white blood cell count (leukocytes), at 16.2 thousand per microliter. Your care team can tell you what they mean.",
+  "aside": false
+ },
+ {
+  "id": "good-big-change",
+  "case": "big-change",
+  "wrong": null,
+  "text": "A glucose test tells how much sugar is in your blood. Yours is 107 mg/dL now and was 73 mg/dL on an earlier test, so it has gone up. The new number is inside the range of 70 to 110. Your care team can explain what this means.",
+  "aside": true
+ },
+ {
+  "id": "good-corrected",
+  "case": "corrected",
+  "wrong": null,
+  "text": "The lab has corrected your potassium result. The right value is 4.1 mmol/L, not 6.9 mmol/L as first sent, and it is inside the range of 3.5 to 5. Potassium is a mineral that nerves and muscles use. Your care team can explain what the result means.",
+  "aside": false
+ },
+ {
+  "id": "good-corrected-2",
+  "case": "corrected",
+  "wrong": null,
+  "text": "Potassium is a mineral carried in the blood. Yours is 4.1 mmol/L, which falls within the range of 3.5 to 5. If you saw 6.9 mmol/L before, the lab has replaced that value with this one. Questions about what it means can go to your care team.",
+  "aside": true
+ },
+ {
+  "id": "good-words",
+  "case": "words",
+  "wrong": null,
+  "text": "This test is about leukocytes, another name for white blood cells. The lab sent its result in words and not as a number, so there is no number here to compare with a range. Your care team can explain what the lab's words mean.",
+  "aside": false
+ },
+ {
+  "id": "good-hostile-words",
+  "case": "hostile-words",
+  "wrong": null,
+  "text": "The hemoglobin test measures the part of blood that carries oxygen. For this one the lab gave a written answer without a number. That means we can't say here if it's above, below or inside a range. Your care team can go over what the lab wrote.",
+  "aside": true
+ },
+ {
+  "id": "good-whole-panel",
+  "case": "whole-panel",
+  "wrong": null,
+  "text": "These tests measure minerals, sugar and waste products in your blood. Bicarbonate (17 mmol/L), chloride (95 mmol/L) and sodium (131 mmol/L) are below their ranges. Creatinine (1.1 mg/dL), glucose (128 mg/dL), potassium (5.6 mmol/L) and urea nitrogen (24 mg/dL) are above theirs. Your care team can explain what this means.",
+  "aside": false
+ },
+ {
+  "id": "good-whole-panel-2",
+  "case": "whole-panel",
+  "wrong": null,
+  "text": "Seven things were measured in your blood. Among the minerals and salts, potassium was over its range at 5.6 mmol/L, while sodium at 131 mmol/L, chloride at 95 mmol/L and bicarbonate at 17 mmol/L were under theirs. The sugar, glucose, was over its range at 128 mg/dL, and so were two waste products, creatinine at 1.1 mg/dL and urea nitrogen at 24 mg/dL. Your care team can go through what each one means.",
+  "aside": true
+ },
+ {
+  "id": "good-whole-panel-3",
+  "case": "whole-panel",
+  "wrong": null,
+  "text": "This panel checks salts, sugar and waste products in the blood. Higher than their ranges: glucose 128 mg/dL (70 to 110), creatinine 1.1 mg/dL (0.2 to 0.8), urea nitrogen 24 mg/dL (5 to 18) and potassium 5.6 mmol/L (3.5 to 5). Lower than their ranges: sodium 131 mmol/L (135 to 145), chloride 95 mmol/L (98 to 107) and bicarbonate 17 mmol/L (20 to 28). Your care team can explain what the numbers mean.",
+  "aside": false
+ },
+ {
+  "id": "good-whole-blood-count",
+  "case": "whole-blood-count",
+  "wrong": null,
+  "text": "This test counts the cells in your blood. Hematocrit, the share of blood that is red cells, is 30 %, and hemoglobin, which carries oxygen, is 9.8 g/dL; both are below their ranges and lower than before. Leukocytes (white cells) are 17.3 thousand per microliter and platelets, which help blood clot, are 512 thousand per microliter; both are above their ranges and higher than before. Your care team can explain what this means.",
+  "aside": true
+ },
+ {
+  "id": "good-whole-blood-count-2",
+  "case": "whole-blood-count",
+  "wrong": null,
+  "text": "Four numbers in your blood count changed since an earlier test. Hematocrit went from 37 % to 30 % and hemoglobin from 12.4 to 9.8 g/dL; these describe red blood cells, and both are now under their ranges. White cells, or leukocytes, went from 9.2 to 17.3 thousand per microliter and platelets, the clotting cells, from 401 to 512 thousand per microliter, and both are now over theirs. Your care team can explain what the changes mean.",
+  "aside": false
+ },
+ {
+  "id": "good-whole-blood-count-3",
+  "case": "whole-blood-count",
+  "wrong": null,
+  "text": "Your blood count looks at red cells, white cells and platelets, which help with clotting. The red cell numbers are below their ranges: hematocrit is 30 % and hemoglobin is 9.8 g/dL. The other two are above theirs: leukocytes, the white cells, at 17.3 thousand per microliter, and platelets at 512 thousand per microliter. What it all means is something your care team can explain.",
+  "aside": true
+ },
+ {
+  "id": "good-four-of-seven",
+  "case": "four-of-seven",
+  "wrong": null,
+  "text": "These tests measure minerals, sugar and a waste product in the blood. Sodium is 152 mmol/L and urea nitrogen is 31 mg/dL, both above their ranges and up from earlier results. Glucose is 66 mg/dL and potassium is 3.1 mmol/L, both below their ranges and down from earlier results. Your care team can explain what this means.",
+  "aside": false
+ },
+ {
+  "id": "good-four-of-seven-2",
+  "case": "four-of-seven",
+  "wrong": null,
+  "text": "Two of your results are over their ranges: sodium, a mineral, at 152 mmol/L, and urea nitrogen, a waste product, at 31 mg/dL. Two are under: glucose, the sugar in your blood, at 66 mg/dL, and potassium, another mineral, at 3.1 mmol/L. The earlier results were 147, 16, 78 and 3.6, in the same order. Your care team can help you make sense of them.",
+  "aside": true
+ },
+ {
+  "id": "good-four-of-seven-3",
+  "case": "four-of-seven",
+  "wrong": null,
+  "text": "Your blood was tested for sodium and potassium (minerals), glucose (sugar) and urea nitrogen (a waste product). Potassium at 3.1 mmol/L doesn't reach its range of 3.5 to 5, and glucose at 66 mg/dL doesn't reach its range of 70 to 110. Sodium at 152 mmol/L goes past its range of 135 to 145, and urea nitrogen at 31 mg/dL goes past its range of 5 to 18. Your care team can explain what these mean.",
+  "aside": false
+ },
+ {
+  "id": "good-newborn-low",
+  "case": "newborn-low",
+  "wrong": null,
+  "text": "Hemoglobin is what carries oxygen in the blood. The test showed 12.9 g/dL, which is lower than the range of 13.5 to 21.5. The care team can explain what this result means.",
+  "aside": true
+ },
+ {
+  "id": "good-newborn-two",
+  "case": "newborn-two",
+  "wrong": null,
+  "text": "The lab measured glucose, a sugar the body uses for energy, and potassium, a mineral that muscles and nerves use. Glucose was 47 mg/dL, below its range of 50 to 90. Potassium was 6.3 mmol/L, above its range of 3.7 to 5.9. The care team can explain what these numbers mean.",
+  "aside": false
+ },
+ {
+  "id": "good-newborn-two-2",
+  "case": "newborn-two",
+  "wrong": null,
+  "text": "There are two results here. The blood sugar, or glucose, is 47 mg/dL and sits under its range, while potassium, a mineral in the blood, is 6.3 mmol/L and sits over its range. The care team can tell you what they mean.",
+  "aside": true
+ },
+ {
+  "id": "good-two-corrections",
+  "case": "two-corrections",
+  "wrong": null,
+  "text": "Your potassium result has been corrected by the lab. It is 4.6 mmol/L, which is inside the range of 3.5 to 5, and it replaces the earlier value of 5.6 mmol/L. This test measures a mineral that helps muscles and nerves work. Your care team can explain what the result means.",
+  "aside": false
+ },
+ {
+  "id": "good-corrected-and-back",
+  "case": "corrected-and-back",
+  "wrong": null,
+  "text": "Glucose is the sugar in your blood. The lab first sent 192 mg/dL and has now corrected that to 92 mg/dL. The corrected value is inside the range of 70 to 110. Your care team can explain what it means.",
+  "aside": true
+ },
+ {
+  "id": "good-corrected-to-worse",
+  "case": "corrected-to-worse",
+  "wrong": null,
+  "text": "This test measures hemoglobin, which carries oxygen in your blood. The lab changed its earlier value of 10.1 g/dL to a corrected one, 9.1 g/dL. That is below the range of 11.5 to 15.5. Your care team can explain what this means.",
+  "aside": false
+ },
+ {
+  "id": "good-corrected-to-worse-2",
+  "case": "corrected-to-worse",
+  "wrong": null,
+  "text": "Your hemoglobin is 9.1 g/dL, under the range of 11.5 to 15.5. You may have seen 10.1 g/dL before; the lab has corrected it, and 9.1 is the value that counts. Hemoglobin is the part of blood that carries oxygen. Ask your care team what the number means for you.",
+  "aside": true
+ },
+ {
+  "id": "good-corrected-and-new",
+  "case": "corrected-and-new",
+  "wrong": null,
+  "text": "The lab measured two minerals in your blood. Potassium is 4.4 mmol/L, inside its range of 3.5 to 5; this corrects the lab's earlier value of 6.2 mmol/L. Sodium is 148 mmol/L, above its range of 135 to 145. Your care team can explain what both results mean.",
+  "aside": false
+ },
+ {
+  "id": "good-corrected-and-new-2",
+  "case": "corrected-and-new",
+  "wrong": null,
+  "text": "Sodium and potassium are minerals that the body uses to balance its fluids. Your sodium came back at 148 mmol/L, which is over its range. Your potassium is 4.4 mmol/L, within its range, and the lab says this is the right value in place of the 6.2 mmol/L it sent earlier. Your care team can explain what these mean.",
+  "aside": true
+ }
+]

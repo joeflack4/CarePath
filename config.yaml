@@ -29,6 +29,7 @@ agents:  # docs/design-agents.md. Money: ask Joe before raising a limit
   AGENT_CASES_PER_MINUTE: 5  # For each client address
   AGENT_CASES_PER_DAY: 100  # All visitors together
   AGENT_REVIEWS_PER_DAY: 200  # New lab results that a model explains. After that, fixed wording only
+  AGENT_WIDER_WORD_CHECKS: true  # On the explanations of lab results. false: the checks as they were before 2026-12-23
   AGENT_SECOND_OPINIONS_PER_DAY: 500  # From Jev, all visitors together
   AGENT_KEEP_CASES: 500  # The oldest go first
   AGENT_KEEP_CONTROLS: 2000  # Visitors whose switches are remembered, if they aren't the normal ones

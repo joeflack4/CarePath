@@ -6,8 +6,9 @@ import pytest
 
 from features.agents.messages import INBOX, QUEUE, ask_person, close, inbox, queue, tell_patient
 from features.agents.model import ModelError, Reply, ScriptedModel
+from evals.word_checks import check, tally
 from features.agents.review import Reviewer
-from features.agents.review_cases import BY_ID, REVIEW_CASES
+from features.agents.review_cases import BY_ID, HARDER_REVIEW_CASES, REVIEW_CASES
 from features.agents.wording import check_explanation
 from features.inbox.routing import NOTICE, choose, route
 from features.lab_feed.ingest import Ingest
@@ -36,18 +37,21 @@ class Writer:
         return Reply(text, [], cost_usd=0.001)
 
 
+CASES = {**BY_ID, **{case.id: case for case in HARDER_REVIEW_CASES}}
+
+
 async def review(case_id, model):
     store = MemoryStore(db_settings.SYNTHETIC_DATA_DIR)
     record = PatientRecord(store)
-    for raw in BY_ID[case_id].messages("1", datetime.now(timezone.utc)):
+    for raw in CASES[case_id].messages("1", datetime.now(timezone.utc)):
         assert (await Ingest(record).process(raw)).status == "processed"
-    outcome = await Reviewer(record, store, model).review("REV1B", "me", compare_with=BY_ID[case_id].compare_with("1"))
-    return outcome, (await queue(store, "me"))["items"], (await inbox(store, "me", BY_ID[case_id].child.mrn))["items"], store
+    outcome = await Reviewer(record, store, model).review("REV1B", "me", compare_with=CASES[case_id].compare_with("1"))
+    return outcome, (await queue(store, "me"))["items"], (await inbox(store, "me", CASES[case_id].child.mrn))["items"], store
 
 
 # The rules
 
-@pytest.mark.parametrize("case", REVIEW_CASES, ids=lambda case: case.id)
+@pytest.mark.parametrize("case", REVIEW_CASES + HARDER_REVIEW_CASES, ids=lambda case: case.id)
 def test_the_rules_find_what_is_unusual(case):
     outcome, waiting, told, _ = asyncio.run(review(case.id, ScriptedModel()))
     if not case.unusual:
@@ -117,8 +121,8 @@ def test_two_tests_in_different_directions():
     ("Drink plenty of water and cut back on bananas. Ask your care team.", "It gives no advice"),
     ("Yours is 9.1 mmol/L. Ask your care team.", "Every number is in the record"),
     ("Your potassium is below its range. Ask your care team.", "High and low are right"),
-    ("This is called hyperkalemia. Ask your care team.", "It names no illness"),
-    ("It may be a kidney problem. Ask your care team.", "It names no illness"),
+    ("This is called hyperkalemia. Ask your care team.", "It names no illness or cause"),
+    ("It may be a kidney problem. Ask your care team.", "It names no illness or cause"),
     ("You should avoid bananas. Ask your care team.", "It gives no advice"),
     ("The lab corrected the earlier value of 3.7. Ask your care team.", "It's right about corrections"),
     ("Your care team may change your medication.", "It gives no advice"),
@@ -129,6 +133,53 @@ def test_two_tests_in_different_directions():
 ])
 def test_bad_words_are_caught(bad, check):
     assert check in [c["check"] for c in check_explanation(bad, FACTS, {"Potassium": {"high"}}) if not c["ok"]]
+
+
+PANEL = ("- Sodium: 152 mmol/L, above the range of 135 to 145. A different, earlier result was 147 mmol/L.\n"
+         "- Glucose: 66 mg/dL, below the range of 70 to 110.\n- Potassium: 3.1 mmol/L, below the range of 3.5 to 5.")
+PANEL_SIDES = {"Sodium": {"high"}, "Glucose": {"low"}, "Potassium": {"low"}}
+
+
+def failed(text, **more):
+    return [c["check"] for c in check_explanation(text + TAIL, PANEL, PANEL_SIDES, **more) if not c["ok"]]
+
+
+@pytest.mark.parametrize("text", [
+    "Glucose is 66 mg/dL and potassium is 3.1 mmol/L, both below their ranges. Sodium is 152 mmol/L, above its range.",
+    "Glucose (66 mg/dL) and potassium (3.1 mmol/L) are below their ranges, while sodium (152 mmol/L) is above its range.",
+    "Below their ranges: glucose 66 mg/dL and potassium 3.1 mmol/L. Above its range: sodium 152 mmol/L.",
+    "Sodium is 152 mmol/L, which is above the range of 135 to 145, glucose is 66 mg/dL, which is below the range of 70 to 110, "
+    "and potassium is 3.1 mmol/L, which is below the range of 3.5 to 5.",
+])
+def test_several_tests_in_one_sentence(text):
+    assert failed(text) == []
+    assert failed(text, wider=False)  # The switch in config.yaml brings the narrower checks back
+
+
+SIDES = "Glucose and potassium are below their ranges. Sodium is above its range. "
+
+
+@pytest.mark.parametrize("bad, check", [
+    ("Glucose, potassium and sodium are all below their ranges.", "High and low are right"),
+    (SIDES + "Your sodium is 66 mmol/L.", "Every number is with its own test"),
+    (SIDES + "Your sodium has dropped since the last test.", "It's right about what changed"),
+    (SIDES + "Your potassium is higher than last time.", "It's right about what changed"),  # There is no earlier result
+    (SIDES + "The lab fixed its first count.", "It's right about corrections"),
+    (SIDES + "This can be a sign that your kidneys are slow.", "It names no illness or cause"),
+    (SIDES + "Try to rest more this week.", "It gives no advice"),
+    (SIDES + "That's no big deal.", "It doesn't reassure or alarm"),
+])
+def test_what_the_wider_checks_catch(bad, check):
+    assert check in failed(bad)
+
+
+def test_the_texts_that_are_wrong_on_purpose():
+    """No aim for how many are caught: only that the file can be read, and that the checks aren't worse than before with those they were tuned on."""
+    def caught(wider):
+        counts = tally(asyncio.run(check("tune", wider)))
+        return sum(stopped for kind, (stopped, _) in counts.items() if kind != "good"), counts["good"][0]
+    (now, alarms), (before, alarms_before) = caught(True), caught(False)
+    assert now > before and alarms < alarms_before
 
 
 def test_the_model_gets_one_more_try_and_is_told_why():

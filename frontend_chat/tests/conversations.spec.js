@@ -162,3 +162,23 @@ test('an answer that could not be saved says so', async ({ page }) => {
   await ask(page, 'One?', 1)
   await expect(page.getByText("This answer couldn't be saved, so the assistant won't remember it.")).toBeVisible()
 })
+
+for (const [width, height] of [[1280, 720], [390, 844]]) {
+  test(`a long conversation says what is summarized for the AI, and still shows all of it, at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await stub(page, {}, {}, { summarized: 1 }, { summarized: 2, refused: true })
+    await open(page)
+    const note = page.getByText('Earlier messages are summarized for the AI')
+    await ask(page, 'One?', 1)
+    await ask(page, 'Two?', 2)
+    await expect(note).toHaveCount(0)
+    await ask(page, 'Three?', 3)
+    const turns = page.getByRole('log').getByRole('listitem')
+    await expect(turns.nth(0)).toContainText('Earlier messages are summarized for the AI')
+    await ask(page, 'Four?', 4)
+    await expect(turns.nth(1)).toContainText('Earlier messages are summarized for the AI')
+    await expect(note).toHaveCount(1)
+    await expect(asked(page)).toHaveText(['One?', 'Two?', 'Three?', 'Four?'])
+    expect(await overflow(page)).toBeLessThanOrEqual(0)
+  })
+}

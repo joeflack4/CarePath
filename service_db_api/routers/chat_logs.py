@@ -31,6 +31,15 @@ class MessageCreate(BaseModel):
     provider: Optional[str] = None  # Who served the model
     prompt_version: Optional[int] = None
     trace_id: Optional[str] = None  # Of this question. The log's own is of its first
+    tokens_in: Optional[int] = None  # As the provider counted them, and the length of the same text, so the next question's can be worked out
+    tokens_out: Optional[int] = None
+    characters_in: Optional[int] = None
+
+
+class Notes(BaseModel):
+    """What the model gets instead of the oldest questions and answers of a long conversation. The messages stay as they are."""
+    text: str = Field(max_length=2000)
+    questions: int = Field(ge=1)  # How many questions, from the first
 
 
 class RetrievalEventCreate(BaseModel):
@@ -61,6 +70,7 @@ class ChatLogAppend(BaseModel):
     asked_by: Literal["patient", "admin"]
     messages: List[MessageCreate] = Field(min_length=1)
     retrieval_events: Optional[List[RetrievalEventCreate]] = None
+    notes: Optional[Notes] = None
 
 
 class ChatLogResponse(BaseModel):
@@ -150,10 +160,14 @@ async def add_to_chat_log(conversation_id: str, more: ChatLogAppend, store: Data
             raise HTTPException(status_code=404, detail=f"Chat log with conversation ID {conversation_id} not found")
         now, version = datetime.utcnow().isoformat() + "Z", log.get("version")  # Older logs have none, which matches None
         events = [event.model_dump(exclude_none=True) for event in more.retrieval_events or []]
+        notes = log.get("notes")
+        if more.notes and more.notes.questions > (notes or {}).get("questions", 0):  # Two tabs at once: the longer reach wins
+            notes = more.notes.model_dump()
         changed = await store.update_one("chat_logs", {"conversation_id": conversation_id, "version": version}, {
             "messages": [*log["messages"], *_with_times(more.messages, now)],
             "retrieval_events": [*(log.get("retrieval_events") or []), *events] or None,
             "ended_at": now,
+            **({"notes": notes} if notes else {}),
             "version": (version or 0) + 1,
         })
         if changed:

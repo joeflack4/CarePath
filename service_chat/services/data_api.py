@@ -108,7 +108,8 @@ class DataApiClient:
         retrieval_events: Optional[List[Dict[str, Any]]] = None,
         trace_id: Optional[str] = None,
         channel: str = "api",
-        conversation_id: Optional[str] = None
+        conversation_id: Optional[str] = None,
+        notes: Optional[Dict[str, Any]] = None
     ) -> Optional[Dict[str, Any]]:
         """
         Store a question and its answer, in a new chat log or at the end of the one with this conversation_id.
@@ -125,6 +126,8 @@ class DataApiClient:
             "retrieval_events": retrieval_events,
             "trace_id": trace_id
         }
+        if notes:  # What the model gets instead of the oldest turns, for the next question
+            payload["notes"] = notes
         path = f"/chat-logs/{quote(conversation_id, safe='')}/messages" if conversation_id else "/chat-logs"
         try:
             async with self._http(timeout=10.0) as client:

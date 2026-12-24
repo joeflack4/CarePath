@@ -297,6 +297,8 @@ Nothing is written to the database.
   people's. No experiment measures several turns yet. The results are in [design-agents.md](design-agents.md#what-the-chat-answers).
 - `chat-past-and-clinic-2026-12-22.json` compares prompts 3 and 4 on examples written for that change. The results are under
   [what the chat sees](design-agents.md#what-the-chat-sees-of-the-record).
+- `chat-long-2026-12-22.json` has one conversation of 30 questions, six times, with 12 questions at its end. No experiment has long conversations yet. The results
+  are in [api-chat.md](api-chat.md#long-conversations).
 
 **What is shown:**
 

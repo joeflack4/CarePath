@@ -99,9 +99,18 @@ function Turn({ turn, conversationId, isAdmin }) {
   );
 }
 
+// Between the last message that the assistant gets as a summary and the first that it gets word for word
+function Summarized() {
+  return (
+    <p className="flex items-center gap-3 pt-3 text-center text-sm text-gray-600 before:h-px before:flex-1 before:bg-gray-300 after:h-px after:flex-1 after:bg-gray-300">
+      <span className="max-w-[75%] text-balance">Earlier messages are summarized for the AI</span>
+    </p>
+  );
+}
+
 /** Every question and answer so far, and the question that is on its way */
 export function Thread({ chat, isAdmin }) {
-  const { turns, pending, conversationId, error, startedAt, finishedAt } = chat;
+  const { turns, summarized, pending, conversationId, error, startedAt, finishedAt } = chat;
   const last = useRef(null);
 
   // Bring a new question, and then its answer, into view
@@ -116,6 +125,7 @@ export function Thread({ chat, isAdmin }) {
         {turns.map((turn, i) => (
           <li key={i} ref={!pending && i === turns.length - 1 ? last : null} className="space-y-3">
             <Turn turn={turn} conversationId={conversationId} isAdmin={isAdmin} />
+            {i === summarized - 1 && <Summarized />}
           </li>
         ))}
         {pending && <li ref={last}><Asked text={pending} /></li>}

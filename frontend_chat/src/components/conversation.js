@@ -37,3 +37,6 @@ export function turnsFromLog(log) {
   }
   return turns;
 }
+
+/** How many of the oldest questions of a saved conversation the assistant gets only as a summary */
+export const summarizedIn = (log) => log.notes?.questions || 0;

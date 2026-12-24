@@ -44,6 +44,7 @@ class Settings(AppSettings):
     HF_ATTEMPT_SECONDS: int
     HF_MAX_NEW_TOKENS: int
     HF_TEMPERATURE: float
+    CHAT_CONTEXT_TOKENS: int  # What a conversation may use of the window. At half of it, older turns are summed up (services/shorten.py)
 
     # Vector DB settings
     VECTOR_MODE: str = "mock"  # "mock" or "pinecone"

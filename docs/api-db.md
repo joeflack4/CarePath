@@ -490,6 +490,8 @@ curl -X POST http://localhost:8001/chat-logs -H "X-Service-Token: $SERVICE_TOKEN
 
 Add a question and its answer to the end of a conversation. Body: `patient_mrn` and `asked_by`, which must be the log's own, `messages`, and
 optionally `retrieval_events`, as above. Answers 201 with the whole log, or 404. Earlier messages are never changed, and of two requests at once neither is lost.
+`notes` (optional) is what the model gets instead of the oldest questions: `text`, and `questions`, how many from the first. It never replaces notes that reach further, and the
+messages stay as they are.
 
 ---
 

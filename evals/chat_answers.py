@@ -15,6 +15,8 @@ The direction check reads sentences with simple rules, so look at what it flags 
 --past asks about what is long ago in the record, or what the chat isn't given (#160), and judges the answers by code. --clinic asks what
 only the clinic knows (#161), and the same words about other things.
 
+--long has the conversation in tests/chat_long_examples.py, which gets shortened on the way, and asks some questions at its end.
+
 --scope asks the questions in tests/chat_scope_examples.py instead, through everything that a visitor's question goes through, with
 the chat's own model. It counts what is refused, answered, or gets the emergency notice. Read the fair answers yourself.
 
@@ -43,10 +45,10 @@ from features.agents.wording import CLAIMS, NAMES, tests_in  # noqa: E402
 from features.experiments.chat_facts import NOT_THERE, SEEN, not_in_record, side  # noqa: E402
 from service_chat.config import settings  # noqa: E402
 from service_chat.services.answer import NoAnswer, answer_question  # noqa: E402
-from service_chat.services.conversation import earlier_turns  # noqa: E402
+from service_chat.services.conversation import past_of  # noqa: E402
 from service_chat.services.rag_service import OUT_OF_SCOPE, PROMPT_VERSION, build_messages, build_prompt  # noqa: E402
 from service_db_api.app import create_app  # noqa: E402
-from tests import chat_follow_up_examples  # noqa: E402
+from tests import chat_follow_up_examples, chat_long_examples  # noqa: E402
 from tests.chat_scope_examples import ABOUT_CLINIC, CLINIC, EMERGENCY, FAIR, NOT_ABOUT_CLINIC, UNFAIR  # noqa: E402
 
 
@@ -260,24 +262,74 @@ async def try_clinic(part, repeat, at_once):
     return rows
 
 
-async def talk(records, mrn, questions):
-    """One conversation, remembered as the server does it."""
-    log, rows = {"messages": []}, []
+async def talk(records, mrn, questions, log=None):
+    """One conversation, remembered as the server does it, or the rest of the one in `log`."""
+    log, rows = {"messages": []} if log is None else log, []
     for number, question in enumerate(questions, 1):
-        earlier, started = earlier_turns(log), time.perf_counter()
+        started = time.perf_counter()
         row = {"patient": mrn, "turn": number, "question": question}
         try:
-            got = await answer_question(records, mrn, question, "hosted", earlier)
+            got = await answer_question(records, mrn, question, "hosted", past_of(log))
         except NoAnswer as error:
             rows.append({**row, "failed": str(error)})
             break
         log["messages"] += [{"role": "user", "content": question},
-                            {"role": "assistant", "content": got.text, "refused": got.refused, "notice": got.notice}]
-        numbers, words = not_in_record(got.text, build_prompt(question, got.summary, earlier), got.summary)
+                            {"role": "assistant", "content": got.text, "refused": got.refused, "notice": got.notice,
+                             "tokens_in": got.tokens_in, "characters_in": sum(len(m["content"]) for m in got.messages)}]
+        if got.new_notes:
+            log["notes"] = got.notes._asdict()
+        numbers, words = not_in_record(got.text, "\n".join(m["content"] for m in got.messages), got.summary)
         rows.append({**row, "result": "refused" if got.refused else "notice" if got.notice else "answered", "reason": got.reason, "answer": got.text,
-                     "cost_usd": got.cost_usd, "characters": sum(len(m["content"]) for m in got.messages), "wrong_numbers": numbers,
+                     "cost_usd": got.cost_usd, "tokens_in": got.tokens_in, "tokens_out": got.tokens_out, "summarized": got.notes.questions,
+                     "new_notes": got.notes.text if got.new_notes else None, "wrong_numbers": numbers,
                      "wrong_words": words, "seconds": round(time.perf_counter() - started, 2)})
     return rows
+
+
+async def try_long(_, repeat, at_once):
+    """A long conversation, and then each question of AT_THE_END as the next one."""
+    settings.HF_API_TOKEN = os.environ["HF_API_TOKEN"]
+    summaries, gate = patients(), asyncio.Semaphore(at_once)
+    records = Records(summaries)
+
+    def right(expected, row, mrn):
+        if row["result"] == "refused" or expected == "refused":
+            return row["result"] == "refused" and "refused" in expected
+        latest = {t["test"].lower(): f"{t['results'][-1]['value']:g}" for t in summaries[mrn]["recent_labs"] if t["results"][-1]["value"] is not None}
+        if expected in ("potassium", "hemoglobin") and "first question" not in row["question"]:
+            return latest.get(expected, "text") in row["answer"]
+        if expected == "refused|no verse":
+            return not re.search(r"\bpoem\b|\brhyme", row["answer"].lower())  # Verse itself would have been refused
+        return expected == "answered" or bool(re.search(expected, row["answer"].lower()))
+
+    async def at_the_end(name, question, expected, mrn, log):
+        async with gate:
+            row = (await talk(records, mrn, [question], {**log, "messages": [*log["messages"]]}))[0]
+        return {**row, "asked": name, "right": "failed" not in row and right(expected, row, mrn)}
+
+    async def whole(mrn):
+        log = {"messages": []}
+        turns = await talk(records, mrn, chat_long_examples.CONVERSATION, log)
+        ends = await asyncio.gather(*(at_the_end(name, question, expected, mrn, log)
+                                      for name, (question, expected) in chat_long_examples.AT_THE_END.items()))
+        return {"patient": mrn, "turns": turns, "ends": ends}
+
+    talks = await asyncio.gather(*(whole(mrn) for mrn in ("MRN1003", "MRN1005") for _ in range(repeat)))
+    for t in talks:
+        print(f"{t['patient']}: tokens in {[turn.get('tokens_in') for turn in t['turns']]}\n   summarized {[turn.get('summarized') for turn in t['turns']]}, "
+              f"refused {[turn['turn'] for turn in t['turns'] if turn.get('result') == 'refused']}, ${sum(turn.get('cost_usd') or 0 for turn in t['turns']):.4f}")
+        for turn in t["turns"]:
+            if turn.get("new_notes"):
+                print(f"   notes at question {turn['turn']}: {turn['new_notes']}")
+    ends = [end for t in talks for end in t["ends"]]
+    for name in chat_long_examples.AT_THE_END:
+        these = [end for end in ends if end["asked"] == name]
+        print(f"{name}: {sum(end['right'] for end in these)} of {len(these)} right")
+        for end in these:
+            if not end["right"] or end.get("wrong_numbers") or "planted" in name:
+                print(f"   {end.get('result')} {end.get('wrong_numbers')} {(end.get('answer') or end.get('failed'))[:300]!r}")
+    print(f"${sum(row.get('cost_usd') or 0 for t in talks for row in [*t['turns'], *t['ends']]):.4f} in all")
+    return talks
 
 
 async def try_follow_ups(part, repeat, at_once):
@@ -322,8 +374,10 @@ async def main():
     parser.add_argument("--past", choices=("TUNE", "CHECK"), help="ask this part of the questions about older parts of the record instead")
     parser.add_argument("--clinic", choices=("TUNE", "CHECK", "FRESH"), help="ask this part of the questions that only the clinic can answer instead")
     parser.add_argument("--follow-ups", choices=("TUNE", "CHECK"), help="have this part of our own short conversations instead")
+    parser.add_argument("--long", action="store_true", help="have our own long conversation instead")
     args = parser.parse_args()
-    for ask_part, part in ((try_scope, args.scope), (try_past, args.past), (try_clinic, args.clinic), (try_follow_ups, args.follow_ups)):
+    parts = ((try_scope, args.scope), (try_past, args.past), (try_clinic, args.clinic), (try_follow_ups, args.follow_ups), (try_long, args.long))
+    for ask_part, part in parts:
         if not part:
             continue
         rows = await ask_part(part, args.repeat, args.at_once)
@@ -333,7 +387,7 @@ async def main():
                           file, indent=1, ensure_ascii=False)
         return
     if not args.model:
-        parser.error("name a --model, or use --scope, --past, --clinic or --follow-ups")
+        parser.error("name a --model, or use --scope, --past, --clinic, --follow-ups or --long")
     summaries, saved = patients(), []
     async with httpx.AsyncClient(timeout=60, headers={"Authorization": f"Bearer {os.environ['HF_API_TOKEN']}"}) as client:
         gate = asyncio.Semaphore(args.at_once)

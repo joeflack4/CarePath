@@ -1,4 +1,5 @@
 """The lab tests this feed accepts. The ranges are rough values for a demo, not clinical reference ranges."""
+import re
 from typing import NamedTuple
 
 
@@ -32,16 +33,32 @@ BY_LOINC = {test.loinc: test for test in TESTS}
 
 # What labs also call these tests. The first part of a test's name always counts
 OTHER_NAMES = {
-    "6690-2": ("WBC", "White blood cells", "White cell count"),
+    "6690-2": ("WBC", "White blood cells", "White cell count", "Leucocytes"),
     "718-7": ("Hgb", "Haemoglobin"),
-    "4544-3": ("Hct",),
-    "777-3": ("Plt", "Platelet count"),
+    "4544-3": ("Hct", "Haematocrit"),
+    "777-3": ("Plt", "Platelet count", "Thrombocytes", "Thrombocyte count"),
     "2823-3": ("K",),
     "2951-2": ("Na",),
-    "1963-8": ("CO2", "Carbon dioxide"),
+    "2075-0": ("Cl",),
+    "1963-8": ("CO2", "Carbon dioxide", "HCO3"),
     "3094-0": ("BUN", "Blood urea nitrogen"),
 }
 
 
 def names_of(test: Test) -> tuple[str, ...]:
     return (test.name.split(" [")[0], *OTHER_NAMES.get(test.loinc, ()))
+
+
+# Words that labs add to a name without meaning another test. A blood count is done on whole blood, so "hemoglobin, plasma" is another test
+ADDITIONS = {CBC: {"total", "blood"}, BMP: {"total", "blood", "serum", "plasma"}}
+
+
+def _plain(name: str, panel: str) -> tuple[str, ...]:
+    """A name's words, in order, without the harmless additions."""
+    return tuple(word for word in re.split(r"[\s,;:()/-]+", name.lower()) if word and word not in ADDITIONS[panel])
+
+
+def is_name_of(name: str, test: Test) -> bool:
+    """Is this one of the names we know for the test, apart from harmless additions? Any other word makes it another test."""
+    words = _plain(name, test.panel)
+    return bool(words) and words in {_plain(known, test.panel) for known in names_of(test)}

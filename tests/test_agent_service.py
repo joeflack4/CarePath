@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 import features.agents as agents
 from carepath_common.settings import file_values
 from features.agents import settings as agent_settings
-from features.agents.desk import NO_SUCH_MESSAGE, OTHER_PATIENT
+from features.agents.desk import NO_SUCH_MESSAGE, OTHER_PATIENT, OTHER_VALUE
 from features.agents.model import ScriptedModel
 from features.agents.runner import CASES, MULTIPAAS, PAUSED, Runner, normal_controls
 from features.agents.scenarios import BY_ID, SCENARIOS
@@ -182,6 +182,17 @@ def test_only_the_case_in_the_pass_can_be_reached():
         assert extra.status_code == 400
         for sub, run in (("nobody", "r" * 32), (case["id"], "s" * 32)):
             assert (await bench.call("find_messages", {"order": case["order"]}, sub, run=run)).json() == {"error": "This case isn't running"}
+    asyncio.run(check())
+
+
+def test_another_value_in_the_clinics_question_is_refused_here_too():
+    async def check():
+        bench = ServiceBench()
+        case = await bench.running("other-value")
+        id = (await bench.call("find_messages", {"order": case["order"]}, case["id"])).json()["messages"][0]["message_id"]
+        answer = await bench.call("replay_message", {"message_id": id}, case["id"])
+        assert answer.status_code == 409 and answer.json()["error"].startswith(OTHER_VALUE) and "9.4" in answer.json()["error"]
+        assert (await bench.call("check", {}, case["id"])).json()["confirmed"] is False
     asyncio.run(check())
 
 

@@ -7,12 +7,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Literal, Optional, Sequence
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from carepath_common.access import require_admin
 from carepath_common.limits import RateLimiter, client_address
 from carepath_common.settings import AppSettings
-from features.agents import messages
+from features.agents import audit, messages
 from features.agents.desk import ACTIONS, FAULTS, TOOLS
 from carepath_common.providers import listed
 from features.agents.model import HostedModel, ScriptedModel
@@ -222,6 +223,15 @@ async def get_case(id: str, request: Request, who: str = Depends(visitor)):
 
 async def _with_matches(request: Request, case: Dict[str, Any]) -> Dict[str, Any]:
     return {**public(_settled(case)), "code_matches": await described(request.app.state.agents.record, case)}
+
+
+@router.get("/cases/{id}/audit")
+async def get_audit_trail(id: str, request: Request, who: str = Depends(visitor)):
+    """Who did what in a case, as a FHIR Bundle of AuditEvents and Provenances. It outlasts the case itself."""
+    found = await audit.trail(request.app.state.agents.store, who, id)
+    if not found["entry"]:
+        await _own_case(request, id, who)  # 404 if there is no such case
+    return JSONResponse(found, media_type="application/fhir+json")
 
 
 class Undo(BaseModel):

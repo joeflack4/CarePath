@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { linkButton, plainButton } from '../components/patient/Panel';
 import { decide, fetchCase, fetchRun } from './api';
 import ApprovalCard from './ApprovalCard';
+import AuditTrail from './AuditTrail';
 import CaseView from './CaseView';
 import CodeMatches from './CodeMatches';
 import { resultsHref, runsHref, tryHref } from './route';
@@ -81,6 +82,7 @@ export function LiveCasePage({ id }: { id: string }) {
           <p><a className={plainButton} href={`#home/${encodeURIComponent(data.mrn)}`}>See it on {data.patient_name ? `${data.patient_name}’s` : 'the patient’s'} page</a></p>
         )}
         <CodeMatches caseId={id} matches={data.code_matches ?? []} onChange={reload} />
+        {(data.state === 'done' || data.state === 'stopped') && <AuditTrail key={data.code_matches?.filter((m) => m.undone).length} caseId={id} />}
       </CaseView>
     </>
   );

@@ -33,6 +33,7 @@ COPIED = {
         model model_calls model_failed mrn notes_to_lab nudges order outcome patient_name pending planted_fault queue raw refused_claims
         request right run_id said said_no scenario seconds started_at state steps summary title undone updated_at version visitor waiting_for""",
     "agent_actions": "case key result state",
+    "agent_audit": "at case id kind resource visitor",
     "agent_controls": "changed_at paused tools visitor",
     "agent_decisions": "approved at id kind seconds visitor",
     "agent_inbox": "at id mrn read ref text title visitor written_by",

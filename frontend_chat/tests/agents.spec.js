@@ -261,6 +261,26 @@ test('with the real server, a case is approved and its result reaches the patien
   await expect(labs).toContainText('13.1 g/dL')
 })
 
+test('with the real server, the audit trail names the person and the agent', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/#agents/try')
+  await page.getByLabel('Test case').selectOption('glucose-code')
+  await page.getByRole('button', { name: 'Start the case' }).click()
+  await page.getByRole('button', { name: 'Approve' }).click()
+  const audit = page.getByRole('region', { name: 'Audit trail' })
+  await audit.getByRole('button', { name: 'Show the audit trail' }).click()
+  const rows = audit.getByRole('table', { name: 'Audit trail' }).getByRole('row')
+  await expect(rows).toHaveCount(5)
+  await expect(rows.nth(1)).toContainText('Approved')
+  await expect(rows.nth(1)).toContainText('The admin of the demo')
+  await expect(rows.nth(1)).toContainText('Clinic service agent')
+  await expect(rows.nth(4)).toContainText('Provenance')
+  await audit.getByText('As a FHIR Bundle').click()
+  await expect(audit.locator('pre')).toContainText('"resourceType": "Bundle"')
+  await page.setViewportSize({ width: 375, height: 812 })
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+})
+
 test('with the real server, a code match is undone, and its result leaves the patient’s page', async ({ page }) => {
   await signIn(page)
   await page.goto('/#agents/try')

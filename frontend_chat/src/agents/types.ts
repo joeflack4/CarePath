@@ -100,6 +100,17 @@ export interface CaseDetail extends CaseSummary {
   code_matches?: CodeMatch[]; // Only for your own case, once it has ended
 }
 
+/** An AuditEvent or a Provenance, as far as the page reads it */
+export interface AuditResource {
+  resourceType: 'AuditEvent' | 'Provenance';
+  id: string;
+  recorded: string;
+  agent: { who: { display: string } }[];
+  outcome?: string; // AuditEvent: "0" is success
+  subtype?: { code: string; display: string }[];
+  target?: { reference: string }[]; // Provenance
+}
+
 /** What one of the lab's own codes was taken for, and what came of it */
 export interface CodeMatch {
   local_code: string;

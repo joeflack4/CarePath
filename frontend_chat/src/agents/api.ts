@@ -1,7 +1,7 @@
 // The calls to /agents. Every one goes through request(), which adds the session.
 import { featureUrl, request } from '../services/api';
 import type {
-  CaseDetail, CaseSummary, CheckedWords, CloseHow, Controls, ControlsChange, Habits, QueueItem, Results, ReviewOutcome, ReviewScenario, Scenarios,
+  CaseDetail, CaseSummary, CheckedWords, CloseHow, Controls, ControlsChange, Habits, QueueItem, Results, ReviewOutcome, ReviewScenario, Scenarios, AuditResource,
   SecondOpinionTrial, Experiment, ExperimentConversation, ExperimentRun, ExperimentSession, ExperimentStatus,
   RecordedTest,
 } from './types';
@@ -27,6 +27,8 @@ export const decide = (caseId: string, actionId: string, approve: boolean) =>
   send<unknown>('POST', `/cases/${part(caseId)}/decision`, { action_id: actionId, approve });
 
 export const undoMatch = (caseId: string, localCode: string) => send<CaseDetail>('POST', `/cases/${part(caseId)}/undo-match`, { local_code: localCode });
+
+export const fetchAuditTrail = (caseId: string) => get<{ entry: { resource: AuditResource }[] }>(`/cases/${part(caseId)}/audit`);
 
 export const fetchControls = () => get<Controls>('/controls');
 export const saveControls = (change: ControlsChange) => send<Controls>('PUT', '/controls', change);

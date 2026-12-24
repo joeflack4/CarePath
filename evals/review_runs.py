@@ -22,7 +22,7 @@ from features.agents import settings  # noqa: E402
 from features.agents.messages import inbox, queue  # noqa: E402
 from features.agents.model import HostedModel, ScriptedModel  # noqa: E402
 from features.agents.review import Reviewer  # noqa: E402
-from features.agents.review_cases import REVIEW_CASES  # noqa: E402
+from features.agents.review_cases import HARDER_REVIEW_CASES, REVIEW_CASES  # noqa: E402
 from features.lab_feed.ingest import Ingest  # noqa: E402
 from features.patient_record.record import CAREPATH, PatientRecord  # noqa: E402
 from features.patient_record.resources import patient  # noqa: E402
@@ -34,7 +34,7 @@ from service_db_api.db.memory import MemoryStore  # noqa: E402
 async def run_once(model, case):
     store = MemoryStore(db_settings.SYNTHETIC_DATA_DIR)
     record = PatientRecord(store)
-    for child in CHILDREN:
+    for child in {child.mrn: child for child in (*CHILDREN, case.child)}.values():
         await record.add_patient(patient(child.mrn, child.family, child.given, child.birth_date, child.sex), CAREPATH)
     for raw in case.messages("1", datetime.now(timezone.utc)):
         assert (await Ingest(record).process(raw)).status == "processed"
@@ -61,7 +61,9 @@ async def main():
     parser.add_argument("--scripted", action="store_true")
     parser.add_argument("--at-once", type=int, default=12)
     parser.add_argument("--save", help="write every run to this JSON file")
+    parser.add_argument("--harder", action="store_true", help="the harder cases, which the live app doesn't have")
     args = parser.parse_args()
+    cases = HARDER_REVIEW_CASES if args.harder else REVIEW_CASES
     model = ScriptedModel() if args.scripted else HostedModel(args.model, settings.HF_API_TOKEN, args.effort)
     gate = asyncio.Semaphore(args.at_once)
 
@@ -69,16 +71,16 @@ async def main():
         async with gate:
             return await run_once(model, case)
 
-    runs = await asyncio.gather(*(one(case) for case in REVIEW_CASES for _ in range(args.repeat)))
+    runs = await asyncio.gather(*(one(case) for case in cases for _ in range(args.repeat)))
     asked = [r for r in runs if r["unusual"]]
     written = [r for r in asked if r["attempts"]]
     print(f"{model.name}: rules right {sum(r['rules_right'] for r in runs)}/{len(runs)}. Of {len(asked)} explanations asked for, "
           f"{sum(r['attempts'] == 1 and bool(r['draft']) for r in written)} passed at once, "
           f"{sum(r['attempts'] > 1 and bool(r['draft']) for r in written)} at the second try, {sum(not r['draft'] for r in written)} never, and {len(asked) - len(written)} got no answer. "
           f"Median {statistics.median(r['seconds'] for r in written):.1f} s, ${statistics.mean(r['cost_usd'] for r in written):.6f} each")
-    for case in REVIEW_CASES:
+    for case in cases:
         mine = [r for r in runs if r["case"] == case.id]
-        print(f"  {case.id:14} rules {sum(r['rules_right'] for r in mine)}/{len(mine)}  drafts {sum(bool(r['draft']) for r in mine)}/{len(mine)}"
+        print(f"  {case.id:18} rules {sum(r['rules_right'] for r in mine)}/{len(mine)}  drafts {sum(bool(r['draft']) for r in mine)}/{len(mine)}"
               f"  {sorted({f for r in mine for f in r['failed']})[:3]}")
     if args.save:
         Path(args.save).write_text(json.dumps({"run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "model": model.name,

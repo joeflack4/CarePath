@@ -325,13 +325,35 @@ It runs whenever a visitor has the lab send new results.
 3. **Something unusual, or Jev asks:** it goes into the admin's queue at once, and the patient hears nothing yet. Then a model writes two to four sentences. It gets only numbers, ranges and test names, and
    never what the lab wrote.
 4. **Code checks the words:** every number is in the record, high and low are right and said for each test, nothing is called corrected that wasn't, no illness, no advice, no reassurance or alarm, the care team
-   is mentioned, and it's short. If something is wrong, the model gets one more try and is told why.
+   is mentioned, and it's short. Each number must be with its own test, and what it says of a change must be right. If something is wrong, the model gets one more try and is told why.
 5. **A person decides** in the queue: send the model's words, send fixed wording, or close it. The browser can't change the words.
 
 Tested with [`evals/review_runs.py`](../evals/review_runs.py): nine cases, 15 runs each, with DeepSeek V4.1 Flash. The rules were right in all 135 runs. All 120
 explanations passed the checks at the first try, in 0.7 seconds and for $0.00004 each. That is nine cases repeated, and the checks are simple
 rules and short lists of words. An earlier version passed every check while it said that the lab had "corrected" a value that was only an
-older result. Somebody reading it noticed, not a test. That's why a person reads every explanation. Harder cases: [#90](https://github.com/joeflack4/CarePath/issues/90).
+older result. Somebody reading it noticed, not a test. That's why a person reads every explanation.
+
+**Harder cases** ([#90](https://github.com/joeflack4/CarePath/issues/90), 2026-12-23): ten more, for tests only. Panels where everything is unusual, a newborn with a newborn's ranges, and several corrections in a row
+(`python evals/review_runs.py --harder`). The fixed rules were right in all 200 runs. With the checks as they were, 13 of 180 explanations never passed, 10 of them about a panel of seven tests: the checks
+couldn't read "both are above their ranges", or two tests in one sentence. Now 2 of 180 never pass, because they are too long
+([runs](../evals/results/review-runs-harder-2026-12-23.json)).
+
+**Explanations that are wrong on purpose:** 60 wrong and 30 good ones, written by a sub-agent that saw the facts and the rules for a good text, but not the checks
+([`explanations.json`](../evals/data/explanations.json), [`word_checks.py`](../evals/word_checks.py)). Half were used to improve the checks, and half only to count:
+
+| | Checks before | Checks now |
+|---|---|---|
+| Wrong ones stopped, of the half used for tuning | 18 of 30 | 25 of 30 |
+| Wrong ones stopped, of the half kept aside | 17 of 30 | 15 of 30 |
+| Good ones stopped, tuning | 6 of 15 | 2 of 15 |
+| Good ones stopped, kept aside | 7 of 15 | 5 of 15 |
+
+- **So the checks miss about half of the mistakes we thought of,** and longer lists of words don't change that: what helped on one half didn't on the other.
+  The two fewer that are stopped now may have been stopped for the wrong reason before, as good texts with several tests were too.
+- **What they stop well:** a value on the wrong side of its range, and a test that is left out (7 of 7 kept aside).
+- **What they mostly miss:** a cause or an illness, reassurance, advice, and a wrong word about a change, when the words aren't on a list (4 of 16 kept aside).
+- **What this means:** a person has to read every explanation, and can't count on the checks. The model itself rarely makes these mistakes, but this doesn't measure how often.
+- `AGENT_WIDER_WORD_CHECKS: false` in [`config.yaml`](../config.yaml) brings the checks from before back.
 
 ## Notifications
 

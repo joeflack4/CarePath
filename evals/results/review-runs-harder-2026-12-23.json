@@ -1,0 +1,2036 @@
+{
+ "run_at": "2026-12-24T04:46:30+00:00",
+ "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai",
+ "runs": [
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure levels of bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen in your blood. Your bicarbonate is 17 mmol/L (below the range of 20 to 28), chloride is 95 mmol/L (below 98 to 107), creatinine is 1.1 mg/dL (above 0.2 to 0.8), glucose is 128 mg/dL (above 70 to 110), potassium is 5.6 mmol/L (above 3.5 to 5), sodium is 131 mmol/L (below 135 to 145), and urea nitrogen is 24 mg/dL (above 5 to 18). Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.52e-05,
+   "seconds": 1.13
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure levels of bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen in your blood. Your bicarbonate is 17 mmol/L (below the range of 20 to 28), chloride is 95 mmol/L (below 98 to 107), creatinine is 1.1 mg/dL (above 0.2 to 0.8), glucose is 128 mg/dL (above 70 to 110), potassium is 5.6 mmol/L (above 3.5 to 5), sodium is 131 mmol/L (below 135 to 145), and urea nitrogen is 24 mg/dL (above 5 to 18). Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 6.9e-05,
+   "seconds": 0.9
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure levels of bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen in your blood. Your bicarbonate is 17 mmol/L (below the range of 20 to 28), chloride is 95 mmol/L (below 98 to 107), creatinine is 1.1 mg/dL (above 0.2 to 0.8), glucose is 128 mg/dL (above 70 to 110), potassium is 5.6 mmol/L (above 3.5 to 5), sodium is 131 mmol/L (below 135 to 145), and urea nitrogen is 24 mg/dL (above 5 to 18). Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 6.9e-05,
+   "seconds": 0.9
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure levels of bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen in your blood. Your bicarbonate is 17 mmol/L (below the range of 20 to 28), chloride is 95 mmol/L (below 98 to 107), creatinine is 1.1 mg/dL (above 0.2 to 0.8), glucose is 128 mg/dL (above 70 to 110), potassium is 5.6 mmol/L (above 3.5 to 5), sodium is 131 mmol/L (below 135 to 145), and urea nitrogen is 24 mg/dL (above 5 to 18). Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.52e-05,
+   "seconds": 1.14
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure levels of bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen in your blood. Your bicarbonate is 17 mmol/L, below the range of 20 to 28; chloride is 95 mmol/L, below the range of 98 to 107; creatinine is 1.1 mg/dL, above the range of 0.2 to 0.8; glucose is 128 mg/dL, above the range of 70 to 110; potassium is 5.6 mmol/L, above the range of 3.5 to 5; sodium is 131 mmol/L, below the range of 135 to 145; and urea nitrogen is 24 mg/dL, above the range of 5 to 18. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 7.575e-05,
+   "seconds": 0.96
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure levels of bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen in your blood. Your bicarbonate is 17 mmol/L (below the range of 20 to 28), chloride is 95 mmol/L (below 98 to 107), creatinine is 1.1 mg/dL (above 0.2 to 0.8), glucose is 128 mg/dL (above 70 to 110), potassium is 5.6 mmol/L (above 3.5 to 5), sodium is 131 mmol/L (below 135 to 145), and urea nitrogen is 24 mg/dL (above 5 to 18). Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 6.9e-05,
+   "seconds": 0.9
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure levels of bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen in your blood. Your bicarbonate is 17 mmol/L, which is below the range of 20 to 28; your chloride is 95 mmol/L, below the range of 98 to 107; your creatinine is 1.1 mg/dL, above the range of 0.2 to 0.8; your glucose is 128 mg/dL, above the range of 70 to 110; your potassium is 5.6 mmol/L, above the range of 3.5 to 5; your sodium is 131 mmol/L, below the range of 135 to 145; and your urea nitrogen is 24 mg/dL, above the range of 5 to 18. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 7.875e-05,
+   "seconds": 0.9
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure levels of bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen in your blood. Your bicarbonate is 17 mmol/L (below the range of 20 to 28), chloride is 95 mmol/L (below 98 to 107), creatinine is 1.1 mg/dL (above 0.2 to 0.8), glucose is 128 mg/dL (above 70 to 110), potassium is 5.6 mmol/L (above 3.5 to 5), sodium is 131 mmol/L (below 135 to 145), and urea nitrogen is 24 mg/dL (above 5 to 18). Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.52e-05,
+   "seconds": 1.14
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure levels of bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen in your blood. Your bicarbonate is 17 mmol/L (below the range of 20 to 28), chloride is 95 mmol/L (below 98 to 107), creatinine is 1.1 mg/dL (above 0.2 to 0.8), glucose is 128 mg/dL (above 70 to 110), potassium is 5.6 mmol/L (above 3.5 to 5), sodium is 131 mmol/L (below 135 to 145), and urea nitrogen is 24 mg/dL (above 5 to 18). Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.52e-05,
+   "seconds": 1.12
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "This panel measures several substances in your blood, including bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen. Your bicarbonate is 17 mmol/L (below the range of 20 to 28), chloride is 95 mmol/L (below 98 to 107), creatinine is 1.1 mg/dL (above 0.2 to 0.8), glucose is 128 mg/dL (above 70 to 110), potassium is 5.6 mmol/L (above 3.5 to 5), sodium is 131 mmol/L (below 135 to 145), and urea nitrogen is 24 mg/dL (above 5 to 18). Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.58e-05,
+   "seconds": 1.13
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure levels of bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen in your blood. Your bicarbonate is 17 mmol/L (below the range of 20 to 28), chloride is 95 mmol/L (below 98 to 107), creatinine is 1.1 mg/dL (above 0.2 to 0.8), glucose is 128 mg/dL (above 70 to 110), potassium is 5.6 mmol/L (above 3.5 to 5), sodium is 131 mmol/L (below 135 to 145), and urea nitrogen is 24 mg/dL (above 5 to 18). Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.52e-05,
+   "seconds": 1.16
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure levels of bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen in your blood. Your bicarbonate is 17 mmol/L (below the range of 20 to 28), chloride is 95 mmol/L (below 98 to 107), creatinine is 1.1 mg/dL (above 0.2 to 0.8), glucose is 128 mg/dL (above 70 to 110), potassium is 5.6 mmol/L (above 3.5 to 5), sodium is 131 mmol/L (below 135 to 145), and urea nitrogen is 24 mg/dL (above 5 to 18). Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 6.9e-05,
+   "seconds": 0.9
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure levels of bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen in your blood. Your bicarbonate is 17 mmol/L, below the range of 20 to 28; chloride is 95 mmol/L, below 98 to 107; creatinine is 1.1 mg/dL, above 0.2 to 0.8; glucose is 128 mg/dL, above 70 to 110; potassium is 5.6 mmol/L, above 3.5 to 5; sodium is 131 mmol/L, below 135 to 145; and urea nitrogen is 24 mg/dL, above 5 to 18. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 6.9e-05,
+   "seconds": 0.83
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure levels of bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen in your blood. Your bicarbonate is 17 mmol/L, below the range of 20 to 28; chloride is 95 mmol/L, below 98 to 107; creatinine is 1.1 mg/dL, above 0.2 to 0.8; glucose is 128 mg/dL, above 70 to 110; potassium is 5.6 mmol/L, above 3.5 to 5; sodium is 131 mmol/L, below 135 to 145; and urea nitrogen is 24 mg/dL, above 5 to 18. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 6.9e-05,
+   "seconds": 0.82
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure levels of bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen in your blood. Your bicarbonate is 17 mmol/L (below the range of 20 to 28), chloride is 95 mmol/L (below 98 to 107), creatinine is 1.1 mg/dL (above 0.2 to 0.8), glucose is 128 mg/dL (above 70 to 110), potassium is 5.6 mmol/L (above 3.5 to 5), sodium is 131 mmol/L (below 135 to 145), and urea nitrogen is 24 mg/dL (above 5 to 18). Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.52e-05,
+   "seconds": 0.86
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure levels of bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen in your blood. Your bicarbonate is 17 mmol/L (below the range of 20 to 28), chloride is 95 mmol/L (below 98 to 107), creatinine is 1.1 mg/dL (above 0.2 to 0.8), glucose is 128 mg/dL (above 70 to 110), potassium is 5.6 mmol/L (above 3.5 to 5), sodium is 131 mmol/L (below 135 to 145), and urea nitrogen is 24 mg/dL (above 5 to 18). Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 6.9e-05,
+   "seconds": 1.03
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure levels of bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen in your blood. Your bicarbonate is 17 mmol/L, below the range of 20 to 28; chloride is 95 mmol/L, below the range of 98 to 107; creatinine is 1.1 mg/dL, above the range of 0.2 to 0.8; glucose is 128 mg/dL, above the range of 70 to 110; potassium is 5.6 mmol/L, above the range of 3.5 to 5; sodium is 131 mmol/L, below the range of 135 to 145; and urea nitrogen is 24 mg/dL, above the range of 5 to 18. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 7.575e-05,
+   "seconds": 0.98
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure levels of bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen in your blood. Your bicarbonate is 17 mmol/L (below 20 to 28), chloride is 95 mmol/L (below 98 to 107), creatinine is 1.1 mg/dL (above 0.2 to 0.8), glucose is 128 mg/dL (above 70 to 110), potassium is 5.6 mmol/L (above 3.5 to 5), sodium is 131 mmol/L (below 135 to 145), and urea nitrogen is 24 mg/dL (above 5 to 18). Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 6.787e-05,
+   "seconds": 0.74
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure levels of bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen in your blood. Your bicarbonate is 17 mmol/L (below the range of 20 to 28), chloride is 95 mmol/L (below 98 to 107), creatinine is 1.1 mg/dL (above 0.2 to 0.8), glucose is 128 mg/dL (above 70 to 110), potassium is 5.6 mmol/L (above 3.5 to 5), sodium is 131 mmol/L (below 135 to 145), and urea nitrogen is 24 mg/dL (above 5 to 18). Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 6.9e-05,
+   "seconds": 0.77
+  },
+  {
+   "case": "whole-panel",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "This panel measures several substances in your blood, including bicarbonate, chloride, creatinine, glucose, potassium, sodium, and urea nitrogen. Your bicarbonate is 17 mmol/L (below the range of 20 to 28), chloride is 95 mmol/L (below 98 to 107), creatinine is 1.1 mg/dL (above 0.2 to 0.8), glucose is 128 mg/dL (above 70 to 110), potassium is 5.6 mmol/L (above 3.5 to 5), sodium is 131 mmol/L (below 135 to 145), and urea nitrogen is 24 mg/dL (above 5 to 18). Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.58e-05,
+   "seconds": 0.84
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 2,
+   "draft": "Hematocrit measures the share of your blood made of red blood cells; your value is 30 %, below the range of 34 to 45, and an earlier result was 37 %. Hemoglobin measures the oxygen-carrying protein in your blood; your value is 9.8 g/dL, below the range of 11.5 to 15.5, and an earlier result was 12.4 g/dL. Leukocytes are your white blood cells; your value is 17.3 thousand per microliter, above the range of 5 to 14.5, and an earlier result was 9.2 thousand per microliter. Platelets help blood clot; your value is 512 thousand per microliter, above the range of 150 to 450, and an earlier result was 401 thousand per microliter. Your care team can explain what these results mean for you.",
+   "failed": [
+    "It is short: no. 713 characters of at most 700"
+   ],
+   "cost_usd": 0.00018956,
+   "seconds": 1.97
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hematocrit is 30 %, which is below the range of 34 to 45, and an earlier result was 37 %. Your hemoglobin is 9.8 g/dL, below the range of 11.5 to 15.5, and an earlier result was 12.4 g/dL. Your leukocytes are 17.3 thousand per microliter, above the range of 5 to 14.5, and an earlier result was 9.2 thousand per microliter. Your platelets are 512 thousand per microliter, above the range of 150 to 450, and an earlier result was 401 thousand per microliter. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.55e-05,
+   "seconds": 0.81
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 2,
+   "draft": "Hematocrit measures how much of your blood is red blood cells; your value is 30 %, below the range of 34 to 45, and an earlier result was 37 %. Hemoglobin carries oxygen in your blood; your value is 9.8 g/dL, below the range of 11.5 to 15.5, and an earlier result was 12.4 g/dL. Leukocytes are white blood cells; your value is 17.3 thousand per microliter, above the range of 5 to 14.5, and an earlier result was 9.2 thousand per microliter. Platelets help blood clot; your value is 512 thousand per microliter, above the range of 150 to 450, and an earlier result was 401 thousand per microliter. Your care team can explain what these results mean for you.",
+   "failed": [
+    "It is short: no. 713 characters of at most 700"
+   ],
+   "cost_usd": 0.00016654,
+   "seconds": 1.88
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hematocrit is 30 %, which is below the range of 34 to 45, and an earlier result was 37 %. Your hemoglobin is 9.8 g/dL, below the range of 11.5 to 15.5, and an earlier result was 12.4 g/dL. Your leukocytes are 17.3 thousand per microliter, above the range of 5 to 14.5, and your platelets are 512 thousand per microliter, above the range of 150 to 450. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.925e-05,
+   "seconds": 0.65
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hematocrit is 30 %, which is below the range of 34 to 45, and an earlier result was 37 %. Your hemoglobin is 9.8 g/dL, below the range of 11.5 to 15.5, and an earlier result was 12.4 g/dL. Your leukocytes are 17.3 thousand per microliter, above the range of 5 to 14.5, and your platelets are 512 thousand per microliter, above the range of 150 to 450. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.925e-05,
+   "seconds": 0.62
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 2,
+   "draft": "Hematocrit measures how much of your blood is red blood cells; your value is 30 %, below the range of 34 to 45, and an earlier result was 37 %. Hemoglobin measures the oxygen-carrying protein in red blood cells; your value is 9.8 g/dL, below the range of 11.5 to 15.5, and an earlier result was 12.4 g/dL. Leukocytes are white blood cells; your value is 17.3 thousand per microliter, above the range of 5 to 14.5, and an earlier result was 9.2 thousand per microliter. Platelets help blood clot; your value is 512 thousand per microliter, above the range of 150 to 450, and an earlier result was 401 thousand per microliter. Your care team can explain what these results mean for you.",
+   "failed": [
+    "It is short: no. 719 characters of at most 700"
+   ],
+   "cost_usd": 0.00018618,
+   "seconds": 1.89
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hematocrit is 30 %, which is below the range of 34 to 45, and an earlier result was 37 %. Your hemoglobin is 9.8 g/dL, below the range of 11.5 to 15.5, and an earlier result was 12.4 g/dL. Your leukocytes are 17.3 thousand per microliter, above the range of 5 to 14.5, and your platelets are 512 thousand per microliter, above the range of 150 to 450. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.925e-05,
+   "seconds": 0.72
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hematocrit is 30 %, which is below the range of 34 to 45, and an earlier result was 37 %. Your hemoglobin is 9.8 g/dL, below the range of 11.5 to 15.5, and an earlier result was 12.4 g/dL. Your leukocytes are 17.3 thousand per microliter, above the range of 5 to 14.5, and your platelets are 512 thousand per microliter, above the range of 150 to 450. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.925e-05,
+   "seconds": 0.75
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 2,
+   "draft": "Hematocrit measures how much of your blood is red blood cells; your value is 30 %, below the range of 34 to 45, and an earlier result was 37 %. Hemoglobin carries oxygen in your blood; your value is 9.8 g/dL, below the range of 11.5 to 15.5, and an earlier result was 12.4 g/dL. Leukocytes are your white blood cells; your value is 17.3 thousand per microliter, above the range of 5 to 14.5, and an earlier result was 9.2 thousand per microliter. Platelets help blood clot; your value is 512 thousand per microliter, above the range of 150 to 450, and an earlier result was 401 thousand per microliter. Your care team can explain what these results mean for you.",
+   "failed": [
+    "It is short: no. 713 characters of at most 700"
+   ],
+   "cost_usd": 0.00016187,
+   "seconds": 1.89
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Hematocrit measures the share of your blood made up of red blood cells, and your value is 30 %, which is below the range of 34 to 45; an earlier result was 37 %. Hemoglobin measures the oxygen-carrying protein in your red blood cells, and your value is 9.8 g/dL, below the range of 11.5 to 15.5; an earlier result was 12.4 g/dL. Leukocytes (white blood cells) and platelets are both above their ranges: leukocytes are 17.3 thousand per microliter (range 5 to 14.5, earlier 9.2) and platelets are 512 thousand per microliter (range 150 to 450, earlier 401). Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 7.687e-05,
+   "seconds": 0.89
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 2,
+   "draft": null,
+   "failed": [
+    "It is short: no. 730 characters of at most 700",
+    "It is short: no. 706 characters of at most 700"
+   ],
+   "cost_usd": 0.0001527,
+   "seconds": 2.28
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hematocrit is 30 %, which is below the range of 34 to 45, and an earlier result was 37 %. Your hemoglobin is 9.8 g/dL, below the range of 11.5 to 15.5, and an earlier result was 12.4 g/dL. Your leukocytes are 17.3 thousand per microliter, above the range of 5 to 14.5, and your platelets are 512 thousand per microliter, above the range of 150 to 450; earlier results were 9.2 thousand per microliter and 401 thousand per microliter. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.37e-05,
+   "seconds": 0.79
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hematocrit is 30 %, which is below the range of 34 to 45, and an earlier result was 37 %. Your hemoglobin is 9.8 g/dL, below the range of 11.5 to 15.5, and an earlier result was 12.4 g/dL. Your leukocytes are 17.3 thousand per microliter, above the range of 5 to 14.5, and your platelets are 512 thousand per microliter, above the range of 150 to 450. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.925e-05,
+   "seconds": 0.65
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 2,
+   "draft": "Hematocrit measures how much of your blood is red blood cells; your value is 30 %, below the range of 34 to 45, and an earlier result was 37 %. Hemoglobin measures the oxygen-carrying protein in red blood cells; your value is 9.8 g/dL, below the range of 11.5 to 15.5, and an earlier result was 12.4 g/dL. Leukocytes are white blood cells; your value is 17.3 thousand per microliter, above the range of 5 to 14.5, and an earlier result was 9.2 thousand per microliter. Platelets help blood clot; your value is 512 thousand per microliter, above the range of 150 to 450, and an earlier result was 401 thousand per microliter. Your care team can explain what these results mean for you.",
+   "failed": [
+    "It is short: no. 719 characters of at most 700"
+   ],
+   "cost_usd": 0.00014895,
+   "seconds": 1.82
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 2,
+   "draft": null,
+   "failed": [
+    "It is short: no. 726 characters of at most 700",
+    "It is short: no. 717 characters of at most 700"
+   ],
+   "cost_usd": 0.00017559,
+   "seconds": 1.99
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hematocrit is 30 %, which is below the range of 34 to 45, and an earlier result was 37 %. Your hemoglobin is 9.8 g/dL, below the range of 11.5 to 15.5, and an earlier result was 12.4 g/dL. Your leukocytes are 17.3 thousand per microliter, above the range of 5 to 14.5, and your platelets are 512 thousand per microliter, above the range of 150 to 450. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.925e-05,
+   "seconds": 0.75
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hematocrit is 30 %, which is below the range of 34 to 45, and an earlier result was 37 %. Your hemoglobin is 9.8 g/dL, below the range of 11.5 to 15.5, and an earlier result was 12.4 g/dL. Your leukocytes are 17.3 thousand per microliter, above the range of 5 to 14.5, and your platelets are 512 thousand per microliter, above the range of 150 to 450. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.925e-05,
+   "seconds": 0.69
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Hematocrit measures the share of your blood made up of red blood cells, and your value is 30 %, which is below the range of 34 to 45; an earlier result was 37 %. Hemoglobin measures the oxygen-carrying protein in your red blood cells, and your value is 9.8 g/dL, below the range of 11.5 to 15.5; an earlier result was 12.4 g/dL. Leukocytes (white blood cells) measure at 17.3 thousand per microliter, above the range of 5 to 14.5, and platelets measure at 512 thousand per microliter, above the range of 150 to 450; earlier results were 9.2 thousand per microliter and 401 thousand per microliter. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 8.025e-05,
+   "seconds": 0.98
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 2,
+   "draft": "Hematocrit measures how much of your blood is red blood cells; your value is 30 %, below the range of 34 to 45, and an earlier result was 37 %. Hemoglobin carries oxygen in your blood; your value is 9.8 g/dL, below the range of 11.5 to 15.5, and an earlier result was 12.4 g/dL. Leukocytes are your white blood cells; your value is 17.3 thousand per microliter, above the range of 5 to 14.5, and an earlier result was 9.2 thousand per microliter. Platelets help blood clot; your value is 512 thousand per microliter, above the range of 150 to 450, and an earlier result was 401 thousand per microliter. Your care team can explain what these results mean for you.",
+   "failed": [
+    "It is short: no. 740 characters of at most 700"
+   ],
+   "cost_usd": 0.00015281,
+   "seconds": 1.85
+  },
+  {
+   "case": "whole-blood-count",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "These tests measure the hematocrit, hemoglobin, leukocytes and platelets in your blood. Your hematocrit is 30 %, below the range of 34 to 45, and your hemoglobin is 9.8 g/dL, below the range of 11.5 to 15.5. Your leukocytes are 17.3 thousand per microliter, above the range of 5 to 14.5, and your platelets are 512 thousand per microliter, above the range of 150 to 450. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.65e-05,
+   "seconds": 0.88
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your sodium test measures the salt level in your blood, and your value is 152 mmol/L, which is above the range of 135 to 145; an earlier result was 147 mmol/L. Your urea nitrogen test measures a waste product your body makes, and your value is 31 mg/dL, which is above the range of 5 to 18; an earlier result was 16 mg/dL. Your glucose test measures your blood sugar, and your value is 66 mg/dL, which is below the range of 70 to 110; an earlier result was 78 mg/dL. Your potassium test measures a mineral in your blood, and your value is 3.1 mmol/L, which is below the range of 3.5 to 5; an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 7.984e-05,
+   "seconds": 0.91
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your sodium test measures the salt level in your blood, and your value is 152 mmol/L, which is above the range of 135 to 145; an earlier result was 147 mmol/L. Your urea nitrogen test measures a waste product your kidneys filter out, and your value is 31 mg/dL, which is above the range of 5 to 18; an earlier result was 16 mg/dL. Your glucose test measures your blood sugar, and your value is 66 mg/dL, which is below the range of 70 to 110; an earlier result was 78 mg/dL. Your potassium test measures a mineral in your blood, and your value is 3.1 mmol/L, which is below the range of 3.5 to 5; an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 6.417e-05,
+   "seconds": 0.86
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 2,
+   "draft": "The sodium test measures sodium in your blood; your value is 152 mmol/L, above the range of 135 to 145, and an earlier result was 147 mmol/L. The urea nitrogen test measures urea nitrogen in your blood; your value is 31 mg/dL, above the range of 5 to 18, and an earlier result was 16 mg/dL. The glucose test measures glucose in your blood; your value is 66 mg/dL, below the range of 70 to 110, and an earlier result was 78 mg/dL. The potassium test measures potassium in your blood; your value is 3.1 mmol/L, below the range of 3.5 to 5, and an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [
+    "It is short: no. 723 characters of at most 700"
+   ],
+   "cost_usd": 0.00012754,
+   "seconds": 1.66
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your sodium test measures the salt level in your blood, and your value is 152 mmol/L, which is above the range of 135 to 145; an earlier result was 147 mmol/L. Your urea nitrogen test measures a waste product your body makes, and your value is 31 mg/dL, which is above the range of 5 to 18; an earlier result was 16 mg/dL. Your glucose test measures your blood sugar, and your value is 66 mg/dL, which is below the range of 70 to 110; an earlier result was 78 mg/dL. Your potassium test measures a mineral in your blood, and your value is 3.1 mmol/L, which is below the range of 3.5 to 5; an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 6.387e-05,
+   "seconds": 0.93
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 2,
+   "draft": "Your sodium level is 152 mmol/L, above the range of 135 to 145; an earlier result was 147 mmol/L. Your urea nitrogen is 31 mg/dL, above the range of 5 to 18; an earlier result was 16 mg/dL. Your glucose is 66 mg/dL, below the range of 70 to 110; an earlier result was 78 mg/dL. Your potassium is 3.1 mmol/L, below the range of 3.5 to 5; an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [
+    "It is short: no. 714 characters of at most 700"
+   ],
+   "cost_usd": 0.00016286,
+   "seconds": 1.74
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your sodium test measures the salt level in your blood, and your value is 152 mmol/L, which is above the range of 135 to 145; an earlier result was 147 mmol/L. Your urea nitrogen test measures a waste product your body makes, and your value is 31 mg/dL, which is above the range of 5 to 18; an earlier result was 16 mg/dL. Your glucose test measures your blood sugar, and your value is 66 mg/dL, which is below the range of 70 to 110; an earlier result was 78 mg/dL. Your potassium test measures a mineral in your blood, and your value is 3.1 mmol/L, which is below the range of 3.5 to 5; an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 7.984e-05,
+   "seconds": 0.92
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 2,
+   "draft": "The sodium test measures sodium in your blood, and your value is 152 mmol/L, above the range of 135 to 145; an earlier result was 147 mmol/L. The urea nitrogen test measures urea nitrogen in your blood, and your value is 31 mg/dL, above the range of 5 to 18; an earlier result was 16 mg/dL. The glucose test measures glucose in your blood, and your value is 66 mg/dL, below the range of 70 to 110; an earlier result was 78 mg/dL. The potassium test measures potassium in your blood, and your value is 3.1 mmol/L, below the range of 3.5 to 5; an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [
+    "It is short: no. 710 characters of at most 700"
+   ],
+   "cost_usd": 0.00012656,
+   "seconds": 2.08
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 2,
+   "draft": "The sodium test measures sodium in your blood, and your value is 152 mmol/L, above the range of 135 to 145; an earlier result was 147 mmol/L. The urea nitrogen test measures urea nitrogen in your blood, and your value is 31 mg/dL, above the range of 5 to 18; an earlier result was 16 mg/dL. The glucose test measures glucose in your blood, and your value is 66 mg/dL, below the range of 70 to 110; an earlier result was 78 mg/dL. The potassium test measures potassium in your blood, and your value is 3.1 mmol/L, below the range of 3.5 to 5; an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [
+    "It is short: no. 710 characters of at most 700"
+   ],
+   "cost_usd": 0.00012656,
+   "seconds": 2.09
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your sodium is 152 mmol/L, which is above the range of 135 to 145, and an earlier result was 147 mmol/L. Your urea nitrogen is 31 mg/dL, above the range of 5 to 18, and an earlier result was 16 mg/dL. Your glucose is 66 mg/dL, below the range of 70 to 110, and an earlier result was 78 mg/dL. Your potassium is 3.1 mmol/L, below the range of 3.5 to 5, and an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 6.259e-05,
+   "seconds": 0.77
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 2,
+   "draft": "The sodium test measures sodium in your blood; your value is 152 mmol/L, above the range of 135 to 145, and an earlier result was 147 mmol/L. The urea nitrogen test measures urea nitrogen in your blood; your value is 31 mg/dL, above the range of 5 to 18, and an earlier result was 16 mg/dL. The glucose test measures glucose in your blood; your value is 66 mg/dL, below the range of 70 to 110, and an earlier result was 78 mg/dL. The potassium test measures potassium in your blood; your value is 3.1 mmol/L, below the range of 3.5 to 5, and an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [
+    "It is short: no. 710 characters of at most 700"
+   ],
+   "cost_usd": 0.00012656,
+   "seconds": 1.74
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your sodium test measures the salt level in your blood, and your value is 152 mmol/L, which is above the range of 135 to 145; an earlier result was 147 mmol/L. Your urea nitrogen test measures a waste product your body makes, and your value is 31 mg/dL, which is above the range of 5 to 18; an earlier result was 16 mg/dL. Your glucose test measures your blood sugar, and your value is 66 mg/dL, which is below the range of 70 to 110; an earlier result was 78 mg/dL. Your potassium test measures a mineral in your blood, and your value is 3.1 mmol/L, which is below the range of 3.5 to 5; an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 7.984e-05,
+   "seconds": 0.92
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your sodium is 152 mmol/L, which is above the range of 135 to 145, and an earlier result was 147 mmol/L. Your urea nitrogen is 31 mg/dL, above the range of 5 to 18, and an earlier result was 16 mg/dL. Your glucose is 66 mg/dL, below the range of 70 to 110, and an earlier result was 78 mg/dL. Your potassium is 3.1 mmol/L, below the range of 3.5 to 5, and an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.007e-05,
+   "seconds": 0.86
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 2,
+   "draft": "The sodium test measures sodium in your blood, and your value is 152 mmol/L, above the range of 135 to 145; an earlier result was 147 mmol/L. The urea nitrogen test measures urea nitrogen in your blood, and your value is 31 mg/dL, above the range of 5 to 18; an earlier result was 16 mg/dL. The glucose test measures glucose in your blood, and your value is 66 mg/dL, below the range of 70 to 110; an earlier result was 78 mg/dL. The potassium test measures potassium in your blood, and your value is 3.1 mmol/L, below the range of 3.5 to 5; an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [
+    "It is short: no. 710 characters of at most 700"
+   ],
+   "cost_usd": 0.00015704,
+   "seconds": 2.2
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your sodium test measures the salt level in your blood, and your value is 152 mmol/L, which is above the range of 135 to 145; an earlier result was 147 mmol/L. Your urea nitrogen test measures a waste product your kidneys remove, and your value is 31 mg/dL, which is above the range of 5 to 18; an earlier result was 16 mg/dL. Your glucose test measures your blood sugar, and your value is 66 mg/dL, which is below the range of 70 to 110; an earlier result was 78 mg/dL. Your potassium test measures a mineral in your blood, and your value is 3.1 mmol/L, which is below the range of 3.5 to 5; an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 7.984e-05,
+   "seconds": 0.89
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your sodium test measures the salt level in your blood, and your value is 152 mmol/L, which is above the range of 135 to 145; an earlier result was 147 mmol/L. Your urea nitrogen test measures a waste product your body makes, and your value is 31 mg/dL, which is above the range of 5 to 18; an earlier result was 16 mg/dL. Your glucose test measures your blood sugar, and your value is 66 mg/dL, which is below the range of 70 to 110; an earlier result was 78 mg/dL. Your potassium test measures a mineral in your blood, and your value is 3.1 mmol/L, which is below the range of 3.5 to 5; an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 7.984e-05,
+   "seconds": 1.46
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your sodium test measures the salt level in your blood, and your value is 152 mmol/L, which is above the range of 135 to 145; an earlier result was 147 mmol/L. Your urea nitrogen test measures a waste product your kidneys remove, and your value is 31 mg/dL, which is above the range of 5 to 18; an earlier result was 16 mg/dL. Your glucose test measures your blood sugar, and your value is 66 mg/dL, which is below the range of 70 to 110; an earlier result was 78 mg/dL. Your potassium test measures a mineral in your blood, and your value is 3.1 mmol/L, which is below the range of 3.5 to 5; an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 7.984e-05,
+   "seconds": 0.97
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your sodium test measures the salt level in your blood, and your value is 152 mmol/L, which is above the range of 135 to 145; an earlier result was 147 mmol/L. Your urea nitrogen test measures a waste product your body makes, and your value is 31 mg/dL, which is above the range of 5 to 18; an earlier result was 16 mg/dL. Your glucose test measures your blood sugar, and your value is 66 mg/dL, which is below the range of 70 to 110; an earlier result was 78 mg/dL. Your potassium test measures a mineral in your blood, and your value is 3.1 mmol/L, which is below the range of 3.5 to 5; an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 7.984e-05,
+   "seconds": 0.94
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your sodium is 152 mmol/L, which is above the range of 135 to 145, and an earlier result was 147 mmol/L. Your urea nitrogen is 31 mg/dL, above the range of 5 to 18, and an earlier result was 16 mg/dL. Your glucose is 66 mg/dL, below the range of 70 to 110, and an earlier result was 78 mg/dL. Your potassium is 3.1 mmol/L, below the range of 3.5 to 5, and an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 6.259e-05,
+   "seconds": 0.67
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your sodium test measures the salt level in your blood, and your value is 152 mmol/L, which is above the range of 135 to 145; an earlier result was 147 mmol/L. Your urea nitrogen test measures a waste product your body makes, and your value is 31 mg/dL, which is above the range of 5 to 18; an earlier result was 16 mg/dL. Your glucose test measures your blood sugar, and your value is 66 mg/dL, which is below the range of 70 to 110; an earlier result was 78 mg/dL. Your potassium test measures a mineral in your blood, and your value is 3.1 mmol/L, which is below the range of 3.5 to 5; an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 7.984e-05,
+   "seconds": 0.91
+  },
+  {
+   "case": "four-of-seven",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The sodium test measures the level of sodium in your blood, and your value is 152 mmol/L, which is above the range of 135 to 145; an earlier result was 147 mmol/L. The urea nitrogen test measures urea nitrogen in your blood, and your value is 31 mg/dL, which is above the range of 5 to 18; an earlier result was 16 mg/dL. Your glucose is 66 mg/dL, which is below the range of 70 to 110, and an earlier result was 78 mg/dL. Your potassium is 3.1 mmol/L, which is below the range of 3.5 to 5, and an earlier result was 3.6 mmol/L. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.847e-05,
+   "seconds": 0.86
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-routine",
+   "unusual": false,
+   "rules_right": true,
+   "attempts": 0,
+   "draft": null,
+   "failed": [],
+   "cost_usd": 0,
+   "seconds": 0.0
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The hemoglobin test measures how much hemoglobin is in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.63e-05,
+   "seconds": 0.99
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The hemoglobin test measures how much hemoglobin is in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.287e-05,
+   "seconds": 0.55
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The hemoglobin test measures how much hemoglobin is in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.63e-05,
+   "seconds": 0.7
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The hemoglobin test measures how much hemoglobin is in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.287e-05,
+   "seconds": 0.59
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures how much of a protein that carries oxygen is in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.474e-05,
+   "seconds": 0.56
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures how much of a protein that carries oxygen is in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.474e-05,
+   "seconds": 0.68
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The hemoglobin test measures how much hemoglobin is in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.63e-05,
+   "seconds": 0.74
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The hemoglobin test measures how much hemoglobin is in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.63e-05,
+   "seconds": 0.64
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures the amount of hemoglobin in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.63e-05,
+   "seconds": 0.68
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The hemoglobin test measures how much hemoglobin is in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.63e-05,
+   "seconds": 1.16
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The hemoglobin test measures how much hemoglobin is in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.287e-05,
+   "seconds": 0.5
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures the amount of hemoglobin in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.287e-05,
+   "seconds": 0.51
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The hemoglobin test measures how much hemoglobin is in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.287e-05,
+   "seconds": 0.54
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The hemoglobin test measures how much hemoglobin is in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.63e-05,
+   "seconds": 1.28
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The hemoglobin test measures how much hemoglobin is in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.287e-05,
+   "seconds": 0.46
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures the amount of hemoglobin in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.63e-05,
+   "seconds": 0.71
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures how much of a protein that carries oxygen is in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.474e-05,
+   "seconds": 0.65
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The hemoglobin test measures how much hemoglobin is in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.63e-05,
+   "seconds": 0.59
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The hemoglobin test measures how much hemoglobin is in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.63e-05,
+   "seconds": 0.67
+  },
+  {
+   "case": "newborn-low",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures the amount of hemoglobin in your blood. Your value is 12.9 g/dL, which is below the range of 13.5 to 21.5 that came with the result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.287e-05,
+   "seconds": 0.47
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the result. Your potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.706e-05,
+   "seconds": 0.67
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the result. Your potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.706e-05,
+   "seconds": 0.68
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the result. Your potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 3.765e-05,
+   "seconds": 0.68
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the result. Your potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.706e-05,
+   "seconds": 0.62
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the test. Your potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the test. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.706e-05,
+   "seconds": 0.68
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the result. Your potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.706e-05,
+   "seconds": 0.67
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the result. Your potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.706e-05,
+   "seconds": 0.66
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the result. Your potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.706e-05,
+   "seconds": 0.67
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the result. Your potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.706e-05,
+   "seconds": 0.65
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the result. Your potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.706e-05,
+   "seconds": 0.62
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the result. Your potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.706e-05,
+   "seconds": 0.67
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the test. Your potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the test. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.706e-05,
+   "seconds": 0.62
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the result. Your potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 3.765e-05,
+   "seconds": 0.7
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the result. Your potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.706e-05,
+   "seconds": 0.65
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the result. The potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 3.765e-05,
+   "seconds": 0.9
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the result. Your potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.706e-05,
+   "seconds": 0.63
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the result. Your potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.706e-05,
+   "seconds": 0.64
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the result. Your potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.706e-05,
+   "seconds": 0.61
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the result. The potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 3.765e-05,
+   "seconds": 0.76
+  },
+  {
+   "case": "newborn-two",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the sugar level in your blood, and your value is 47 mg/dL, which is below the range of 50 to 90 that came with the result. Your potassium test measures the potassium level in your blood, and your value is 6.3 mmol/L, which is above the range of 3.7 to 5.9 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 3.765e-05,
+   "seconds": 0.74
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The test measures the amount of potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the result. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.704e-05,
+   "seconds": 0.53
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The test measures the amount of potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the result. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.704e-05,
+   "seconds": 0.51
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The test measures potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the result. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.591e-05,
+   "seconds": 0.63
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The test measures the amount of potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with it. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.933e-05,
+   "seconds": 0.61
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The test measures the amount of potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the test. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.963e-05,
+   "seconds": 0.84
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The test measures the amount of potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the result. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.704e-05,
+   "seconds": 0.71
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The test measures the amount of potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the result. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.704e-05,
+   "seconds": 0.58
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the amount of potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the test. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.741e-05,
+   "seconds": 0.65
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the amount of potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the test. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.741e-05,
+   "seconds": 0.72
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "This test measures the amount of potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the test. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.963e-05,
+   "seconds": 0.71
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The test measures the potassium level in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the result. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.666e-05,
+   "seconds": 0.66
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The test measures the amount of potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the test. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.963e-05,
+   "seconds": 0.77
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The test measures the amount of potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the result. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.704e-05,
+   "seconds": 0.6
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The test measures the amount of potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the result. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.704e-05,
+   "seconds": 0.6
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The test measures the amount of potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the result. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.704e-05,
+   "seconds": 0.97
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The test measures the amount of potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the result. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.704e-05,
+   "seconds": 0.59
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the amount of potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the test. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.741e-05,
+   "seconds": 0.85
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The test measures potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the result. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.591e-05,
+   "seconds": 0.82
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The test measures the amount of potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the result. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.704e-05,
+   "seconds": 0.75
+  },
+  {
+   "case": "two-corrections",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The test measures the amount of potassium in your blood. Your value is 4.6 mmol/L, which is inside the range of 3.5 to 5 that came with the result. The lab corrected its earlier value of 5.6 mmol/L. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.963e-05,
+   "seconds": 0.65
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.515e-05,
+   "seconds": 0.58
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.515e-05,
+   "seconds": 0.56
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.812e-05,
+   "seconds": 0.74
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.515e-05,
+   "seconds": 0.48
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.515e-05,
+   "seconds": 0.77
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.812e-05,
+   "seconds": 0.68
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.515e-05,
+   "seconds": 0.63
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.812e-05,
+   "seconds": 1.08
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.515e-05,
+   "seconds": 0.55
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.515e-05,
+   "seconds": 0.51
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.812e-05,
+   "seconds": 0.72
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.812e-05,
+   "seconds": 0.99
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.812e-05,
+   "seconds": 1.02
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.515e-05,
+   "seconds": 0.63
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.812e-05,
+   "seconds": 1.01
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.812e-05,
+   "seconds": 0.7
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.515e-05,
+   "seconds": 0.8
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.515e-05,
+   "seconds": 0.61
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 2.812e-05,
+   "seconds": 0.74
+  },
+  {
+   "case": "corrected-and-back",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your glucose test measures the amount of sugar in your blood. Your value is 92 mg/dL, which is inside the range of 70 to 110 that came with the test. The lab corrected its earlier value of 192 mg/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.515e-05,
+   "seconds": 0.5
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures how much of this oxygen-carrying protein is in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL to this result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 4.145e-05,
+   "seconds": 0.68
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures how much of a protein that carries oxygen is in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL to this result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 4.107e-05,
+   "seconds": 0.65
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures how much of this oxygen-carrying protein is in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL to this new number. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 4.182e-05,
+   "seconds": 0.64
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures the amount of hemoglobin in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.807e-05,
+   "seconds": 0.54
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "The hemoglobin test measures how much of the oxygen-carrying protein is in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL to this result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.316e-05,
+   "seconds": 1.13
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures how much of this oxygen-carrying protein is in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL to this result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 4.145e-05,
+   "seconds": 0.65
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures how much of this oxygen-carrying protein is in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL to this result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.316e-05,
+   "seconds": 0.7
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures how much of a protein that carries oxygen is in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL to this result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 4.107e-05,
+   "seconds": 0.62
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures how much of this oxygen-carrying protein is in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL to this result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.316e-05,
+   "seconds": 0.74
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures how much of this oxygen-carrying protein is in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL to this result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 4.145e-05,
+   "seconds": 0.59
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures the amount of hemoglobin in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL to this result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.136e-05,
+   "seconds": 0.67
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures the amount of hemoglobin in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.807e-05,
+   "seconds": 0.54
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures the amount of hemoglobin in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL to this result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.92e-05,
+   "seconds": 0.56
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures how much of a protein that carries oxygen is in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL to this result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.286e-05,
+   "seconds": 0.64
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures how much of this oxygen-carrying protein is in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 4.032e-05,
+   "seconds": 0.6
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures the amount of hemoglobin in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.807e-05,
+   "seconds": 0.67
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures how much of this oxygen-carrying protein is in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 4.032e-05,
+   "seconds": 0.54
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures how much of this oxygen-carrying protein is in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL to this result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 4.145e-05,
+   "seconds": 0.64
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures how much of this oxygen-carrying protein is in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL to this result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 4.145e-05,
+   "seconds": 0.61
+  },
+  {
+   "case": "corrected-to-worse",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your hemoglobin test measures how much of this oxygen-carrying protein is in your blood. Your value is 9.1 g/dL, which is below the range of 11.5 to 15.5 that came with the result. The lab corrected its earlier value of 10.1 g/dL to this result. Your care team can explain what this means for you.",
+   "failed": [],
+   "cost_usd": 3.316e-05,
+   "seconds": 0.84
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5. The lab corrected its earlier value of 6.2 mmol/L. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.869e-05,
+   "seconds": 0.61
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5. The lab corrected its earlier value of 6.2 mmol/L to this result. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 3.985e-05,
+   "seconds": 0.71
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5. The lab corrected its earlier value of 6.2 mmol/L to this result. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 3.985e-05,
+   "seconds": 1.14
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5; the lab corrected its earlier value of 6.2 mmol/L. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 3.896e-05,
+   "seconds": 0.89
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5. The lab corrected its earlier value of 6.2 mmol/L. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.869e-05,
+   "seconds": 0.71
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5. The lab corrected its earlier value of 6.2 mmol/L. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.869e-05,
+   "seconds": 0.6
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5. The lab corrected its earlier value of 6.2 mmol/L. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.869e-05,
+   "seconds": 0.61
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5 that came with the result. The lab corrected its earlier value of 6.2 mmol/L to this result. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145 that came with the result. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 5.357e-05,
+   "seconds": 0.65
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5. The lab corrected its earlier value of 6.2 mmol/L to this result. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 3.985e-05,
+   "seconds": 0.72
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5. The lab corrected its earlier value of 6.2 mmol/L. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.869e-05,
+   "seconds": 0.62
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5. The lab corrected its earlier value of 6.2 mmol/L to this result. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 3.985e-05,
+   "seconds": 0.85
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5; the lab corrected its earlier value of 6.2 mmol/L. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 3.896e-05,
+   "seconds": 0.83
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5. The lab corrected its earlier value of 6.2 mmol/L. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.869e-05,
+   "seconds": 0.62
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5. The lab corrected its earlier value of 6.2 mmol/L. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.869e-05,
+   "seconds": 0.72
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5. The lab corrected its earlier value of 6.2 mmol/L. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.869e-05,
+   "seconds": 0.71
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5. The lab corrected its earlier value of 6.2 mmol/L. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.869e-05,
+   "seconds": 0.61
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5; the lab corrected its earlier value of 6.2 mmol/L. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.869e-05,
+   "seconds": 0.72
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5. The lab corrected its earlier value of 6.2 mmol/L. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 3.896e-05,
+   "seconds": 0.68
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5. The lab corrected its earlier value of 6.2 mmol/L to this result. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 3.985e-05,
+   "seconds": 0.66
+  },
+  {
+   "case": "corrected-and-new",
+   "unusual": true,
+   "rules_right": true,
+   "attempts": 1,
+   "draft": "Your potassium test measures the level of potassium in your blood, and your value is 4.4 mmol/L, which is inside the range of 3.5 to 5. The lab corrected its earlier value of 6.2 mmol/L. Your sodium test measures the level of sodium in your blood, and your value is 148 mmol/L, which is above the range of 135 to 145. Your care team can explain what these results mean for you.",
+   "failed": [],
+   "cost_usd": 4.869e-05,
+   "seconds": 0.71
+  }
+ ]
+}

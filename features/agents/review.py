@@ -140,11 +140,13 @@ def facts_for(findings: List[Finding]) -> Tuple[str, Dict[str, Set[str]]]:
 
 
 class Reviewer:
-    def __init__(self, record: PatientRecord, store: DataStore, model: Model, second: Optional[SecondOpinions] = None):
+    def __init__(self, record: PatientRecord, store: DataStore, model: Model, second: Optional[SecondOpinions] = None,
+                 wider_checks: bool = True):
         self.record = record
         self.store = store
         self.model = model
         self.second = second
+        self.wider_checks = wider_checks
 
     async def review(self, control_id: str, visitor: str, may_use_model: Callable[[], bool] = lambda: True,
                      compare_with: Sequence[str] = (), may_ask_second: bool = True) -> Optional[Dict[str, Any]]:
@@ -235,7 +237,7 @@ class Reviewer:
             text = " ".join(reply.text.split())
             review["attempts"] += 1
             review["cost_usd"] = round(review["cost_usd"] + reply.cost_usd, 8)
-            review["checks"] = check_explanation(text, facts, sides, corrects)
+            review["checks"] = check_explanation(text, facts, sides, corrects, self.wider_checks)
             wrong = [c for c in review["checks"] if not c["ok"]]
             if not wrong:
                 review["draft"] = text

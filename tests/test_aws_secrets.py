@@ -23,6 +23,8 @@ STUB = """#!{python}
 import json, os, sys
 with open(os.environ["CALLS"], "a") as calls:
     calls.write(json.dumps({{"args": sys.argv[1:], "stdin": sys.stdin.read() if "file:///dev/stdin" in sys.argv else ""}}) + "\\n")
+if os.environ.get("REFUSE"):
+    sys.exit("An error occurred (" + os.environ["REFUSE"] + ") when calling PutParameter")
 if os.environ.get("FAIL"):
     sys.exit("An error occurred (AccessDeniedException): you sent " + os.environ["FAIL"])
 print(os.environ.get("ANSWER", ""))
@@ -42,6 +44,17 @@ def stub(tmp_path):
 def script(env, *args, stdin=""):
     return subprocess.run([sys.executable, str(ROOT / "scripts" / "aws_secrets.py"), *args], env=env, input=stdin,
                           capture_output=True, text=True, timeout=60)
+
+
+def test_both_deployments_wait_for_their_pod_identity():
+    # The order can't be asserted in "terraform test", so it's read here
+    module = ROOT / "infra" / "terraform" / "modules" / "app"
+    main = (module / "main.tf").read_text()
+    for name in ("db_api", "chat_api"):
+        deployment = main.split(f'resource "kubernetes_deployment" "{name}"')[1].split("\nresource ")[0]
+        assert "depends_on = [time_sleep.pod_identity, aws_iam_role_policy.read_secrets]" in deployment
+    wait = (module / "secrets.tf").read_text().split('resource "time_sleep" "pod_identity"')[1]
+    assert "aws_eks_pod_identity_association.service" in wait
 
 
 def test_every_secret_is_a_setting_of_the_service_that_reads_it():
@@ -119,6 +132,18 @@ def test_check_says_what_is_missing_and_asks_for_no_value(stub):
     assert all(call["args"][:2] == ["ssm", "describe-parameters"] and "--with-decryption" not in call["args"] for call in calls())
 
 
+def test_an_unencrypted_parameter_has_to_be_deleted_first(stub):
+    env, _ = stub
+    there = [{"Name": name, "Type": "String" if name.endswith("HF_API_TOKEN") else "SecureString", "Version": 1,
+              "LastModifiedDate": "2026-01-01"} for name in aws_secrets.parameters().values()]
+    done = script({**env, "ANSWER": json.dumps({"Parameters": there})}, "check")
+    assert done.returncode != 0 and "NOT ENCRYPTED" in done.stdout and "exposed" in done.stdout
+    assert "aws ssm delete-parameter --name /carepath/demo/chat-api/HF_API_TOKEN --region us-east-1" in done.stdout
+    # Writing over it is refused by AWS, and the script then says the same
+    done = script({**env, "REFUSE": "HierarchyTypeMismatchException"}, "put", "HF_API_TOKEN", stdin=MADE_UP)
+    assert done.returncode != 0 and "delete-parameter" in done.stderr and MADE_UP not in done.stdout + done.stderr
+
+
 def test_a_pod_writes_each_value_to_a_file_of_its_owner(stub, tmp_path):
     env, calls = stub
     folder = tmp_path / "secrets"
@@ -143,6 +168,8 @@ def test_the_real_aws_cli_understands_both_scripts(tmp_path):
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             action = self.headers["X-Amz-Target"].split(".")[1]
+            if action == "PutParameter" and stored.get(body["Name"], body)["Type"] != body["Type"]:
+                return self.reply(400, {"__type": "HierarchyTypeMismatchException", "message": "made up"})
             if action == "PutParameter":
                 stored[body["Name"]] = body
                 answer = {"Version": 1}
@@ -151,9 +178,13 @@ def test_the_real_aws_cli_understands_both_scripts(tmp_path):
                 answer = {"Parameter": {"Name": body["Name"], "Value": stored[body["Name"]]["Value"]}}
             else:
                 names = body["ParameterFilters"][0]["Values"]
-                answer = {"Parameters": [{"Name": n, "Type": "SecureString", "Version": 1, "LastModifiedDate": 0} for n in names if n in stored]}
+                answer = {"Parameters": [{"Name": n, "Type": stored[n]["Type"], "Version": 1, "LastModifiedDate": 0}
+                                         for n in names if n in stored]}
+            self.reply(200, answer)
+
+        def reply(self, status, answer):
             data = json.dumps(answer).encode()
-            self.send_response(200)
+            self.send_response(status)
             self.send_header("Content-Type", "application/x-amz-json-1.1")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
@@ -177,9 +208,14 @@ def test_the_real_aws_cli_understands_both_scripts(tmp_path):
         assert stored[aws_secrets.parameters()["HF_API_TOKEN"]]["Value"] == MADE_UP
         done = script(env, "check")
         assert done.returncode == 0, done.stdout + done.stderr
+        name = aws_secrets.parameters()["HF_API_TOKEN"]
+        stored[name]["Type"] = "String"
+        done = script(env, "check")
+        assert done.returncode != 0 and "NOT ENCRYPTED" in done.stdout and "delete-parameter" in done.stdout
+        done = script(env, "put", "HF_API_TOKEN", stdin=MADE_UP)
+        assert done.returncode != 0 and "HierarchyTypeMismatchException" in done.stderr and "delete-parameter" in done.stderr
         folder = tmp_path / "secrets"
         folder.mkdir()
-        name = aws_secrets.parameters()["HF_API_TOKEN"]
         done = subprocess.run(["/bin/sh", "-c", FETCH.read_text()], capture_output=True, text=True, timeout=60,
                               env={**env, "SECRETS_DIR": str(folder), "SSM_PARAMETERS": f"HF_API_TOKEN={name}"})
         assert done.returncode == 0, done.stderr

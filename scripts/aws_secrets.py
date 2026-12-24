@@ -32,16 +32,27 @@ def parameters(file: Path = SECRETS_FILE) -> Dict[str, str]:
     return {setting: f"{listed['prefix']}/{path}" for service in listed["services"].values() for setting, path in service.items()}
 
 
-def aws(args: List[str], stdin: str | None = None) -> str:
-    where = ["--region", os.environ["DEPLOY_AWS_REGION"]]
-    if os.environ.get("DEPLOY_AWS_PROFILE"):
-        where += ["--profile", os.environ["DEPLOY_AWS_PROFILE"]]
-    done = subprocess.run(["aws", "ssm", *args, *where, "--output", "json", "--no-cli-pager"], input=stdin, text=True, capture_output=True)
+def where() -> List[str]:
+    profile = os.environ.get("DEPLOY_AWS_PROFILE")
+    return ["--region", os.environ["DEPLOY_AWS_REGION"], *(["--profile", profile] if profile else [])]
+
+
+def replace_unencrypted(setting: str, name: str) -> str:
+    """A parameter's type can't be changed by writing over it, so it has to go first."""
+    return (f"  It can't be written over. Delete it, then add it again:\n"
+            f"    aws ssm delete-parameter --name {name} {' '.join(where())}\n"
+            f"    make aws-secret name={setting}\n"
+            f"  Treat the old value as exposed: make a new one, and revoke the old one where it came from.")
+
+
+def aws(args: List[str], stdin: str | None = None, hint: str = "") -> str:
+    done = subprocess.run(["aws", "ssm", *args, *where(), "--output", "json", "--no-cli-pager"], input=stdin, text=True, capture_output=True)
     if done.returncode:
         # Only the error's code: a message from AWS may quote what was sent
         code = re.search(r"An error occurred \((\w+)\)", done.stderr)
         reason = code[1] if code else "are you signed in? See 'make aws-login'"
-        sys.exit(f"aws ssm {args[0]} failed (exit {done.returncode}): {reason}")
+        more = f"\n{hint}" if hint and reason == "HierarchyTypeMismatchException" else ""
+        sys.exit(f"aws ssm {args[0]} failed (exit {done.returncode}): {reason}{more}")
     return done.stdout
 
 
@@ -60,7 +71,7 @@ def put(setting: str) -> None:
     # Standard tier and the account's own key (aws/ssm): neither costs anything
     # "file:///dev/stdin" makes the CLI read the value from the pipe, so it's in no argument
     request = ["put-parameter", "--name", name, "--type", "SecureString", "--tier", "Standard", "--overwrite"]
-    version = json.loads(aws([*request, "--value", "file:///dev/stdin"], value))["Version"]
+    version = json.loads(aws([*request, "--value", "file:///dev/stdin"], value, replace_unencrypted(setting, name)))["Version"]
     print(f"Saved {name}, version {version}. A running service takes it when its pods restart.")
 
 
@@ -77,7 +88,7 @@ def check() -> None:
             print(f"MISSING  {name}    add it: make aws-secret name={setting}")
         elif entry["Type"] != "SecureString":
             wrong.append(setting)
-            print(f"NOT ENCRYPTED  {name}    replace it: make aws-secret name={setting}")
+            print(f"NOT ENCRYPTED  {name}  (type {entry['Type']})\n{replace_unencrypted(setting, name)}")
         else:
             print(f"ok       {name}    version {entry['Version']}, changed {entry['LastModifiedDate']}")
     if wrong:

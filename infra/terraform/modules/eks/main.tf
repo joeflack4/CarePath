@@ -102,6 +102,32 @@ resource "aws_iam_role_policy_attachment" "node_group_AmazonEC2ContainerRegistry
   role       = aws_iam_role.node_group.name
 }
 
+# The nodes' metadata service hands out the node's IAM role. With a hop limit of 1 it answers the node itself and pods
+# on the host network (the VPC CNI, kube-proxy, the Pod Identity agent), but no other pod, the app's included.
+# The EBS CSI driver also reads it, and falls back to the Kubernetes API. Don't raise the limit for it:
+# https://github.com/kubernetes-sigs/aws-ebs-csi-driver/blob/master/docs/install.md
+# No image, user data or security groups here, so EKS still picks them
+resource "aws_launch_template" "nodes" {
+  name_prefix = "${var.cluster_name}-node-"
+
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
+
+  # With a launch template the disk is set here, not on the node group
+  block_device_mappings {
+    device_name = "/dev/xvda"
+
+    ebs {
+      volume_size           = var.node_disk_size
+      volume_type           = "gp3"
+      delete_on_termination = true
+    }
+  }
+}
+
 # EKS Node Group
 resource "aws_eks_node_group" "main" {
   cluster_name    = aws_eks_cluster.main.name
@@ -111,6 +137,11 @@ resource "aws_eks_node_group" "main" {
 
   instance_types = var.node_instance_types
   capacity_type  = var.node_capacity_type
+
+  launch_template {
+    id      = aws_launch_template.nodes.id
+    version = aws_launch_template.nodes.latest_version
+  }
 
   scaling_config {
     desired_size = var.node_desired_size

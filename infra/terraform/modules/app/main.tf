@@ -201,7 +201,7 @@ resource "kubernetes_deployment" "db_api" {
     }
   }
 
-  depends_on = [aws_eks_pod_identity_association.service, aws_iam_role_policy.read_secrets]
+  depends_on = [time_sleep.pod_identity, aws_iam_role_policy.read_secrets]
 }
 
 resource "kubernetes_service" "db_api" {
@@ -510,7 +510,7 @@ resource "kubernetes_deployment" "chat_api" {
     }
   }
 
-  depends_on = [aws_eks_pod_identity_association.service, aws_iam_role_policy.read_secrets]
+  depends_on = [time_sleep.pod_identity, aws_iam_role_policy.read_secrets]
 }
 
 resource "kubernetes_service" "chat_api" {

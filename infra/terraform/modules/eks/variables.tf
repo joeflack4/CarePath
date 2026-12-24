@@ -50,6 +50,12 @@ variable "node_max_size" {
   default     = 6
 }
 
+variable "node_disk_size" {
+  description = "Size of each worker node's disk, in GiB"
+  type        = number
+  default     = 20
+}
+
 variable "node_capacity_type" {
   description = "Capacity type for worker nodes: ON_DEMAND or SPOT"
   type        = string

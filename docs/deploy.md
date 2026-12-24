@@ -2,10 +2,20 @@
 
 > **AWS is switched off.** The live demo runs on Cloud Run: see [deploy-cloudrun.md](deploy-cloudrun.md).
 >
-> **Before switching it on, do [Secrets: before switching AWS on](#before-switching-aws-on).**
-> Then, to deploy, run `make target-on t=aws` and `make aws-up`, which does the steps below in order.
-> `make aws-down` removes everything. First update the Kubernetes version
-> ([#29](https://github.com/joeflack4/CarePath/issues/29)) and check that the MongoDB cluster still exists.
+> **Before switching it on:**
+> 1. Do [Secrets: before switching AWS on](#before-switching-aws-on).
+> 2. Update the Kubernetes version ([#29](https://github.com/joeflack4/CarePath/issues/29)).
+> 3. Check that the MongoDB cluster still exists.
+>
+> Then, to deploy, run these. `make aws-up` does [Steps 3 to 7](#step-by-step-deployment) and the frontend, but neither
+> signs in nor initializes Terraform:
+> ```bash
+> make target-on t=aws
+> make aws-login
+> make tf-init
+> make aws-up
+> ```
+> `make aws-down` removes what Terraform made. The MongoDB cluster and the secrets' parameters stay.
 
 This guide walks through deploying CarePath to AWS EKS with MongoDB Atlas.
 
@@ -140,8 +150,14 @@ A running service reads its secrets only when a pod starts. After a change:
 ```bash
 make k8s-restart-chat      # after HF_API_TOKEN
 make k8s-restart-db-api    # after MONGODB_URI
-                           # after SERVICE_TOKEN, both, one right after the other. Chats aren't saved in between
 ```
+
+**After a new `SERVICE_TOKEN`, restart both at once:** run both commands, one right after the other, without waiting.
+Any pod that starts later, also one that the autoscaler or a crash starts, reads the new token, and the two services
+refuse each other until both have it. Chats aren't saved in between.
+
+**Replacing a value doesn't end the old one.** Revoke the old token at Hugging Face, and change or delete the old
+database user in Atlas. Do it after the restart.
 
 **A new secret:** add the setting's name and parameter under its service in `deploy/aws-secrets.json` (under `generated`
 too if it can be random), put the value with `make aws-secret`, then `make tf-apply` and restart the service. The setting
@@ -153,7 +169,8 @@ must be a field of that service's `Settings` class.
 make aws-secrets-check
 ```
 
-It shows each parameter's name, version and date, and what's missing. It never reads a value. `make aws-up`,
+It shows each parameter's name, version and date, and what's missing or not encrypted. It never reads a value.
+A parameter that was made as a plain `String` can't be written over: the check says how to delete it first. `make aws-up`,
 `make tf-apply` and the `make deploy-...` targets run it first, and stop if anything is missing.
 
 ### Before switching AWS on
@@ -301,8 +318,10 @@ Review the planned changes carefully. This will show you what resources will be 
 - VPC with public/private subnets
 - EKS cluster with managed node group
 - ECR repositories for Docker images
-- MongoDB Atlas cluster
+- IAM roles and Pod Identity associations, so that each service can read its secrets
 - Kubernetes namespace, deployments, and services
+
+The MongoDB cluster isn't one of them: it must exist already.
 
 ### Step 4: Apply Infrastructure
 
@@ -728,8 +747,11 @@ See [Configuration > EC2 Node Capacity Type](#ec2-node-capacity-type) for more d
 ### Pod stuck in `Init:Error` or `Init:CrashLoopBackOff`
 The service couldn't read a secret. `kubectl logs <pod-name> -c read-secrets -n carepath-demo` names the parameter.
 - `ParameterNotFound`: `make aws-secrets-check`, and check that the region is the cluster's
-- `AccessDeniedException`: the role or its Pod Identity association is missing or old. Run `make tf-apply`
-- No credentials: check that the agent runs, `kubectl get pods -n kube-system | grep pod-identity`, then restart the service
+- `AccessDeniedException` or `Unable to locate credentials`: most likely the pod was made before its Pod Identity
+  association had reached the cluster. A pod is only given its role when it's made, so it never gets one. Make new pods:
+  `make k8s-restart-db-api` or `make k8s-restart-chat`. If `make tf-apply` had failed, run it again afterwards
+- Still the same: run `make tf-apply`, in case the role or the association is missing, and check that the agent runs,
+  `kubectl get pods -n kube-system | grep pod-identity`
 
 ### Pod not starting
 - Check logs: `make k8s-logs s=chat-api`
@@ -784,7 +806,8 @@ To destroy all infrastructure:
 make tf-destroy
 ```
 
-**Warning:** This deletes all resources including MongoDB cluster. Data will be lost unless backups are enabled.
+**Warning:** This deletes everything that Terraform made. The MongoDB cluster, with its data, isn't part of that and stays,
+as do the [secrets' parameters](#remove-them).
 
 ---
 

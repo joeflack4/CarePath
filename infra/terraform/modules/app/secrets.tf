@@ -90,3 +90,16 @@ resource "aws_eks_pod_identity_association" "service" {
   service_account = kubernetes_service_account.service[each.key].metadata[0].name
   role_arn        = aws_iam_role.service[each.key].arn
 }
+
+# A new association takes some seconds to reach the whole cluster, and a pod is given its role only when it's made.
+# One made too early never gets it, so the deployments wait. If that still happens, restart the service (docs/deploy.md)
+resource "time_sleep" "pod_identity" {
+  create_duration = "30s"
+
+  # Waits again if an association is made anew
+  triggers = {
+    for service, association in aws_eks_pod_identity_association.service : service => association.association_id
+  }
+
+  depends_on = [aws_iam_role_policy.read_secrets]
+}

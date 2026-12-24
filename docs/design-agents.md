@@ -521,6 +521,24 @@ Runs: [version 2](../evals/results/agent-harder-2026-12-23.json), [kept aside](.
 A version is one number for the prompt, model, rules and help pages together. `python evals/agent_runs.py` records a new set. Tests in CI use a
 scripted model, so they cost nothing and don't depend on the network.
 
+### A check in pull requests
+
+[`evals/agent_check.py`](../evals/agent_check.py) runs ten cases three times each, with the real model, when the agent's prompt, model, tools, rules or help pages change
+([#94](https://github.com/joeflack4/CarePath/issues/94)). [`agent-check.yml`](../.github/workflows/agent-check.yml) starts it on a push to a branch of this repository, so its result is on
+the pull request.
+
+- **It fails** on any false success, or when the right endings clearly dropped against [the current version](../evals/results/agent-check-baseline.json) (8 runs of each case): a drop that would come up by chance less than once in
+  20 times. With 30 runs that's 26 right or fewer, so it doesn't see a small drop. It shows the likely range of both.
+- **Cost:** at most $0.02 a run. It starts no run that could go over that. Other changes don't start it.
+- **Tried on real runs** (2026-12-23): the current version got 30 of 30 for $0.018 and passed. Version 1 got 20 of 30, with three false successes, and failed.
+- **Cases it knows to fail** (#195 to #198) aren't in it, because it would fail on every change. Add each one when it's fixed.
+- **After merging a change to the agent,** record the new current version: `python evals/agent_check.py --rounds 8 --cap 0.06 --save-baseline`.
+- **Not covered:** the agent service's loop, and the lab review agent.
+
+**The token it needs:** the repository secret `AGENT_CHECK_HF_TOKEN`, which **isn't there yet**. It should be its own Hugging Face token that may only
+call inference providers, so that it can be taken away without touching the live site. Until then the check says "Not checked" with a warning, and passes. Forks can't start the workflow
+and never get the secret. Anybody who can push to this repository could read it, so it's only as safe as that.
+
 ## Storage
 
 | What | Where |

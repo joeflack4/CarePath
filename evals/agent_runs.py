@@ -35,7 +35,7 @@ from fastapi import FastAPI, Request  # noqa: E402
 from features.agents import settings  # noqa: E402
 from features.agents.model import HostedModel, ScriptedModel  # noqa: E402
 from features.agents.results import FILE, public, results  # noqa: E402
-from features.agents.runner import CASES, VERSIONS, Runner, normal_controls  # noqa: E402
+from features.agents.runner import CASES, VERSIONS, Limits, Runner, normal_controls  # noqa: E402
 from features.agents.scenarios import BY_ID, SCENARIOS  # noqa: E402
 from features.agents.service_client import ServiceClient, access  # noqa: E402
 from features.agents.service_runner import ServiceRunner  # noqa: E402
@@ -101,14 +101,14 @@ async def serve(tools, port, scripted):
     return server, task
 
 
-async def run_once(model, scenario, version, service=None, tools=None):
+async def run_once(model, scenario, version, service=None, tools=None, limits=Limits()):
     store = MemoryStore(db_settings.SYNTHETIC_DATA_DIR)
     record = PatientRecord(store)
     for child in CHILDREN:
         await record.add_patient(patient(child.mrn, child.family, child.given, child.birth_date, child.sex), CAREPATH)
     if service:
         tools.copies.append((record, store))
-    runner = ServiceRunner(record, store, model, service=service) if service else Runner(record, store, model)
+    runner = ServiceRunner(record, store, model, service=service) if service else Runner(record, store, model, limits)
     case = await runner.start(scenario, version, "recorded", controls)
     while case["state"] == "waiting":
         wanted = case["pending"]["args"]

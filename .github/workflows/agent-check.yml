@@ -1,0 +1,53 @@
+# Runs a few real cases when something about the clinic service agent changes, and fails if it got worse. See docs/design-agents.md.
+# It starts on pushes to branches of this repository, so its result shows on their pull requests. Forks can't start it and never get the
+# token: there's no pull_request trigger here on purpose. Other changes don't start it, and cost nothing.
+#   gh workflow run agent-check.yml --ref my-branch     by hand, whatever changed
+# It needs the repository secret AGENT_CHECK_HF_TOKEN. Without it, it says that nothing was checked.
+name: Agent check
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:  # As WATCHED in evals/agent_check.py, and config.yaml, where only the agent's settings count
+      - agents/agents.json
+      - config.yaml
+      - features/agents/runner.py
+      - features/agents/desk.py
+      - features/agents/model.py
+      - features/agents/help/**
+      - features/lab_feed/catalog.py
+      - features/lab_feed/ingest.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only the last push of a branch counts
+concurrency:
+  group: agent-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Agent check (at most $0.02)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # To see what changed since main
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: "**/requirements*.txt"
+      - run: pip install -r requirements-dev.txt
+      - name: Run the cases and compare
+        env:
+          HF_API_TOKEN: ${{ secrets.AGENT_CHECK_HF_TOKEN }}
+          BY_HAND: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          set -euo pipefail
+          if [ "$BY_HAND" = true ]; then python evals/agent_check.py
+          else python evals/agent_check.py --since origin/main; fi

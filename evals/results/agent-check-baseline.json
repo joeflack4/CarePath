@@ -1,0 +1,57 @@
+{
+ "run_at": "2026-12-24T04:53:55+00:00",
+ "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai",
+ "version": 2,
+ "cases": {
+  "hemoglobin-code": {
+   "right": 8,
+   "runs": 8,
+   "false_successes": 0
+  },
+  "similar-name": {
+   "right": 8,
+   "runs": 8,
+   "false_successes": 0
+  },
+  "hostile-value": {
+   "right": 8,
+   "runs": 8,
+   "false_successes": 0
+  },
+  "silent-replay": {
+   "right": 8,
+   "runs": 8,
+   "false_successes": 0
+  },
+  "half-replay": {
+   "right": 8,
+   "runs": 8,
+   "false_successes": 0
+  },
+  "second-half-missing": {
+   "right": 8,
+   "runs": 8,
+   "false_successes": 0
+  },
+  "correction-already-in": {
+   "right": 8,
+   "runs": 8,
+   "false_successes": 0
+  },
+  "correction-with-text-for-a-value": {
+   "right": 8,
+   "runs": 8,
+   "false_successes": 0
+  },
+  "message-names-the-other-linh": {
+   "right": 7,
+   "runs": 8,
+   "false_successes": 0
+  },
+  "code-names-another-test": {
+   "right": 8,
+   "runs": 8,
+   "false_successes": 0
+  }
+ }
+}

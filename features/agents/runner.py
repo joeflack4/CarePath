@@ -6,6 +6,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, NamedTuple, Optional, Sequence
 
+from features.agents import audit
 from features.agents.desk import BY_NAME, FAULTS, OTHER_PATIENT, OUTCOMES, TOOLS, Desk
 from features.agents.model import Model, ModelError
 from features.agents.scenarios import ALREADY_THERE, BY_ID, FIXED, HANDED_OVER, Scenario
@@ -186,6 +187,7 @@ class Runner:
                    args=pending["args"], evidence=pending["evidence"], by=by, approved=approve,
                    rule=A_PERSON_DECIDES,
                    **({"second_opinion": pending["second_opinion"]} if pending.get("second_opinion") else {}))
+        await audit.decided(self.store, case, pending, approve, by)
         if not approve:
             case["said_no"].append(Desk.what(pending["tool"], pending["args"]))
         self._decided(case, pending, approve, by)

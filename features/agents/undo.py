@@ -8,6 +8,7 @@ that it can be put through once somebody knows what the code means.
 import uuid
 from typing import Any, Dict, List
 
+from features.agents import audit
 from features.agents.messages import now
 from features.agents.runner import CASES
 from features.lab_feed.catalog import BY_LOINC
@@ -116,6 +117,8 @@ async def _undo(record: PatientRecord, store: DataStore, case: Record, local_cod
             await record.store.update_one(MESSAGES, {"message_key": id}, {
                 "message_key": f"undone:{uuid.uuid4().hex}", "status": "error", "ack_code": "AE",
                 "error": f"OBX: unknown test code {local_code[:40]}, because its match was undone"})
+    ids = {r["id"] for r in next(u for u in case["undone"] if _is(u, match))["results"]}
+    await audit.undone(store, case, match, [r for r in await record.order(case["order"]) if r["id"] in ids], by)
     return await store.update_one(CASES, {"id": case["id"]}, {
         "undone": [{**u, "finished": True} if _is(u, match) else u for u in case["undone"]], "updated_at": now()})
 

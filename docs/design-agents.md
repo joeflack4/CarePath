@@ -246,6 +246,24 @@ checked, and the results in the record that came from it. Each can be undone ([`
 - **Only the visitor's own cases,** and only once they have ended. The agent has no tool for this.
 - **After a restart** without a database for the patient record, the results are gone anyway, so there is nothing to take back.
 
+### Audit trail
+
+What the agent changes and what a person decides is also written down in FHIR R4 ([`audit.py`](../features/agents/audit.py)), in both loops:
+
+| Record | When | Names |
+|---|---|---|
+| `AuditEvent` | A person approves or refuses, or undoes a match | The person who did it, and the agent that asked. With the evidence shown |
+| `AuditEvent` | The agent matches a code, replays a message or drafts a note, also if that failed | The agent, and the person who approved it. If nobody was asked, the one who started the case |
+| `Provenance` | A result that a replay put into the record | The result and its version, the lab's message, the agent, and who approved the match |
+
+- **Only ever added to.** There is only code to add and to read, and a test checks that nothing else in the app uses the collection (`agent_audit`). It isn't protected from somebody who has the
+  database's password.
+- **Apart from the logs and the cases.** Old cases are dropped, and their trail stays. That's a few KB for each case and at most 100 cases a day, so somebody has to look at the database's size now and then.
+- **If it can't be written,** the case stops instead of going on without a trace.
+- **Reading it:** "Show the audit trail" under an ended case, or `GET /agents/cases/{id}/audit`, a FHIR `Bundle`. Only for the visitor whose case it is.
+- **Who a person is** can't be said: everybody signs in as the same demo admin.
+- **Not in it:** the lab review agent's approvals, and calls that the rules refused. The case's steps have those. No official validator has checked it, only our own tests.
+
 ### Where the loop runs
 
 The loop asks the model, applies the rules and calls the tools. There are two, and a setting picks one:

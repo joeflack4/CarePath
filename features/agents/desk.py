@@ -4,6 +4,7 @@ import json
 import re
 from typing import Any, Awaitable, Callable, Dict, List, NamedTuple, Optional, Tuple
 
+from features.agents import audit
 from features.agents import help as help_pages
 from features.agents.second_opinion import match_facts
 from features.lab_feed.catalog import BY_LOINC, TESTS, Test, is_name_of, names_of
@@ -98,11 +99,22 @@ class Desk:
 
     async def run(self, name: str, args: Args) -> tuple[Dict[str, Any], Optional[str]]:
         """Use a tool. Returns its answer, and a note about the rules if there is one."""
+        if BY_NAME[name].risk == "read":
+            return await getattr(self, f"_{name}")(**args), None
+        note = None
         if name == "replay_message":
-            return await self._once(name, args, lambda: self._replay(args["message_id"]))
-        if name == "add_code_match":
-            return await self._once(name, args, lambda: self._match(args["local_code"], args["standard_code"]))
-        return await getattr(self, f"_{name}")(**args), None
+            result, note = await self._once(name, args, lambda: self._replay(args["message_id"]))
+        elif name == "add_code_match":
+            result, note = await self._once(name, args, lambda: self._match(args["local_code"], args["standard_code"]))
+        else:
+            result = await self._draft_note_to_lab(**args)
+        if not note:  # With one, nothing happened this time
+            await audit.changed(self.store, self.case, name, BY_NAME[name].what, args, result, await self._came_from(name, args))
+        return result, note
+
+    async def _came_from(self, name: str, args: Args) -> List[Dict[str, Any]]:
+        """The results in the record that a replay put there, whatever its answer said."""
+        return [r for r in await self.record.results(self.case["order"]) if r["message_key"] == args["message_id"]] if name == "replay_message" else []
 
     async def done_before(self, name: str, args: Args) -> bool:
         """Was exactly this change made already? Then doing it again changes nothing, and nobody has to be asked."""

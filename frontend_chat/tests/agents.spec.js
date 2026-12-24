@@ -234,7 +234,7 @@ test('with the real server, a case is approved and its result reaches the patien
   await page.getByRole('button', { name: 'Start the case' }).click()
   const card = page.getByRole('region', { name: 'Your approval is needed' })
   await expect(card).toContainText('718-7')
-  await expect(card.getByText('Passed')).toHaveCount(4)
+  await expect(card.getByText('Passed')).toHaveCount(5)
   await card.getByRole('button', { name: 'Approve' }).click()
   await expect(page.getByText('Fixed, and the record confirms it')).toBeVisible()
   await expect(page.getByRole('table', { name: 'Results checked in the record' })).toContainText('13.1 g/dL')

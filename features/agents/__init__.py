@@ -25,6 +25,8 @@ from features.agents.scenarios import BY_ID, SCENARIOS
 from features.agents.second_opinion import MODEL, Jev, SecondOpinions, compared, tally
 from features.agents.service_client import ServiceClient, access
 from features.agents.service_file import AGENT_VERSION
+from features.agents.service_model import ModelForService
+from features.agents.service_model import router as model_router
 from features.agents.service_runner import RESTARTED, ServiceRunner
 from features.agents.service_tools import AgentTools
 from features.agents.service_tools import router as service_router
@@ -397,6 +399,7 @@ async def lifespan(app):
         more = {"on_rest": lambda case: messages.follow_case(store, case), "second": second}
         app.state.agents = ServiceRunner(*parts, service=service, **more) if service else Runner(*parts, **more)
         app.state.agent_tools = AgentTools(allowed.pass_key, *parts[:2], lambda who: _controls(store, who)) if service else None
+        app.state.agent_model = ModelForService(allowed.app_key) if service and not real else None  # The service may ask it, at no cost
         app.state.review_limiter = RateLimiter()
         reviewer = Reviewer(PatientRecord(app.state.store), store, quick, second, settings.AGENT_WIDER_WORD_CHECKS)
         app.state.new_results = _on_new_results(app, reviewer)
@@ -417,4 +420,7 @@ async def lifespan(app):
                 await service.close()
 
 
-feature = Feature("agents", router, lifespan, outside=service_router)
+outside = APIRouter()  # For the agent service only
+outside.include_router(service_router)
+outside.include_router(model_router)
+feature = Feature("agents", router, lifespan, outside=outside)

@@ -23,6 +23,7 @@ PUBLIC = {
     "/fhir/.well-known/smart-configuration", "/fhir/metadata",  # The same, for the FHIR server
     "/fhir/auth/token",  # Needs a single-use code and its PKCE verifier. The app calls it, not the visitor
     "/agent-tools/{tool}",  # For the agent service only: a signed pass (tests/test_agent_service.py). 404 while that isn't set up
+    "/agent-model/chat/completions",  # For the agent service only: a key (tests/test_agent_service.py). 404 while there is a real model
     "/{path:path}",  # The JSON 404 for unknown addresses
 }
 

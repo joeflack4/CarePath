@@ -28,7 +28,7 @@ from scripts import make_agents_file
 from service_combined.app import create_app as create_combined_app
 from service_combined.config import settings as combined_settings
 from tests.conftest import sign_in
-from tests.fake_agent_service import APP_KEY, PASS_KEY, FakeService, make_pass
+from tests.fake_agent_service import APP_KEY, FILE, PASS_KEY, FakeService, make_pass
 from tests.test_agents import Bench, find, look_up, match, rules
 from tests.test_deploy_config import TARGETS
 from tests.test_gate import PASSWORD
@@ -695,12 +695,64 @@ def test_the_gate_lets_only_the_signed_calls_through(app_with_service, monkeypat
         case = client.post("/api/agents/cases", json={"scenario": "hemoglobin-code"}).json()
         assert case["state"] == "waiting"  # So the service reached the tools without the password
         client.auth = None
+        assert client.post("/agent-model/chat/completions", content=b"{}").json() == {"error": {"message": "Wrong key"}}
         assert client.post("/agent-tools/check", content=b"{}").json() == {"error": "Wrong pass"}
         for method, path in (("GET", "/agent-tools/check"), ("OPTIONS", "/agent-tools/check"), ("POST", "/agent-tools/"), ("POST", "/agent-tools"),
                              ("POST", "/agent-tools/check/x"), ("POST", "/agent-tools/../api/agents/cases"), ("POST", "/agent-tools/%2e%2e/api"),
-                             ("POST", "/api/agents/cases"), ("POST", "/api/agent-tools/check"), ("POST", "//agent-tools/check"), ("GET", "/")):
+                             ("POST", "/api/agents/cases"), ("POST", "/api/agent-tools/check"), ("POST", "//agent-tools/check"), ("GET", "/agent-model/chat/completions"),
+                             ("POST", "/agent-model/chat/completions/"), ("POST", "/agent-model/chat"), ("GET", "/")):
             answer = client.request(method, path)
             assert answer.status_code == 401 and answer.text == "This copy of CarePath needs a password.", (method, path)
+
+
+# The scripted model for the service
+
+ASK = "/agent-model/chat/completions"
+KEY = {"Authorization": f"Bearer {APP_KEY}"}
+
+
+def ask_model(client, *more, headers=KEY, finish=("finish",)):
+    messages = [{"role": "system", "content": "Rules"}, {"role": "user", "content": "Where is order F1A2B3C?"}, *more]
+    tools = [{"type": "function", "function": {"name": name}} for name in (*FILE, *finish)]
+    return client.post(ASK, json={"model": "scripted", "messages": messages, "tools": tools}, headers=headers)
+
+
+def said(answer):
+    call, = answer.json()["choices"][0]["message"]["tool_calls"]
+    return call["function"]["name"], json.loads(call["function"]["arguments"])
+
+
+def test_the_service_can_ask_the_scripted_model(app_with_service):
+    make, _ = app_with_service
+
+    def used(name, content):
+        return ({"role": "assistant", "content": None, "tool_calls": [{"id": "1", "type": "function", "function": {"name": name, "arguments": "{}"}}]},
+                {"role": "tool", "tool_call_id": "1", "content": content})
+    with make() as client:
+        first = ask_model(client)
+        assert said(first) == ("find_messages", {"order": "F1A2B3C"}) and first.json()["usage"]["cost"] == 0  # It reads the order
+        name, args = said(ask_model(client, *used("find_messages", '{"messages": []}')))
+        assert name == "finish" and set(args) == {"outcome", "answer"} and args["outcome"] == "handed_over"
+        for refusal in ("The app's own check doesn't agree", '"text"', '["list"]'):  # Not always JSON, or not an object
+            assert said(ask_model(client, *used("finish", refusal)))[1]["outcome"] == "handed_over"
+
+
+def test_the_scripted_model_is_only_for_the_service(app_with_service, monkeypatch):
+    make, _ = app_with_service
+    with make() as client:
+        for headers in ({}, {"Authorization": f"Bearer {PASS_KEY}"}, {"Authorization": f"Basic {APP_KEY}"}, {"Authorization": "Bearer "}):
+            assert ask_model(client, headers=headers).status_code == 401
+        for body in (b"no json", b"[]", b"{}", b'{"messages": [], "tools": [1]}', b'{"messages": "abc", "tools": []}'):
+            assert client.post(ASK, content=body, headers=KEY).status_code == 400, body
+        assert client.post(ASK, content=b"x" * (1024 * 1024 + 1), headers=KEY).status_code == 413
+    monkeypatch.setattr(agent_settings, "HF_API_TOKEN", "hf_made_up")
+    monkeypatch.setattr(agent_settings, "DEFAULT_LLM_MODE", "hosted")
+    with make() as client:  # With a real model there is none
+        assert ask_model(client).status_code == 404
+
+
+def test_without_the_service_there_is_no_scripted_model(combined_client):
+    assert ask_model(combined_client).status_code == 404
 
 
 # The check after a deploy
@@ -727,7 +779,19 @@ def test_the_check_after_a_deploy(app_with_service, check_agents, capsys):
         fake.version = "2-older"
         assert check_agents(client) == 1 and "the agent service has 2-older" in capsys.readouterr().out
         fake.troubles = [503] * 9
-        assert check_agents(client) == 1 and "could not be checked" in capsys.readouterr().out
+        assert check_agents(client) == 1 and "did not pass its check" in capsys.readouterr().out
+
+
+def test_the_check_notices_a_scripted_case_that_ends_wrong(app_with_service, check_agents, capsys):
+    make, fake = app_with_service
+
+    async def broken(name):
+        if name == "check":
+            raise httpx.ConnectError("no")
+    with make() as client:
+        fake.before_tool = broken
+        client.app.state.agents.most = 0.5
+        assert check_agents(client) == 1 and "didn't end right" in capsys.readouterr().out
 
 
 def test_the_check_notices_an_app_without_its_service(combined_client, check_agents, capsys):

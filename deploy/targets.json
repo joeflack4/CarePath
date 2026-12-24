@@ -19,6 +19,18 @@
     "secrets": {
       "GATE_PASSWORD": "carepath-staging-password:latest",
       "AGENTS_DATABASE_URL": "carepath-staging-database-url:latest"
+    },
+    "agents": {
+      "enabled": true,
+      "service": "carepath-staging-agents",
+      "env": {
+        "AGENTS_CLIENT": "carepath",
+        "AGENTS_USD_PER_RUN": "0.01",
+        "AGENTS_USD_PER_DAY": "0.10",
+        "AGENTS_USD_PER_DAY_PER_COMPANY": "0.10",
+        "AGENTS_RUNS_PER_MINUTE": "20",
+        "AGENTS_MODEL_CALLS_PER_RUN": "12"
+      }
     }
   },
   "uat": {

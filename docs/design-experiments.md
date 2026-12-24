@@ -334,6 +334,7 @@ Nothing is written to the database.
 - `chat-long-2026-12-22.json` has one conversation of 30 questions, six times, with 12 questions at its end. No experiment has long conversations yet. The results
   are in [api-chat.md](api-chat.md#long-conversations).
 - `agent-check-baseline.json` is what the check of the agent in pull requests compares with.
+- `search-by-meaning-2026-12-24.json` measures a search, not answers of a model. Its numbers are in [design-search.md](design-search.md#measured).
 
 **What is shown:**
 

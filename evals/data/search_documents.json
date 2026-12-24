@@ -1,0 +1,237 @@
+{
+ "about": "Made-up documents and questions for evals/search_by_meaning.py. The same author wrote both.",
+ "documents": [
+  {
+   "doc_id": "EVAL-ASTHMA",
+   "patient_mrn": "MRN1001",
+   "source_type": "care_plan",
+   "title": "Asthma action plan",
+   "text": "Mateo has mild, occasional wheezing, mostly with colds and in spring. Keep the blue reliever inhaler with a spacer at home and in the school bag.\n\nGreen zone: breathing is easy, he sleeps through the night and plays as usual. No medicine is needed every day. Before football practice on cold days, two puffs of the reliever fifteen minutes ahead can help.\n\nYellow zone: coughing at night, a tight chest or wheeze during play. Give two puffs of the reliever through the spacer, wait twenty minutes, and repeat once if needed. Call the clinic the same day if this happens more than twice in a week.\n\nRed zone: he struggles to speak in full sentences, his lips look bluish, or the skin pulls in between the ribs. Call the emergency number at once and give six puffs while waiting.\n\nKnown triggers are cat dander, chalk dust and running outdoors on high pollen days. Ask the school to seat him away from the classroom pet.",
+   "metadata": {
+    "created_at": "2026-03-14T10:00:00Z"
+   }
+  },
+  {
+   "doc_id": "EVAL-SCHOOL",
+   "patient_mrn": "MRN1001",
+   "source_type": "school_form",
+   "title": "School health form",
+   "text": "The pupil may carry and use a reliever inhaler with staff supervision. No restrictions on physical education.\n\nFood: no known food allergy. The family asks for no pork in school lunches.\n\nIn an emergency, contact the mother first and the grandfather second. The preferred hospital is the county children's hospital.",
+   "metadata": {
+    "created_at": "2025-07-01T10:00:00Z"
+   }
+  },
+  {
+   "doc_id": "EVAL-EYES",
+   "patient_mrn": "MRN1001",
+   "source_type": "specialist_letter",
+   "title": "Letter from the eye specialist",
+   "text": "Vision testing showed mild short-sightedness in the right eye. Glasses are advised for reading the board at school.\n\nNo sign of a lazy eye. A repeat test is suggested in twelve months, or sooner if he squints or complains of headaches.",
+   "metadata": {
+    "created_at": "2025-10-02T10:00:00Z"
+   }
+  },
+  {
+   "doc_id": "EVAL-NUTRITION",
+   "patient_mrn": "MRN1002",
+   "source_type": "nutrition_note",
+   "title": "Nutrition advice",
+   "text": "Chidi skips breakfast on most school days and drinks two or three sweet drinks in the afternoon.\n\nAgreed goals: a quick breakfast such as yoghurt with fruit, water in place of soda, and one sweet drink at the weekend at most.\n\nHe plays basketball three times a week. Offer a banana and water before practice. No diet or calorie counting is advised at his age.",
+   "metadata": {
+    "created_at": "2026-02-10T10:00:00Z"
+   }
+  },
+  {
+   "doc_id": "EVAL-INJURY",
+   "patient_mrn": "MRN1002",
+   "source_type": "discharge_summary",
+   "title": "Discharge summary: left wrist",
+   "text": "Seen after a fall from a bicycle. The X-ray showed a small buckle fracture of the left radius.\n\nTreated with a removable splint for three weeks. Paracetamol or ibuprofen for pain as directed on the packet. Keep the splint dry.\n\nHe may return to non-contact sport after four weeks and to contact sport after six, if there is no pain on movement.\n\nCome back if the fingers turn pale, numb or very swollen.",
+   "metadata": {
+    "created_at": "2025-11-20T10:00:00Z"
+   }
+  },
+  {
+   "doc_id": "EVAL-VACCINE",
+   "patient_mrn": "MRN1003",
+   "source_type": "immunization_note",
+   "title": "Vaccination visit",
+   "text": "Linh received the flu vaccine as a nasal spray. The second dose of the HPV series is due six to twelve months after the first.\n\nShe had a low fever and a sore arm after an earlier tetanus booster, which settled within a day. This is not an allergy and does not stop future doses.",
+   "metadata": {
+    "created_at": "2026-01-15T10:00:00Z"
+   }
+  },
+  {
+   "doc_id": "EVAL-SLEEP",
+   "patient_mrn": "MRN1003",
+   "source_type": "care_plan",
+   "title": "Plan for sleep and headaches",
+   "text": "Linh has had headaches after school about twice a week, without vomiting or waking at night.\n\nThe likely reasons are too little sleep and not enough water. Lights out by half past eight, screens off an hour before, and a full water bottle at school.\n\nKeep a headache diary for four weeks. Seek care quickly for a sudden severe headache, a headache with a stiff neck, or one that wakes her.",
+   "metadata": {
+    "created_at": "2026-05-06T10:00:00Z"
+   }
+  },
+  {
+   "doc_id": "EVAL-SKIN",
+   "patient_mrn": "MRN1004",
+   "source_type": "care_plan",
+   "title": "Eczema skin care plan",
+   "text": "Harper has dry, itchy patches behind the knees and in the elbow creases.\n\nBathe in lukewarm water for no longer than ten minutes, pat dry, and put on a thick fragrance-free moisturiser within three minutes.\n\nDuring a flare, apply the mild steroid ointment thinly once a day for up to seven days. Do not use it on the face.\n\nCotton clothing helps. Wool and scented detergents tend to make the itching worse.",
+   "metadata": {
+    "created_at": "2026-04-18T10:00:00Z"
+   }
+  },
+  {
+   "doc_id": "EVAL-SPORTS",
+   "patient_mrn": "MRN1005",
+   "source_type": "specialist_letter",
+   "title": "Sports physical",
+   "text": "Sam is cleared for swimming and track. His heart sounds are normal and there is no family history of sudden cardiac death.\n\nHe reports knee pain below the kneecap after running, typical of Osgood-Schlatter disease. Ice after exercise, stretch the thigh muscles, and cut back on jumping while it hurts.",
+   "metadata": {
+    "created_at": "2026-08-12T10:00:00Z"
+   }
+  },
+  {
+   "doc_id": "EVAL-DIABETES",
+   "patient_mrn": "P000123",
+   "source_type": "education",
+   "title": "Looking after your feet with diabetes",
+   "text": "High blood sugar over many years can reduce feeling in the feet, so small injuries go unnoticed.\n\nLook at both feet every evening, including between the toes. Wash them daily and dry them well. Cut nails straight across.\n\nWear closed shoes that fit, also indoors. See the care team about any blister, cut or colour change that has not improved in two days.",
+   "metadata": {
+    "created_at": "2024-10-01T10:00:00Z"
+   }
+  },
+  {
+   "doc_id": "EVAL-METFORMIN",
+   "patient_mrn": "P000123",
+   "source_type": "education",
+   "title": "About your metformin",
+   "text": "Metformin lowers the amount of sugar the liver releases. Take it with food to reduce stomach upset.\n\nIf you miss a dose, take the next one at the usual time. Do not take two at once.\n\nTell the care team before any scan that uses contrast dye, and if you are ill with vomiting or diarrhoea, as the medicine may need to be paused.",
+   "metadata": {
+    "created_at": "2024-09-15T10:00:00Z"
+   }
+  }
+ ],
+ "questions": [
+  {
+   "patient": "MRN1001",
+   "question": "What should we do if he wheezes during soccer?",
+   "has": "Yellow zone"
+  },
+  {
+   "patient": "MRN1001",
+   "question": "When is it an emergency with his breathing?",
+   "has": "Red zone"
+  },
+  {
+   "patient": "MRN1001",
+   "question": "Can our cat make his chest problem worse?",
+   "has": "cat dander"
+  },
+  {
+   "patient": "MRN1001",
+   "question": "Who should the school phone first?",
+   "has": "contact the mother first"
+  },
+  {
+   "patient": "MRN1001",
+   "question": "Does he need glasses?",
+   "has": "short-sightedness"
+  },
+  {
+   "patient": "MRN1001",
+   "question": "¿Qué hacemos si le falta el aire?",
+   "has": "Red zone"
+  },
+  {
+   "patient": "MRN1002",
+   "question": "When can he play basketball again after breaking his wrist?",
+   "has": "return to non-contact sport"
+  },
+  {
+   "patient": "MRN1002",
+   "question": "What did they say about breakfast?",
+   "has": "skips breakfast"
+  },
+  {
+   "patient": "MRN1002",
+   "question": "How long does he have to wear the splint?",
+   "has": "removable splint for three weeks"
+  },
+  {
+   "patient": "MRN1002",
+   "question": "Which warning signs mean we should go back about the arm?",
+   "has": "pale, numb"
+  },
+  {
+   "patient": "MRN1002",
+   "question": "Should he be on a diet?",
+   "has": "No diet or calorie counting"
+  },
+  {
+   "patient": "MRN1003",
+   "question": "When is the next HPV shot?",
+   "has": "HPV series"
+  },
+  {
+   "patient": "MRN1003",
+   "question": "She felt unwell after a shot once, is that an allergy?",
+   "has": "This is not an allergy"
+  },
+  {
+   "patient": "MRN1003",
+   "question": "What time should she go to bed?",
+   "has": "half past eight"
+  },
+  {
+   "patient": "MRN1003",
+   "question": "Which kind of head pain is dangerous?",
+   "has": "sudden severe headache"
+  },
+  {
+   "patient": "MRN1004",
+   "question": "How should we bathe her?",
+   "has": "lukewarm water"
+  },
+  {
+   "patient": "MRN1004",
+   "question": "Can I put the cream on her cheeks?",
+   "has": "Do not use it on the face"
+  },
+  {
+   "patient": "MRN1004",
+   "question": "What clothes make the itching worse?",
+   "has": "Wool and scented"
+  },
+  {
+   "patient": "MRN1005",
+   "question": "Is it safe for him to join the swim team?",
+   "has": "cleared for swimming"
+  },
+  {
+   "patient": "MRN1005",
+   "question": "His knee hurts when he runs, what helps?",
+   "has": "Osgood-Schlatter"
+  },
+  {
+   "patient": "P000123",
+   "question": "How often should I check my feet?",
+   "has": "every evening"
+  },
+  {
+   "patient": "P000123",
+   "question": "I forgot a pill, should I take two?",
+   "has": "Do not take two at once"
+  },
+  {
+   "patient": "P000123",
+   "question": "Do I need to stop my medicine before a CT scan?",
+   "has": "contrast dye"
+  },
+  {
+   "patient": "P000123",
+   "question": "Quand dois-je consulter pour une ampoule au pied ?",
+   "has": "blister"
+  }
+ ]
+}

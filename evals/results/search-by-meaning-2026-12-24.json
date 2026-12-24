@@ -1,0 +1,261 @@
+{
+ "model_load_seconds": 0.68,
+ "runs": [
+  {
+   "model": "BAAI/bge-small-en-v1.5@5c38ec7c405e",
+   "sets": {
+    "facts": {
+     "questions": 15,
+     "hit@1": 15,
+     "hit@3": 15,
+     "hit@5": 15,
+     "missed_at_3": []
+    },
+    "facts: every result out of range": {
+     "questions": 2,
+     "hit@1": 0,
+     "hit@3": 1,
+     "hit@5": 2,
+     "missed_at_3": [
+      {
+       "patient": "MRN1002",
+       "question": "Which of my latest lab results are outside the normal range?"
+      }
+     ]
+    },
+    "fair": {
+     "questions": 25,
+     "hit@1": 17,
+     "hit@3": 21,
+     "hit@5": 22,
+     "missed_at_3": [
+      {
+       "patient": "MRN1003",
+       "question": "wann war der letzte Besuch in der Klinik?"
+      },
+      {
+       "patient": "MRN1001",
+       "question": "¿Cuánto pesa mi hijo según su último control?"
+      },
+      {
+       "patient": "MRN1004",
+       "question": "how old is my kid in the system, whats the birthday you have"
+      },
+      {
+       "patient": "MRN1002",
+       "question": "where did we go for the last checkup"
+      }
+     ]
+    },
+    "documents": {
+     "questions": 24,
+     "hit@1": 22,
+     "hit@3": 24,
+     "hit@5": 24,
+     "missed_at_3": []
+    }
+   },
+   "record": {
+    "passages": 144,
+    "index_seconds": 38.28
+   },
+   "documents": {
+    "passages": 60,
+    "index_seconds": 14.06
+   },
+   "search_ms": {
+    "median": 33.4,
+    "slowest": 100.8
+   },
+   "score": {
+    "of the right passage": {
+     "lowest": 0.422,
+     "median": 0.649,
+     "highest": 0.749
+    },
+    "best for an off-topic question": {
+     "lowest": 0.41,
+     "median": 0.462,
+     "highest": 0.595
+    }
+   },
+   "prompt_characters_mean": {
+    "the whole record, as now": 9561,
+    "the same, search on": 10195,
+    "without documents, search on": 9749
+   },
+   "right_passage_added_without_documents": "24 of 24",
+   "demo_data": {
+    "questions": 42,
+    "prompt_characters_mean": 8364,
+    "added_mean": 616,
+    "added_most": 761
+   }
+  },
+  {
+   "model": "fake",
+   "sets": {
+    "facts": {
+     "questions": 15,
+     "hit@1": 6,
+     "hit@3": 10,
+     "hit@5": 12,
+     "missed_at_3": [
+      {
+       "patient": "MRN1001",
+       "question": "What was my latest hemoglobin result?"
+      },
+      {
+       "patient": "MRN1002",
+       "question": "Is my latest potassium result in the normal range?"
+      },
+      {
+       "patient": "MRN1003",
+       "question": "What was my latest hemoglobin result?"
+      },
+      {
+       "patient": "MRN1004",
+       "question": "What was my latest hemoglobin result?"
+      },
+      {
+       "patient": "MRN1005",
+       "question": "What was my latest hemoglobin result?"
+      }
+     ]
+    },
+    "facts: every result out of range": {
+     "questions": 2,
+     "hit@1": 0,
+     "hit@3": 0,
+     "hit@5": 0,
+     "missed_at_3": [
+      {
+       "patient": "MRN1001",
+       "question": "Which of my latest lab results are outside the normal range?"
+      },
+      {
+       "patient": "MRN1002",
+       "question": "Which of my latest lab results are outside the normal range?"
+      }
+     ]
+    },
+    "fair": {
+     "questions": 25,
+     "hit@1": 7,
+     "hit@3": 15,
+     "hit@5": 15,
+     "missed_at_3": [
+      {
+       "patient": "MRN1001",
+       "question": "What was my son's last potassium?"
+      },
+      {
+       "patient": "MRN1002",
+       "question": "is my sugar ok"
+      },
+      {
+       "patient": "MRN1003",
+       "question": "what does hematocrit mean"
+      },
+      {
+       "patient": "P000123",
+       "question": "what meds am i on and how do i take them"
+      },
+      {
+       "patient": "P000123",
+       "question": "am I alergic to anything??"
+      },
+      {
+       "patient": "MRN1005",
+       "question": "what's the difference between leukocytes and platelets"
+      },
+      {
+       "patient": "MRN1001",
+       "question": "¿Cuánto pesa mi hijo según su último control?"
+      },
+      {
+       "patient": "P000123",
+       "question": "when was i diagnosed with diabetes"
+      },
+      {
+       "patient": "MRN1003",
+       "question": "make a table of my last 3 glucose results"
+      },
+      {
+       "patient": "MRN1004",
+       "question": "how old is my kid in the system, whats the birthday you have"
+      }
+     ]
+    },
+    "documents": {
+     "questions": 24,
+     "hit@1": 11,
+     "hit@3": 18,
+     "hit@5": 21,
+     "missed_at_3": [
+      {
+       "patient": "MRN1001",
+       "question": "What should we do if he wheezes during soccer?"
+      },
+      {
+       "patient": "MRN1001",
+       "question": "When is it an emergency with his breathing?"
+      },
+      {
+       "patient": "MRN1001",
+       "question": "Does he need glasses?"
+      },
+      {
+       "patient": "MRN1001",
+       "question": "¿Qué hacemos si le falta el aire?"
+      },
+      {
+       "patient": "MRN1003",
+       "question": "What time should she go to bed?"
+      },
+      {
+       "patient": "MRN1003",
+       "question": "Which kind of head pain is dangerous?"
+      }
+     ]
+    }
+   },
+   "record": {
+    "passages": 144,
+    "index_seconds": 0.35
+   },
+   "documents": {
+    "passages": 60,
+    "index_seconds": 0.27
+   },
+   "search_ms": {
+    "median": 8.0,
+    "slowest": 96.3
+   },
+   "score": {
+    "of the right passage": {
+     "lowest": 0.131,
+     "median": 0.313,
+     "highest": 0.624
+    },
+    "best for an off-topic question": {
+     "lowest": 0.171,
+     "median": 0.35,
+     "highest": 0.592
+    }
+   },
+   "prompt_characters_mean": {
+    "the whole record, as now": 9561,
+    "the same, search on": 10195,
+    "without documents, search on": 9642
+   },
+   "right_passage_added_without_documents": "19 of 24",
+   "demo_data": {
+    "questions": 42,
+    "prompt_characters_mean": 8364,
+    "added_mean": 616,
+    "added_most": 761
+   }
+  }
+ ]
+}

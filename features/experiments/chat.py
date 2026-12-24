@@ -59,7 +59,9 @@ class LiveChat:
         from service_chat.services import rag_service, scope
 
         settings, hosted = self._settings, self.costs_money
+        search = {"vector_context": {"top_k": settings.VECTOR_TOP_K}} if settings.ENABLE_VECTOR_CONTEXT else {}
         return {
+            **search,
             "prompt": rag_service.PROMPT_VERSION,
             # The rules, the check of the question and the fixed words that visitors get
             "prompt_fingerprint": fingerprint([rag_service.build_prompt("", {}), scope.CHECK_PROMPT, scope.EMERGENCY_WORDS,
@@ -92,7 +94,10 @@ class LiveChat:
             raise ChatFailed("The model did not answer", self._estimate(error.messages, self._settings.HF_MAX_NEW_TOKENS)) from error
         estimated = answer.cost_usd is None
         cost = self._estimate(answer.messages, len(answer.text) / CHARACTERS) if estimated else answer.cost_usd
-        return Answer(answer.text, answer.summary, rag_service.build_prompt("", answer.summary),
+        # With search by meaning on, the passages are part of what the chat was given, and are kept with the record
+        snippets = [(m.title, m.text) for m in answer.search.matches] if answer.search else []
+        record = {**answer.summary, "found_passages": snippets} if snippets else answer.summary
+        return Answer(answer.text, record, rag_service.build_prompt("", answer.summary, snippets=snippets),
                       round(time.perf_counter() - started, 2), cost, estimated, answer.provider, answer.refused, answer.reason)
 
 

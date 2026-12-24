@@ -13,11 +13,11 @@ from opentelemetry.trace import SpanKind
 
 from carepath_common.telemetry import note, span
 from service_chat.config import settings
-from service_chat.services import llm_client, scope, shorten
+from service_chat.services import llm_client, scope, shorten, vector_context
 from service_chat.services.conversation import Notes, Past
 from service_chat.services.data_api import DataApiClient
 from service_chat.services.hf_client import ModelUnavailable
-from service_chat.services.rag_service import OUT_OF_SCOPE, PROMPT_VERSION, build_messages
+from service_chat.services.rag_service import OUT_OF_SCOPE, PROMPT_VERSION, build_messages, in_full
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +39,7 @@ class ChatAnswer(NamedTuple):
     tokens_out: Optional[int] = None
     notes: Notes = Notes()  # What stood for the oldest turns of a long conversation
     new_notes: bool = False  # They were made for this question. The caller keeps them with the conversation
+    search: Optional[vector_context.Found] = None  # What search by meaning found. None if it didn't search
 
 
 class NoAnswer(Exception):
@@ -68,20 +69,31 @@ async def answer_question(data_api: DataApiClient, mrn: str, question: str, mode
     record_ms = round((time.perf_counter() - started) * 1000, 2)
     told = shorten.Told(build_messages(question, summary), past.notes)
     model = settings.HF_CHAT_MODEL.partition(":")[0] if mode == "hosted" else mode
+    found: Optional[vector_context.Found] = None
 
     def answer(text: str, *, refused=False, reason=None, notice=None, cost: Optional[float] = 0.0, provider=None, unchecked=False,
                tokens_in=None, tokens_out=None):
         return ChatAnswer(text, refused, reason, notice, PROMPT_VERSION, model, provider, cost, summary, told.messages, record_ms, unchecked,
-                          tokens_in, tokens_out, told.notes, told.new)
+                          tokens_in, tokens_out, told.notes, told.new, found)
 
     ruled = scope.by_rules(question)
     if ruled == scope.OTHER:  # So clear that no model needs to be asked
         return answer(scope.REFUSAL, refused=True, reason="The question has words that a fixed rule turns down")
 
     async def shorten_and_answer():
-        nonlocal told
+        nonlocal told, found
+        snippets = []
+        # The local models have no room for more than the record, and get neither passages nor more than the last turn
+        if settings.ENABLE_VECTOR_CONTEXT and mode in ("hosted", "mock"):
+            with span("chat: search by meaning") as step:
+                found = await vector_context.find(mrn, question, in_full(summary))
+                if found:
+                    snippets = [(match.title, match.text) for match in found.matches]
+                    note(step, matches=len(snippets), failed=found.failed)
+            if snippets:
+                told = shorten.Told(build_messages(question, summary, snippets=snippets), past.notes)
         if past.turns and mode in ("hosted", "mock"):  # The local models get only the last turn
-            told = await shorten.tell(mode, question, summary, past, in_a_hurry=ruled == scope.EMERGENCY)
+            told = await shorten.tell(mode, question, summary, past, in_a_hurry=ruled == scope.EMERGENCY, snippets=snippets)
         with span("chat: answer", SpanKind.CLIENT, mode=mode, prompt_version=PROMPT_VERSION) as step:
             said = await llm_client.generate_response(mode, question, summary, past.turns, told.messages)
             note(step, model=said.model, provider=said.provider, tokens_in=said.tokens_in, tokens_out=said.tokens_out, cost_usd=said.cost_usd)

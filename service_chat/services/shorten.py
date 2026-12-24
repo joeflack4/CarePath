@@ -10,7 +10,7 @@ Nothing here changes the history.
 """
 import logging
 import re
-from typing import Any, Dict, List, NamedTuple, Optional, Sequence
+from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 from service_chat.config import settings
 from service_chat.services import scope
@@ -61,14 +61,15 @@ def tokens(messages: List[Dict[str, str]], per_token: float) -> float:
     return sum(len(message["content"]) for message in messages) / per_token
 
 
-async def tell(mode: str, question: str, record: Dict[str, Any], past: Past, in_a_hurry: bool = False) -> Told:
+async def tell(mode: str, question: str, record: Dict[str, Any], past: Past, in_a_hurry: bool = False,
+               snippets: Sequence[Tuple[str, str]] = ()) -> Told:
     """Never fails. `in_a_hurry`: no time for new notes, as somebody may be in danger."""
     notes = past.notes
     newest = [turn for turn in past.turns if turn.number > notes.questions]
     full = settings.CHAT_CONTEXT_TOKENS * FULL_AT
 
     def build(turns: Sequence[Turn], text: str, older: Sequence[Turn] = ()) -> List[Dict[str, str]]:
-        return build_messages(question, record, turns, text, older, shortened=len(turns) < len(past.turns))
+        return build_messages(question, record, turns, text, older, shortened=len(turns) < len(past.turns), snippets=snippets)
 
     messages, new, cost = build(newest, notes.text), False, 0.0
     if len(newest) > 1 and tokens(messages, past.per_token) > full:

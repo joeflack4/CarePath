@@ -63,6 +63,10 @@ lab_feed:
   SAMPLE_PAUSE_SECONDS: 0.8  # So that people can watch them arrive
   MAX_LIVE_MESSAGES: 300  # The oldest go first, with the results they added
 
+vector_search:  # Only with ENABLE_VECTOR_CONTEXT=true, which is off everywhere. See docs/design-search.md
+  VECTOR_TOP_K: 3  # The most passages added to a question. Money: each adds up to about 200 tokens to what a question sends
+  VECTOR_TIMEOUT_SECONDS: 3  # After this, the question is answered without them
+
 memory_store:
   MEMORY_MAX_CHAT_LOGS: 200  # The oldest are dropped first
 

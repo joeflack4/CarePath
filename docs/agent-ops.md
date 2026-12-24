@@ -22,7 +22,7 @@ lists the decisions and the open issues. The full design, with its measurements,
 | 10 | **Jev, a decision model, will help with routing and with spotting cases that need a person.** It can only make things stricter | It's fast and cheap, but hostile text can sway it | [Tested for routing](design-agents.md#decisions-and-routing): it got every request right. [Left off](https://github.com/joeflack4/CarePath/issues/101), so patients' words don't go to one more company. [It may ask for a person](design-agents.md#a-second-opinion) about new lab results. For code matches it's on trial |
 | 11 | **Agents don't talk to each other.** One leaves a case for another | Each handover can be seen and checked | [Built](design-agents.md#decisions-and-routing) |
 | 12 | **Synthetic data only** | It's a public demo | In place |
-| 13 | **Search by meaning runs in Postgres,** with pgvector | No second service, and a search can be limited to one patient | Next: [#9](https://github.com/joeflack4/CarePath/issues/9), [#10](https://github.com/joeflack4/CarePath/issues/10). Pinecone if it falls short: [#102](https://github.com/joeflack4/CarePath/issues/102) |
+| 13 | **Search by meaning runs in Postgres,** with pgvector | No second service, and a search can be limited to one patient | [Built, and off](design-search.md). Pinecone if it falls short: [#102](https://github.com/joeflack4/CarePath/issues/102) |
 
 ## What is needed next
 

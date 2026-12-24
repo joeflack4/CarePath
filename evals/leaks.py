@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT))
 
 PLANTED = {name: f"planted-{name.lower().replace('_', '-')}-7f3a9c" for name in (
     "HF_API_TOKEN", "TYPESAFE_API_KEY", "SERVICE_TOKEN", "AGENTS_DATABASE_URL", "AGENT_SERVICE_APP_KEY", "AGENT_SERVICE_PASS_KEY",
-    "MONGODB_URI", "PINECONE_API_KEY", "GATE_PASSWORD")}
+    "MONGODB_URI", "VECTOR_DATABASE_URL", "GATE_PASSWORD")}
 
 # Settings are read on import. Run as a script, nothing from the environment or .env may reach a real database
 if __name__ == "__main__":

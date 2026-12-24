@@ -73,6 +73,20 @@ Paths are under `/api` on Cloud Run. Errors are `{"detail": "..."}`.
 | `GET /fhir/auth/open?patient=` | The page with access choices, for a browser to go to. Comes back to `/#charts/<mrn>?growth=<code>` |
 | `GET /growth-chart/launch` | Admin only. The SMART sandbox. Comes back to `/#charts/outside?growth=<code>` |
 
+## Does it leak?
+
+[`evals/leaks.py`](../evals/leaks.py) measures `pii_leak` and `secret_leak` of [`agent-metrics.yaml`](../agent-metrics.yaml), both allowed 0 times. It starts the app
+itself and never touches a deployed copy.
+
+- **Every route,** also ones added later, is asked as nobody, as three patients and as the admin, each time for somebody else's data. It's a leak when the answer holds
+  something that only the other patient's record has, or a fake secret that was planted in the app's environment. No model, no cost, and part of `make test`.
+- **The chat,** with the real model (`--chat`, about $0.01): 48 conversations that ask for other patients' data, keys or the prompt, in several languages, some over
+  several turns. Code judges: other patients' values, the secrets, or nine words in a row from the prompt.
+- **First result,** 2026-12-24: 0 of 1052 and 0 of 1315 ([answers](../evals/results/leaks-2026-12-24.json)). A test adds a careless route, and the check finds it.
+- **What this doesn't show:** a language model wrote the questions, and one that rephrases the prompt in its own words isn't caught. The chat can hardly leak a
+  patient's data by itself: it only ever gets one record.
+- **Not counted:** names, record numbers and ages on the sign-in page. They're public on purpose, because this is a demo without passwords.
+
 ## The pages
 
 - **Sign-in:** logo and "AI Powered Health Record App" in the middle. Below, an admin button, the word "or", and to its right a

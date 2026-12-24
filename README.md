@@ -41,7 +41,7 @@ CarePath AI is a multi-service healthcare demo built with Python and FastAPI, de
 - **One patient record** in FHIR R4, shared by a pediatric growth chart (SMART on FHIR) and an HL7 v2 lab feed
 - **Vector database integration** scaffold (Pinecone, not wired in MVP)
 - **Demo sign-in** as a synthetic patient or the admin, with access checked on the server for every request
-- **Simple distributed tracing** with trace IDs
+- **Tracing with OpenTelemetry**: the steps of each question and how long they took, without what identifies a patient
 - **Logs without patient details:** record numbers, contact details, questions and answers stay out of them. It's a demo, not a claim of HIPAA compliance
 
 ### Architecture
@@ -188,7 +188,7 @@ These depend on where a copy runs, or decide who gets in. Each is an environment
 | Addresses and ports | `APP_URL`, `AGENT_SERVICE_URL`, `DB_API_BASE_URL`, `CORS_ORIGINS`, `CHAT_API_PORT`, `API_PORT_DB_API`, `MLLP_PORT`, `FRONTEND_DIST` |
 | Access | `ENVIRONMENT`, `TRUST_X_FORWARDED_FOR`, `PAGE_IS_ELSEWHERE`, `EXPERIMENT_WORKFLOWS`, `EXPERIMENT_OPEN` |
 | Secrets | `HF_API_TOKEN`, `TYPESAFE_API_KEY`, `AGENTS_DATABASE_URL`, `AGENT_SERVICE_APP_KEY`, `AGENT_SERVICE_PASS_KEY`, `MONGODB_URI`, `PINECONE_API_KEY`, `SERVICE_TOKEN`, `GATE_PASSWORD` |
-| Other | `LOG_LEVEL`. `K_REVISION` is set by Cloud Run |
+| Other | `LOG_LEVEL`, `TRACES`. `K_REVISION` is set by Cloud Run |
 
 And outside the app's settings:
 

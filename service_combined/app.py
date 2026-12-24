@@ -12,6 +12,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
+from carepath_common import telemetry
 from carepath_common.access import require_user
 from carepath_common.gate import Gate, checked_password
 from carepath_common.web import add_cors, add_no_store
@@ -65,9 +66,13 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        async with store_lifespan(store), chat_lifespan(app), AsyncExitStack() as stack:
-            await start_features(app, FEATURES, stack)
-            yield
+        telemetry.set_up(f"carepath-{settings.ENVIRONMENT}" if settings.ENVIRONMENT else "carepath")
+        try:
+            async with store_lifespan(store), chat_lifespan(app), AsyncExitStack() as stack:
+                await start_features(app, FEATURES, stack)
+                yield
+        finally:
+            telemetry.shut_down()
 
     app = FastAPI(
         title="CarePath",
@@ -115,4 +120,5 @@ def create_app() -> FastAPI:
     if password:  # Last, so that it's asked first
         app.add_middleware(Gate, password=password, name=settings.ENVIRONMENT,
                            trust_forwarded=chat_settings.TRUST_X_FORWARDED_FOR)
+    app.add_middleware(telemetry.Traced)
     return app

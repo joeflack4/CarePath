@@ -12,6 +12,7 @@ from carepath_common.settings import file_values
 from service_chat.config import LLM_MODES
 from service_chat.config import Settings as ChatSettings
 from service_combined.config import Settings as CombinedSettings
+from carepath_common.telemetry import Settings as TraceSettings
 from service_db_api.config import Settings as DbSettings
 
 TARGETS = json.loads((Path(__file__).parent.parent / "deploy" / "targets.json").read_text())
@@ -27,7 +28,7 @@ def test_cloudrun_settings():
     assert re.fullmatch(r"[a-z][a-z0-9-]{0,48}", cloudrun["service"])
 
     known = set(ChatSettings.model_fields) | set(DbSettings.model_fields) | set(AgentSettings.model_fields) \
-        | set(ExperimentSettings.model_fields)
+        | set(ExperimentSettings.model_fields) | set(TraceSettings.model_fields)
     env, secrets = cloudrun["env"], cloudrun["secrets"]
     assert set(env) | set(secrets) <= known, "misspelled setting"
     assert all(isinstance(value, str) for value in env.values())
@@ -55,7 +56,7 @@ def test_staging_is_closed_and_reaches_nothing_of_the_live_site():
     assert staging["secrets"] == {"GATE_PASSWORD": "carepath-staging-password:latest",
                                   "AGENTS_DATABASE_URL": "carepath-staging-database-url:latest"}
     known = set(ChatSettings.model_fields) | set(DbSettings.model_fields) | set(AgentSettings.model_fields) \
-        | set(CombinedSettings.model_fields) | set(LimitSettings.model_fields) | set(AuthSettings.model_fields)
+        | set(CombinedSettings.model_fields) | set(TraceSettings.model_fields) | set(LimitSettings.model_fields) | set(AuthSettings.model_fields)
     assert set(env) <= known, "misspelled setting"
 
 
@@ -66,10 +67,14 @@ def test_the_live_site_takes_the_limits_of_config_yaml():
 
 
 def test_every_setting_that_a_target_sets_is_known():
-    known = {name for cls in (ChatSettings, DbSettings, AgentSettings, ExperimentSettings, CombinedSettings, LimitSettings,
+    known = {name for cls in (ChatSettings, DbSettings, AgentSettings, ExperimentSettings, CombinedSettings, TraceSettings, LimitSettings,
                               AuthSettings) for name in cls.model_fields}
     for name, target in TARGETS.items():
         assert set(target.get("env", {})) <= known, f"misspelled setting in {name}"
+
+
+def test_traces_go_to_google_where_people_use_it():
+    assert {name for name, target in TARGETS.items() if target.get("env", {}).get("TRACES") == "gcp"} == {"uat", "cloudrun"}
 
 
 def test_the_live_site_stays_open():
@@ -92,7 +97,7 @@ def test_uat_is_closed_and_shares_no_secret_with_the_live_site():
     assert int(env["AGENT_CASES_PER_DAY"]) <= file_values()["AGENT_CASES_PER_DAY"] / 5
     assert not {"EXPERIMENT_WORKFLOWS", "EXPERIMENT_OPEN"} & set(env)  # No runs of experiments
     known = set(ChatSettings.model_fields) | set(DbSettings.model_fields) | set(AgentSettings.model_fields) \
-        | set(CombinedSettings.model_fields) | set(LimitSettings.model_fields)
+        | set(CombinedSettings.model_fields) | set(TraceSettings.model_fields) | set(LimitSettings.model_fields)
     assert set(env) <= known, "misspelled setting"
 
 

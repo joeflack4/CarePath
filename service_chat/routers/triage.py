@@ -3,10 +3,12 @@ import time
 from datetime import datetime
 from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, Request
+from opentelemetry import trace
 from pydantic import BaseModel, Field
 
 from carepath_common.access import User, check_patient, require_admin, require_user
 from carepath_common.conversations import MAX_TURNS, started_by, turns_in, turns_left
+from carepath_common.telemetry import note, span
 from service_chat.config import settings
 from service_chat.tracing import start_trace, log_span
 from service_chat.limits import count_question, limit_triage
@@ -109,6 +111,7 @@ async def triage(
 
     # Start trace
     trace_id = start_trace()
+    note(trace.get_current_span(), trace_id=trace_id)  # The one in the answer and the log
     log_span(trace_id, "request_received", characters=len(request.query))  # Never the question itself
 
     # Track retrieval events during this request
@@ -219,16 +222,17 @@ async def triage(
 
         # Store chat log (non-blocking, errors are logged but don't fail the request)
         log_span(trace_id, "chat_log_storage_start")
-        chat_log_result = await data_api.store_chat_log(
-            patient_mrn=request.patient_mrn,
-            messages=messages,
-            asked_by=user.role,
-            retrieval_events=retrieval_events,
-            trace_id=trace_id,
-            channel="api",
-            conversation_id=request.conversation_id,
-            notes=answer.notes._asdict() if answer.new_notes else None
-        )
+        with span("chat: save"):
+            chat_log_result = await data_api.store_chat_log(
+                patient_mrn=request.patient_mrn,
+                messages=messages,
+                asked_by=user.role,
+                retrieval_events=retrieval_events,
+                trace_id=trace_id,
+                channel="api",
+                conversation_id=request.conversation_id,
+                notes=answer.notes._asdict() if answer.new_notes else None
+            )
         conversation_id = chat_log_result.get("conversation_id") if chat_log_result else request.conversation_id
         log_span(trace_id, "chat_log_storage_end", conversation_id=conversation_id)
 

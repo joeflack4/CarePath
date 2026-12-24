@@ -29,6 +29,7 @@ class MessageCreate(BaseModel):
     notice: Optional[str] = None  # What `content` starts with when the question may be about an emergency
     reason: Optional[str] = None  # Why it was refused, or why there is a notice
     provider: Optional[str] = None  # Who served the model
+    model: Optional[str] = None  # Which one. `model_name` has the mode
     prompt_version: Optional[int] = None
     trace_id: Optional[str] = None  # Of this question. The log's own is of its first
     tokens_in: Optional[int] = None  # As the provider counted them, and the length of the same text, so the next question's can be worked out

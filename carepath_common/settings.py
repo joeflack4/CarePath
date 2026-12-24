@@ -30,3 +30,12 @@ class AppSettings(BaseSettings):
         if missing := [name for name, field in cls.model_fields.items() if field.is_required() and name not in values]:
             raise ValueError(f"Not set: {', '.join(missing)}. The place for it is {CONFIG_FILE}")
         return values
+
+    @model_validator(mode="after")
+    def second_model(self):
+        """With USE_SECOND_MODEL, the second model takes the first one's place everywhere, so nothing else has to know."""
+        if getattr(self, "USE_SECOND_MODEL", False):
+            for name in {"HF_CHAT_MODEL", "AGENT_MODEL"} & set(type(self).model_fields):
+                setattr(self, name, self.SECOND_MODEL)
+            self.HF_FALLBACK_PROVIDERS = self.SECOND_FALLBACK_PROVIDERS
+        return self

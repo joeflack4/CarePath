@@ -14,7 +14,7 @@ from carepath_common.limits import RateLimiter, client_address
 from carepath_common.settings import AppSettings
 from features.agents import messages
 from features.agents.desk import ACTIONS, FAULTS, TOOLS
-from carepath_common.providers import FALLBACK_PROVIDERS
+from carepath_common.providers import listed
 from features.agents.model import HostedModel, ScriptedModel
 from features.agents.results import find_run, public, recorded, results
 from features.agents.review import Reviewer, control_id_of
@@ -45,6 +45,10 @@ class Settings(AppSettings):
     DEFAULT_LLM_MODE: str = "hosted"  # The chat's setting. With "mock" the agents are scripted too
     HF_API_TOKEN: str = ""  # Without it, the agents are scripted
     AGENT_MODEL: str
+    HF_FALLBACK_PROVIDERS: str  # The chat's
+    USE_SECOND_MODEL: bool  # carepath_common/settings.py puts it in the first one's place
+    SECOND_MODEL: str
+    SECOND_FALLBACK_PROVIDERS: str
     AGENT_REASONING_EFFORT: str
     AGENT_MAX_MODEL_CALLS: int
     AGENT_MAX_COST_USD: float
@@ -358,9 +362,10 @@ async def _open_store(app_store: DataStore):
 async def lifespan(app):
     real = settings.HF_API_TOKEN and settings.DEFAULT_LLM_MODE != "mock"
     about = (settings.AGENT_MODEL, settings.HF_API_TOKEN, settings.AGENT_REASONING_EFFORT)
-    model = HostedModel(*about, fallbacks=FALLBACK_PROVIDERS) if real else ScriptedModel()
+    fallbacks = listed(settings.HF_FALLBACK_PROVIDERS)
+    model = HostedModel(*about, fallbacks=fallbacks) if real else ScriptedModel()
     # For short texts that somebody waits for, and can do without
-    quick = HostedModel(*about, timeout=8, patient=False, fallbacks=FALLBACK_PROVIDERS) if real else model
+    quick = HostedModel(*about, timeout=8, patient=False, fallbacks=fallbacks) if real else model
     app.state.agent_limiter = RateLimiter("Too many cases. Please wait a minute and try again.")
     app.state.agent_controls_limiter = RateLimiter("Too many changes. Please wait a minute and try again.")
     jev = Jev(settings.TYPESAFE_API_KEY) if real and settings.TYPESAFE_API_KEY else None

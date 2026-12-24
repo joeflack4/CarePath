@@ -5,13 +5,18 @@
 
 chat:  # The model that answers
   HF_CHAT_MODEL: deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai  # Any chat model on the HF router, pinned to a provider. Run evals/chat_answers.py before changing it
-  HF_FALLBACK_PROVIDERS: cloudflare,fireworks-ai  # Other providers of the same model, tried in this order. Comma-separated
+  HF_FALLBACK_PROVIDERS: cloudflare,fireworks-ai  # Other providers of the same model, for the agents too, tried in this order. Comma-separated
   HF_REASONING_EFFORT: "none"  # Hidden thinking is paid for too. "" for a model that can't switch it off
   HF_TIMEOUT_SECONDS: 30  # For one question, with every try
   HF_ATTEMPT_SECONDS: 15  # For one try, so that a slow provider leaves time for another
   HF_MAX_NEW_TOKENS: 500  # The prompt asks for less, so this is headroom
   HF_TEMPERATURE: 0.3  # Low, because answers are about facts in the record
   CHAT_CONTEXT_TOKENS: 12000  # The window for one conversation. Money: ask Joe before raising it. The model's is many times larger, but every question pays for it. At half of this, older turns are summed up
+
+second_model:  # For when the maker or the providers of the first one stop. Tested, and never used by itself. When and how: docs/runbook.md
+  USE_SECOND_MODEL: false  # true: the chat and the agents ask SECOND_MODEL, and HF_CHAT_MODEL, AGENT_MODEL and HF_FALLBACK_PROVIDERS don't count
+  SECOND_MODEL: Qwen/Qwen4-35B-A3B:coreweave  # From another maker than the first. Money: about three times the price for a chat question
+  SECOND_FALLBACK_PROVIDERS: deepinfra  # As HF_FALLBACK_PROVIDERS
 
 chat_limits:  # Questions. 0 means no limit. Money: ask Joe before raising them
   TRIAGE_MAX_PER_MINUTE: 10  # For each client address

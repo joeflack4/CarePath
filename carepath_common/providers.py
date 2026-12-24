@@ -14,10 +14,14 @@ logger = logging.getLogger(__name__)
 
 URL = "https://router.huggingface.co/v1/chat/completions"
 TRY_AGAIN = (429, 500, 502, 503, 504, 529)  # The provider is busy or down
-FALLBACK_PROVIDERS = ("cloudflare", "fireworks-ai")  # In this order, after the one the model names
 REST_SECONDS = 60  # A provider that just failed is asked last for this long
 
 _failed_at: Dict[str, float] = {}  # By "model:provider". Kept in memory, so each copy of the app learns for itself
+
+
+def listed(names: str) -> List[str]:
+    """The names in a comma-separated setting."""
+    return [name.strip() for name in names.split(",") if name.strip()]
 
 
 def at_providers(model: str, providers: Sequence[str]) -> List[str]:
@@ -42,7 +46,7 @@ def _gone(response: httpx.Response) -> bool:
     """This provider doesn't serve the model, so asking it again is no use."""
     error = _body(response).get("error")
     code = error.get("code") if isinstance(error, dict) else None
-    return response.status_code == 404 or (response.status_code == 400 and code == "model_not_supported")
+    return response.status_code == 404 or (response.status_code == 400 and code in ("model_not_supported", "model_not_found"))
 
 
 def _busy(response: httpx.Response) -> bool:

@@ -45,6 +45,7 @@ class TriageResponse(BaseModel):
     notice: Optional[str] = None  # What `response` starts with when this may be an emergency
     reason: Optional[str] = None  # Why it was refused, or why there is a notice
     provider: Optional[str] = None  # Who served the model
+    model: Optional[str] = None  # Which one, if it was a hosted one
     prompt_version: int
     usage: Optional[Dict[str, Any]] = None  # Where the account stands with its limit. None if there is none
 
@@ -52,7 +53,7 @@ class TriageResponse(BaseModel):
 @router.get("/llm-modes", dependencies=[Depends(require_admin)])
 async def llm_modes():
     """The LLM modes that callers may pick, and the one used if they don't."""
-    return {"default": settings.DEFAULT_LLM_MODE, "allowed": settings.allowed_llm_modes()}
+    return {"default": settings.DEFAULT_LLM_MODE, "allowed": settings.allowed_llm_modes(), "hosted_model": settings.HF_CHAT_MODEL.partition(":")[0]}
 
 
 async def _conversation(data_api: DataApiClient, user: User, mrn: str, conversation_id: str) -> Dict[str, Any]:
@@ -209,6 +210,7 @@ async def triage(
                 "notice": answer.notice,
                 "reason": answer.reason,
                 "provider": answer.provider,
+                "model": answer.model if answer.provider else None,
                 "prompt_version": answer.prompt_version,
                 "trace_id": trace_id,
                 "tokens_in": answer.tokens_in,
@@ -250,6 +252,7 @@ async def triage(
             notice=answer.notice,
             reason=answer.reason,
             provider=answer.provider,
+            model=answer.model if answer.provider else None,
             prompt_version=answer.prompt_version,
             usage=usage
         )

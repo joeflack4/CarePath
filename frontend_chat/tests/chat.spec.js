@@ -155,9 +155,9 @@ const models = (page) => page.getByRole('listbox', { name: 'LLM Mode' })
 
 // What the live site offers. The copy under test only has mock mode.
 async function offerLiveModels(page) {
-  await page.route('**/llm-modes', (route) => route.fulfill({ json: { default: 'hosted', allowed: ['mock', 'hosted'] } }))
+  await page.route('**/llm-modes', (route) => route.fulfill({ json: { default: 'hosted', allowed: ['mock', 'hosted'], hosted_model: 'deepseek-ai/DeepSeek-V4.1-Flash-1214' } }))
   await page.reload()
-  await expect(modelButton(page)).toHaveAccessibleName('LLM Mode: Server default (DeepSeek V4.1 Flash)')
+  await expect(modelButton(page)).toHaveAccessibleName('LLM Mode: Server default (DeepSeek V4.1 Flash 1214)')
 }
 
 // The question's LLM mode, as sent
@@ -400,10 +400,10 @@ test('a possible emergency gets the notice once, also for the admin and in the h
 
 test('the details say who answered', async ({ page }) => {
   await page.route('**/triage', (route) => route.fulfill({
-    json: { ...reply('Fine.').json, llm_mode: 'hosted', provider: 'Fireworks', prompt_version: 2 },
+    json: { ...reply('Fine.').json, llm_mode: 'hosted', provider: 'Fireworks', model: 'deepseek-ai/DeepSeek-V4.1-Flash-1214', prompt_version: 2 },
   }))
   await ask(page, 'What was my last A1c result?')
   await page.getByText('Details', { exact: true }).click()
-  await expect(page.getByText('Answered by: Fireworks')).toBeVisible()
+  await expect(page.getByText('Answered by: DeepSeek V4.1 Flash 1214 at Fireworks')).toBeVisible()
   await expect(page.getByText('Prompt version: 2')).toBeVisible()
 })

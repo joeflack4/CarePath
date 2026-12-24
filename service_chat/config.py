@@ -39,6 +39,9 @@ class Settings(AppSettings):
     HF_API_TOKEN: str = ""  # HuggingFace API token
     HF_CHAT_MODEL: str
     HF_FALLBACK_PROVIDERS: str
+    USE_SECOND_MODEL: bool  # carepath_common/settings.py puts it in the first one's place
+    SECOND_MODEL: str
+    SECOND_FALLBACK_PROVIDERS: str
     HF_REASONING_EFFORT: str
     HF_TIMEOUT_SECONDS: int
     HF_ATTEMPT_SECONDS: int

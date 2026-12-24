@@ -63,8 +63,7 @@ async def generate_hosted(
     if settings.HF_REASONING_EFFORT:
         payload["reasoning_effort"] = settings.HF_REASONING_EFFORT
 
-    fallbacks = [name.strip() for name in settings.HF_FALLBACK_PROVIDERS.split(",")]
-    models = providers.at_providers(settings.HF_CHAT_MODEL, fallbacks)  # Each with its provider, as in "model:provider"
+    models = providers.at_providers(settings.HF_CHAT_MODEL, providers.listed(settings.HF_FALLBACK_PROVIDERS))  # Each with its provider, as in "model:provider"
     headers = {"Authorization": f"Bearer {settings.HF_API_TOKEN}", "Content-Type": "application/json"}
     async with httpx.AsyncClient(headers=headers, timeout=attempt_seconds) as client:
         response = await providers.ask(client, payload, models, waits=waits,

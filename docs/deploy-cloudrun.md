@@ -126,8 +126,7 @@ python scripts/live_check.py https://jf4.dev/carepath
 
 - **"no model provider answered":** the app is fine, and every provider is in trouble. The log names each one and what it answered.
 - **"NOT OFFERED", in the daily run's second job:** a provider that we name has dropped the model. The chat may still answer through
-  another one. Choose a replacement as in [models.md](models.md#choosing-the-hosted-model), then set `HF_CHAT_MODEL`,
-  `HF_FALLBACK_PROVIDERS` or `AGENT_MODEL` in `config.yaml`.
+  another one. What to do: [when a model goes away](runbook.md#when-a-model-goes-away).
 - **Anything else:** read the log.
 
 The log of the questions and the providers from the last day:

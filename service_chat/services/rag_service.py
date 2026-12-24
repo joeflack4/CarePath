@@ -5,13 +5,15 @@ from typing import Any, Dict, List, Sequence
 
 from service_chat.services.conversation import Turn
 from service_chat.services.record_facts import (
-    PROMPT_TESTS, PROMPT_VISITS, appointment_line, day, doctor_line, growth_line, lab_line, labs_left_out, past_growth_line, visit_lines,
+    PROMPT_TESTS, PROMPT_VISITS, appointment_line, day, doctor_line, growth_line, lab_line, labs_left_out, out_of_range_line,
+    past_growth_line, visit_lines,
 )
 
 # Raise it with every change to the words the model gets for a first question: here, in record_facts.py or in scope.py's CHECK_PROMPT.
 # It's saved with each answer and each experiment, and experiments ask only first questions, so FOLLOW_UP_RULES don't count.
-# 1 was the prompt without rules about what belongs here, 2 had no doctors or appointments, 3 didn't say what was left out of the record, and turned down some questions about the clinic
-PROMPT_VERSION = 4
+# 1 was the prompt without rules about what belongs here, 2 had no doctors or appointments, 3 didn't say what was left out of the record, and turned down some questions about the clinic,
+# 4 didn't have the lowest and highest result of a test, or say which of the latest are out of range
+PROMPT_VERSION = 5
 
 OUT_OF_SCOPE = "OUT_OF_SCOPE"  # The model's word for a question that doesn't belong. The visitor sees scope.REFUSAL instead
 
@@ -38,7 +40,7 @@ HOW TO ANSWER WHAT BELONGS
 - Take every fact about the patient from the record. Never guess. If something isn't there, say that the record doesn't have it.
 - A list that starts with "All" is complete, and its last entry is the first one ever. Where the record says "only the newest", older ones
   exist that you don't see. If the question needs those, say "I can only see the newest ..." and give what you see. Then never say that
-  the record doesn't have them, or that the oldest one you see is the first. Don't mention these lists or how the record is laid out.
+  the record doesn't have them, or that the oldest one you see is the first. The lowest and highest result of a test are given, so answer those. Don't mention these lists or how the record is laid out.
 - The record has the doctors this patient has seen, and every appointment that is booked. If none is, say that nothing is booked.
 - Apart from that, you know nothing about the clinic: no free appointments, opening hours, contact details, parking, languages, staff, prices, booking,
   website or portal, and not what the patient is due for. You can't book, order, send or change anything. Say that you don't have access to that, and that the clinic can help. Call
@@ -135,8 +137,7 @@ def _record(patient_summary: Dict[str, Any]) -> str:
     # the DB API leaves out any text that came with a lab message, so such text can't instruct the model.
     tests = patient_summary.get("recent_labs", [])
     labs: List[str] = [lab_line(test) for test in tests[:PROMPT_TESTS]]
-    if labs_left_out(tests):
-        labs.append(labs_left_out(tests))
+    labs += filter(None, (out_of_range_line(tests), labs_left_out(tests)))
     growth: List[str] = [growth_line(fact) for fact in patient_summary.get("growth", [])]
     if patient_summary.get("heights_and_weights"):
         growth.append(past_growth_line(patient_summary["heights_and_weights"]))

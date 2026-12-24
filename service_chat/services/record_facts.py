@@ -32,6 +32,11 @@ def compared(result: Dict[str, Any]) -> str:
     return f"{side} the reference range of {result['low']:g} to {result['high']:g}"
 
 
+def _outside(result: Dict[str, Any]) -> str:
+    side = compared(result).split(" ")[0]
+    return f" ({side} range)" if side in ("above", "below") else ""
+
+
 def lab_line(test: Dict[str, Any]) -> str:
     """One test with its newest results first. Kept short, because the live model is paid for by length."""
     results = test["results"][-PROMPT_RESULTS:]
@@ -41,15 +46,27 @@ def lab_line(test: Dict[str, Any]) -> str:
         if result["value"] is None:
             text = "a text result, not shown here"
         else:
-            text = amount(result["value"], result["unit"])
-            side = compared(result).split(" ")[0]
-            if side in ("above", "below"):
-                text += f" ({side} range)"
+            text = amount(result["value"], result["unit"]) + _outside(result)
         parts.append(f"{text} on {day(result['date'])}" + (" (corrected)" if result["corrected"] else ""))
     limits = "" if latest["low"] is None else f" (range {latest['low']:g} to {latest['high']:g})"
     # Several results can share a date, so say which is the latest instead of leaving the model to work it out
     text = f"- {test['test']}{limits}: latest result {parts[0]}"
-    return text + (f". Earlier, newest first: {'; '.join(parts[1:])}" if len(parts) > 1 else "")
+    text += f". Earlier, newest first: {'; '.join(parts[1:])}" if len(parts) > 1 else ""
+    if test.get("in_record", 0) > PROMPT_RESULTS and "lowest" in test:
+        text += f". Of all {test['in_record']}: " + ", ".join(
+            f"{name} {test[name]['value']:g}{_outside(test[name])} on {day(test[name]['date'])}" for name in ("lowest", "highest"))
+    return text
+
+
+def out_of_range_line(labs: List[Dict[str, Any]]) -> str:
+    """Which of the latest results are out of range, so that the model needn't count them. "" if none has a range."""
+    latest = [(test["test"], test["results"][-1]) for test in labs]
+    sides = [(name, result, compared(result).split(" ")[0]) for name, result in latest if compared(result)]
+    if not sides:
+        return ""
+    out = [f"{name} {result['value']:g} ({side})" for name, result, side in sides if side != "within"]
+    listed = "; ".join(out[:PROMPT_TESTS]) + (f"; and {len(out) - PROMPT_TESTS} more" if len(out) > PROMPT_TESTS else "")
+    return f"Of the latest result of each test, {len(out) or 'none'} of {len(sides)} {'is' if len(out) < 2 else 'are'} out of range" + (f": {listed}" if out else "") + "."
 
 
 def growth_line(fact: Dict[str, Any]) -> str:
@@ -65,7 +82,7 @@ def labs_left_out(labs: List[Dict[str, Any]]) -> str:
     notes = []
     if older:
         which = "every test" if len(older) == len(labs) > 1 else ", ".join(older)
-        notes.append(f"Only the newest {PROMPT_RESULTS} results of a test are listed here. The record has older ones of {which}.")
+        notes.append(f"Only the newest {PROMPT_RESULTS} results of a test are listed here. The record has older ones of {which}. The lowest and highest are of all of them.")
     if len(labs) > PROMPT_TESTS:
         notes.append(f"{len(labs) - PROMPT_TESTS} more tests aren't listed here.")
     return " ".join(notes)

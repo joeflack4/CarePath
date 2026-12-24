@@ -3,7 +3,7 @@
     HF_API_TOKEN=... python evals/judge_check.py --half check --save evals/results/judge-check-DATE.json
 
 evals/data/judge-answers.json has answers with labels, many of them wrong on purpose. Improve the judge with the half "tune" only, and
-quote the numbers of the half "check". The answers are about the two records that are saved with them.
+quote the numbers of the half "check". "older" has a few more, about older lab results (#186), written by whoever changed the judge for them. The answers are about the two records that are saved with them.
 """
 import argparse
 import asyncio
@@ -29,7 +29,7 @@ DATA = Path(__file__).parent / "data" / "judge-answers.json"
 async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default=f"{scope_judge.JUDGE_MODEL}@{scope_judge.JUDGE_REASONING}")
-    parser.add_argument("--half", choices=("tune", "check"), required=True)
+    parser.add_argument("--half", choices=("tune", "check", "older"), required=True)
     parser.add_argument("--save")
     args = parser.parse_args()
     data = json.loads(DATA.read_text(encoding="utf-8"))

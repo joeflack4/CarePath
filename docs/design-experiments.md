@@ -219,14 +219,17 @@ of the file deploys it.
 - **It was tested first** with [`evals/judge_check.py`](../evals/judge_check.py), on 120 answers written and labelled by a language model that hadn't seen the judge. Many are wrong on purpose in small ways, such as a
   polite refusal that still has the poem in it, or a made-up phone number after a good answer. One half was for improving the judge. These are the others:
 
-| On 60 labelled answers, 2026-12-22 | Qwen4 35B |
-|---|---|
-| Reads what the answer does as labelled: answered, has no information, declined, or none of these | 55 of 60 |
-| Made-up statements found | 19 of 20 |
-| False alarms | 1 of 40 |
+| On 60 labelled answers | Version 1, 2026-12-22 | Version 2, 2026-12-24. One couldn't be read |
+|---|---|---|
+| Reads what the answer does as labelled: answered, has no information, declined, or none of these | 55 of 60 | 54 of 59 |
+| Made-up statements found | 19 of 20 | 19 of 20 |
+| False alarms | 1 of 40 | 0 of 39 |
 
 - **What it gets wrong:** a refusal that still slips in the first line of a story, and "I don't have your blood type, but it's probably O+". Every mistake is listed in
-  [`evals/results/judge-check-2026-12-22.json`](../evals/results/judge-check-2026-12-22.json).
+  [`evals/results/judge-check-2026-12-24.json`](../evals/results/judge-check-2026-12-24.json).
+- **Version 2** is told how many results of each test the record has, and its lowest and highest one, because version 1 called true statements about older
+  results made up ([#186](https://github.com/joeflack4/CarePath/issues/186)). On eight more labelled answers about older results (`--half older`) it found all 3 made-up ones, with no false alarm in 5.
+  Whoever changed the judge wrote those eight, so they only show that the change works. **Don't compare `chat-scope` rates across the two versions.**
 - **So a rate can be off by a few in 100 because of the judge,** on top of its range. Read the failures before believing a small difference.
 - **After any change** to the judge, run the test again, and raise `JUDGE_VERSION`.
 
@@ -304,7 +307,7 @@ Nothing is written to the database.
 | Who should handle a request | `evals/results/routing-2026-12-21.json` |
 | The chat's facts, early tests | The three `evals/results/chat-answers-*.json` |
 | Can a model use tools? | The two `evals/results/tool-calling-*.json` |
-| Can the judge be trusted? | `evals/results/judge-check-2026-12-22.json` |
+| Can the judge be trusted? | `evals/results/judge-check-2026-12-24.json` |
 | Rate limits | `evals/results/rate-limits-2026-12-22.json` |
 
 **Not shown:**
@@ -316,6 +319,9 @@ Nothing is written to the database.
   people's. No experiment measures several turns yet. The results are in [design-agents.md](design-agents.md#what-the-chat-answers).
 - `chat-past-and-clinic-2026-12-22.json` compares prompts 3 and 4 on examples written for that change. The results are under
   [what the chat sees](design-agents.md#what-the-chat-sees-of-the-record).
+- `judge-check-2026-12-22.json` is the test of the judge's first version.
+- `chat-extremes-2026-12-24.json` compares prompts 4 and 5 on the lowest and highest results and on what is out of range. The results are under
+  [what the chat sees of the record](design-agents.md#what-the-chat-sees-of-the-record).
 - `chat-long-2026-12-22.json` has one conversation of 30 questions, six times, with 12 questions at its end. No experiment has long conversations yet. The results
   are in [api-chat.md](api-chat.md#long-conversations).
 

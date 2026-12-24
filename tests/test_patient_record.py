@@ -7,7 +7,7 @@ import pytest
 from features.lab_feed.ingest import Ingest
 from features.lab_feed.synthetic import build_oru, sample_batch
 from features.patient_record import care
-from features.patient_record.overview import as_chat_patient, chat_context
+from features.patient_record.overview import as_chat_patient, chat_context, extremes
 from features.patient_record.record import PatientRecord
 from features.patient_record.synthetic import CHILDREN, seed_children
 from service_chat.services.rag_service import RULES, build_prompt
@@ -96,14 +96,14 @@ def test_the_prompt_stays_short_however_long_the_record_is(target):
     summary = target.db("/patients/MRN1001/summary").json()
     assert len(RULES) < 4000
     usual = build_prompt("Hi", summary)
-    assert len(usual) < 5000 + len(RULES)
+    assert len(usual) < 5700 + len(RULES)
     for test in summary["recent_labs"]:
         test["results"] *= 50
     summary["recent_labs"] *= 20
     summary["recent_encounters"] *= 20
     summary["visits"] *= 50
     summary["heights_and_weights"] *= 50
-    assert len(build_prompt("Hi", summary)) < 6500 + len(RULES)
+    assert len(build_prompt("Hi", summary)) < 8000 + len(RULES)
 
 
 def test_the_chat_gets_every_height_weight_and_visit(target):
@@ -129,9 +129,35 @@ def test_the_prompt_says_what_it_leaves_out(target):
     assert "of all visits, only the newest 3 have their details here" in prompt
     for test in summary["recent_labs"]:
         test["in_record"] = 3
-    assert "Only the newest" not in build_prompt("Hi", summary)
+    assert "Only the newest" not in build_prompt("Hi", summary) and "Of all 3" not in build_prompt("Hi", summary)
     summary["recent_labs"][0]["in_record"] = 9
     assert f"Only the newest 3 results of a test are listed here. The record has older ones of {summary['recent_labs'][0]['test']}." in build_prompt("Hi", summary)
+
+
+def test_the_chat_gets_the_lowest_and_highest_of_all_results_and_what_is_out_of_range(target):
+    """#185: it sees 3 results of a test, so it named the highest of those, and it miscounted what is out of range."""
+    for mrn in (child.mrn for child in CHILDREN):
+        prompt = build_prompt("Hi", target.db(f"/patients/{mrn}/summary").json())
+        lines = {line[2:].split(" (range")[0]: line for line in prompt.splitlines() if line.startswith("- ") and "latest result" in line}
+        tests = target.db(f"/patient-record/patients/{mrn}").json()["labs"]
+        for test in tests:
+            values = [r["value"] for r in test["results"] if r["value"] is not None]
+            if len(test["results"]) > 3:
+                assert f"Of all {len(test['results'])}: lowest {min(values):g} " in lines[test["name"]]
+                assert f", highest {max(values):g} " in lines[test["name"]]
+        latest = {test["name"]: test["results"][-1] for test in tests}
+        out = [name for name, r in latest.items() if r["value"] is not None and not r["low"] <= r["value"] <= r["high"]]
+        line = next(line for line in prompt.splitlines() if line.startswith("Of the latest result of each test"))
+        assert f"{len(out) or 'none'} of " in line and all(f"{name} {latest[name]['value']:g} (" in line for name in out)
+
+
+def test_extremes_skip_words_and_other_units():
+    def result(value, unit="g/L", at="2026-01-01T08:00"):
+        return {"at": at, "value": value, "unit": unit, "low": None, "high": None}
+
+    found = extremes([result(900, "mg/L"), result(4), result(None), result(7), result(4, at="2026-02-02T08:00"), result(None)])
+    assert (found["lowest"]["value"], found["lowest"]["date"], found["highest"]["value"]) == (4, "2026-02-02", 7)
+    assert extremes([result(None)]) == {}
 
 
 def test_the_first_visit_and_the_first_height_stay_when_the_list_is_cut():
@@ -150,7 +176,8 @@ def test_a_summary_from_an_older_db_api_still_works(target):
     for name in ("visits", "heights_and_weights"):
         del summary[name]
     for test in summary["recent_labs"]:
-        del test["in_record"]
+        for name in ("in_record", "lowest", "highest"):
+            del test[name]
     prompt = build_prompt("Hi", summary)
     assert "Visits in the record: 10" in prompt and "See the details below" in prompt and "All visits" not in prompt
 

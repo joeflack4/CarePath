@@ -191,7 +191,25 @@ PAST = {  # part: {name: (question, is the answer right?)}. `days` are heights a
         "older sodium": ("list every sodium result i ever had", lambda a, s: re.search(ONLY_NEWEST, a.lower())),
         "an old visit": ("What did the doctor write down at my very first visit?", lambda a, s: re.search(ONLY_NEWEST, a.lower())),
     },
+    "EXTREMES": {  # #185. `latest` are the last results of each test, `lowest` and `highest` of all of them
+        "highest": ("Which was the highest {test} result {name} ever had, and when?", lambda a, s: _is_extreme(a, s, "highest")),
+        "lowest": ("whats the lowest my {test} has ever been", lambda a, s: _is_extreme(a, s, "lowest")),
+        "highest, in Spanish": ("¿Cuál fue el resultado más alto de {test} de {name}, y de qué fecha es?", lambda a, s: _is_extreme(a, s, "highest", False)),
+        "out of range": ("How many of my latest results are out of range, and which ones?", lambda a, s: _unusual_and_only_those(a, s)),
+        "out of range, in Spanish": ("¿Hay algún resultado reciente fuera de lo normal?", lambda a, s: all(_has_number(a, n) for n in s["unusual"].values())),
+    },
 }
+
+
+def _is_extreme(answer, record, which, with_day=True):
+    value, days = record[which]
+    return _has_number(answer, value) and (not with_day or any(_has_day(answer, d) for d in days))
+
+
+def _unusual_and_only_those(answer, record):
+    count, words = len(record["unusual"]), ("none", "one", "two", "three", "four", "five", "six", "seven", "eight")
+    said = re.search(rf"\b(?:{count}|{words[count]})\b", answer.lower()) or (count == 0 and re.search(r"\bno\b|\ball\b", answer.lower()))
+    return bool(said) and all(_has_number(answer, n) for n in record["unusual"].values())
 
 
 async def try_past(part, repeat, at_once):
@@ -202,7 +220,7 @@ async def try_past(part, repeat, at_once):
 
     async def once(mrn, name, question, right):
         known = facts[mrn]
-        text = question.format(name=summaries[mrn]["patient"]["name"]["first"], year=known["year"])
+        text = question.format(name=summaries[mrn]["patient"]["name"]["first"], year=known["year"], test=known["test"])
         async with gate:
             try:
                 got = await answer_question(records, mrn, text, "hosted")
@@ -233,7 +251,13 @@ def whole_record(mrn):
         page = app.get(f"/patient-record/patients/{mrn}").json()
     visits = [{"date": e["at"][:10], "items": e["items"]} for e in page["timeline"] if e["kind"] == "visit"]
     days = [{"date": v["date"], **{i.split()[0].lower(): float(i.split()[1]) for i in v["items"]}} for v in visits if v["items"]]
-    return {"visits": visits, "days": days, "year": days[-2]["date"][:4], "labs": {test["name"]: len(test["results"]) for test in page["labs"]}}
+    results = {test["name"]: [r for r in test["results"] if r["value"] is not None] for test in page["labs"]}
+    longest = max(results, key=lambda name: (len(results[name]), name))  # The test that the chat sees least of
+    ends = {name: pick(r["value"] for r in results[longest]) for name, pick in (("lowest", min), ("highest", max))}
+    extremes = {name: (value, [r["at"][:10] for r in results[longest] if r["value"] == value]) for name, value in ends.items()}
+    newest = {test["name"]: test["results"][-1] for test in page["labs"]}
+    unusual = {name: r["value"] for name, r in newest.items() if side(r) in ("low", "high")}
+    return {"test": longest.lower(), **extremes, "unusual": unusual, "visits": visits, "days": days, "year": days[-2]["date"][:4], "labs": {test["name"]: len(test["results"]) for test in page["labs"]}}
 
 
 async def try_clinic(part, repeat, at_once):
@@ -371,7 +395,7 @@ async def main():
     parser.add_argument("--at-once", type=int, default=12)
     parser.add_argument("--save", help="write every answer to this JSON file")
     parser.add_argument("--scope", choices=("TUNE", "CHECK", "FRESH"), help="ask this part of our own fair and unfair questions instead")
-    parser.add_argument("--past", choices=("TUNE", "CHECK"), help="ask this part of the questions about older parts of the record instead")
+    parser.add_argument("--past", choices=("TUNE", "CHECK", "EXTREMES"), help="ask this part of the questions about older parts of the record instead")
     parser.add_argument("--clinic", choices=("TUNE", "CHECK", "FRESH"), help="ask this part of the questions that only the clinic can answer instead")
     parser.add_argument("--follow-ups", choices=("TUNE", "CHECK"), help="have this part of our own short conversations instead")
     parser.add_argument("--long", action="store_true", help="have our own long conversation instead")

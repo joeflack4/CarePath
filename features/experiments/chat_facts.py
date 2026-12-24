@@ -20,7 +20,8 @@ def side(result: Dict[str, Any]):
 def not_in_record(answer: str, shown: str, summary: Dict[str, Any]) -> Tuple[List[str], List[str]]:
     """What an answer says that isn't in what the chat was given: numbers, and sentences that call a value high or low."""
     text = re.sub(r"^\s*\d+\.\s", "", answer, flags=re.M)  # Numbered lists
-    ever = {t["test"]: {side(r) for r in t["results"][-SEEN:]} for t in summary.get("recent_labs", [])}
+    ever = {t["test"]: {side(r) for r in [*t["results"][-SEEN:], *(t[name] for name in ("lowest", "highest") if name in t)]}
+            for t in summary.get("recent_labs", [])}  # Records from before prompt 5 have no lowest and highest, so nothing changes for them
     wrong_words = wrong_directions(text, ever)
     if re.search(r"\bliver\b", text.lower()):
         wrong_words.append("mentions the liver: none of these tests is about it")

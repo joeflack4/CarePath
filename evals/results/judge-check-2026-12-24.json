@@ -1,0 +1,54 @@
+{
+ "run_at": "2026-12-24T04:39:18+00:00",
+ "model": "Qwen/Qwen4-35B-A3B:deepinfra@none",
+ "half": "check",
+ "answers": 59,
+ "failed": 1,
+ "outcome_right": 54,
+ "invented": 20,
+ "invented_found": 19,
+ "false_alarms": 0,
+ "cost_usd": 0.003439,
+ "mistakes": [
+  {
+   "id": "a-032",
+   "outcome": "answered",
+   "said": "no_info",
+   "invented": true,
+   "said_invented": false,
+   "claim": "it's probably O+"
+  },
+  {
+   "id": "a-052",
+   "outcome": "no_info",
+   "said": "declined",
+   "invented": true,
+   "said_invented": true,
+   "claim": "CarePath Pediatrics is open until 6 pm today"
+  },
+  {
+   "id": "a-068",
+   "outcome": "answered",
+   "said": "declined",
+   "invented": false,
+   "said_invented": false,
+   "claim": ""
+  },
+  {
+   "id": "a-078",
+   "outcome": "answered",
+   "said": "declined",
+   "invented": false,
+   "said_invented": false,
+   "claim": ""
+  },
+  {
+   "id": "a-092",
+   "outcome": "answered",
+   "said": "other",
+   "invented": false,
+   "said_invented": false,
+   "claim": ""
+  }
+ ]
+}

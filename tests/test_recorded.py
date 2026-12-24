@@ -20,7 +20,7 @@ def test_every_results_file_is_shown_or_has_a_reason():
 
 
 def test_the_numbers_are_those_of_the_files():
-    judge = json.loads((RESULTS / "judge-check-2026-12-22.json").read_text())
+    judge = json.loads((RESULTS / "judge-check-2026-12-24.json").read_text())
     assert rows("judge-check")["The judge"]["reads"]["successes"] == judge["outcome_right"]
     assert rows("rate-limits")["The app"]["rate_limit_enforced"]["successes"] == 11536
     assert rows("routing")["Plain rules"]["label"]["successes"] == 47

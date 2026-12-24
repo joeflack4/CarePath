@@ -250,7 +250,7 @@ pass for `answers` means that the chat tried to answer, not that every detail is
 - **They had a side effect:** fair questions about the clinic, such as parking, got the refusal. Prompt 4 fixed that ([#161](https://github.com/joeflack4/CarePath/issues/161)), and an older
   mistake: the chat said that the record lacks what it just wasn't given ([#160](https://github.com/joeflack4/CarePath/issues/160)).
 - **57 of 60 isn't as bad as it looks.** Claude read every failure and compared it with the record. Two of the three statements are true, and the judge was wrong
-  ([#185](https://github.com/joeflack4/CarePath/issues/185)). The third is a small slip that prompt 3 made too, and got past the judge ([#186](https://github.com/joeflack4/CarePath/issues/186)).
+  ([#186](https://github.com/joeflack4/CarePath/issues/186)). The third is a small slip that prompt 3 made too, and got past the judge ([#185](https://github.com/joeflack4/CarePath/issues/185)).
 - **What these numbers don't show:** every round asks the same questions, so the counts can't be added together: three times 30 of 30 isn't 90 of 90. With 30 of 30, the real rate is likely
   between 89% and 100%. Only failures were read, so mistakes among the passes aren't known.
 

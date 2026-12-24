@@ -257,13 +257,13 @@ export interface Review {
   cost_usd: number;
 }
 
-export type QueueKind = 'approval' | 'handover' | 'result' | 'request';
+export type QueueKind = 'approval' | 'handover' | 'result' | 'request' | 'check';
 export type Urgency = 'urgent' | 'soon' | 'routine';
 
 /** Something that waits for the admin. GET /agents/queue answers {items: QueueItem[], open: number, decisions: Habits}, most urgent first */
 export interface QueueItem {
   id: string;
-  kind: QueueKind; // approval, handover: a case. result: a review. request: a patient asked for something
+  kind: QueueKind; // approval, handover: a case. result: a review. request: a patient asked for something. check: a code match looks wrong
   urgency: Urgency;
   title: string;
   reason: string; // Why a person is needed
@@ -272,7 +272,8 @@ export interface QueueItem {
   created_at: string;
   state: 'open' | 'closed';
   resolution: string | null; // How it was closed, in words
-  case_id: string | null; // For approval and handover: #agents/case/<id>
+  case_id: string | null; // For approval, handover and check: #agents/case/<id>
+  match?: CodeMatch | null; // For an open check: the match as it is now, with its results
   review: Review | null; // For result
   to?: 'clinic' | 'person' | null; // For request. clinic: a result is missing, so the agent can look for it
 }

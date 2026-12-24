@@ -30,7 +30,6 @@ lists the decisions and the open issues. The full design, with its measurements,
 |---|---|
 | **Evaluation** | Harder cases [#85](https://github.com/joeflack4/CarePath/issues/85), failures into test cases [#82](https://github.com/joeflack4/CarePath/issues/82), a check that blocks worse versions [#94](https://github.com/joeflack4/CarePath/issues/94) |
 | **Release** | New versions in steps [#95](https://github.com/joeflack4/CarePath/issues/95), a model or provider going away [#96](https://github.com/joeflack4/CarePath/issues/96) |
-| **Control** | Undo a code match [#97](https://github.com/joeflack4/CarePath/issues/97) |
 | **Access and privacy** | Keep clinics apart [#89](https://github.com/joeflack4/CarePath/issues/89), remove patient details from logs [#15](https://github.com/joeflack4/CarePath/issues/15) |
 | **Audit** | Audit trail in FHIR [#98](https://github.com/joeflack4/CarePath/issues/98), OpenTelemetry [#6](https://github.com/joeflack4/CarePath/issues/6) |
 | **Tools and search** | MCP [#7](https://github.com/joeflack4/CarePath/issues/7), search by meaning [#9](https://github.com/joeflack4/CarePath/issues/9) and [#10](https://github.com/joeflack4/CarePath/issues/10) |

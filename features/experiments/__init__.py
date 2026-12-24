@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from carepath_common.access import require_admin
+from carepath_common.github_proof import HEADER, GitHubWorkflows, NotAllowed
 from carepath_common.settings import AppSettings
 from features.agents.model import HostedModel
 from features.base import Feature
@@ -16,11 +17,11 @@ from features.experiments import chat_facts, chat_scope, scope_judge
 from features.experiments.base import Experiment
 from features.experiments.budget import Budget
 from features.experiments.chat import open_chat
-from features.experiments.proof import HEADER, GitHubWorkflows, NotAllowed
 from features.experiments.recorded import recorded_tests
 from features.experiments.runner import Limits, NotNow, Runner
 
 logger = logging.getLogger(__name__)
+AUDIENCE = "carepath-experiments"  # What the workflow's token is made for
 router = APIRouter(dependencies=[Depends(require_admin)])
 
 EXPERIMENTS = (chat_scope.EXPERIMENT, chat_facts.EXPERIMENT)
@@ -192,7 +193,7 @@ async def get_session(id: str, n: int, request: Request):
 @asynccontextmanager
 async def lifespan(app):
     store = app.state.agents.store  # The agents' database, or memory if there is none
-    app.state.experiment_workflows = GitHubWorkflows([w.strip() for w in settings.EXPERIMENT_WORKFLOWS.split(",") if w.strip()])
+    app.state.experiment_workflows = GitHubWorkflows([w.strip() for w in settings.EXPERIMENT_WORKFLOWS.split(",") if w.strip()], AUDIENCE)
     live = settings.K_REVISION != "local"
     chat = open_chat(app)
     judge_model = HostedModel(scope_judge.JUDGE_MODEL, settings.HF_API_TOKEN, scope_judge.JUDGE_REASONING,

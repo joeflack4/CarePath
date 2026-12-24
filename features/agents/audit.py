@@ -102,6 +102,15 @@ async def undone(store: DataStore, case: Case, match: Record, results: List[Reco
         details={"local_code": match["local_code"], "standard_code": match["standard_code"]}, changed=[_place(r) for r in results]))
 
 
+async def checked(store: DataStore, case: Case, match: Record, days: int, finding: str, detail: str, results: List[Record]) -> None:
+    """A match was checked again, some time after it was approved. Nobody was there: the server did it, by fixed rules."""
+    event = _event(case, "check_code_match", "Checked a code match again", EXECUTE, False, "Scheduled check", _person(None), why=detail,
+                   message_id=match["message_id"], changed=[_place(r) for r in results],
+                   details={"local_code": match["local_code"], "standard_code": match["standard_code"], "days_after": str(days), "finding": finding})
+    server = {"type": "Device", "display": "CarePath's server, by fixed rules and without a model"}
+    await _add(store, case, {**event, "agent": [{"role": [{"text": "Scheduled check"}], "who": server, "requestor": True}]})
+
+
 def _told(args: Dict[str, str]) -> Dict[str, str]:
     """The details of a change. A note to the lab is kept with the case, so only that there was one."""
     return {name: args[name] for name in ("local_code", "standard_code", "reason") if name in args}

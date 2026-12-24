@@ -1,5 +1,6 @@
 """
-Who may start a run: only this repository's own workflow on GitHub, which only its owner can start.
+Who may start a job: only this repository's own workflow on GitHub, which only its owner can start. Experiments and the check of
+code matches use it.
 
 Anyone can sign in to the demo as the admin, so that says nothing here. GitHub signs a short-lived token for a workflow run,
 which names the repository, the workflow file and the branch. So there is no key to keep, and none to steal.
@@ -16,7 +17,6 @@ logger = logging.getLogger(__name__)
 
 HEADER = "X-Workflow-Token"
 ISSUER = "https://token.actions.githubusercontent.com"
-AUDIENCE = "carepath-experiments"  # So that a token made for another service is no use here
 KEYS_AGAIN = 60  # Seconds. Made-up tokens must not make the app ask GitHub again and again
 
 
@@ -25,9 +25,13 @@ class NotAllowed(Exception):
 
 
 class GitHubWorkflows:
-    def __init__(self, allowed: Sequence[str]):
-        """`allowed` are workflow files with their branch, as in "owner/repo/.github/workflows/x.yml@refs/heads/main"."""
+    def __init__(self, allowed: Sequence[str], audience: str):
+        """
+        `allowed` are workflow files with their branch, as in "owner/repo/.github/workflows/x.yml@refs/heads/main".
+        `audience` is what the token has to be made for, so that one made for something else is no use here.
+        """
         self._allowed, self._keys, self._asked = frozenset(allowed), {}, float("-inf")
+        self._audience = audience
         self._lock = asyncio.Lock()
 
     async def _fetch_keys(self) -> Dict[str, Any]:
@@ -46,12 +50,12 @@ class GitHubWorkflows:
         return self._keys[id]
 
     async def check(self, token: str) -> Dict[str, str]:
-        """What started the run, for its record. Raises NotAllowed unless GitHub signed this for an allowed workflow."""
+        """What started the job, for its record. Raises NotAllowed unless GitHub signed this for an allowed workflow."""
         if not self._allowed:
             raise NotAllowed("no workflow is allowed")
         try:
             key = await self._key(jwt.get_unverified_header(token).get("kid"))
-            claims = jwt.decode(token, key.key, algorithms=["RS256"], audience=AUDIENCE, issuer=ISSUER,
+            claims = jwt.decode(token, key.key, algorithms=["RS256"], audience=self._audience, issuer=ISSUER,
                                 options={"require": ["exp", "iat", "iss", "aud"]})
         except (jwt.PyJWTError, httpx.HTTPError, ValueError) as error:
             raise NotAllowed(type(error).__name__) from error

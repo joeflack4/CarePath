@@ -62,7 +62,7 @@ async def ask_person(store: DataStore, visitor: str, kind: str, ref: str, **deta
     """Add something to the admin's queue, or bring what is there for the same `ref` up to date. Returns its id."""
     key = f"{visitor}:{ref}"
     item: Record = {"kind": kind, "urgency": "soon", "mrn": None, "patient_name": None, "case_id": None, "review": None, "own": None, "to": None, "test": None,
-                    "state": "open", "resolution": None, **details}
+                    "check": None, "state": "open", "resolution": None, **details}
     changed = await store.update_one(QUEUE, {"key": key}, item)
     if changed:
         return changed["id"]
@@ -109,6 +109,9 @@ async def queue(store: DataStore, visitor: str) -> Dict[str, Any]:
         if item["kind"] == "approval" and item["state"] == "open" and not await _still_waits(store, item["case_id"]):
             item.update(state="closed", resolution="This case no longer waits for an answer")
             await close(store, visitor, item["id"], item["resolution"])
+        if item["kind"] == "check" and item["state"] == "open" and (over := await _check_is_over(store, item)):
+            item.update(state="closed", resolution=over)
+            await close(store, visitor, item["id"], over)
     waiting = sorted((i for i in found if i["state"] == "open"), key=lambda i: (URGENCY[i["urgency"]], i["created_at"]))
     items: List[Record] = [*waiting, *(i for i in found if i["state"] == "closed")]
     return {"items": [{k: v for k, v in i.items() if k not in ("_id", "key", "visitor")} for i in items], "open": len(waiting),
@@ -142,6 +145,17 @@ async def _still_waits(store: DataStore, case_id: str) -> bool:
     if not case or case["state"] in ("done", "stopped"):
         return False
     return case["state"] == "waiting" or datetime.now(timezone.utc) - datetime.fromisoformat(case["updated_at"]) < STUCK_AFTER
+
+
+async def _check_is_over(store: DataStore, item: Record) -> Optional[str]:
+    """Why there is nothing left to do about a match that was found to look wrong, if so."""
+    case = await store.find_one("agent_cases", {"id": item["case_id"]})
+    if not case:
+        return "The case isn't kept any more, so the match can't be undone"
+    codes = (item["check"]["local_code"], item["check"]["standard_code"])
+    if any(u["finished"] and (u["local_code"], u["standard_code"]) == codes for u in case.get("undone") or []):
+        return "The match was undone"
+    return None
 
 
 async def follow_case(store: DataStore, case: Record) -> None:

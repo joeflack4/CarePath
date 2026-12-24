@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { linkButton, plainButton, primaryButton } from '../components/patient/Panel';
 import { checkWords, closeItem, fetchReviewScenarios, lookForResult, runReview } from './api';
 import { EvidenceList } from './CaseView';
+import { Match } from './CodeMatches';
 import { count, modelName, money, seconds, time } from './format';
 import { caseHref } from './route';
 import { SecondOpinion } from './SecondOpinion';
@@ -11,7 +12,7 @@ import { Badge, ErrorNote, Loading, Notice, Panel } from './ui';
 import useLoad from './useLoad';
 
 const KINDS: Record<QueueKind, string> = {
-  approval: 'Approval needed', handover: 'Handed over', result: 'New results', request: 'Patient request',
+  approval: 'Approval needed', handover: 'Handed over', result: 'New results', request: 'Patient request', check: 'Match checked again',
 };
 
 const URGENCY: Record<Urgency, { tone: 'bad' | 'warn' | 'plain'; label: string }> = {
@@ -127,12 +128,13 @@ function ResultOpinion({ opinion }: { opinion: Opinion }) {
   return <SecondOpinion opinion={opinion} about="a nurse should see these results first" effect={effect} />;
 }
 
-function OpenItem({ item, busy, looking, onClose, onLook }: {
+function OpenItem({ item, busy, looking, onClose, onLook, onChange, onUndone }: {
   item: QueueItem; busy: boolean; looking: boolean; onClose: (how: CloseHow) => void; onLook: () => void;
+  onChange: () => void; onUndone: () => void;
 }) {
   const heading = `item-${item.id}`;
   const urgency = URGENCY[item.urgency];
-  const canMark = item.kind === 'handover' || item.kind === 'request';
+  const canMark = item.kind === 'handover' || item.kind === 'request' || item.kind === 'check';
   return (
     <li aria-labelledby={heading} className="min-w-0 space-y-3 rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
       <div>
@@ -145,6 +147,14 @@ function OpenItem({ item, busy, looking, onClose, onLook }: {
         <p className="mt-1 text-sm text-gray-600">{about(item)}</p>
       </div>
       {item.review && <ResultReview id={item.id} review={item.review} busy={busy} onClose={onClose} />}
+      {item.match && item.case_id && (
+        <div className="space-y-3">
+          {item.match.results.length === 0 && <Notice tone="warn">The results are no longer there.</Notice>}
+          <ul aria-label="The match">
+            <Match caseId={item.case_id} match={item.match} onChange={onChange} onUndone={onUndone} />
+          </ul>
+        </div>
+      )}
       {(item.case_id || canMark) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {item.to === 'clinic' && (
@@ -349,6 +359,7 @@ export default function QueuePage({ queue }: Props) {
                   <OpenItem
                     key={item.id} item={item} busy={busy} looking={looking === item.id}
                     onClose={(how) => void close(item, how)} onLook={() => void look(item)}
+                    onChange={reload} onUndone={() => setNote('Undid the match. Its results were taken back.')}
                   />
                 ))}
               </ul>

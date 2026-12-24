@@ -61,7 +61,7 @@ gh workflow run experiments.yml -f experiment=chat-facts -f start=true   # A rea
 ```
 
 - **The proof:** GitHub gives a running workflow a signed token that names the repository, the workflow file and the branch, and lasts a few minutes. The app checks GitHub's signature, the
-  audience `carepath-experiments`, and that it's [`experiments.yml`](../.github/workflows/experiments.yml) on `main` ([`proof.py`](../features/experiments/proof.py)).
+  audience `carepath-experiments`, and that it's [`experiments.yml`](../.github/workflows/experiments.yml) on `main` ([`github_proof.py`](../carepath_common/github_proof.py)).
 - **Why that's enough:** only somebody who can write to this repository can start a workflow, or change that file on `main`. A fork or a pull request gets a token with other names.
 - **The weekly round** is in the same file, so its token names the same workflow and branch. GitHub runs schedules only from `main`, and in a fork the token names the fork.
 - **Why not a Google identity:** it would need a list of accounts, or a new service account with permission to act as it. This needs neither, and no key or email address is kept anywhere.

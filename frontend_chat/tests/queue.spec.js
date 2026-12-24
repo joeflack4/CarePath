@@ -182,3 +182,36 @@ test('a second opinion shows with a result, and Jev can hold back a routine one'
   await page.getByRole('button', { name: 'Have the lab send it' }).click()
   await expect(tried).toContainText('The fixed rules call it routine, but Jev asks for a person, so it waits in the list below.')
 })
+
+const checked = {
+  id: 'q7', kind: 'check', urgency: 'soon', title: 'A code match looks wrong: UGLU read as Glucose', reason: 'Checked 7 days after it was approved. Glucose 14 mg/dL is far outside the usual range.',
+  mrn: 'MRN1004', patient_name: 'Harper Nguyen', created_at: '2026-12-21T09:00:00Z', state: 'open', resolution: null, case_id: 'case-old', review: null,
+}
+const match = {
+  local_code: 'UGLU', standard_code: '2345-7', test: 'Glucose', message_id: 'LAB1', reason: 'The name is the same.', approved_by: 'You', at: '2026-12-14T09:00:00Z',
+  evidence: [{ check: 'The unit fits', ok: true, detail: 'The lab uses mg/dL' }], undone: null,
+  results: [{ id: 'r1', test: 'Glucose [Mass/volume] in Serum or Plasma', value: '14 mg/dL', taken_at: '2026-12-14T08:00:00Z', message_id: 'LAB1', goes_back_to: null }],
+}
+
+test('a match that looks wrong shows its results, and can be undone from the queue', async ({ page }) => {
+  await open(page, 'agents/queue', { items: [{ ...checked, match }] })
+  await page.route('**/agents/cases/case-old/undo-match', (route) => route.fulfill({ json: {} }))
+  const item = itemCalled(page, 'A code match looks wrong').first()
+  await expect(item).toContainText('Match checked again')
+  await expect(item).toContainText('UGLU stands for Glucose (2345-7)')
+  await expect(item.getByRole('table', { name: 'Results read with UGLU' })).toContainText('14 mg/dL')
+  await expect(item.getByRole('button', { name: 'Mark as done' })).toBeVisible()
+  expect(await overflow(page)).toBe(0)
+  await item.getByRole('button', { name: 'Undo this match' }).click()
+  const asked = page.waitForRequest('**/agents/cases/case-old/undo-match')
+  await item.getByRole('button', { name: 'Yes, undo it' }).click()
+  expect((await asked).postDataJSON()).toEqual({ local_code: 'UGLU' })
+  await expect(page.getByRole('status').filter({ hasText: 'Undid the match' })).toBeFocused()
+})
+
+test('a match that looks wrong says when its results are gone', async ({ page }) => {
+  await open(page, 'agents/queue', { items: [{ ...checked, match: { ...match, results: [] } }] })
+  await expect(page.getByText('The results are no longer there.', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo this match' }).click()
+  await expect(page.getByText('There are no results to take back')).toBeVisible()
+})

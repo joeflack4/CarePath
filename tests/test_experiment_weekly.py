@@ -205,7 +205,7 @@ def test_a_run_that_can_go_on_is_left_for_later():
 def test_a_round_through_the_app(combined_client, monkeypatch):
     monkeypatch.setattr(experiments.settings, "EXPERIMENT_OPEN", True)
     monkeypatch.setattr(weekly, "ROUND", (("chat-facts", "all"),))
-    monkeypatch.setattr(experiment_run, "proof", dict)
+    monkeypatch.setattr(experiment_run, "proof", lambda audience: {})
     app = App(combined_client, "/")
     combined_client.cookies.clear()  # As after a deploy: it signs in again
     [problem] = weekly.run_round(app, METRICS)

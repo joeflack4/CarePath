@@ -16,6 +16,10 @@ on:
         description: Deploy this image. Without it, one is built
         type: string
         default: ""
+      agents_image:
+        description: The same for the agent service
+        type: string
+        default: ""
     outputs:
       image:
         description: The image that was deployed and tested
@@ -79,7 +83,9 @@ jobs:
       - name: Deploy the agent service
         id: agents
         if: inputs.enabled
-        run: scripts/cloudrun.sh agents "$TARGET"
+        env:
+          IMAGE: ${{ inputs.agents_image }}
+        run: scripts/cloudrun.sh agents "$TARGET" "$IMAGE"
 
       - name: Deploy
         id: deploy

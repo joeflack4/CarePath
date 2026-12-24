@@ -97,6 +97,21 @@ export interface CaseDetail extends CaseSummary {
   pending: PendingAction | null;
   confirmation: Confirmation | null;
   notes_to_lab: string[]; // Drafts. Never sent
+  code_matches?: CodeMatch[]; // Only for your own case, once it has ended
+}
+
+/** What one of the lab's own codes was taken for, and what came of it */
+export interface CodeMatch {
+  local_code: string;
+  standard_code: string;
+  test: string;
+  message_id: string;
+  reason: string;
+  approved_by: string | null; // null: nobody was asked, because the tool was set to on
+  at: string;
+  evidence: Evidence[];
+  undone: { by: string; at: string; finished: boolean } | null; // Not finished: the app stopped in the middle, so undo it again
+  results: { id: string; test: string; value: string; taken_at: string; message_id: string; goes_back_to: string | null }[];
 }
 
 export interface VersionTotals {

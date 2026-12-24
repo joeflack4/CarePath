@@ -10,7 +10,7 @@ from features.agents.scenarios import SCENARIOS
 
 FILE = Path(__file__).parent / "recorded" / "runs.json"
 HIDDEN = {"visitor", "messages", "queue", "raw", "matches", "nudges", "fault", "order", "waiting_for", "updated_at", "_id",
-          "approvals_refused", "model_failed", "blocked", "said_no", "run_id"}
+          "approvals_refused", "model_failed", "blocked", "said_no", "run_id", "undone"}
 DETAILS = {"steps", "request", "expected", "mrn", "patient_name", "summary", "pending", "confirmation", "notes_to_lab"}
 
 

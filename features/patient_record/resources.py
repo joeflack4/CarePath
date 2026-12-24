@@ -46,6 +46,10 @@ def quantity(value: float, unit: str) -> Resource:
     return {"value": value, "unit": unit, "system": UCUM, "code": unit}
 
 
+def interpretation(flag: str) -> List[Resource]:
+    return [{"coding": [{"system": INTERPRETATION, "code": flag, "display": FLAGS[flag]}]}]
+
+
 def observation(
     id: str,
     mrn: str,
@@ -82,7 +86,7 @@ def observation(
             "coding": [{"system": "http://terminology.hl7.org/CodeSystem/data-absent-reason", "code": "unknown"}]
         }
     if flag:
-        resource["interpretation"] = [{"coding": [{"system": INTERPRETATION, "code": flag, "display": FLAGS[flag]}]}]
+        resource["interpretation"] = interpretation(flag)
     if low is not None and high is not None and unit:
         resource["referenceRange"] = [{"low": quantity(low, unit), "high": quantity(high, unit)}]
     return resource

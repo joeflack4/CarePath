@@ -234,6 +234,18 @@ A version is one number for the prompt and the rules that came with it. The vers
 - **The agent service has only version 2.** Any other runs in the app's own loop. The pages look the same.
 - **Not there yet:** running a new version beside the current one on real cases, with tools that change nothing ([#95](https://github.com/joeflack4/CarePath/issues/95)).
 
+### Undoing a match
+
+A wrong match may only be noticed later. Under an ended case, the page lists its matches: who approved each and when, the agent's reason, what the server
+checked, and the results in the record that came from it. Each can be undone ([`undo.py`](../features/agents/undo.py)).
+
+- **The results are taken back:** the ones that this case put into the record with that match, and no others. A result stays in the record as FHIR's `entered-in-error`, and no longer
+  shows on the patient's page, in the chat or for the agents. If it had replaced an earlier value, that one is back.
+- **The lab's message** counts as rejected again, so it can go through once somebody knows what the code means.
+- **The list of what was taken back is saved first,** so an undo that is cut short can be finished by asking again. How the case ended isn't rewritten.
+- **Only the visitor's own cases,** and only once they have ended. The agent has no tool for this.
+- **After a restart** without a database for the patient record, the results are gone anyway, so there is nothing to take back.
+
 ### Where the loop runs
 
 The loop asks the model, applies the rules and calls the tools. There are two, and a setting picks one:

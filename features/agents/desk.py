@@ -179,7 +179,7 @@ class Desk:
         return {"results": [
             {"test": r["resource"]["code"]["text"], "code": r["resource"]["code"]["coding"][0]["code"],
              "value": _shown(r["resource"]), "taken_at": r["resource"]["effectiveDateTime"]}
-            for r in await self.record.order(order) if r["mrn"] == mrn
+            for r in await self.record.results(order) if r["mrn"] == mrn
         ]}
 
     # Changing
@@ -304,7 +304,7 @@ class Desk:
         if other := await self.other_value():
             return {"confirmed": False, "detail": other.partition(". ")[0] + ".", "results": []}
         read = await self._read_message(entries[0]["control_id"])
-        stored = await self.record.order(self.case["order"])
+        stored = await self.record.results(self.case["order"])
         results = []
         for sent in read["tests"]:
             code = sent["code"] if sent["coding_system"] == "LOINC" else matches.get(sent["code"])

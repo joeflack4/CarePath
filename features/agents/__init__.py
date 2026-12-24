@@ -31,6 +31,7 @@ from features.agents.service_model import router as model_router
 from features.agents.service_runner import RESTARTED, ServiceRunner
 from features.agents.service_tools import AgentTools
 from features.agents.service_tools import router as service_router
+from features.agents.undo import CantUndo, described, undo
 from features.base import Feature
 from features.lab_feed.ingest import Ingest
 from features.patient_record.record import PatientRecord
@@ -216,7 +217,28 @@ async def _own_case(request: Request, id: str, who: str) -> Dict[str, Any]:
 
 @router.get("/cases/{id}")
 async def get_case(id: str, request: Request, who: str = Depends(visitor)):
-    return public(_settled(await _own_case(request, id, who)))
+    return await _with_matches(request, await _own_case(request, id, who))
+
+
+async def _with_matches(request: Request, case: Dict[str, Any]) -> Dict[str, Any]:
+    return {**public(_settled(case)), "code_matches": await described(request.app.state.agents.record, case)}
+
+
+class Undo(BaseModel):
+    local_code: str = Field(max_length=80)
+
+
+@router.post("/cases/{id}/undo-match")
+async def undo_match(id: str, body: Undo, request: Request, who: str = Depends(visitor)):
+    """Undo a code match of an ended case, and take back the results that were read with it."""
+    request.app.state.agent_controls_limiter.check(
+        client_address(request, settings.TRUST_X_FORWARDED_FOR), settings.AGENT_CONTROLS_PER_MINUTE, 0)
+    agents = request.app.state.agents
+    try:
+        case = await undo(agents.record, agents.store, await _own_case(request, id, who), body.local_code, "You")
+    except CantUndo as why:
+        raise HTTPException(status_code=409, detail=f"{why}.")
+    return await _with_matches(request, case)
 
 
 @router.post("/cases")
@@ -254,7 +276,7 @@ async def decide(id: str, body: Decision, request: Request, who: str = Depends(v
     noting = asyncio.create_task(messages.note_decision(agents.store, who, "approval", case["updated_at"], body.approve)) \
         if case["state"] == "waiting" and case["waiting_for"] == body.action_id else None
     try:
-        return public(await agents.decide(case, body.action_id, body.approve, "You", lambda: _controls(agents.store, who)))
+        return await _with_matches(request, await agents.decide(case, body.action_id, body.approve, "You", lambda: _controls(agents.store, who)))
     except NotWaiting:
         raise HTTPException(status_code=409, detail="This was decided already, or is no longer waiting")
     finally:

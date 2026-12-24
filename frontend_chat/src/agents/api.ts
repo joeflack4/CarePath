@@ -26,6 +26,8 @@ export const startCase = (scenario: string, version: number) => send<CaseSummary
 export const decide = (caseId: string, actionId: string, approve: boolean) =>
   send<unknown>('POST', `/cases/${part(caseId)}/decision`, { action_id: actionId, approve });
 
+export const undoMatch = (caseId: string, localCode: string) => send<CaseDetail>('POST', `/cases/${part(caseId)}/undo-match`, { local_code: localCode });
+
 export const fetchControls = () => get<Controls>('/controls');
 export const saveControls = (change: ControlsChange) => send<Controls>('PUT', '/controls', change);
 

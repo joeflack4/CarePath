@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Mapping, NamedTuple, Optional
 
 from features.lab_feed.catalog import BY_LOINC, PANEL_NAMES, PANELS, Test
 from features.lab_feed.hl7 import Hl7Error, Message, Segment, format_time, parse_time
-from features.patient_record.record import LAB_FEED, LABS, PatientRecord
+from features.patient_record.record import LAB_FEED, LABS, PatientRecord, taken_back
 from features.patient_record.resources import FLAGS, iso, observation, patient
 from service_db_api.db.base import DuplicateRecordError
 
@@ -252,7 +252,7 @@ class Ingest:
             current = existing.get(result.test.loinc)
             if current and current["message_key"] == report.control_id:
                 continue  # Stored by an earlier, interrupted try of this message
-            if current and not result.corrected:
+            if current and not result.corrected and not taken_back(current):  # A result that was taken back may come again
                 raise Rejected("AE", f"OBX-{result.set_id}: {result.test.loinc} is already final for order "
                                      f"{_short(report.order)}; send status C to correct it")
             changes.append((result, current))

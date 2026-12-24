@@ -344,14 +344,16 @@ class Runner:
             self._wait(case, uuid.uuid4().hex, name, args, evidence)
             return
         case["queue"].pop(0)
-        await self._use(case, call, args, allowed(name))
+        await self._use(case, call, args, allowed(name), evidence)
 
-    async def _use(self, case: Dict[str, Any], call: Dict[str, str], args: Dict[str, str], rule: str) -> None:
+    async def _use(self, case: Dict[str, Any], call: Dict[str, str], args: Dict[str, str], rule: str,
+                   evidence: Optional[List[Dict[str, Any]]] = None) -> None:
         started = time.perf_counter()
         result, note = await self._desk(case).run(call["name"], args)
         faulty = case["fault"] and call["name"] == "replay_message" and not note
         self._step(case, started, kind="tool", title=title_of(call["name"], args), tool=call["name"], args=args, result=result,
-                   rule=note or rule, planted_fault=case["planted_fault"] if faulty else None)
+                   rule=note or rule, planted_fault=case["planted_fault"] if faulty else None,
+                   **({"evidence": evidence} if evidence else {}))
         self._answer(case, call, result)
 
     async def _finish(self, case: Dict[str, Any], call: Dict[str, str], args: Dict[str, str]) -> None:

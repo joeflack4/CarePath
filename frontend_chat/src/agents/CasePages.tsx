@@ -4,6 +4,7 @@ import { linkButton, plainButton } from '../components/patient/Panel';
 import { decide, fetchCase, fetchRun } from './api';
 import ApprovalCard from './ApprovalCard';
 import CaseView from './CaseView';
+import CodeMatches from './CodeMatches';
 import { resultsHref, runsHref, tryHref } from './route';
 import { Back, ErrorNote, Loading, Notice } from './ui';
 import useLoad from './useLoad';
@@ -79,6 +80,7 @@ export function LiveCasePage({ id }: { id: string }) {
         {data.state === 'done' && data.confirmed && data.mrn && (
           <p><a className={plainButton} href={`#home/${encodeURIComponent(data.mrn)}`}>See it on {data.patient_name ? `${data.patient_name}’s` : 'the patient’s'} page</a></p>
         )}
+        <CodeMatches caseId={id} matches={data.code_matches ?? []} onChange={reload} />
       </CaseView>
     </>
   );

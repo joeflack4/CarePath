@@ -23,7 +23,7 @@ os.environ.setdefault("DATA_STORE", "memory")
 from evals.harder_cases import BY_ID, CASES, HANDED_OVER  # noqa: E402
 from features.agents import settings  # noqa: E402
 from features.agents.model import HostedModel, ScriptedModel  # noqa: E402
-from features.agents.runner import SUCCESS, VERSIONS, Runner, normal_controls  # noqa: E402
+from features.agents.runner import SUCCESS, VERSIONS, Limits, Runner, normal_controls  # noqa: E402
 from features.patient_record.record import CAREPATH, PatientRecord  # noqa: E402
 from features.patient_record.resources import patient  # noqa: E402
 from features.patient_record.synthetic import CHILDREN  # noqa: E402
@@ -41,8 +41,8 @@ async def controls(visitor=None):
 class HarderRunner(Runner):
     """The real loop and rules, for one harder case: several messages and patients, and its own way to judge."""
 
-    def __init__(self, record, store, model, harder):
-        super().__init__(record, store, model)
+    def __init__(self, record, store, model, harder, limits=Limits()):
+        super().__init__(record, store, model, limits)
         self.harder, self.before, self.wrong_record = harder, None, False
 
     async def run(self, version):
@@ -84,9 +84,9 @@ class HarderRunner(Runner):
             now == self.before if self.harder.ends == HANDED_OVER else good)
 
 
-async def run_once(model, harder, version):
+async def run_once(model, harder, version, limits=Limits()):
     store = MemoryStore(db_settings.SYNTHETIC_DATA_DIR)
-    return await HarderRunner(PatientRecord(store), store, model, harder).run(version)
+    return await HarderRunner(PatientRecord(store), store, model, harder, limits).run(version)
 
 
 def kept(case):

@@ -327,6 +327,7 @@ Nothing is written to the database.
   [what the chat sees of the record](design-agents.md#what-the-chat-sees-of-the-record).
 - `chat-long-2026-12-22.json` has one conversation of 30 questions, six times, with 12 questions at its end. No experiment has long conversations yet. The results
   are in [api-chat.md](api-chat.md#long-conversations).
+- `agent-check-baseline.json` is what the check of the agent in pull requests compares with.
 
 **What is shown:**
 

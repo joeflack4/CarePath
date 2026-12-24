@@ -1,0 +1,7 @@
+# Search by meaning (docs/design-search.md). Not installed by default: build an image with --build-arg VECTOR_SEARCH=true,
+# or install this beside the other requirements.
+asyncpg==0.32.0
+httpx==0.28.1
+numpy==2.4.6
+onnxruntime==1.32.0
+tokenizers==0.22.2

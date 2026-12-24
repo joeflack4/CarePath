@@ -45,10 +45,16 @@ RUN if [ "$LOCAL_LLM" = "true" ]; then \
     fi
 COPY config.yaml ./
 COPY service_chat ./service_chat
+# VECTOR_SEARCH=true adds the libraries and the embedding model for search by meaning (docs/design-search.md)
+ARG VECTOR_SEARCH=false
 ENV MODEL_CACHE_DIR=/app/models HF_HOME=/app/models/.hf
 RUN mkdir -p /app/models && \
     if [ "$DOWNLOAD_MODEL" = "true" ]; then \
         python -c "from service_chat.services.model_manager import download_model_if_needed; download_model_if_needed()"; \
+    fi && \
+    if [ "$VECTOR_SEARCH" = "true" ]; then \
+        pip install --no-cache-dir -r service_chat/requirements-vector.txt && \
+        python -c "from service_chat.vector.embedder import LocalEmbedder; LocalEmbedder('/app/models').download()"; \
     fi && \
     chown -R carepath /app/models
 USER carepath
@@ -66,6 +72,13 @@ COPY evals/results ./evals/results
 COPY service_db_api ./service_db_api
 COPY service_chat ./service_chat
 COPY service_combined ./service_combined
+# VECTOR_SEARCH=true adds the libraries and the embedding model for search by meaning (docs/design-search.md)
+ARG VECTOR_SEARCH=false
+RUN if [ "$VECTOR_SEARCH" = "true" ]; then \
+        pip install --no-cache-dir -r service_chat/requirements-vector.txt && \
+        MODEL_CACHE_DIR=/app/models python -c "from service_chat.vector.embedder import LocalEmbedder; LocalEmbedder('/app/models').download()"; \
+    fi
+ENV MODEL_CACHE_DIR=/app/models
 COPY --from=frontend /frontend/dist ./frontend_chat/dist
 ENV DATA_STORE=memory PORT=8080
 USER carepath

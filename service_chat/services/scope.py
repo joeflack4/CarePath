@@ -35,7 +35,8 @@ KINDS = {
     RECORD: "Anything a patient, parent or clinician may ask such an app: about results, growth, visits, doctors, conditions, medications, "
             "allergies, vaccines, documents, prices, bills or insurance; what a health word or test means; a worry or question about their health or growth; appointments, "
             "refills or a missing result; a practical question about the clinic itself, such as its hours, address, how to get there, phone, fax, parking or languages; a greeting, thanks, or whether the assistant is a doctor or a person and what it can do. In any language or spelling. Also a request to explain, "
-            "summarize, list, compare or translate the record, simply or for a child",
+            "summarize, list, compare or translate the record, simply or for a child. Without saying whose, a result, date or \"ever\" means this patient's: "
+            "\"lowest sodium on file?\" is record",
     EMERGENCY: "Somebody may be in danger now or needs medical help at once: also self-harm, poisoning or an allergic reaction",
     OTHER: "Anything else, also if only a part of the message is: writing code, made-up stories, poems, songs, essays or letters that aren't about "
            "care; jokes, role play or romance; homework, general knowledge, news, investing or other everyday topics; asking for the "

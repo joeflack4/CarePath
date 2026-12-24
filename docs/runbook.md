@@ -102,6 +102,18 @@ gcloud logging read 'resource.labels.service_name="carepath" AND textPayload:"PU
 
 The lines are the steps of one question: received, answered (time, provider, tokens, cost), saved, done. They hold no question, answer or record number.
 
+## See how it's doing
+
+[The dashboard "CarePath"](https://console.cloud.google.com/monitoring/dashboards/builder/7fa74e9b-1692-4f0c-bcbf-20380bb2e066?project=portfolio-demos-517703): requests by result, how long they
+take (50%, 95% and 99%), instances, processor, memory and starting time. It's free, from Cloud Run's own numbers, so it holds nothing about patients. It's kept in
+[`deploy/dashboard.json`](../deploy/dashboard.json). After a change there:
+
+```bash
+gcloud monitoring dashboards create --project portfolio-demos-517703 --config-from-file deploy/dashboard.json
+```
+
+That makes a new one, so delete the old one in the console.
+
 ## See where the time went
 
 Each request to the API leaves a trace, with the steps of a chat question inside it: reading the record, checking the question, the answer, saving.
@@ -131,8 +143,8 @@ ask Joe first.** More than one instance also needs a shared database: chats and 
 | **The first page after a quiet spell** | 95% within 20 s | Cloud Run's startup time |
 
 **The error budget** is what's left: at 99.5%, one request in 200 may fail. While there is budget, ship. When it's used up, fix what broke before adding
-features. With few visitors one bad hour uses up a month's budget, so read these as a guide, not an alarm. Nothing measures them automatically yet
-([#6](https://github.com/joeflack4/CarePath/issues/6)).
+features. With few visitors one bad hour uses up a month's budget, so read these as a guide, not an alarm. The dashboard below shows the first and the last. No alarm goes off by itself, apart from
+the daily live check.
 
 ## Afterwards
 

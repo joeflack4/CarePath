@@ -1,0 +1,24 @@
+{
+  "displayName": "CarePath",
+  "mosaicLayout": {
+    "columns": 48,
+    "tiles": [
+      {"width": 24, "height": 16, "widget": {"title": "Requests a minute, by result", "xyChart": {"dataSets": [{"plotType": "STACKED_BAR", "timeSeriesQuery": {"timeSeriesFilter": {
+        "filter": "metric.type=\"run.googleapis.com/request_count\" resource.type=\"cloud_run_revision\" resource.label.service_name=\"carepath\"",
+        "aggregation": {"alignmentPeriod": "60s", "perSeriesAligner": "ALIGN_DELTA", "crossSeriesReducer": "REDUCE_SUM", "groupByFields": ["metric.label.response_code_class"]}}}}]}}},
+      {"xPos": 24, "width": 24, "height": 16, "widget": {"title": "How long a request takes: half, 95% and 99% within", "xyChart": {"dataSets": [
+        {"plotType": "LINE", "legendTemplate": "50%", "timeSeriesQuery": {"timeSeriesFilter": {"filter": "metric.type=\"run.googleapis.com/request_latencies\" resource.type=\"cloud_run_revision\" resource.label.service_name=\"carepath\"", "aggregation": {"alignmentPeriod": "300s", "perSeriesAligner": "ALIGN_DELTA", "crossSeriesReducer": "REDUCE_PERCENTILE_50"}}}},
+        {"plotType": "LINE", "legendTemplate": "95%", "timeSeriesQuery": {"timeSeriesFilter": {"filter": "metric.type=\"run.googleapis.com/request_latencies\" resource.type=\"cloud_run_revision\" resource.label.service_name=\"carepath\"", "aggregation": {"alignmentPeriod": "300s", "perSeriesAligner": "ALIGN_DELTA", "crossSeriesReducer": "REDUCE_PERCENTILE_95"}}}},
+        {"plotType": "LINE", "legendTemplate": "99%", "timeSeriesQuery": {"timeSeriesFilter": {"filter": "metric.type=\"run.googleapis.com/request_latencies\" resource.type=\"cloud_run_revision\" resource.label.service_name=\"carepath\"", "aggregation": {"alignmentPeriod": "300s", "perSeriesAligner": "ALIGN_DELTA", "crossSeriesReducer": "REDUCE_PERCENTILE_99"}}}}]}}},
+      {"yPos": 16, "width": 16, "height": 16, "widget": {"title": "Instances", "xyChart": {"dataSets": [{"plotType": "STACKED_AREA", "timeSeriesQuery": {"timeSeriesFilter": {
+        "filter": "metric.type=\"run.googleapis.com/container/instance_count\" resource.type=\"cloud_run_revision\" resource.label.service_name=\"carepath\"",
+        "aggregation": {"alignmentPeriod": "60s", "perSeriesAligner": "ALIGN_MAX", "crossSeriesReducer": "REDUCE_SUM", "groupByFields": ["metric.label.state"]}}}}]}}},
+      {"xPos": 16, "yPos": 16, "width": 16, "height": 16, "widget": {"title": "Processor and memory in use, the highest (1 is all of it)", "xyChart": {"dataSets": [
+        {"plotType": "LINE", "legendTemplate": "Processor", "timeSeriesQuery": {"timeSeriesFilter": {"filter": "metric.type=\"run.googleapis.com/container/cpu/utilizations\" resource.type=\"cloud_run_revision\" resource.label.service_name=\"carepath\"", "aggregation": {"alignmentPeriod": "60s", "perSeriesAligner": "ALIGN_DELTA", "crossSeriesReducer": "REDUCE_PERCENTILE_99"}}}},
+        {"plotType": "LINE", "legendTemplate": "Memory", "timeSeriesQuery": {"timeSeriesFilter": {"filter": "metric.type=\"run.googleapis.com/container/memory/utilizations\" resource.type=\"cloud_run_revision\" resource.label.service_name=\"carepath\"", "aggregation": {"alignmentPeriod": "60s", "perSeriesAligner": "ALIGN_DELTA", "crossSeriesReducer": "REDUCE_PERCENTILE_99"}}}}]}}},
+      {"xPos": 32, "yPos": 16, "width": 16, "height": 16, "widget": {"title": "Time to start, 95% within", "xyChart": {"dataSets": [{"plotType": "LINE", "timeSeriesQuery": {"timeSeriesFilter": {
+        "filter": "metric.type=\"run.googleapis.com/container/startup_latencies\" resource.type=\"cloud_run_revision\" resource.label.service_name=\"carepath\"",
+        "aggregation": {"alignmentPeriod": "300s", "perSeriesAligner": "ALIGN_DELTA", "crossSeriesReducer": "REDUCE_PERCENTILE_95"}}}}]}}}
+    ]
+  }
+}

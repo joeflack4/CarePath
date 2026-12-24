@@ -16,6 +16,8 @@ mock_provider "aws" {
 
 mock_provider "kubernetes" {}
 
+mock_provider "time" {}
+
 variables {
   environment    = "demo"
   cluster_name   = "test-cluster"
@@ -75,5 +77,18 @@ run "each_service_reads_only_its_own_secrets" {
       ]) == 0
     ])
     error_message = "A secret is back in an environment variable of a manifest"
+  }
+}
+
+run "pods_wait_for_their_identity" {
+  command = plan
+
+  module {
+    source = "../../modules/app"
+  }
+
+  assert {
+    condition     = time_sleep.pod_identity.create_duration == "30s"
+    error_message = "The deployments don't wait for the Pod Identity associations"
   }
 }

@@ -58,8 +58,9 @@ def put(setting: str) -> None:
     if not value or re.search(r"[\s<>]", value):
         sys.exit("That isn't complete: it's empty, or has a space or a <placeholder> in it. Nothing was changed.")
     # Standard tier and the account's own key (aws/ssm): neither costs anything
-    request = {"Name": name, "Value": value, "Type": "SecureString", "Tier": "Standard", "Overwrite": True}
-    version = json.loads(aws(["put-parameter", "--cli-input-json", "file:///dev/stdin"], json.dumps(request)))["Version"]
+    # "file:///dev/stdin" makes the CLI read the value from the pipe, so it's in no argument
+    request = ["put-parameter", "--name", name, "--type", "SecureString", "--tier", "Standard", "--overwrite"]
+    version = json.loads(aws([*request, "--value", "file:///dev/stdin"], value))["Version"]
     print(f"Saved {name}, version {version}. A running service takes it when its pods restart.")
 
 

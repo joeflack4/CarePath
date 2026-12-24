@@ -22,7 +22,7 @@ MADE_UP = "made-up-value-for-tests"
 STUB = """#!{python}
 import json, os, sys
 with open(os.environ["CALLS"], "a") as calls:
-    calls.write(json.dumps({{"args": sys.argv[1:], "stdin": sys.stdin.read() if "--cli-input-json" in sys.argv else ""}}) + "\\n")
+    calls.write(json.dumps({{"args": sys.argv[1:], "stdin": sys.stdin.read() if "file:///dev/stdin" in sys.argv else ""}}) + "\\n")
 if os.environ.get("FAIL"):
     sys.exit("An error occurred (AccessDeniedException): you sent " + os.environ["FAIL"])
 print(os.environ.get("ANSWER", ""))
@@ -81,15 +81,16 @@ def test_a_value_reaches_aws_through_standard_input_only(stub):
     assert done.returncode == 0, done.stderr
     [call] = calls()
     assert MADE_UP not in " ".join(call["args"]) + done.stdout + done.stderr
-    assert json.loads(call["stdin"]) == {"Name": "/carepath/demo/chat-api/HF_API_TOKEN", "Value": MADE_UP,
-                                         "Type": "SecureString", "Tier": "Standard", "Overwrite": True}
+    assert call["stdin"] == MADE_UP
+    assert call["args"][:9] == ["ssm", "put-parameter", "--name", "/carepath/demo/chat-api/HF_API_TOKEN",
+                                "--type", "SecureString", "--tier", "Standard", "--overwrite"]
 
 
 def test_the_service_token_is_made_not_asked_for(stub):
     env, calls = stub
     done = script({**env, "ANSWER": '{"Version": 1}'}, "put", "SERVICE_TOKEN")
     assert done.returncode == 0, done.stderr
-    value = json.loads(calls()[0]["stdin"])["Value"]
+    value = calls()[0]["stdin"]
     assert len(value) == 64 and value not in done.stdout
 
 
@@ -169,17 +170,11 @@ def test_the_real_aws_cli_understands_both_scripts(tmp_path):
            "AWS_SHARED_CREDENTIALS_FILE": os.devnull, "AWS_EC2_METADATA_DISABLED": "true",
            "DEPLOY_AWS_REGION": "us-east-1", "AWS_REGION": "us-east-1"}
     try:
-        base = ["aws", "ssm", "put-parameter", "--region", "us-east-1"]
-        said = []
-        for args, stdin in ((["--cli-input-json", "file:///dev/stdin"], json.dumps({"Name": "/a", "Value": "b", "Type": "SecureString"})),
-                            (["--name", "/a", "--type", "SecureString", "--value", "file:///dev/stdin"], "b")):
-            done = subprocess.run(base + args, input=stdin, env=env, capture_output=True, text=True, timeout=60)
-            said.append(f"{args} -> {done.returncode} {done.stderr} stored={stored.get('/a', {}).get('Value')!r}")
-            stored.clear()
-        pytest.fail("\n".join(said))
         for setting in aws_secrets.parameters():
             done = script(env, "put", setting, stdin=MADE_UP)
             assert done.returncode == 0, done.stderr
+        assert {name: sent["Type"] for name, sent in stored.items()} == {name: "SecureString" for name in aws_secrets.parameters().values()}
+        assert stored[aws_secrets.parameters()["HF_API_TOKEN"]]["Value"] == MADE_UP
         done = script(env, "check")
         assert done.returncode == 0, done.stdout + done.stderr
         folder = tmp_path / "secrets"

@@ -30,7 +30,7 @@ def test_the_exact_version_covers_the_prompt_and_the_tools():
 
 def test_live_totals():
     def case(day, **more):
-        return {"version": 2, "agent_version": "2-a", "model": "m", "state": "done", "right": True, "false_success": False, "model_failed": False,
+        return {"scenario": "two-codes", "version": 2, "agent_version": "2-a", "model": "m", "state": "done", "right": True, "false_success": False, "model_failed": False,
                 "cost_usd": 0.001, "seconds": 5.0, "started_at": f"2026-12-{day}", **more}
     older = case(20, seconds=9.0)
     del older["agent_version"]
@@ -40,3 +40,4 @@ def test_live_totals():
                       "cost_usd": 0.002, "median_seconds": 6.0, "first": "2026-12-21", "last": "2026-12-23"}
     assert (before["agent_version"], before["cases"], before["cut_short"]) == (None, 1, 0)
     assert live([]) == [] and live([case(21, right=None)])[0]["median_seconds"] is None
+    assert live([case(21, scenario=None, right=None)]) == []  # A patient's request

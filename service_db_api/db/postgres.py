@@ -8,15 +8,14 @@ import asyncio
 import hashlib
 import json
 import re
-import ssl
 import time
 import uuid
 from contextlib import suppress
 from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import asyncpg
 
+from carepath_common.postgres import connect_options as _connect_options
 from service_db_api.db.base import INDEXES, DuplicateRecordError, Record
 
 UNIQUE: Tuple[Tuple[str, str], ...] = tuple((c, f) for c, f, unique in INDEXES if unique)
@@ -24,7 +23,6 @@ INDEXED = frozenset((c, f) for c, f, _ in INDEXES)
 
 TABLE = "agent_records"
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}")
-LOCAL_HOSTS = (None, "localhost", "127.0.0.1", "::1")
 SETUP_LOCK = 0x43415245  # So that copies starting together create the table one at a time
 
 MAX_CONNECTIONS = 3
@@ -53,18 +51,6 @@ def _name(value: str) -> str:
 
 def _json(value: Any) -> str:
     return json.dumps(value, allow_nan=False)
-
-
-def _connect_options(url: str) -> Dict[str, Any]:
-    """The arguments for asyncpg. Connections to other computers use TLS and check the certificate."""
-    parts = urlsplit(url)
-    query = parse_qsl(parts.query)
-    # asyncpg would send channel_binding, which Neon's connection strings have, to the server as a setting
-    kept = [(key, value) for key, value in query if key != "channel_binding"]
-    options: Dict[str, Any] = {"dsn": urlunsplit(parts._replace(query=urlencode(kept)))}
-    if parts.hostname not in LOCAL_HOSTS and dict(query).get("sslmode") != "disable":
-        options["ssl"] = ssl.create_default_context()
-    return options
 
 
 async def _no_reset(connection) -> None:

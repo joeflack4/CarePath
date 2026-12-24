@@ -1,0 +1,83 @@
+# Runbook: when something is wrong on the live site
+
+For https://jf4.dev/carepath, on Cloud Run. How deploys work is in [deploy-cloudrun.md](deploy-cloudrun.md), and AWS, which is switched
+off, has [infra.md](infra.md).
+
+**First:** did it start with a deploy? Then [roll back](#roll-back) and look for the reason afterwards.
+
+| What you see | Likely cause | Do this |
+|---|---|---|
+| The page doesn't open, or answers 500 | A bad deploy, or the service can't start | [Roll back](#roll-back), then [read the errors](#read-the-errors) |
+| It opens after 5 to 20 seconds, once | It was asleep. That's normal | Nothing |
+| "The assistant is busy" | No provider of the model answers | [When the live check fails](deploy-cloudrun.md#when-the-live-check-fails) |
+| The same, all day | The prepaid credit ran out, or the token is no longer valid (`401`, `402` or `403` in the errors) | [Billing](https://huggingface.co/settings/billing), or [replace the token](deploy-cloudrun.md#the-live-model). Until then: [use the mock model](#switch-a-part-off) |
+| "Too many questions", for everyone | The day's limit is used up, `TRIAGE_MAX_PER_DAY` | Wait: it counts the last 24 hours, or since the app started. Ask Joe before raising it |
+| An agent's case ends as stopped | The agent service is asleep, busy or down | [Read its errors](#read-the-errors), then [go back to the built-in loop](#switch-a-part-off) |
+| "Kept in memory" on the Agents page | Its database couldn't be reached at the start | Look at [Neon's status](https://neonstatus.com), then deploy again |
+| A failed "Deploy" run | Staging or UAT stopped a bad change. The live site is unchanged | Read the failed step. Fix it, or [skip a broken copy](deploy-cloudrun.md) |
+
+## Roll back
+
+About a minute, without a build:
+
+```bash
+gh workflow run rollback.yml
+```
+
+It puts back the version before the present one and checks that it answers. To choose one, pass `-f image=...`, from the summary of its deploy run.
+Then **revert the bad change on `main`** too, or the next merge brings it back.
+
+A rollback restarts the app, so chats and what visitors changed in the patient record are gone. The agents' cases stay.
+
+## Switch a part off
+
+Each is one line in [`deploy/targets.json`](../deploy/targets.json), then a merge to `main`:
+
+| To | Set, under `cloudrun` |
+|---|---|
+| Answer with fixed wording instead of the paid model | `"DEFAULT_LLM_MODE": "mock"` |
+| Run agents in the app itself | `"enabled": false` under `agents` |
+| Take the whole site off the internet | `"enabled": false` |
+
+## Read the errors
+
+From the last hour. For the agent service, use `carepath-agents` as the name:
+
+```bash
+gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="carepath" AND (textPayload:" - ERROR - " OR httpRequest.status>=500)' --project portfolio-demos-517703 --freshness=1h --limit=50 --format='value(timestamp,httpRequest.status,textPayload)'
+```
+
+## Find a request by its trace id
+
+Every answer of the chat has a `trace_id`. The admin finds it in the chat under **Details**.
+
+```bash
+gcloud logging read 'resource.labels.service_name="carepath" AND textPayload:"PUT-THE-TRACE-ID-HERE"' --project portfolio-demos-517703 --freshness=7d --order=asc --format='value(timestamp,textPayload)'
+```
+
+The lines are the steps of one question: received, answered (time, provider, tokens, cost), saved, done. They hold no question, answer or record number.
+
+## Change its size
+
+The app has one instance with 1 CPU and 512 MiB, set in [`scripts/cloudrun.sh`](../scripts/cloudrun.sh). It serves up to 40 requests at once. **More costs money, so
+ask Joe first.** More than one instance also needs a shared database: chats and the patient record are in memory, so visitors would see different ones.
+
+## Service levels (proposed)
+
+**Proposed on 2026-12-23. Joe hasn't approved these numbers.** A service level objective (SLO) says how good is good enough, counted over 28 days:
+
+| | Proposed | Measured by |
+|---|---|---|
+| **The site answers** | 99.5% of requests without a 5xx | Cloud Run's request count |
+| **The chat answers** | 98% of questions get an answer, not "busy" or an error | The daily live check, and the log |
+| **The chat is fast** | 95% within 4 s, once the app is awake | `elapsed_ms` of `answer_end` in the log |
+| **The first page after a quiet spell** | 95% within 20 s | Cloud Run's startup time |
+
+**The error budget** is what's left: at 99.5%, one request in 200 may fail. While there is budget, ship. When it's used up, fix what broke before adding
+features. With few visitors one bad hour uses up a month's budget, so read these as a guide, not an alarm. Nothing measures them automatically yet
+([#6](https://github.com/joeflack4/CarePath/issues/6)).
+
+## Afterwards
+
+Open an issue with what happened, when, how it was noticed and what fixed it, and add a test or a check that would have caught it. If this page was
+wrong or missing something, fix it.

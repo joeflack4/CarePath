@@ -421,5 +421,5 @@ open infra/load_tests/results/<latest>.html
 - [Locust Documentation](https://docs.locust.io/)
 - `infra/load_tests/db_api_locustfile.py` - DB API test implementation
 - `infra/load_tests/chat_api_locustfile.py` - Chat API test implementation
-- `notes/load-testing.md` - Implementation guide
+- [`notes/issues/complete/load-testing.md`](../notes/issues/complete/load-testing.md) - Implementation guide
 - `Makefile.load_tests` - Load testing Makefile targets

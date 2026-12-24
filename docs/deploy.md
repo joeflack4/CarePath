@@ -720,6 +720,5 @@ make tf-destroy
 
 - [Infrastructure Operations](infra.md) - Day-to-day operations (logs, scaling, rollbacks) for deployed infrastructure
 - [Rollout Options](deploy-rollout-options.md) - Deployment strategies (rolling, canary, blue-green)
-- [AI Service Upgrade](../notes/chat-upgrade.md) - Deploying with real LLM
 - [Model Management](models.md) - LLM configuration
 - [Infrastructure Guide](../infra/terraform/README.md) - Terraform details

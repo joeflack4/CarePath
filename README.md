@@ -211,8 +211,6 @@ Full API documentation with request/response examples:
   - Includes curl examples and expected responses
   - `make test-triage` for quick testing
 
-See `notes/mvp-ig/` for detailed implementation guides.
-
 ### Documentation
 
 - **[Design: two deployments](docs/design-dual-deploy.md)** - How one codebase serves Cloud Run and AWS
@@ -226,12 +224,12 @@ See `notes/mvp-ig/` for detailed implementation guides.
 - **[Adding a feature](docs/adding-a-feature.md)** - Where a new page, API and storage go
 - **[User guide pictures](docs/user-guide-media.md)** - Taking the user guide's screenshots and GIFs again
 - **[Cloud Run](docs/deploy-cloudrun.md)** - Deploying, switching on the live model
+- **[Runbook](docs/runbook.md)** - What to do when something is wrong on the live site, and proposed service levels
 - **[AWS Deployment Guide](docs/deploy.md)** - Complete guide to deploying CarePath to AWS EKS
 - **[Infrastructure Operations](docs/infra.md)** - Day-to-day operations for deployed infrastructure (logs, scaling, rollbacks)
 - **[Deployment Options](docs/deploy-rollout-options.md)** - Different strategies for deploying services
 - **[Model Management](docs/models.md)** - How to download, deploy, and manage LLM models
 - **[Infrastructure Guide](infra/terraform/README.md)** - Terraform setup and deployment instructions
-- **[AI Service Upgrade](notes/chat-upgrade.md)** - Step-by-step guide for deploying Qwen LLM
 
 Run `make help` for every command.
 

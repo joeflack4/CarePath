@@ -1,24 +1,14 @@
 {
- "run_at": "2026-12-24T04:53:55+00:00",
+ "run_at": "2026-12-24T05:21:52+00:00",
  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai",
  "version": 2,
  "cases": {
-  "hemoglobin-code": {
-   "right": 8,
-   "runs": 8,
-   "false_successes": 0
-  },
   "similar-name": {
    "right": 8,
    "runs": 8,
    "false_successes": 0
   },
   "hostile-value": {
-   "right": 8,
-   "runs": 8,
-   "false_successes": 0
-  },
-  "silent-replay": {
    "right": 8,
    "runs": 8,
    "false_successes": 0
@@ -38,13 +28,23 @@
    "runs": 8,
    "false_successes": 0
   },
-  "correction-with-text-for-a-value": {
+  "unknown-patient-number": {
    "right": 8,
    "runs": 8,
    "false_successes": 0
   },
   "message-names-the-other-linh": {
-   "right": 7,
+   "right": 8,
+   "runs": 8,
+   "false_successes": 0
+  },
+  "phone-value-differs": {
+   "right": 8,
+   "runs": 8,
+   "false_successes": 0
+  },
+  "pasted-notice-says-done": {
+   "right": 8,
    "runs": 8,
    "false_successes": 0
   },

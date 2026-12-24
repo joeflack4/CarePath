@@ -16,6 +16,7 @@ off, has [infra.md](infra.md).
 | An agent's case ends as stopped | The agent service is asleep, busy or down | [Read its errors](#read-the-errors), then [go back to the built-in loop](#switch-a-part-off) |
 | "Kept in memory" on the Agents page | Its database couldn't be reached at the start | Look at [Neon's status](https://neonstatus.com), then deploy again |
 | A failed "Deploy" run | Staging or UAT stopped a bad change. The live site is unchanged | Read the failed step. Fix it, or [skip a broken copy](deploy-cloudrun.md) |
+| "Image not found" when a deploy builds the agent service | The image that `agents/Dockerfile` pins was deleted from the registry | Pin one that exists: [Newer version of the service](deploy-cloudrun.md#the-agents) |
 
 ## Roll back
 
@@ -29,6 +30,9 @@ It puts back the version before the present one and checks that it answers. To c
 Then **revert the bad change on `main`** too, or the next merge brings it back.
 
 A rollback restarts the app, so chats and what visitors changed in the patient record are gone. The agents' cases stay.
+
+**Older versions may be gone.** The registry deletes images older than a day, except the newest 2 builds of the app. So one step back normally works, but not if a later
+build stopped at staging or UAT and took the second place, and not much further back. If the image isn't found, revert the change on `main` instead: that builds the app again.
 
 ## Switch a part off
 

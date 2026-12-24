@@ -68,7 +68,7 @@ export const CLAIMS: Record<Outcome, string> = {
 export type Tone = 'good' | 'bad' | 'warn' | 'info' | 'plain';
 
 /** The record's answer to the case, in one line */
-export function verdict(c: CaseSummary): { tone: Tone; text: string } {
+export function verdict(c: Pick<CaseSummary, 'state' | 'false_success' | 'outcome' | 'confirmed'>): { tone: Tone; text: string } {
   if (c.state === 'running') return { tone: 'info', text: 'Still working' };
   if (c.state === 'waiting') return { tone: 'warn', text: 'Waiting for approval' };
   if (c.false_success) return { tone: 'bad', text: 'False success: it said fixed, but the record doesn’t have it' };

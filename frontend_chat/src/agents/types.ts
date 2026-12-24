@@ -125,6 +125,32 @@ export interface CodeMatch {
   results: { id: string; test: string; value: string; taken_at: string; message_id: string; goes_back_to: string | null }[];
 }
 
+/** How a case ended, without its steps */
+export interface Ending extends Pick<CaseSummary, 'version' | 'model' | 'state' | 'said' | 'outcome' | 'confirmed' | 'right' | 'false_success' | 'refused_claims'
+  | 'approvals' | 'model_calls' | 'cost_usd' | 'seconds' | 'started_at'> {
+  agent_version: string | null;
+  summary: string | null;
+  expected: Outcome;
+  model_failed: boolean; // Trouble with the provider, which says nothing about the agent
+  check: string | null; // What the record showed
+  wrong: string | null; // What went wrong
+}
+
+/** GET /agents/tests/{id}: a test case made from a case that went wrong */
+export interface SavedTest {
+  id: string;
+  case_id: string;
+  scenario: string;
+  title: string;
+  request: string;
+  planted_fault: string | null;
+  expected: Outcome;
+  before: Ending; // The case it was made from
+  runs: Ending[]; // The last run, one for each version. Empty until it has run
+  created_at: string;
+  ran_at: string | null;
+}
+
 export interface VersionTotals {
   version: number;
   label: string;

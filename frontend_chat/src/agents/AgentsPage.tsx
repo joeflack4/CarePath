@@ -11,6 +11,7 @@ import QueuePage from './QueuePage';
 import RecordedPage from './RecordedPage';
 import ResultsPage from './ResultsPage';
 import RunsPage from './RunsPage';
+import SavedTestPage from './SavedTestPage';
 import TryPage from './TryPage';
 import { controlsHref, experimentsHref, queueHref, readRoute, resultsHref, tryHref, type Route } from './route';
 import useLoad from './useLoad';
@@ -18,7 +19,7 @@ import useLoad from './useLoad';
 const SECTIONS: { href: string; label: string; pages: Route['page'][] }[] = [
   { href: resultsHref, label: 'Results', pages: ['results', 'runs', 'run'] },
   { href: queueHref, label: 'Queue', pages: ['queue'] },
-  { href: tryHref, label: 'Try it', pages: ['try', 'case'] },
+  { href: tryHref, label: 'Try it', pages: ['try', 'case', 'test'] },
   { href: controlsHref, label: 'Controls', pages: ['controls'] },
   { href: experimentsHref, label: 'Experiments', pages: ['experiments', 'experiment', 'experiment-run', 'experiment-session', 'recorded'] },
 ];
@@ -28,6 +29,7 @@ function content(route: Exclude<Route, { page: 'queue' }>) {
     case 'runs': return <RunsPage key={`${route.scenario}/${route.version}`} scenario={route.scenario} version={route.version} />;
     case 'run': return <RunPage key={route.id} id={route.id} />;
     case 'case': return <LiveCasePage key={route.id} id={route.id} />;
+    case 'test': return <SavedTestPage key={route.id} id={route.id} />;
     case 'try': return <TryPage />;
     case 'controls': return <ControlsPage />;
     case 'results': return <ResultsPage />;

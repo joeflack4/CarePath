@@ -3,7 +3,7 @@ import { featureUrl, request } from '../services/api';
 import type {
   CaseDetail, CaseSummary, CheckedWords, CloseHow, Controls, ControlsChange, Habits, QueueItem, Results, ReviewOutcome, ReviewScenario, Scenarios, AuditResource,
   SecondOpinionTrial, Experiment, ExperimentConversation, ExperimentRun, ExperimentSession, ExperimentStatus,
-  RecordedTest,
+  RecordedTest, SavedTest,
 } from './types';
 
 const url = (path: string, params?: Record<string, string | number>): string => featureUrl(`/agents${path}`, params);
@@ -26,6 +26,11 @@ export const startCase = (scenario: string, version: number) => send<CaseSummary
 export const decide = (caseId: string, actionId: string, approve: boolean) =>
   send<unknown>('POST', `/cases/${part(caseId)}/decision`, { action_id: actionId, approve });
 
+export const fetchTests = () => list<SavedTest>('/tests');
+export const fetchTest = (id: string) => get<SavedTest>(`/tests/${part(id)}`);
+export const saveTest = (caseId: string) => send<SavedTest>('POST', '/tests', { case: caseId });
+/** Answers when every version has ended */
+export const runTest = (id: string) => send<SavedTest>('POST', `/tests/${part(id)}/run`, {});
 export const undoMatch = (caseId: string, localCode: string) => send<CaseDetail>('POST', `/cases/${part(caseId)}/undo-match`, { local_code: localCode });
 
 export const fetchAuditTrail = (caseId: string) => get<{ entry: { resource: AuditResource }[] }>(`/cases/${part(caseId)}/audit`);

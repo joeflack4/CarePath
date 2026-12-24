@@ -218,6 +218,9 @@ The loop asks the model, applies the rules and calls the tools. There are two, a
 - **If the service can't be reached,** the case ends as stopped and says so. It gets 150 seconds in all for a start or a decision.
 - **The agent there** is described in [`agents/agents.json`](../agents/agents.json). After a change to the prompt or the tools, run
   `python scripts/make_agents_file.py` and deploy the service again. A test fails if the file is out of date.
+- **The same agent on both sides:** the `version` in that file ends with a hash of the rest, and every run names the version it uses. CarePath compares it with its
+  own when a case starts, and writes an error to its log if they differ, for example after only one of the two was rolled back. The case goes on. After each deploy,
+  [`check_agents.py`](../scripts/check_agents.py) starts one case (less than $0.001) and fails if the app, the service and the commit don't agree.
 - **To compare the two:** `python evals/agent_runs.py --service URL` ([how](../evals/agent_runs.py)).
 
 **Measured on 2026-12-23,** each of the 22 cases five times on both, on one computer at the same time, with DeepSeek V4.1 Flash:

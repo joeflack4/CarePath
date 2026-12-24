@@ -3,6 +3,7 @@ import asyncio
 import json
 import re
 import time
+from contextlib import nullcontext
 
 import httpx
 import pytest
@@ -16,6 +17,7 @@ from features.agents.model import ScriptedModel
 from features.agents.runner import CASES, MULTIPAAS, PAUSED, Runner, normal_controls
 from features.agents.scenarios import BY_ID, SCENARIOS
 from features.agents.service_client import ServiceClient, access
+from features.agents.service_file import AGENT_VERSION, version_of
 from features.agents.service_runner import ServiceRunner, stricter
 from features.agents.service_steps import ASKS_NOW, OFF, PAUSED_NOW
 from features.agents.service_tools import MAX_BODY, AgentTools, router
@@ -79,6 +81,29 @@ def test_the_agents_file_is_up_to_date():
     assert {tool["name"]: tool["mode"] for tool in agent["tools"]} == normal_controls()["tools"]
     assert [tool["name"] for tool in agent["tools"] if tool.get("evidence")] == ["add_code_match"] and agent["check"]
     assert "scope" not in agent
+
+
+def test_any_change_to_the_agent_changes_its_version(monkeypatch):
+    agent = make_agents_file.content()["agents"]["clinic_service"]
+    assert agent["version"] == AGENT_VERSION == version_of(agent) and re.fullmatch(r"2-[0-9a-f]{12}", AGENT_VERSION)
+    assert version_of({**agent, "version": "other"}) == AGENT_VERSION
+    tools = [{**agent["tools"][0], "mode": "ask"}, *agent["tools"][1:]]
+    others = {version_of({**agent, **change}) for change in ({"instructions": "Be nice"}, {"tools": tools}, {"check": False})}
+    assert len(others | {AGENT_VERSION}) == 4
+
+
+def test_another_version_in_the_service_is_an_error_in_the_log(caplog):
+    async def check():
+        bench = ServiceBench()
+        case = await bench.start()
+        assert case["agent_version"] == AGENT_VERSION and "version" not in caplog.text
+        bench.service.version = "2-older"
+        assert (await bench.decide(case))["right"] and "version" not in caplog.text  # It began with the right one
+        case = await bench.start()
+        assert case["agent_version"] == "2-older" and case["state"] == "waiting"  # It goes on
+        error, = [r for r in caplog.records if r.levelname == "ERROR"]
+        assert "2-older" in error.getMessage() and AGENT_VERSION in error.getMessage()
+    asyncio.run(check())
 
 
 # The same as the built-in loop
@@ -516,3 +541,35 @@ def test_the_gate_lets_only_the_signed_calls_through(app_with_service, monkeypat
                              ("POST", "/api/agents/cases"), ("POST", "/api/agent-tools/check"), ("POST", "//agent-tools/check"), ("GET", "/")):
             answer = client.request(method, path)
             assert answer.status_code == 401 and answer.text == "This copy of CarePath needs a password.", (method, path)
+
+
+# The check after a deploy
+
+@pytest.fixture
+def check_agents(monkeypatch):
+    """Runs scripts/check_agents.py against a test client."""
+    from scripts import check_agents as script
+
+    def run(client, target="cloudrun"):
+        monkeypatch.setattr(script.httpx, "Client", lambda **_: nullcontext(client))
+        monkeypatch.setattr(script.time, "sleep", lambda _: None)
+        monkeypatch.setattr("sys.argv", ["check_agents.py", "http://localhost", target])
+        return script.main()
+    return run
+
+
+def test_the_check_after_a_deploy(app_with_service, check_agents, capsys):
+    make, fake = app_with_service
+    with make() as client:
+        assert check_agents(client) == 0 and f"both have version {AGENT_VERSION}" in capsys.readouterr().out
+        fake.troubles = [503] * 3
+        assert check_agents(client) == 0 and "Try 1 of 2: The agent service didn't take the case" in capsys.readouterr().out
+        fake.version = "2-older"
+        assert check_agents(client) == 1 and "the agent service has 2-older" in capsys.readouterr().out
+        fake.troubles = [503] * 9
+        assert check_agents(client) == 1 and "could not be checked" in capsys.readouterr().out
+
+
+def test_the_check_notices_an_app_without_its_service(combined_client, check_agents, capsys):
+    assert check_agents(combined_client) == 1 and "uses its own loop" in capsys.readouterr().out
+    assert check_agents(combined_client, "aws") == 0 and "no agent service to check" in capsys.readouterr().out

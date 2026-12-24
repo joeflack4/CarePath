@@ -24,6 +24,7 @@ from features.agents.runner import CASES, VERSIONS, Limits, NotWaiting, Runner, 
 from features.agents.scenarios import BY_ID, SCENARIOS
 from features.agents.second_opinion import MODEL, Jev, SecondOpinions, compared, tally
 from features.agents.service_client import ServiceClient, access
+from features.agents.service_file import AGENT_VERSION
 from features.agents.service_runner import ServiceRunner
 from features.agents.service_tools import AgentTools
 from features.agents.service_tools import router as service_router
@@ -176,6 +177,7 @@ async def scenarios(request: Request):
                    "planted_fault": FAULTS.get(s.fault)} for s in SCENARIOS],
         "versions": [{"version": v.number, "label": v.label} for v in VERSIONS.values()],
         "model": agents.model.name,
+        "agent_version": AGENT_VERSION,  # For scripts/check_agents.py
         "survives_restart": agents.store.name != "memory",
     }
 

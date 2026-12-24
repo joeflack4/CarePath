@@ -23,6 +23,7 @@ python -u scripts/check_gate.py "$URL" "$TARGET" | tee -a "$SUMMARY"
 python -u scripts/live_check.py "$URL" --model "$MODE" --tries 2 --wait 30 | tee -a "$SUMMARY"
 
 python -u scripts/check_own_database.py "$URL" "${COPIED_RUNS:-0}" | tee -a "$SUMMARY"
+python -u scripts/check_agents.py "$URL" "$TARGET" | tee -a "$SUMMARY"
 
 # UAT has the real model and copied data, so only whole visits, which expect no exact words or numbers
 TESTS=()

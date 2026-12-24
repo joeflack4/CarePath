@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import httpx
 import jwt
 
-from scripts.make_agents_file import content
+from features.agents.service_file import content
 
 APP_KEY, PASS_KEY = "app-key-for-tests-0123456789-0123456789", "pass-key-for-tests-0123456789-0123456789"
 SPEC = content()["agents"]["clinic_service"]
@@ -27,7 +27,7 @@ class FakeService:
     def __init__(self, model):
         self.model, self.app = model, None  # The app with /agent-tools is set later
         self.runs, self.tasks, self.asked, self.troubles = {}, {}, [], []
-        self.woken = 0
+        self.woken, self.version = 0, SPEC["version"]
         self.before_tool = None  # An async function of the tool's name, to change something in the middle of a run
         self.transport = httpx.MockTransport(self.answer)
 
@@ -74,6 +74,7 @@ class FakeService:
         assert set(body) <= {"request_id", "agent", "user_id", "message", "tools"} and body["agent"] == "clinic_service"
         assert set(body.get("tools", {})) <= set(FILE) and set(body.get("tools", {}).values()) <= {"ask", "off"}
         run = {"id": uuid.uuid4().hex, "request_id": body["request_id"], "user_id": body["user_id"], "tools": body.get("tools", {}),
+               "agent_version": self.version,
                "model": "mock", "status": "running", "reason": None, "outcome": None, "answer": None, "refused_claims": 0, "approval": None,
                "steps": [], "model_calls": 0, "cost_usd": 0.0, "created_at": self._now(), "stop": False, "call": None,
                "messages": [{"role": "system", "content": SPEC["instructions"]}, {"role": "user", "content": body["message"]}]}

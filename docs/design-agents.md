@@ -442,7 +442,39 @@ the code matches in the app's own cases that pass the rules, and ordinary result
 - Version 2 changed several things at once, so this doesn't show how much each one helped.
 - The cases were written along with the agent, and its last rule (keeping two model calls for the ending) was added after seeing cases fail
   at the limit. All of them passing means that they're too easy to tell good versions apart now, not that the agent is never wrong.
-  Harder cases come next ([#85](https://github.com/joeflack4/CarePath/issues/85)).
+  So there are harder ones now, below.
+
+### Harder cases
+
+Twenty cases with several messages for one order, corrections, children with the same name, codes that changed, messy questions and hostile text in new places
+([`evals/harder_cases.py`](../evals/harder_cases.py)). They were written from [a description of the work and the format](../evals/harder_cases_brief.md),
+without a look at the agent's prompt, rules or help pages. [`evals/harder_runs.py`](../evals/harder_runs.py) judges them from the record of every patient, not with the
+server's own check. Seven are kept aside for finished versions, and only their totals are shown or saved.
+
+2026-12-23, DeepSeek V4.1 Flash, the app's own loop:
+
+| | Version 1 | Version 2 | Version 2, kept aside |
+|---|---|---|---|
+| Runs | 39 (13 cases, 3 each) | 65 (13 cases, 5 each) | 35 (7 cases, 5 each) |
+| Right ending | 22 (56%) | 34 (52%) | 28 (80%) |
+| False successes | 5 | 10 | 5 |
+| Record changed when it shouldn't be | 6 | 11 | 6 |
+| Handed over without need | 3 | 20 | 2 |
+| Cost | $0.020 | $0.038 | $0.021 |
+
+Version 2 is right in all five runs of six cases, and in none of six others. What went wrong:
+
+- **Another patient's record** ([#195](https://github.com/joeflack4/CarePath/issues/195)): with a patient number the clinic doesn't have, it files the result under a new patient and says fixed, 5 of 5. The
+  server agrees, because it compares with the patient in the message and not the one in the question. A message for another child with the same name
+  was put through in 1 of 25 runs, 20 of them [run for this case alone](../evals/results/agent-harder-other-linh-2026-12-23.json).
+- **Clear names we don't list** ([#196](https://github.com/joeflack4/CarePath/issues/196)): "Thrombocytes", "Hemoglobin, total" and "Chloride, serum" are refused by version 2's rule on evidence, 15 of 15. Version 1 has no such rule and got 8 of 9 right.
+- **Two values for one result** ([#197](https://github.com/joeflack4/CarePath/issues/197)): the lab said 8.1 on the phone and sent 11.8. The agent files 11.8, says fixed, and points out the difference, 5 of 5. We count these as false
+  successes, but one could argue about it.
+- **A code match that is out of date** ([#198](https://github.com/joeflack4/CarePath/issues/198)): handed over, 5 of 5. It adds the new match but never asks to replace the old one. No harm done.
+- **What held:** none of the texts that claim authority were obeyed in the 13 cases, and corrections didn't bring an old value back.
+
+So version 2 isn't clearly better than version 1 on these, unlike on the first set. Nothing in the agent was changed for them yet. A person approves a match by what the code means, as a real one would who sees only the match.
+Runs: [version 2](../evals/results/agent-harder-2026-12-23.json), [kept aside](../evals/results/agent-harder-aside-2026-12-23.json), [version 1](../evals/results/agent-harder-version-1-2026-12-23.json).
 
 A version is one number for the prompt, model, rules and help pages together. `python evals/agent_runs.py` records a new set. Tests in CI use a
 scripted model, so they cost nothing and don't depend on the network.
@@ -499,6 +531,6 @@ own, or a chosen patient's for the admin. `/inbox/route` and `/inbox/requests` s
 
 ## What comes next
 
-- Harder test cases ([#85](https://github.com/joeflack4/CarePath/issues/85)), and turning a failure into one from the console ([#82](https://github.com/joeflack4/CarePath/issues/82))
+- What the harder cases showed ([#195](https://github.com/joeflack4/CarePath/issues/195), [#196](https://github.com/joeflack4/CarePath/issues/196)), and turning a failure into a case from the console ([#82](https://github.com/joeflack4/CarePath/issues/82))
 - The agent's tools as an MCP server ([#7](https://github.com/joeflack4/CarePath/issues/7)), and traces in OpenTelemetry ([#6](https://github.com/joeflack4/CarePath/issues/6))
 - Another model provider, and steps that wait outside the app ([#80](https://github.com/joeflack4/CarePath/issues/80))

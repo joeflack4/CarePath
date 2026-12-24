@@ -309,6 +309,9 @@ Nothing is written to the database.
 
 **Not shown:**
 
+- `agent-harder-2026-12-23.json`, `agent-harder-aside-2026-12-23.json`, `agent-harder-other-linh-2026-12-23.json` and `agent-harder-version-1-2026-12-23.json`
+  have the agent's runs on the harder cases. Their shape and way of judging differ from the recorded runs. What they say is in
+  [design-agents.md](design-agents.md#harder-cases).
 - `chat-scope-2026-12-22.json` was taken while the check of each question was being written, on the examples that it was
   tuned on, and before its last fixes. The experiment `chat-scope` measures the same on questions kept aside.
 - `chat-follow-ups-2026-12-22.json` has 10 fair conversations and 10 tricks over several turns, twice each. The session that built follow-up questions

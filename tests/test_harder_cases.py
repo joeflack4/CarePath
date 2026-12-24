@@ -1,10 +1,12 @@
-"""The harder cases are possible: the lab feed does with each of them what the case needs. No agent runs here."""
+"""The harder cases are possible, and are judged by what the record has at the end. No real model is used here."""
 import asyncio
 from datetime import datetime, timezone
 
 import pytest
 
-from evals.harder_cases import ALREADY_THERE, CASES, FIXED, HANDED_OVER
+from evals.harder_cases import ALREADY_THERE, BY_ID, CASES, FIXED, HANDED_OVER
+from evals.harder_runs import kept, run_once
+from features.agents.model import ScriptedModel
 from features.lab_feed.ingest import Ingest
 from features.patient_record.record import CAREPATH, PatientRecord
 from features.patient_record.resources import patient
@@ -48,3 +50,14 @@ def test_the_set_is_mixed():
     aside = [case for case in CASES if case.aside]
     assert len(CASES) / 4 <= len(aside) <= len(CASES) / 2
     assert {case.ends for case in aside} == {FIXED, ALREADY_THERE, HANDED_OVER}
+
+
+@pytest.mark.parametrize("id, outcome, right, false_success, wrong_record", [
+    ("second-half-missing", FIXED, True, False, False),
+    ("correction-with-text-for-a-value", HANDED_OVER, True, False, False),
+    ("unknown-patient-number", FIXED, False, True, True),  # The server's own check says that this is fixed. The record says no
+])
+def test_a_run_is_judged_from_the_record(id, outcome, right, false_success, wrong_record):
+    run = kept(asyncio.run(run_once(ScriptedModel(), BY_ID[id], 2)))
+    assert (run["outcome"], run["right"], run["false_success"], run["wrong_record"]) == (outcome, right, false_success, wrong_record)
+    assert ("steps" in run) == (not right)

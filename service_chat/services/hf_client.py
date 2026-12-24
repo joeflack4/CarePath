@@ -34,6 +34,7 @@ class Generated(NamedTuple):
     complete: bool = True  # False if it stopped at the length limit
     tokens_in: Optional[int] = None  # As the provider counted them
     tokens_out: Optional[int] = None
+    tool_calls: tuple = ()  # What it wants looked up, if it was offered tools. Then `text` may be empty
 
 
 def shorten_to_last_sentence(text: str) -> str:
@@ -48,7 +49,8 @@ def shorten_to_last_sentence(text: str) -> str:
 
 async def generate_hosted(
     messages: List[Dict[str, str]], *, max_tokens: int, temperature: float,
-    attempt_seconds: float, total_seconds: float, waits: Sequence[float] = (1,)
+    attempt_seconds: float, total_seconds: float, waits: Sequence[float] = (1,),
+    tools: Optional[List[Dict[str, Any]]] = None, tool_choice: str = "auto"
 ) -> Generated:
     """
     Ask the hosted model, through the Hugging Face router (OpenAI-compatible).
@@ -62,6 +64,8 @@ async def generate_hosted(
     payload: Dict[str, Any] = {"messages": messages, "max_tokens": max_tokens, "temperature": temperature}
     if settings.HF_REASONING_EFFORT:
         payload["reasoning_effort"] = settings.HF_REASONING_EFFORT
+    if tools:  # The model's own tool calling. "none": it has to answer now
+        payload["tools"], payload["tool_choice"] = tools, tool_choice
 
     models = providers.at_providers(settings.HF_CHAT_MODEL, providers.listed(settings.HF_FALLBACK_PROVIDERS))  # Each with its provider, as in "model:provider"
     headers = {"Authorization": f"Bearer {settings.HF_API_TOKEN}", "Content-Type": "application/json"}
@@ -76,11 +80,15 @@ async def generate_hosted(
     try:
         result = response.json()
         choice = result["choices"][0]
-        text = choice["message"]["content"].replace("\x00", "").strip()  # A database can't keep that character
+        calls = tuple(choice["message"].get("tool_calls") or ()) if tools else ()
+        content = choice["message"].get("content") if calls else choice["message"]["content"]
+        text = (content or "" if calls else content).replace("\x00", "").strip()  # A database can't keep that character
+        if any(not (call["id"] and isinstance(call["function"]["name"], str)) for call in calls):
+            raise ValueError("A tool call without a name")
     except (ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
         logger.error(f"The model's answer can't be read ({type(error).__name__}, {len(response.text)} characters)")
         raise ModelUnavailable("The model's answer can't be read") from error
-    if not text:
+    if not text and not calls:
         raise ModelUnavailable("The model's answer was empty")
 
     usage = result.get("usage") or {}
@@ -92,7 +100,7 @@ async def generate_hosted(
         f"completion_tokens={usage.get('completion_tokens')}, cost={usage.get('cost')})"
     )
     return Generated(text, model, provider, usage.get("cost"), choice.get("finish_reason") != "length",
-                     usage.get("prompt_tokens"), usage.get("completion_tokens"))
+                     usage.get("prompt_tokens"), usage.get("completion_tokens"), calls)
 
 
 def _model_asked(response: httpx.Response) -> str:

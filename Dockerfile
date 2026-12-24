@@ -45,6 +45,9 @@ RUN if [ "$LOCAL_LLM" = "true" ]; then \
     fi
 COPY config.yaml ./
 COPY service_chat ./service_chat
+# MCP_TOOLS=true adds the library for the chat's tools (docs/design-tools.md)
+ARG MCP_TOOLS=false
+RUN if [ "$MCP_TOOLS" = "true" ]; then pip install --no-cache-dir -r service_chat/requirements-mcp.txt; fi
 # VECTOR_SEARCH=true adds the libraries and the embedding model for search by meaning (docs/design-search.md)
 ARG VECTOR_SEARCH=false
 ENV MODEL_CACHE_DIR=/app/models HF_HOME=/app/models/.hf
@@ -79,6 +82,9 @@ RUN if [ "$VECTOR_SEARCH" = "true" ]; then \
         MODEL_CACHE_DIR=/app/models python -c "from service_chat.vector.embedder import LocalEmbedder; LocalEmbedder('/app/models').download()"; \
     fi
 ENV MODEL_CACHE_DIR=/app/models
+# MCP_TOOLS=true adds the library for the chat's tools (docs/design-tools.md)
+ARG MCP_TOOLS=false
+RUN if [ "$MCP_TOOLS" = "true" ]; then pip install --no-cache-dir -r service_chat/requirements-mcp.txt; fi
 COPY --from=frontend /frontend/dist ./frontend_chat/dist
 ENV DATA_STORE=memory PORT=8080
 USER carepath

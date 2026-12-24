@@ -87,6 +87,17 @@ class DataApiClient:
             raise DBAPIError(f"DB API returned status {response.status_code}: {response.text}")
         return response.json()
 
+    async def read(self, path: str, params: Optional[Dict[str, Any]] = None) -> Any:
+        """One GET, for the tools (service_chat/tools). Raises DBAPIError."""
+        try:
+            async with self._http(timeout=10.0) as client:
+                response = await client.get(path, params=params)
+        except httpx.RequestError as e:
+            raise DBAPIError(f"Error communicating with DB API: {type(e).__name__}") from e
+        if response.status_code != 200:
+            raise DBAPIError(f"DB API returned status {response.status_code}")
+        return response.json()
+
     async def get_chat_log(self, conversation_id: str) -> Optional[Dict[str, Any]]:
         """A conversation from the history, whoever it belongs to, or None. The caller checks whose it is. Raises DBAPIError."""
         try:

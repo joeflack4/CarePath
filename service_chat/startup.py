@@ -49,6 +49,9 @@ async def chat_lifespan(app: FastAPI):
     if searching:  # Imported only then, so that nothing of it costs anything while it's off
         from service_chat.services import vector_context
         await vector_context.start()
+    if settings.ENABLE_CHAT_TOOLS:  # Imported now, so that the first question doesn't wait for it
+        from service_chat.services.answer import chat_tools
+        chat_tools()
     app.state.model_ready = True
     logger.info("Ready to serve requests")
     try:

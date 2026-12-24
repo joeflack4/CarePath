@@ -675,5 +675,5 @@ own, or a chosen patient's for the admin. `/inbox/route` and `/inbox/requests` s
 ## What comes next
 
 - What the harder cases showed ([#195](https://github.com/joeflack4/CarePath/issues/195), [#196](https://github.com/joeflack4/CarePath/issues/196)), and turning a failure into a case from the console ([#82](https://github.com/joeflack4/CarePath/issues/82))
-- The agent's tools as an MCP server ([#7](https://github.com/joeflack4/CarePath/issues/7)), and traces in OpenTelemetry ([#6](https://github.com/joeflack4/CarePath/issues/6))
+- The agent's tools as an MCP server ([#7](https://github.com/joeflack4/CarePath/issues/7); the chat has [tools over MCP](design-tools.md) of its own), and traces in OpenTelemetry ([#6](https://github.com/joeflack4/CarePath/issues/6))
 - Another model provider, and steps that wait outside the app ([#80](https://github.com/joeflack4/CarePath/issues/80))

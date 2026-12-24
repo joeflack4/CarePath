@@ -205,6 +205,17 @@ async def triage(
                 "record_count": len(answer.search.matches)
             })
 
+        for call in answer.looked.calls if answer.looked else ():  # Which tool and how much it found, never what
+            retrieval_events.append({
+                "step_id": len(retrieval_events) + 1,
+                "query_type": "tool",
+                "query": call.tool,
+                "arguments": call.arguments,
+                "status": call.status,
+                "latency_ms": call.latency_ms,
+                "record_count": call.count
+            })
+
         # Build messages for chat log storage
         now = datetime.utcnow().isoformat() + "Z"
         messages = [
@@ -229,6 +240,7 @@ async def triage(
                 "tokens_in": answer.tokens_in,
                 "tokens_out": answer.tokens_out,
                 "characters_in": sum(len(message["content"]) for message in answer.messages)
+                + (answer.looked.offered_characters if answer.looked else 0)
             }
         ]
 

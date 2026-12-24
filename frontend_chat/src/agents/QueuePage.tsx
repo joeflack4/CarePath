@@ -1,7 +1,7 @@
 // What waits for a person: approvals, handed over cases, unusual results and patients' requests.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { linkButton, plainButton, primaryButton } from '../components/patient/Panel';
-import { closeItem, fetchReviewScenarios, runReview } from './api';
+import { closeItem, fetchReviewScenarios, lookForResult, runReview } from './api';
 import { EvidenceList } from './CaseView';
 import { count, modelName, money, seconds, time } from './format';
 import { caseHref } from './route';
@@ -83,7 +83,9 @@ function ResultOpinion({ opinion }: { opinion: Opinion }) {
   return <SecondOpinion opinion={opinion} about="a nurse should see these results first" effect={effect} />;
 }
 
-function OpenItem({ item, busy, onClose }: { item: QueueItem; busy: boolean; onClose: (how: CloseHow) => void }) {
+function OpenItem({ item, busy, looking, onClose, onLook }: {
+  item: QueueItem; busy: boolean; looking: boolean; onClose: (how: CloseHow) => void; onLook: () => void;
+}) {
   const heading = `item-${item.id}`;
   const urgency = URGENCY[item.urgency];
   const canMark = item.kind === 'handover' || item.kind === 'request';
@@ -101,6 +103,11 @@ function OpenItem({ item, busy, onClose }: { item: QueueItem; busy: boolean; onC
       {item.review && <ResultReview review={item.review} busy={busy} onClose={onClose} />}
       {(item.case_id || canMark) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {item.to === 'clinic' && (
+            <button type="button" className={primaryButton} disabled={busy} aria-describedby={heading} onClick={onLook}>
+              {looking ? 'The agent is looking…' : 'Have the agent look for it'}
+            </button>
+          )}
           {canMark && (
             <button type="button" className={plainButton} disabled={busy} aria-describedby={heading} onClick={() => onClose('done')}>Mark as done</button>
           )}
@@ -225,6 +232,7 @@ interface Props {
 export default function QueuePage({ queue }: Props) {
   const { data, error, reload } = queue;
   const [busy, setBusy] = useState(false);
+  const [looking, setLooking] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [problem, setProblem] = useState<(Error & { status?: number }) | null>(null);
   const noted = useRef<HTMLParagraphElement>(null);
@@ -250,6 +258,23 @@ export default function QueuePage({ queue }: Props) {
     setBusy(false);
   }
 
+  async function look(item: QueueItem) {
+    setBusy(true);
+    setLooking(item.id);
+    setNote('');
+    setProblem(null);
+    try {
+      const { case_id: found } = await lookForResult(item.id);
+      if (found) window.location.assign(caseHref(found));
+      else setNote('The lab sent no message for this patient that was rejected and fits. So the lab may never have sent it: please ask them.');
+    } catch (e) {
+      setProblem(e as Error & { status?: number });
+    }
+    reload();
+    setLooking(null);
+    setBusy(false);
+  }
+
   return (
     <>
       <div>
@@ -263,7 +288,7 @@ export default function QueuePage({ queue }: Props) {
 
       <p ref={noted} tabIndex={-1} role="status" className={note ? 'rounded-lg border border-blue-300 bg-blue-50 px-4 py-3 text-sm text-blue-900' : 'sr-only'}>{note}</p>
       {problem && (problem.status === 409
-        ? <Notice tone="warn" role="alert">That one was closed already. The list shown is the latest.</Notice>
+        ? <Notice tone="warn" role="alert">{problem.message.includes('paused') ? problem.message : 'That one was closed already. The list shown is the latest.'}</Notice>
         : <ErrorNote error={problem} doing="save" />)}
       {error && <ErrorNote error={error} onRetry={reload} />}
       {!data && !error && <Loading what="the queue" />}
@@ -275,7 +300,12 @@ export default function QueuePage({ queue }: Props) {
             ? <Notice tone="plain">Nothing is waiting.</Notice>
             : (
               <ul aria-labelledby="open-title" className="space-y-3">
-                {open.map((item) => <OpenItem key={item.id} item={item} busy={busy} onClose={(how) => void close(item, how)} />)}
+                {open.map((item) => (
+                  <OpenItem
+                    key={item.id} item={item} busy={busy} looking={looking === item.id}
+                    onClose={(how) => void close(item, how)} onLook={() => void look(item)}
+                  />
+                ))}
               </ul>
             )}
         </section>

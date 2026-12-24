@@ -61,7 +61,7 @@ async def mark_read(store: DataStore, visitor: str, mrn: str, id: str) -> bool:
 async def ask_person(store: DataStore, visitor: str, kind: str, ref: str, **details: Any) -> str:
     """Add something to the admin's queue, or bring what is there for the same `ref` up to date. Returns its id."""
     key = f"{visitor}:{ref}"
-    item: Record = {"kind": kind, "urgency": "soon", "mrn": None, "patient_name": None, "case_id": None, "review": None,
+    item: Record = {"kind": kind, "urgency": "soon", "mrn": None, "patient_name": None, "case_id": None, "review": None, "to": None, "test": None,
                     "state": "open", "resolution": None, **details}
     changed = await store.update_one(QUEUE, {"key": key}, item)
     if changed:
@@ -92,6 +92,10 @@ async def close(store: DataStore, visitor: str, id: str, resolution: str) -> Opt
 
 async def close_ref(store: DataStore, visitor: str, ref: str, resolution: str) -> None:
     await store.update_one(QUEUE, {"key": f"{visitor}:{ref}", "state": "open"}, {"state": "closed", "resolution": resolution})
+
+
+async def link_case(store: DataStore, visitor: str, id: str, case_id: str, resolution: str) -> None:
+    await store.update_one(QUEUE, {"id": id, "visitor": visitor, "state": "closed"}, {"case_id": case_id, "resolution": resolution})
 
 
 async def queue(store: DataStore, visitor: str) -> Dict[str, Any]:

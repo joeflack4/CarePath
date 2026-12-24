@@ -33,6 +33,9 @@ For an unusual result, the page shows why it was flagged, what a model wrote for
 choose: send them, send the standard wording, or close it. Until then the patient hears nothing. To try it, pick a result at the top of
 the page and choose **Have the lab send it**.
 
+When a patient misses a result, choose **Have the agent look for it**. It takes the lab's newest rejected message for that patient and works on it as
+a case, with your approval where it needs one. If there is no such message, the request stays in the list for you.
+
 The model explains what a test measures and where the value lies. It doesn't diagnose. When the rules find nothing unusual, the patient gets standard
 wording at once, unless Jev asks for a person. To see that, have the lab send **Inside its range, but falling every time**.
 

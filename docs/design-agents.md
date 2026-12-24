@@ -38,6 +38,8 @@ belongs in a health record app ([next section](#what-the-chat-answers)).
 There is one addition, for patients. When the question is about a result that hasn't arrived, or something that only staff can do, a
 button under the answer offers to pass it on. That is decided after the answer is there, so the chat is as fast as
 before. Pressing it puts the kind of request in the admin's queue, and never what was typed. The chat never starts an agent by itself.
+For a missing result, the admin can have the clinic service agent look ([#88](https://github.com/joeflack4/CarePath/issues/88)). The server finds the lab's newest rejected message for that
+patient, with the test if one is named, and starts a case in our own words. Such a case has no known right ending, so it counts in no result.
 
 ### What the chat answers
 

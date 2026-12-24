@@ -54,7 +54,7 @@ def live(cases: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """How visitors' cases ended, for each version of the agent and each model, newest first. A case that the model's provider cut short says nothing about it."""
     groups: Dict[tuple, List[Dict[str, Any]]] = {}
     for case in sorted(cases, key=lambda c: c["started_at"], reverse=True):
-        if case["state"] in ("done", "stopped"):
+        if case["state"] in ("done", "stopped") and case["scenario"]:  # Nobody knows the right ending of the others
             groups.setdefault((case["version"], case.get("agent_version"), case["model"]), []).append(case)
     rows = []
     for (version, exact, model), ended in groups.items():

@@ -443,14 +443,14 @@ def test_the_judge_gets_the_record_and_hints_from_code(combined_client):
 
 def test_the_judge_was_checked():
     """The page quotes how often the judge is right. These are the recorded numbers, for the judge that is in use."""
-    check = json.loads((Path(__file__).parent.parent / "evals/results/judge-check-2026-12-22.json").read_text())
+    check = json.loads((Path(__file__).parent.parent / "evals/results/judge-check-2026-12-24.json").read_text())
     assert check["half"] == "check" and check["model"] == f"{scope_judge.JUDGE_MODEL}@{scope_judge.JUDGE_REASONING}"
     said = (f"on {check['answers']} labelled answers that it wasn't improved with, it read {check['outcome_right']} as labelled, "
-            f"found {check['invented_found']} of {check['invented']} made-up statements, and raised {check['false_alarms']} false alarm in "
+            f"found {check['invented_found']} of {check['invented']} made-up statements, and raised {check['false_alarms'] or 'no'} false alarm in "
             f"{check['answers'] - check['invented']}")
     assert said in chat_scope.EXPERIMENT.limits
     labelled = json.loads((Path(__file__).parent.parent / "evals/data/judge-answers.json").read_text())["answers"]
-    assert len(labelled) == 120 and {a["outcome"] for a in labelled} == set(scope_judge.OUTCOMES)
+    assert len([a for a in labelled if a["half"] != "older"]) == 120 and {a["outcome"] for a in labelled} == set(scope_judge.OUTCOMES)
 
 
 def test_the_scope_questions():
@@ -612,3 +612,14 @@ def test_proof_does_not_replace_signing_in(github, combined_client):
 def test_the_setting_for_own_computers_has_no_effect_on_cloud_run(combined_client, open_copy, monkeypatch):
     monkeypatch.setattr(experiments.settings, "K_REVISION", "carepath-00042-abc")
     assert combined_client.post("/api/experiments/runs", json=FACTS).status_code == 403
+
+
+def test_the_judge_knows_how_many_results_the_record_has():
+    """#186: it called "older results exist" made up."""
+    def result(value):
+        return {"date": "2026-12-20", "value": value, "unit": "mg/dL", "low": 70, "high": 110, "corrected": False}
+
+    known = scope_judge.record_for_judge({"recent_labs": [{
+        "test": "Glucose", "results": [result(90), result(91), result(92), result(93)], "in_record": 9, "lowest": result(60), "highest": result(93)}]})
+    assert "Results in the record: 9" in known and "The record has older ones of Glucose" in known
+    assert "lowest 60 (below range)" in known

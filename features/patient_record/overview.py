@@ -204,6 +204,16 @@ async def care_context(record: PatientRecord, mrn: str, visits: List[Record]) ->
             "appointments": appointments(mrn, doctors)}
 
 
+def extremes(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """The lowest and the highest of all results of a test, in the unit of the latest one. Of equal ones, the newest."""
+    numbers = [r for r in results if r["value"] is not None]
+    same = [r for r in reversed(numbers) if r["unit"] == numbers[-1]["unit"]]
+    if not same:
+        return {}
+    return {name: {"date": r["at"][:10], **{key: r[key] for key in ("value", "unit", "low", "high")}}
+            for name, r in (("lowest", min(same, key=lambda r: r["value"])), ("highest", max(same, key=lambda r: r["value"])))}
+
+
 async def chat_context(record: PatientRecord, mrn: str) -> Dict[str, Any]:
     """Recent labs and growth for the assistant's patient summary."""
     resource = await record.patient(mrn)
@@ -221,6 +231,7 @@ async def chat_context(record: PatientRecord, mrn: str) -> Dict[str, Any]:
             "corrected": r["corrected"],
             "text_result": r["value"] is None,  # The text itself stays out
         } for r in test["results"][-CHAT_RESULTS_PER_TEST:]]
-        labs.append({"test": test["name"], "loinc": test["loinc"], "results": results, "in_record": len(test["results"])})
+        labs.append({"test": test["name"], "loinc": test["loinc"], "results": results, "in_record": len(test["results"]),
+                     **extremes(test["results"])})
     vitals = await record.observations(mrn, VITALS)
     return {"recent_labs": labs, "growth": growth_facts(vitals, resource), "heights_and_weights": heights_and_weights(vitals, resource)}

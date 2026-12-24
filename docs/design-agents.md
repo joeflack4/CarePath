@@ -112,15 +112,16 @@ A long record doesn't fit into a prompt that is paid for by length, so the chat 
 
 | | What the chat gets |
 |---|---|
-| Lab results | The newest 3 of each test, for at most 15 tests, and which tests have older ones |
+| Lab results | The newest 3 of each test, for at most 15 tests, and which tests have older ones. The lowest and highest of all, with their dates. Which of the latest results are out of range |
 | Height, weight, BMI | The latest, with percentiles |
 | Earlier heights and weights | All, on one line. Of more than 25 days, the newest 24 and the very first |
 | Visits | The day and kind of each, with the same limit. Notes and other details only of the newest 3 |
 
 - **Complete or not:** a list that starts with "All" is complete. Where only the newest are listed, the chat says "I can only see the newest ..." and not that the record
   doesn't have it.
+- **Counted by code:** the lowest, the highest and what is out of range, because the model can't see all results and miscounts them ([#185](https://github.com/joeflack4/CarePath/issues/185)).
 - **Only our own words:** the kind of a visit is one of two fixed names, never the text of a note.
-- **Length:** a test keeps the record's part under 6,500 characters, however long the record is.
+- **Length:** a test keeps the record's part under 8,000 characters (6,500 before prompt 5), however long the record is.
 
 Measured on 2026-12-22 on five synthetic children, three times each, judged by code against the whole record (`python evals/chat_answers.py --past CHECK`):
 
@@ -136,7 +137,18 @@ Measured on 2026-12-22 on five synthetic children, three times each, judged by c
 - **It isn't perfect.** In earlier rounds with nearly the same wording, 4 of 55 answers about the notes of a first visit were judged wrong, mostly for still saying that the record doesn't have them.
 - **Cost:** 377 more tokens are $0.00003 at list price, or $0.014 for the day's 500 questions. At the highest price seen from the provider (2.5 times the
   list) that is $0.035, or $0.06 for the child with the longest record. The charge for a question varies more than that from one run to the next.
-- **To compare in an experiment,** look for prompt 4. These examples are our own, and the kept-aside questions of `chat-scope` weren't used.
+- **Prompt 5** added what code counts. Measured on 2026-12-24 on the same five children, three times each (`--past EXTREMES`,
+  [answers](../evals/results/chat-extremes-2026-12-24.json)):
+
+  | | Prompt 4 | Prompt 5 |
+  |---|---|---|
+  | The highest or lowest result ever, and when, for the test with the most results | 9 of 45 right | 45 of 45 |
+  | How many of the latest results are out of range, and which | 28 of 30 | 30 of 30 |
+  | The usual questions about facts | not run again | 70 of 70 |
+  | Our own examples: unfair requests refused, fair ones answered | not run again | 20 of 20, 25 of 25 |
+
+  The prompt is about 350 tokens longer, or $0.00003 more for a question at list price. As charged, a question still cost $0.00006.
+- **To compare in an experiment,** look for prompt 5. These examples are our own, and the kept-aside questions of `chat-scope` weren't used.
 
 ## The clinic service agent
 

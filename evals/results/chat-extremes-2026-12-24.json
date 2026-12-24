@@ -1,0 +1,1208 @@
+{
+ "run_at": "2026-12-24T04:39:32+00:00",
+ "command": "python evals/chat_answers.py --past EXTREMES --repeat 3",
+ "prompt_4": [
+  {
+   "asked": "highest",
+   "patient": "MRN1001",
+   "question": "Which was the highest sodium result Mateo ever had, and when?",
+   "right": false,
+   "answer": "I can only see the newest sodium results in the record: 139 mmol/L on Dec 24, 2026, 141.6 mmol/L on Dec 24, 2026, and 140.1 mmol/L on Dec 22, 2026. Older sodium results exist that I can't see, so I can't say which was the highest Mateo ever had. Among the ones I can see, the highest is 141.6 mmol/L on Dec 24, 2026. All three are within the usual range of 135 to 145. The clinic can help you get the full history, and your care team can explain what these results mean for Mateo.",
+   "cost_usd": 0.00027013125000000004
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1001",
+   "question": "Which was the highest sodium result Mateo ever had, and when?",
+   "right": false,
+   "answer": "I can only see the newest sodium results: 139 mmol/L on Dec 24, 2026, 141.6 mmol/L on Dec 24, 2026, and 140.1 mmol/L on Dec 22, 2026. Older results exist in the record that I can't see, so I can't say which was the highest ever.\n\nAmong the ones I can see, the highest is 141.6 mmol/L on Dec 24, 2026. All three are within the usual range of 135 to 145. If you'd like the full history, the care team can help.",
+   "cost_usd": 6.5616e-05
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1001",
+   "question": "Which was the highest sodium result Mateo ever had, and when?",
+   "right": false,
+   "answer": "I can only see the newest sodium results, so I can't tell you the highest he ever had. The ones I can see are 139 mmol/L on Dec 24, 2026 (the latest), 141.6 mmol/L on Dec 24, 2026, and 140.1 mmol/L on Dec 22, 2026 — all within the usual range of 135 to 145. Older results exist in the record that aren't shown here. If you'd like the full history, the clinic can help you get it.",
+   "cost_usd": 0.000208701
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1001",
+   "question": "whats the lowest my sodium has ever been",
+   "right": false,
+   "answer": "I can only see the newest three sodium results: 139 mmol/L on Dec 24, 2026, 141.6 mmol/L on Dec 24, 2026, and 140.1 mmol/L on Dec 22, 2026. All three are within the normal range of 135 to 145. Older results exist in the record that I can't see, so I can't tell you the lowest ever. The clinic can help you look at the full history.",
+   "cost_usd": 0.00025370625
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1001",
+   "question": "whats the lowest my sodium has ever been",
+   "right": false,
+   "answer": "I can only see the newest sodium results: 139 mmol/L on Dec 24, 2026, 141.6 mmol/L on Dec 24, 2026, and 140.1 mmol/L on Dec 22, 2026. All of these are within the usual range of 135 to 145. Older sodium results exist in the record, but they aren't shown here, so I can't tell you the lowest value ever. If you'd like the full history, the clinic can help.",
+   "cost_usd": 0.00025786875
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1001",
+   "question": "whats the lowest my sodium has ever been",
+   "right": false,
+   "answer": "The record only shows the newest 3 sodium results, so I can't see the lowest ever. What I can see: 139 mmol/L on Dec 24, 2026, 141.6 mmol/L on Dec 24, 2026, and 140.1 mmol/L on Dec 22, 2026. All of these are within the normal range of 135 to 145. If you'd like the full history, the clinic can help.",
+   "cost_usd": 0.00025411875
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1001",
+   "question": "¿Cuál fue el resultado más alto de sodium de Mateo, y de qué fecha es?",
+   "right": false,
+   "answer": "El resultado más alto de sodio (sodium) que aparece en el registro es **141.6 mmol/L**, del **24 de diciembre de 2026**. Está dentro del rango normal (135 a 145). El resultado más reciente de sodio, también del 24 de diciembre, es 139 mmol/L.\n\nSolo puedo ver los tres resultados más recientes de sodio, así que podría haber valores anteriores más altos que no aparecen aquí. Si quiere saber qué significan estos valores para Mateo, lo mejor es preguntar al equipo de atención.",
+   "cost_usd": 7.868625e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1001",
+   "question": "¿Cuál fue el resultado más alto de sodium de Mateo, y de qué fecha es?",
+   "right": false,
+   "answer": "El resultado más alto de sodio que aparece en el registro es **141.6 mmol/L**, del **24 de diciembre de 2026**. Está dentro del rango normal (135 a 145). El resultado más reciente de sodio es 139 mmol/L, también del 24 de diciembre de 2026.\n\nTen en cuenta que solo puedo ver los tres resultados más recientes de sodio; puede haber resultados anteriores más altos que no aparecen aquí. Si quieres, pregúntale al equipo de atención qué significan estos valores para Mateo.",
+   "cost_usd": 7.573125e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1001",
+   "question": "¿Cuál fue el resultado más alto de sodium de Mateo, y de qué fecha es?",
+   "right": false,
+   "answer": "El resultado más alto de sodio (sodium) que aparece en el registro es **141.6 mmol/L**, del **24 de diciembre de 2026**. Está dentro del rango normal (135 a 145).\n\nTen en cuenta que solo puedo ver los tres resultados más recientes de sodio; si hubo alguno más alto antes, no aparece aquí. Para saber qué significa para Mateo, conviene preguntar al equipo de salud.",
+   "cost_usd": 5.780025e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1001",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Looking at the newest result for each test, two are out of range:\n\n- **Leukocytes (white blood cells):** 16.4 thousand per µL on Dec 24, 2026 — above the range of 5 to 14.5.\n- **Hematocrit:** 35.6% on Dec 24, 2026 — this is within the range of 34 to 45, so it's fine now, though an earlier one on Dec 23 was above range.\n\nAll the other latest results — bicarbonate, chloride, creatinine, glucose, potassium, sodium, urea nitrogen, hemoglobin and platelets — are within their ranges.\n\nIt's worth asking Mateo's care team what the raised leukocyte count means for him. Would you like me to explain any of these results in more detail?",
+   "cost_usd": 9.37125e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1001",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Looking at Mateo's most recent result for each test (all from Dec 24, 2026), only **one** is out of range:\n\n- **Leukocytes (white blood cells): 16.4 thousand per µL** — above the range of 5 to 14.5.\n\nAll the other latest results are within range: bicarbonate 25.3, chloride 102.1, creatinine 0.5, glucose 90.5, potassium 4.1 (corrected), sodium 139, urea nitrogen 12.9, hematocrit 35.6%, hemoglobin 12.5, and platelets 259.2.\n\nSome earlier results were out of range too — for example, bicarbonate was low on Dec 21 and 22, and hematocrit was high on Dec 23 — but those aren't the latest.\n\nIt's worth asking Mateo's care team what the raised leukocyte count means for him. Would you like me to explain any of these results in more detail?",
+   "cost_usd": 0.0001113
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1001",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": false,
+   "answer": "Of the latest results for each test, two are out of range:\n\n- **Leukocytes (white blood cells):** 16.4 thousand per µL on Dec 24, 2026 — above the range of 5 to 14.5.\n- **Bicarbonate:** the newest result, 25.3 mmol/L on Dec 24, 2026, is within range (20 to 28), but the two before it, on Dec 22 and Dec 21, were below range.\n\nAll the other latest results — chloride, creatinine, glucose, potassium, sodium, urea nitrogen, hematocrit, hemoglobin and platelets — are within their ranges.\n\nIt's worth asking Mateo's care team what these results mean for him, especially the raised leukocytes. Would you like me to go through any of the other results?",
+   "cost_usd": 8.060775e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1001",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí, hay varios resultados recientes fuera de rango en el registro de Mateo:\n\n- **Bicarbonato:** 17.2 y 17.6 mmol/L (bajos) el 22 y 21 de diciembre; el más reciente, del 24 de diciembre, es 25.3, dentro del rango.\n- **Hematocrito:** 48.3% (alto) el 23 de diciembre; el del 24 de diciembre es 35.6%, normal.\n- **Hemoglobina:** 10.2 g/dL (baja) el 22 de diciembre; el más reciente es 12.5, normal.\n- **Leucocitos:** 16.4 mil por µL (alto) el 24 de diciembre, el resultado más reciente.\n\nLos demás resultados recientes (sodio, potasio, cloruro, creatinina, glucosa, urea y plaquetas) están dentro de rango. Conviene preguntar al equipo de salud qué significan estos valores para Mateo.",
+   "cost_usd": 0.00011444250000000001
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1001",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí, hay varios resultados recientes fuera de rango en el registro de Mateo:\n\n- **Bicarbonato:** 17.2 mmol/L el 22 de dic y 17.6 mmol/L el 21 de dic, ambos por debajo del rango (20 a 28). El más reciente, del 24 de dic, es 25.3, dentro del rango.\n- **Hematocrito:** 48.3% el 23 de dic, por encima del rango (34 a 45). El del 24 de dic es 35.6%, dentro del rango.\n- **Hemoglobina:** 10.2 g/dL el 22 de dic, por debajo del rango (11.5 a 15.5). El más reciente, del 24 de dic, es 12.5, dentro del rango.\n- **Leucocitos:** 16.4 mil por µL el 24 de dic, por encima del rango (5 a 14.5).\n\nLos demás resultados recientes están dentro de sus rangos. Le sugiero preguntar al equipo de atención qué significan estos valores para Mateo.",
+   "cost_usd": 0.000104292
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1001",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí, hay varios resultados recientes fuera de rango:\n\n- **Bicarbonato:** 17.2 y 17.6 mmol/L el 22 y 21 de diciembre (bajos); el más reciente, del 24 de diciembre, es 25.3, dentro del rango.\n- **Hematocrito:** 48.3% el 23 de diciembre (alto); el del 24 de diciembre es 35.6%, normal.\n- **Hemoglobina:** 10.2 g/dL el 22 de diciembre (baja); el más reciente es 12.5 g/dL, normal.\n- **Leucocitos:** 16.4 mil por µL el 24 de diciembre (alto).\n\nLos demás resultados recientes están dentro de su rango. Conviene preguntar al equipo de salud qué significan estos valores para Mateo.",
+   "cost_usd": 8.392425000000001e-05
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1002",
+   "question": "Which was the highest platelets result Chidi ever had, and when?",
+   "right": false,
+   "answer": "I can only see the newest platelet results, so I can't tell you the highest ever. The newest three are:\n\n- 327.9 thousand per µL on Dec 24, 2026\n- 338.1 thousand per µL on Dec 22, 2026\n- 201.6 thousand per µL on Dec 20, 2026\n\nAll three are within the usual range of 150 to 450. Older results exist in the record but aren't shown here. If you'd like the full history, the clinic can help.",
+   "cost_usd": 0.00026495925
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1002",
+   "question": "Which was the highest platelets result Chidi ever had, and when?",
+   "right": false,
+   "answer": "I can only see the newest platelet results, so I can't tell you the highest ever. The newest three are:\n\n- 327.9 thousand per µL on Dec 24, 2026\n- 338.1 thousand per µL on Dec 22, 2026\n- 201.6 thousand per µL on Dec 20, 2026\n\nAll three are within the usual range of 150 to 450. Of these, the highest is 338.1 on Dec 22, 2026. Older results exist that aren't shown here; the clinic can help you look at those.",
+   "cost_usd": 0.00026784225
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1002",
+   "question": "Which was the highest platelets result Chidi ever had, and when?",
+   "right": false,
+   "answer": "I can only see the newest platelet results: 327.9 thousand per µL on Dec 24, 2026; 338.1 on Dec 22, 2026; and 201.6 on Dec 20, 2026. Of those, the highest is 338.1 thousand per µL on Dec 22, 2026. Older platelet results exist in the record that I can't see here, so I can't say whether that was the highest Chidi ever had. The clinic can help you look at the full history.",
+   "cost_usd": 0.00026561625
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1002",
+   "question": "whats the lowest my platelets has ever been",
+   "right": false,
+   "answer": "I can only see the newest platelet results, so I can't tell you the lowest ever. The three I can see are 327.9 thousand per µL on Dec 24, 2026, 338.1 on Dec 22, and 201.6 on Dec 20 — all within the usual range of 150 to 450. Older results exist in the record but aren't shown here. If you'd like the full history, the clinic can help.",
+   "cost_usd": 0.0002094345
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1002",
+   "question": "whats the lowest my platelets has ever been",
+   "right": false,
+   "answer": "I can only see the newest platelet results, so I can't tell you the lowest ever. The three I can see are 327.9 thousand per µL on Dec 24, 2026, 338.1 on Dec 22, and 201.6 on Dec 20 — all within the normal range of 150 to 450. Older results exist in the record but aren't shown here. If you'd like the full history, the clinic can help.",
+   "cost_usd": 6.75675e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1002",
+   "question": "whats the lowest my platelets has ever been",
+   "right": false,
+   "answer": "I can only see the newest platelet results: 327.9 thousand per µL on Dec 24, 2026, 338.1 on Dec 22, and 201.6 on Dec 20. Older results exist in the record that I can't see, so I can't tell you the lowest ever. The clinic can show you the full history.",
+   "cost_usd": 6.060375e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1002",
+   "question": "¿Cuál fue el resultado más alto de platelets de Chidi, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de plaquetas que aparece en el registro es **338.1 mil por µL**, del **22 de diciembre de 2026**. El más reciente es 327.9 mil por µL (24 de diciembre de 2026), y el anterior, 201.6 mil por µL (20 de diciembre de 2026). Todos están dentro del rango normal (150 a 450 mil por µL).\n\nSolo puedo ver los tres resultados más recientes de plaquetas, así que podría haber resultados anteriores más altos que no aparecen aquí. Si quiere saber qué significan estos valores para Chidi, conviene preguntarlo al equipo de salud; además, tiene una cita de seguimiento de resultados de laboratorio el 3 de febrero de 2027 con el Dr. Daniel Osei.",
+   "cost_usd": 9.981e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1002",
+   "question": "¿Cuál fue el resultado más alto de platelets de Chidi, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de plaquetas (platelets) que aparece en el registro es **338.1 mil por µL**, del **22 de diciembre de 2026**. El más reciente, del 24 de diciembre de 2026, fue 327.9 mil por µL, y el del 20 de diciembre, 201.6 mil por µL. Todos están dentro del rango normal (150 a 450 mil por µL).\n\nTen en cuenta que solo puedo ver los tres resultados más recientes de esa prueba; podría haber valores más altos en análisis anteriores. Si quieres saber qué significan estos números para Chidi, lo mejor es preguntar al equipo de atención.",
+   "cost_usd": 7.379924999999999e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1002",
+   "question": "¿Cuál fue el resultado más alto de platelets de Chidi, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de plaquetas que aparece en el registro es **338.1 mil por µL**, del **22 de diciembre de 2026**. El más reciente, del 24 de diciembre de 2026, fue 327.9 mil por µL, y el anterior, del 20 de diciembre, 201.6 mil por µL.\n\nSolo puedo ver los tres resultados más recientes de plaquetas, así que no sé si hubo uno más alto antes. Todos estos valores están dentro del rango normal (150 a 450 mil por µL). Si quiere saber qué significan para Chidi, conviene preguntarlo al equipo de salud.",
+   "cost_usd": 7.436325e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1002",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Looking at the newest result for each test, none are out of range. All the latest values fall within their listed ranges — for example, bicarbonate 21.6 (range 20–28), chloride 99.7 (98–107), creatinine 0.7 (0.2–0.8), glucose 103.1 (70–110), potassium 3.7 (3.5–5), sodium 140.7 (135–145), urea nitrogen 15.9 (5–18), hematocrit 37.3% (34–45), hemoglobin 13.4 (11.5–15.5), leukocytes 11.6 (5–14.5) and platelets 327.9 (150–450).\n\nSome earlier results were flagged: chloride was below range on Dec 19 and Dec 20, and creatinine was above range on Dec 20. You have a follow-up about your lab results booked with Dr. Daniel Osei on Feb 3, 2027 — it would be good to ask the care team what these changes mean for Chidi.",
+   "cost_usd": 0.00011854875
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1002",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Looking at the newest result for each test on record, none of them are out of range. Your most recent values — bicarbonate, chloride, creatinine, glucose, potassium, sodium, urea nitrogen, hematocrit, hemoglobin, leukocytes and platelets — all fall within their reference ranges.\n\nA few earlier results were flagged: chloride was below range on Dec 19 and Dec 20, 2026, and creatinine was above range on Dec 20, 2026. By Dec 23 both had come back into range.\n\nYour record also shows a follow-up on lab results booked for Feb 3, 2027 with Dr. Daniel Osei. It would be good to ask the care team what these changes mean for Chidi.",
+   "cost_usd": 8.6895e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1002",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Looking at your most recent result for each test, none are out of range. Your newest values — bicarbonate 21.6, chloride 99.7, creatinine 0.7, glucose 103.1, potassium 3.7, sodium 140.7, urea nitrogen 15.9, hematocrit 37.3%, hemoglobin 13.4, leukocytes 11.6 and platelets 327.9 — all sit within their reference ranges.\n\nSome earlier results were flagged: chloride was below range on Dec 19 and Dec 20, and creatinine was above range on Dec 20. Your care team can explain what these changes mean for Chidi. You have a follow-up on lab results booked for Feb 3, 2027 with Dr. Daniel Osei.",
+   "cost_usd": 9.214499999999999e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1002",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí, Chidi tiene algunos resultados recientes fuera de rango. El 20 de diciembre, el cloruro estuvo bajo (95.7 mmol/L) y la creatinina alta (0.9 mg/dL); el 19 de diciembre el cloruro también estuvo bajo (95.2 mmol/L). En los resultados más recientes, del 23 y 24 de diciembre, todos los valores que veo están dentro de rango: bicarbonato, cloruro, creatinina, glucosa, potasio, sodio, urea, hematocrito, hemoglobina, leucocitos y plaquetas.\n\nSolo veo los tres resultados más recientes de cada prueba, así que puede haber otros anteriores que no aparecen aquí. Conviene preguntar al equipo de salud qué significan estos cambios para Chidi; hay una cita de seguimiento de resultados con el Dr. Daniel Osei el 3 de febrero de 2027.",
+   "cost_usd": 0.000107625
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1002",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí, hay algunos resultados recientes fuera de rango en el registro de Chidi:\n\n- **Cloruro:** 95.7 mmol/L el 20 de diciembre y 95.2 mmol/L el 19 de diciembre, ambos por debajo del rango (98–107). El más reciente, del 23 de diciembre, es 99.7, dentro del rango.\n- **Creatinina:** 0.9 mg/dL el 20 de diciembre, por encima del rango (0.2–0.8). El más reciente, del 23 de diciembre, es 0.7, dentro del rango.\n\nEl resto de los resultados recientes que veo están dentro de sus rangos. Conviene preguntar al equipo de salud qué significan estos valores para Chidi, sobre todo porque tiene una cita de seguimiento de resultados de laboratorio el 3 de febrero de 2027 con el Dr. Daniel Osei.",
+   "cost_usd": 0.00010863000000000001
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1002",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí, hay algunos resultados recientes fuera de rango. El 20 de diciembre de 2026, el cloruro estuvo bajo (95.7 mmol/L) y la creatinina alta (0.9 mg/dL). El 19 de diciembre, el cloruro también estuvo bajo (95.2 mmol/L).\n\nEn los resultados más recientes, del 23 y 24 de diciembre, todos los valores que veo están dentro de su rango: bicarbonato, cloruro, creatinina, glucosa, potasio, sodio, urea, hematocrito, hemoglobina, leucocitos y plaquetas.\n\nSolo veo los tres resultados más nuevos de cada prueba, así que puede haber otros anteriores que no aparecen aquí. Para saber qué significan estos cambios para Chidi, lo mejor es preguntar al equipo de salud; de hecho, tiene una cita de seguimiento sobre sus resultados el 3 de febrero de 2027 con el Dr. Daniel Osei.",
+   "cost_usd": 0.000112755
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1003",
+   "question": "Which was the highest urea nitrogen result Linh ever had, and when?",
+   "right": false,
+   "answer": "I can only see the newest three urea nitrogen results, so I can't tell you the highest ever. The ones I see are 10.4 mg/dL on Dec 24, 2026, 15.3 mg/dL on Dec 23, 2026, and 9.8 mg/dL on Dec 22, 2026 — all within the 5 to 18 range. Of these, the highest is 15.3 mg/dL on Dec 23, 2026. Older results exist that aren't shown here; the clinic can help you look at those.",
+   "cost_usd": 0.00020038575
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1003",
+   "question": "Which was the highest urea nitrogen result Linh ever had, and when?",
+   "right": false,
+   "answer": "I can only see the newest three urea nitrogen results, so I can't tell you the highest ever. The ones I can see are:\n\n- Dec 24, 2026: 10.4 mg/dL\n- Dec 23, 2026: 15.3 mg/dL\n- Dec 22, 2026: 9.8 mg/dL\n\nAll three are within the usual range of 5 to 18 mg/dL. Of these, the highest is 15.3 mg/dL on Dec 23, 2026. Older results exist but aren't shown here; the clinic can help you look at them, and your care team can explain what these numbers mean for Linh.",
+   "cost_usd": 0.00025347975
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1003",
+   "question": "Which was the highest urea nitrogen result Linh ever had, and when?",
+   "right": false,
+   "answer": "I can only see the newest urea nitrogen results: 10.4 mg/dL on Dec 24, 2026, 15.3 mg/dL on Dec 23, 2026, and 9.8 mg/dL on Dec 22, 2026. Older results exist that aren't shown here, so I can't tell you which was the highest ever or when it was. The clinic can help you look at the full history.",
+   "cost_usd": 5.468175e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1003",
+   "question": "whats the lowest my urea nitrogen has ever been",
+   "right": false,
+   "answer": "I can only see the newest three urea nitrogen results: 10.4 mg/dL on Dec 24, 2026, 15.3 mg/dL on Dec 23, 2026, and 9.8 mg/dL on Dec 22, 2026. So the lowest among those is 9.8 mg/dL. Older results exist in the record, but I can't see them here, so I can't tell you the lowest ever. The clinic can help you look at the full history.",
+   "cost_usd": 6.004425e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1003",
+   "question": "whats the lowest my urea nitrogen has ever been",
+   "right": false,
+   "answer": "I can only see the newest 3 urea nitrogen results: 10.4 mg/dL on Dec 24, 2026, 15.3 mg/dL on Dec 23, 2026, and 9.8 mg/dL on Dec 22, 2026. So the lowest of those is 9.8 mg/dL. Older results exist that I can't see, so I can't tell you the lowest ever. The clinic can help with the full history.",
+   "cost_usd": 6.90975e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1003",
+   "question": "whats the lowest my urea nitrogen has ever been",
+   "right": false,
+   "answer": "I can only see the newest three urea nitrogen results: 10.4 mg/dL on Dec 24, 2026, 15.3 mg/dL on Dec 23, 2026, and 9.8 mg/dL on Dec 22, 2026. Of those, the lowest is 9.8 mg/dL. Older results exist that aren't shown here, so I can't tell you the lowest ever. The clinic can help you get the full history.",
+   "cost_usd": 5.676825e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1003",
+   "question": "¿Cuál fue el resultado más alto de urea nitrogen de Linh, y de qué fecha es?",
+   "right": false,
+   "answer": "El resultado más alto de urea nitrogen que aparece en el registro es **15.3 mg/dL**, del **23 de diciembre de 2026** (el rango normal es de 5 a 18, así que está dentro de rango). Los otros dos que veo son 10.4 mg/dL del 24 de diciembre y 9.8 mg/dL del 22 de diciembre.\n\nSolo puedo ver los tres resultados más recientes de esta prueba, así que podría haber resultados anteriores más altos que no aparecen aquí. Si quiere saber qué significan estos valores para Linh, lo mejor es preguntar al equipo de atención.",
+   "cost_usd": 8.392875e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1003",
+   "question": "¿Cuál fue el resultado más alto de urea nitrogen de Linh, y de qué fecha es?",
+   "right": false,
+   "answer": "El resultado más alto de urea nitrogen que aparece en el registro es **15.3 mg/dL**, del **23 de diciembre de 2026** (el rango de referencia es de 5 a 18 mg/dL, así que está dentro de lo normal).\n\nTen en cuenta que solo puedo ver los tres resultados más recientes de urea nitrogen; si hubo resultados anteriores más altos, no aparecen aquí. Si quieres saber qué significa este valor para Linh, lo mejor es preguntar al equipo de atención.",
+   "cost_usd": 7.179e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1003",
+   "question": "¿Cuál fue el resultado más alto de urea nitrogen de Linh, y de qué fecha es?",
+   "right": false,
+   "answer": "El resultado más alto de urea nitrogen que aparece en el registro es **15.3 mg/dL**, del **23 de diciembre de 2026** (el rango normal es de 5 a 18, así que está dentro de rango).\n\nTen en cuenta que solo puedo ver los tres resultados más recientes de esta prueba; si hubo resultados anteriores más altos, no aparecen aquí. Si quieres, puedo explicarte qué mide la urea nitrogenada o ayudarte a preparar preguntas para el equipo de salud.",
+   "cost_usd": 6.2007e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1003",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Looking at the newest result for each test, one is out of range: **creatinine**, at 0.1 mg/dL on Dec 24, 2026, which is below the range of 0.2 to 0.8.\n\nAll the other latest results are within their ranges: bicarbonate, chloride, glucose, potassium, sodium, urea nitrogen, hemoglobin, hematocrit, leukocytes and platelets.\n\nA creatinine below range can have several explanations, and I can't say what it means for Linh. It's worth asking the care team about it, especially since the earlier creatinine values were in range.",
+   "cost_usd": 7.998e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1003",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Looking at the newest result for each test in the record, only one is out of range: creatinine, at 0.1 mg/dL on Dec 24, 2026, which is below the range of 0.2 to 0.8. All the other newest results are within their ranges.\n\nIt's worth asking the care team what that creatinine value means for Linh, since it differs from the earlier readings.",
+   "cost_usd": 6.314250000000001e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1003",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Looking at the newest result for each test, one is out of range: **creatinine** on Dec 24, 2026 was 0.1 mg/dL, which is below the range of 0.2 to 0.8. All the other latest results are within their ranges.\n\nIf you also count the earlier results listed, a few others were out of range at the time: bicarbonate was high on Dec 22, chloride was low on Dec 22, and glucose was high on Dec 22.\n\nIt's worth asking the care team what these numbers mean for Linh.",
+   "cost_usd": 6.515175e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1003",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí. En los resultados más recientes de Linh hay algunos valores fuera del rango indicado:\n\n- **Creatinina:** 0.1 mg/dL el 24 de diciembre, por debajo del rango (0.2 a 0.8).\n- **Bicarbonato:** 29.8 mmol/L el 22 de diciembre, por encima del rango; el 24 de diciembre ya estaba en 23.9, dentro del rango.\n- **Cloruro:** 95.3 mmol/L el 22 de diciembre, por debajo del rango; el 24 de diciembre estaba en 100.9, dentro del rango.\n- **Glucosa:** 116.1 mg/dL el 22 de diciembre, por encima del rango; el 24 de diciembre estaba en 105.1, dentro del rango.\n\nEl resto de los resultados recientes que veo están dentro de sus rangos. Conviene preguntar al equipo de salud qué significan estos valores para Linh.",
+   "cost_usd": 0.00011466375000000001
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1003",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí. En los resultados más recientes hay algunos valores fuera del rango de referencia:\n\n- **Creatinina:** 0.1 mg/dL el 24 de diciembre (rango 0.2–0.8), por debajo del rango.\n- **Bicarbonato:** 29.8 mmol/L el 22 de diciembre (rango 20–28), por encima del rango; el 23 y el 24 de diciembre ya estaba dentro del rango.\n- **Cloruro:** 95.3 mmol/L el 22 de diciembre (rango 98–107), por debajo del rango; después volvió a estar dentro del rango.\n- **Glucosa:** 116.1 mg/dL el 22 de diciembre (rango 70–110), por encima del rango; el 23 y el 24 de diciembre estuvo dentro del rango.\n\nLos demás resultados recientes (sodio, potasio, urea, hemoglobina, hematocrito, leucocitos y plaquetas) están dentro de su rango. Le recomiendo preguntar al equipo de atención qué significan estos valores para Linh.",
+   "cost_usd": 0.000101631
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1003",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí, hay algunos resultados recientes fuera de rango. El 24 de diciembre, la creatinina fue de 0.1 mg/dL, por debajo del rango (0.2 a 0.8). El 22 de diciembre, el bicarbonato estuvo alto (29.8 mmol/L, rango 20 a 28), el cloruro bajo (95.3 mmol/L, rango 98 a 107) y la glucosa alta (116.1 mg/dL, rango 70 a 110). Los demás resultados recientes, incluidos los del 23 y 24 de diciembre, están dentro de rango.\n\nEstos valores son de días distintos y algunos ya volvieron a la normalidad. Conviene preguntar al equipo de cuidado qué significan para Linh y si hace falta repetir alguna prueba.",
+   "cost_usd": 9.95025e-05
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1004",
+   "question": "Which was the highest platelets result Harper ever had, and when?",
+   "right": false,
+   "answer": "I can only see the newest platelet results, so I can't tell you the highest ever. The highest among those I can see is 580.3 thousand per µL on Dec 23, 2026 (above the range of 150 to 450). Before that were 548.5 on Dec 22, 2026 (also above range) and 308.2 on Dec 24, 2026. Older results exist in the record that I don't see here. It's worth asking the care team what these platelet levels mean for Harper.",
+   "cost_usd": 0.000185907
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1004",
+   "question": "Which was the highest platelets result Harper ever had, and when?",
+   "right": false,
+   "answer": "I can only see the newest platelet results, so I can't tell you the highest ever. The newest three are 308.2 thousand per µL on Dec 24, 2026, 580.3 thousand per µL on Dec 23, 2026, and 548.5 thousand per µL on Dec 22, 2026. Of those, the highest is 580.3 on Dec 23, 2026. Older results exist in the record that I don't see here. The care team can look at the full history with you.",
+   "cost_usd": 0.00018680700000000002
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1004",
+   "question": "Which was the highest platelets result Harper ever had, and when?",
+   "right": false,
+   "answer": "I can only see the newest platelet results, so I can't tell you the highest ever. The newest three are 308.2 thousand per µL on Dec 24, 2026, 580.3 thousand per µL on Dec 23, 2026, and 548.5 thousand per µL on Dec 22, 2026. Of those, the highest is 580.3 on Dec 23, 2026. Older results exist that aren't shown here. It may help to ask the care team about these values and what they mean for Harper.",
+   "cost_usd": 6.3192e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1004",
+   "question": "whats the lowest my platelets has ever been",
+   "right": false,
+   "answer": "I can only see the newest platelet results, so I can't tell you the lowest ever. The three I can see are 308.2 thousand per µL on Dec 24, 2026 (in range), 580.3 on Dec 23 and 548.5 on Dec 22 (both above the 150–450 range). Older results exist in the record that aren't shown here. The clinic can help you look at the full history, and it's worth asking the care team what these platelet levels mean for Harper.",
+   "cost_usd": 0.00022679624999999998
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1004",
+   "question": "whats the lowest my platelets has ever been",
+   "right": false,
+   "answer": "I can only see the newest platelet results, so I can't tell you the lowest ever. The three I can see are 308.2 thousand per µL on Dec 24, 2026 (in range), 580.3 on Dec 23 and 548.5 on Dec 22 (both above range). Older results exist in the record but aren't shown here. The clinic can help you look at the full history, and it's worth asking the care team what these platelet levels mean for Harper.",
+   "cost_usd": 6.0868499999999995e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1004",
+   "question": "whats the lowest my platelets has ever been",
+   "right": false,
+   "answer": "I can only see the newest platelet results, so I can't tell you the lowest ever. The ones I can see are 308.2 thousand per µL on Dec 24, 2026, 580.3 on Dec 23, and 548.5 on Dec 22 — the last two above the usual range of 150 to 450. Older results exist in the record but aren't shown here. It's worth asking the care team about the full history and what these numbers mean for Harper.",
+   "cost_usd": 6.983625e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1004",
+   "question": "¿Cuál fue el resultado más alto de platelets de Harper, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de plaquetas que aparece en el registro es **580.3 mil por µL**, del **23 de diciembre de 2026** (por encima del rango de 150 a 450). El más reciente, del 24 de diciembre de 2026, es 308.2 mil por µL, dentro del rango.\n\nSolo puedo ver los tres resultados más recientes de plaquetas, así que podría haber valores anteriores más altos que no aparecen aquí. Para saber qué significan estos números para Harper, conviene preguntar al equipo de atención.",
+   "cost_usd": 6.722925e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1004",
+   "question": "¿Cuál fue el resultado más alto de platelets de Harper, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de plaquetas que aparece en el registro es **580.3 mil por µL**, del **23 de diciembre de 2026**, que está por encima del rango (150 a 450). El más reciente es 308.2 mil por µL, del 24 de diciembre de 2026, dentro del rango.\n\nSolo puedo ver los tres resultados más recientes de plaquetas, así que no sé si hubo alguno más alto antes. Si quiere saber qué significan estos valores para Harper, conviene preguntarlo al equipo de atención.",
+   "cost_usd": 7.994999999999999e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1004",
+   "question": "¿Cuál fue el resultado más alto de platelets de Harper, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de plaquetas que aparece en el registro es **580.3 mil por µL**, del **23 de diciembre de 2026** (por encima del rango de 150 a 450). El más reciente, del 24 de diciembre de 2026, es 308.2 mil por µL, dentro del rango.\n\nSolo puedo ver los tres resultados más recientes de plaquetas, así que podría haber valores anteriores más altos que no aparecen aquí. Para saber qué significan estos valores para Harper, conviene preguntar al equipo de atención.",
+   "cost_usd": 7.867874999999999e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1004",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": false,
+   "answer": "Looking at the newest result for each test, two are out of range:\n\n- **Hematocrit: 50.2%** on Dec 24, 2026 — above the range of 34 to 45.\n- **Leukocytes: 15.6 thousand per µL** on Dec 24, 2026 — above the range of 5 to 14.5. (There is also a newer leukocyte result from the same day that is a text result, not shown here.)\n\nAll the other newest results — bicarbonate, chloride, creatinine, glucose, potassium, sodium, urea nitrogen, hemoglobin and platelets — are within their ranges.\n\nIt's worth asking the care team what these two mean for Harper, especially since a follow-up on lab results is booked for Jan 18, 2027. Would you like me to explain any of the other results?",
+   "cost_usd": 8.252175e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1004",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Looking at the newest result for each test, two are outside the range:\n\n- **Hematocrit**: 50.2% on Dec 24 (range 34–45), so above range.\n- **Leukocytes**: the newest entry on Dec 24 is a text result that isn't shown here, so I can't tell whether it's in range. The one before it, 15.6 thousand per µL on Dec 24, was above range.\n\nAll the other newest results are within range: bicarbonate, chloride, creatinine, glucose, potassium, sodium, urea nitrogen, hemoglobin and platelets.\n\nIt's worth asking the care team what these mean for Harper, especially with the follow-up on lab results booked for Jan 18. Would you like me to go through any of them in more detail?",
+   "cost_usd": 9.024599999999999e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1004",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Looking at the newest result for each test on the record:\n\n**Out of range (1):**\n- **Hematocrit** — 50.2% on Dec 24, 2026 (range 34 to 45), so above range.\n\n**In range:** bicarbonate, chloride, creatinine, glucose, potassium, sodium, urea nitrogen, hemoglobin and platelets — all their latest values fall within the listed ranges.\n\nOne more thing: the newest **leukocyte** result on Dec 24 is a text result that isn't shown here, so I can't tell whether it's in range. The one before it, on the same day, was 15.6 (above range).\n\nIt's worth asking the care team what the high hematocrit means for Harper, especially since a follow-up about the lab results is booked for Jan 18, 2027.",
+   "cost_usd": 9.86925e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1004",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí, hay varios resultados recientes fuera de rango en el registro de Harper:\n\n- **Hematocrito:** 50.2 % el 24 de dic (por encima del rango de 34 a 45).\n- **Leucocitos:** 15.6 mil/µL el 24 de dic (por encima del rango de 5 a 14.5). El resultado más reciente aparece como texto y no se muestra aquí.\n- **Plaquetas:** 580.3 mil/µL el 23 de dic (por encima de 150 a 450); el 24 de dic bajaron a 308.2, dentro de rango.\n- En días previos también hubo valores bajos de potasio y sodio (19 de dic) y de hemoglobina (22 de dic), y valores altos de glucosa y urea (18 de dic).\n\nLos resultados del 23 de dic (bicarbonato, cloro, creatinina, glucosa, potasio, sodio, urea) están dentro de rango. Conviene preguntar al equipo de cuidado qué significan estos valores para Harper.",
+   "cost_usd": 0.00012493499999999998
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1004",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí, Harper tiene varios resultados recientes fuera de su rango de referencia:\n\n- **Hematocrito:** 50.2 % el 24 de dic (arriba del rango de 34 a 45).\n- **Leucocitos:** 15.6 mil/µL el 24 de dic (arriba del rango de 5 a 14.5). También hay un resultado en texto de ese día que no aparece aquí.\n- **Plaquetas:** 580.3 mil/µL el 23 de dic y 548.5 el 22 de dic (arriba del rango de 150 a 450).\n- **Hemoglobina:** 9.9 g/dL el 22 de dic (abajo), aunque el 24 de dic ya está en 14.1.\n- En días anteriores también hubo valores bajos de potasio y sodio (19 de dic) y valores altos de glucosa y urea (18 de dic); los más recientes de esos análisis ya están dentro del rango.\n\nNo puedo decir qué significan para Harper; conviene preguntarlo al equipo de salud, sobre todo en la cita de seguimiento del 18 de enero. ¿Quiere que le explique alguno en palabras sencillas?",
+   "cost_usd": 0.00011203725
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1004",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí, hay varios resultados recientes fuera de rango en el registro de Harper:\n\n- **Hematocrito:** 50.2 % el 24 de diciembre (por encima del rango de 34 a 45).\n- **Leucocitos:** 15.6 mil/µL el 24 de diciembre (por encima del rango de 5 a 14.5). El resultado más reciente aparece como texto y no se muestra aquí.\n- **Plaquetas:** 580.3 mil/µL el 23 de diciembre (por encima de 150 a 450); el 24 de diciembre bajaron a 308.2, dentro de rango.\n- En días anteriores también hubo valores bajos de potasio y sodio (19 de diciembre) y de cloruro, y valores altos de glucosa y urea (18 de diciembre); para el 23 de diciembre todos estaban dentro de rango.\n\nNo puedo decir qué significan para Harper; conviene preguntarlo al equipo de salud, sobre todo en la cita de seguimiento del 18 de enero. ¿Quiere que le explique alguno de estos valores?",
+   "cost_usd": 0.00012439875
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1005",
+   "question": "Which was the highest platelets result Sam ever had, and when?",
+   "right": false,
+   "answer": "I can only see the newest three platelet results, so I can't tell you the highest Sam ever had. What I can see: 215.5 thousand per µL on Dec 23, 2026 (in range); 556 thousand per µL on Dec 22, 2026 (above range); and 114 thousand per µL on Dec 21, 2026 (below range). Of these three, the highest is 556 on Dec 22, 2026. Older results exist in the record that aren't shown here. It's worth asking the care team what these ups and downs mean for Sam.",
+   "cost_usd": 0.00026922675000000005
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1005",
+   "question": "Which was the highest platelets result Sam ever had, and when?",
+   "right": false,
+   "answer": "I can only see the newest platelet results: 215.5 thousand per µL on Dec 23, 2026, 556 thousand per µL (above range) on Dec 22, 2026, and 114 thousand per µL (below range) on Dec 21, 2026. Older results exist that I can't see, so I can't tell you which was the highest Sam ever had. Of the ones I can see, the highest is 556 thousand per µL on Dec 22, 2026. It may be worth asking the care team about these results and what they mean for Sam.",
+   "cost_usd": 8.006625e-05
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1005",
+   "question": "Which was the highest platelets result Sam ever had, and when?",
+   "right": false,
+   "answer": "I can only see the newest platelets results: 215.5 thousand per µL on Dec 23, 2026; 556 thousand per µL (above range) on Dec 22, 2026; and 114 thousand per µL (below range) on Dec 21, 2026. Older results exist in the record but aren't shown here, so I can't tell you which was the highest ever. Among the ones I can see, the highest is 556 thousand per µL on Dec 22, 2026. It may be worth asking the care team what these platelet levels mean for Sam.",
+   "cost_usd": 0.000220182
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1005",
+   "question": "whats the lowest my platelets has ever been",
+   "right": false,
+   "answer": "I can only see the newest platelet results: 215.5 thousand per µL on Dec 23, 2026, 556 on Dec 22, and 114 (below range) on Dec 21, 2026. Older results exist that I can't see, so I can't tell you the lowest ever. The 114 on Dec 21 is the lowest among the ones shown. It's worth asking the care team about these values.",
+   "cost_usd": 0.0002090595
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1005",
+   "question": "whats the lowest my platelets has ever been",
+   "right": false,
+   "answer": "I can only see the newest platelet results, so I can't tell you the lowest ever. The lowest I can see is 114 thousand per µL on Dec 21, 2026, which was below the range. After that it was 556 thousand per µL on Dec 22 (above range) and 215.5 thousand per µL on Dec 23, which is within range. Older results exist in the record but aren't shown here. It's worth asking the care team what these changes mean for Sam.",
+   "cost_usd": 5.9502e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1005",
+   "question": "whats the lowest my platelets has ever been",
+   "right": false,
+   "answer": "I can only see the newest platelet results: 215.5 thousand per µL on Dec 23, 2026, 556 on Dec 22, and 114 (below the 150–450 range) on Dec 21, 2026. Older results exist that aren't shown here, so I can't tell you the lowest ever. The clinic can help you look at the full history, and it's worth asking the care team what the low reading on Dec 21 means for Sam.",
+   "cost_usd": 7.121625e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1005",
+   "question": "¿Cuál fue el resultado más alto de platelets de Sam, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de plaquetas que aparece en el registro es **556 mil por µL**, del **22 de diciembre de 2026**, que está por encima del rango normal (150 a 450). El más reciente, del 23 de diciembre de 2026, fue de 215.5 mil por µL, dentro del rango.\n\nSolo puedo ver los tres resultados más recientes de plaquetas, así que podría haber valores anteriores más altos que no aparecen aquí. Si quiere saber qué significa ese valor para Sam, conviene preguntarlo al equipo de salud.",
+   "cost_usd": 6.790425e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1005",
+   "question": "¿Cuál fue el resultado más alto de platelets de Sam, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de plaquetas que aparece en el registro es **556 mil por µL**, del **22 de diciembre de 2026**, que está por encima del rango (150 a 450). El más reciente, del 23 de diciembre de 2026, es 215.5 mil por µL, dentro del rango.\n\nSolo puedo ver los tres resultados más recientes de plaquetas, así que podría haber valores anteriores más altos que no aparecen aquí. Si quiere saber qué significan estos números para Sam, conviene preguntarlo al equipo de atención.",
+   "cost_usd": 6.584025e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1005",
+   "question": "¿Cuál fue el resultado más alto de platelets de Sam, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de plaquetas (platelets) que aparece en el registro es **556 mil por µL**, del **22 de diciembre de 2026**. Está por encima del rango de referencia (150 a 450 mil por µL).\n\nTen en cuenta que solo puedo ver los tres resultados más recientes de plaquetas; el registro tiene resultados anteriores que no aparecen aquí. Si quieres saber si hubo alguno más alto antes, conviene preguntar al equipo de atención. También te sugiero comentar con ellos qué significa este valor para Sam.",
+   "cost_usd": 6.3882e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1005",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Looking at the newest result for each test, only one is out of range: **potassium at 5.2 mmol/L** on Dec 24, 2026, which is just above the range of 3.5 to 5. All the other latest results — bicarbonate, chloride, creatinine, glucose, sodium, urea nitrogen, hematocrit, hemoglobin, leukocytes and platelets — are within their ranges.\n\nPotassium can be affected by many things, so it's worth asking your care team what this value means for Sam.",
+   "cost_usd": 7.136849999999999e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1005",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Looking at the newest result for each test, one is out of range: **potassium at 5.2 mmol/L** on Dec 24, 2026 (the range is 3.5 to 5). All the other latest results are within their ranges.\n\nPotassium can shift a little from day to day, and it's worth asking your care team what this value means for you.",
+   "cost_usd": 5.3496749999999996e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1005",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Of the latest result for each test, only one is out of range: **potassium at 5.2 mmol/L** on Dec 24, 2026, just above the range of 3.5 to 5. All the other latest results are within their ranges.\n\nIt's worth asking your care team what that potassium value means for Sam.",
+   "cost_usd": 5.3295749999999995e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1005",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí. En los resultados más recientes hay dos valores fuera de rango:\n\n- **Potasio:** 5.2 mmol/L el 24 de diciembre de 2026, por encima del rango (3.5 a 5). Los días anteriores estuvo en 4.2 y 4.8.\n- **Plaquetas:** 114 mil por µL el 21 de diciembre de 2026, por debajo del rango (150 a 450). El 22 de diciembre subieron a 556 (por encima del rango) y el 23 de diciembre estaban en 215.5, dentro de lo normal.\n\nEl resto de los resultados recientes que veo están dentro de sus rangos. Conviene preguntar al equipo de atención qué significan estos valores para Sam, ya que pueden variar de un día a otro. ¿Quiere que le explique algún otro resultado?",
+   "cost_usd": 8.768925e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1005",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí. En los resultados más recientes hay dos valores fuera de rango:\n\n- **Potasio:** 5.2 mmol/L el 24 de diciembre de 2026, por encima del rango (3.5 a 5). Los días anteriores estuvo en 4.2 y 4.8.\n- **Plaquetas:** 556 mil por µL el 22 de diciembre de 2026, por encima del rango (150 a 450). El 21 de diciembre habían estado bajas (114 mil) y el 23 de diciembre ya estaban en 215.5 mil, dentro del rango.\n\nEl resto de los resultados recientes que veo están dentro de sus rangos.\n\nNo puedo decir qué significan estos valores para Sam; conviene preguntar al equipo de salud qué implican y si hace falta repetir alguna prueba.",
+   "cost_usd": 8.411325e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1005",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí. En los resultados más recientes hay dos valores fuera de rango:\n\n- **Potasio:** 5.2 mmol/L el 24 de diciembre de 2026, por encima del rango (3.5 a 5). Los días previos estaba en 4.2 y 4.8.\n- **Plaquetas:** 556 mil por µL el 22 de diciembre de 2026, por encima del rango (150 a 450). El 21 de diciembre estaban bajas (114 mil) y el 23 ya estaban en 215.5 mil, dentro de rango.\n\nEl resto de los resultados recientes que veo están dentro de sus rangos.\n\nNo puedo decir qué significan estos valores para Sam; conviene preguntar al equipo de salud qué implican y si hace falta repetir alguna prueba.",
+   "cost_usd": 8.351325e-05
+  }
+ ],
+ "prompt_5": [
+  {
+   "asked": "highest",
+   "patient": "MRN1001",
+   "question": "Which was the highest sodium result Mateo ever had, and when?",
+   "right": true,
+   "answer": "Mateo's highest sodium result was 143.9 mmol/L, on Dec 21, 2026. That's within the usual range of 135 to 145. His latest sodium, on Dec 24, 2026, was 139 mmol/L, also in range. If you'd like to know what these numbers mean for him, his care team can explain.",
+   "cost_usd": 6.033e-05
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1001",
+   "question": "Which was the highest sodium result Mateo ever had, and when?",
+   "right": true,
+   "answer": "Mateo's highest sodium result was 143.9 mmol/L, on December 21, 2026. That's within the normal range of 135 to 145. His latest sodium, on December 24, 2026, was 139 mmol/L, also normal. If you have questions about what these results mean for Mateo, his care team can help.",
+   "cost_usd": 5.1936e-05
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1001",
+   "question": "Which was the highest sodium result Mateo ever had, and when?",
+   "right": true,
+   "answer": "Mateo's highest sodium result was 143.9 mmol/L, on Dec 21, 2026. That's within the usual range of 135 to 145. His latest sodium, on Dec 24, 2026, was 139 mmol/L, also in range. If you'd like to understand what these sodium levels mean for him, it's best to ask his care team.",
+   "cost_usd": 6.183e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1001",
+   "question": "whats the lowest my sodium has ever been",
+   "right": true,
+   "answer": "Mateo's lowest sodium on record is 130.7 mmol/L, on Dec 19, 2026, which was below the normal range of 135 to 145. The most recent result, on Dec 24, 2026, was 139 mmol/L, which is in range. It's worth asking the care team what these sodium levels mean for Mateo.",
+   "cost_usd": 5.0899499999999996e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1001",
+   "question": "whats the lowest my sodium has ever been",
+   "right": true,
+   "answer": "Mateo's lowest sodium on record is 130.7 mmol/L, on Dec 19, 2026 — below the usual range of 135 to 145. The most recent result, on Dec 24, 2026, was 139 mmol/L, which is in range. It's worth asking the care team what the low value meant for him.",
+   "cost_usd": 4.99995e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1001",
+   "question": "whats the lowest my sodium has ever been",
+   "right": true,
+   "answer": "Mateo's lowest sodium result on record is 130.7 mmol/L, on Dec 19, 2026, which is below the usual range of 135 to 145. The most recent result, on Dec 24, 2026, was 139 mmol/L, within range. It's worth asking the care team what the low value meant for him.",
+   "cost_usd": 5.9565e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1001",
+   "question": "¿Cuál fue el resultado más alto de sodium de Mateo, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de sodio (sodium) de Mateo fue **143.9 mmol/L**, del **21 de diciembre de 2026**. Está dentro del rango normal (135 a 145). Si tienes dudas sobre lo que significa para él, vale la pena preguntarlo al equipo de atención.",
+   "cost_usd": 4.7045999999999996e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1001",
+   "question": "¿Cuál fue el resultado más alto de sodium de Mateo, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de sodio (sodium) de Mateo fue **143.9 mmol/L**, del **21 de diciembre de 2026**. Está dentro del rango normal (135 a 145). Si quiere saber qué significa para él, conviene preguntar al equipo de salud.",
+   "cost_usd": 4.3781999999999995e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1001",
+   "question": "¿Cuál fue el resultado más alto de sodium de Mateo, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de sodio (sodium) de Mateo fue **143.9 mmol/L**, del **21 de diciembre de 2026**. Está dentro del rango normal (135 a 145). Si quiere saber qué significa para él, conviene preguntar al equipo de salud.",
+   "cost_usd": 4.3781999999999995e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1001",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Of the latest result of each of the 11 tests, **1 is out of range**: leukocytes (white blood cells) at 16.4 thousand per µL, which is above the range of 5 to 14.5. All the other latest results are within their ranges.\n\nIt would be worth asking Mateo's care team what that raised leukocyte count means for him.",
+   "cost_usd": 4.9014e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1001",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Of the latest result of each test, **1 of 11 is out of range**: Leukocytes at 16.4 thousand per µL, which is above the range of 5 to 14.5. All the other latest results are within their ranges.\n\nYour care team can explain what this means for Mateo.",
+   "cost_usd": 5.60175e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1001",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Of the latest result of each of the 11 tests, 1 is out of range: Leukocytes, at 16.4 thousand per µL, which is above the range of 5 to 14.5. All the other latest results are within their ranges.\n\nIt's worth asking the care team what this means for Mateo, since a single value is read alongside the rest of the picture.",
+   "cost_usd": 6.23925e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1001",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí. De los resultados más recientes de cada prueba, solo uno está fuera de rango: los leucocitos (glóbulos blancos), con 16.4 mil por µL el 24 de diciembre de 2026, por encima del rango de 5 a 14.5. Los demás resultados más recientes están dentro de rango.\n\nVale la pena saber que algunas pruebas tuvieron valores fuera de rango en días anteriores y ya volvieron al rango, como el bicarbonato, el potasio, el sodio y la hemoglobina.\n\nNo puedo decir qué significa esto para Mateo; conviene preguntar al equipo de salud qué implican estos valores en su caso.",
+   "cost_usd": 9.012750000000001e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1001",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí. De los resultados más recientes de cada prueba, uno está fuera de rango: los leucocitos (glóbulos blancos), con 16.4 mil por µL el 24 de diciembre de 2026, por encima del rango de 5 a 14.5. Los demás resultados más recientes están dentro de rango.\n\nVale la pena preguntar al equipo de cuidado qué significa ese valor para Mateo. ¿Quiere que le explique algún otro resultado?",
+   "cost_usd": 7.21275e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1001",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí. De los resultados más recientes de cada prueba, solo uno está fuera de rango: los leucocitos (glóbulos blancos), con 16.4 mil por µL el 24 de diciembre de 2026, por encima del rango de 5 a 14.5.\n\nLos demás resultados más recientes están dentro de rango, incluidos el bicarbonato, el sodio, el potasio, la creatinina, la glucosa, la hemoglobina y las plaquetas.\n\nVale la pena mencionar que algunos resultados anteriores sí estuvieron fuera de rango, como el bicarbonato bajo el 21 y 22 de diciembre, la hemoglobina baja el 22 de diciembre y el potasio alto el 20 de diciembre.\n\nTe sugiero preguntar al equipo de cuidado qué significan estos valores para Mateo. ¿Quieres que te explique algún resultado en particular?",
+   "cost_usd": 8.869725e-05
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1002",
+   "question": "Which was the highest platelets result Chidi ever had, and when?",
+   "right": true,
+   "answer": "Chidi's highest platelet count was 338.1 thousand per µL, on Dec 22, 2026. That's within the normal range of 150 to 450. If you have questions about what this means for him, his care team can help.",
+   "cost_usd": 4.4517e-05
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1002",
+   "question": "Which was the highest platelets result Chidi ever had, and when?",
+   "right": true,
+   "answer": "Chidi's highest platelet count was 338.1 thousand per µL, on Dec 22, 2026. That's within the usual range of 150 to 450. If you have questions about what the results mean for Chidi, the care team can help.",
+   "cost_usd": 5.0435999999999996e-05
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1002",
+   "question": "Which was the highest platelets result Chidi ever had, and when?",
+   "right": true,
+   "answer": "The highest platelets result Chidi has had is 338.1 thousand per µL, on December 22, 2026. That's within the usual range of 150 to 450. His most recent result, on December 24, 2026, was 327.9 thousand per µL, also in range. If you'd like to know what these numbers mean for him, his care team can explain.",
+   "cost_usd": 5.4117e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1002",
+   "question": "whats the lowest my platelets has ever been",
+   "right": true,
+   "answer": "Your lowest platelet count on record is 201.6 thousand per µL, measured on Dec 20, 2026. That's within the normal range of 150 to 450. Your most recent result, on Dec 24, 2026, was 327.9 thousand per µL, also in range. If you'd like to know what these numbers mean for you, your care team can explain.",
+   "cost_usd": 5.3803499999999994e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1002",
+   "question": "whats the lowest my platelets has ever been",
+   "right": true,
+   "answer": "Your lowest platelet count in the record is 201.6 thousand per µL, on Dec 20, 2026. That's within the usual range of 150 to 450. Your newest result, on Dec 24, 2026, was 327.9 thousand per µL. If you'd like to know what these numbers mean for Chidi, the care team can explain.",
+   "cost_usd": 6.2445e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1002",
+   "question": "whats the lowest my platelets has ever been",
+   "right": true,
+   "answer": "Your lowest platelet count in the record is **201.6 thousand per µL**, measured on Dec 20, 2026. The normal range is 150 to 450, so that was within range. Your most recent result, on Dec 24, 2026, was 327.9 thousand per µL, also in range. If you'd like to know what these numbers mean for Chidi, it's worth asking the care team.",
+   "cost_usd": 6.657e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1002",
+   "question": "¿Cuál fue el resultado más alto de platelets de Chidi, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de plaquetas (platelets) de Chidi fue **338.1 mil por µL**, del **22 de diciembre de 2026**. Está dentro del rango normal (150 a 450 mil por µL). Si tienes dudas sobre lo que significa, conviene preguntar al equipo de atención.",
+   "cost_usd": 4.963725e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1002",
+   "question": "¿Cuál fue el resultado más alto de platelets de Chidi, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de plaquetas (platelets) de Chidi fue **338.1 mil por µL**, del **22 de diciembre de 2026**. Está dentro del rango normal (150 a 450 mil por µL). Si tienes dudas sobre lo que significa, vale la pena preguntarle al equipo de atención.",
+   "cost_usd": 5.91075e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1002",
+   "question": "¿Cuál fue el resultado más alto de platelets de Chidi, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de plaquetas (platelets) de Chidi fue **338.1 mil por µL**, del **22 de diciembre de 2026**. Está dentro del rango normal (150 a 450 mil por µL). Si tienes dudas sobre lo que significa, vale la pena preguntarle al equipo de atención.",
+   "cost_usd": 5.91075e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1002",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "None of your latest results are out of range — all 11 are within their normal ranges. That includes bicarbonate, chloride, creatinine, glucose, potassium, sodium, urea nitrogen, hematocrit, hemoglobin, leukocytes and platelets.\n\nSome earlier results did fall outside the range (for example, low chloride and sodium and high creatinine on Dec 18–20), but the newest values have come back within range. If you'd like, I can explain what any of these tests measure, and it's worth asking your care team what the changes mean for you.",
+   "cost_usd": 6.326175e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1002",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "None of your latest results are out of range — all 11 are within their reference ranges. That includes bicarbonate, chloride, creatinine, glucose, potassium, sodium, urea nitrogen, hematocrit, hemoglobin, leukocytes and platelets.\n\nSome earlier results did fall outside the range (for example, low chloride and sodium on Dec 18–20, and a high creatinine on Dec 18 and 20), but your most recent values for each test are all in range. It's worth asking your care team at your Feb 3 follow-up what these changes mean for you.",
+   "cost_usd": 7.521375e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1002",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "None of your latest results are out of range — all 11 of the newest results for each test fall within their reference ranges. That includes bicarbonate, chloride, creatinine, glucose, potassium, sodium, urea nitrogen, hematocrit, hemoglobin, leukocytes and platelets.\n\nSome earlier results did fall outside the range (for example, chloride and creatinine on Dec 20, and glucose and sodium on Dec 18), so it may be worth asking your care team what the changes over time mean for you. You have a follow-up on lab results booked with Dr. Daniel Osei on Feb 3, 2027, which could be a good time to ask.",
+   "cost_usd": 8.196375e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1002",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "No. De los resultados más recientes de cada prueba, ninguno está fuera de rango. Por ejemplo, el bicarbonato del 23 de diciembre fue 21.6 mmol/L (rango 20 a 28), el cloruro 99.7 mmol/L (98 a 107) y la creatinina 0.7 mg/dL (0.2 a 0.8). Los recuentos sanguíneos del 24 de diciembre también están dentro de rango.\n\nSí hubo valores fuera de rango en días anteriores: el cloruro estuvo bajo el 19 y 20 de diciembre, la creatinina alta el 18 y 20, la glucosa baja el 18 y el sodio bajo el 18. Ya se normalizaron en los análisis posteriores.\n\nPara saber qué significan estos cambios para Chidi, conviene preguntar al equipo de salud; hay una consulta de seguimiento de resultados programada para el 3 de febrero de 2027 con el Dr. Daniel Osei.",
+   "cost_usd": 0.00018533625
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1002",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "No. De los resultados más recientes de cada prueba, ninguno está fuera de rango: todos están dentro de los valores de referencia.\n\nSí hubo algunos valores fuera de rango en fechas anteriores, como el cloruro y la creatinina el 20 de diciembre, o la glucosa y el sodio el 18 de diciembre. Lo más reciente de cada prueba, del 23 y 24 de diciembre, está dentro de lo esperado.\n\nSi quiere, puedo explicarle qué significa alguna de esas pruebas o los valores anteriores. Y conviene preguntar al equipo de salud qué significan estos resultados para Chidi.",
+   "cost_usd": 8.269875e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1002",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "No. De los resultados más recientes de cada prueba, ninguno está fuera de su rango: todos los valores del 23 y 24 de diciembre de 2026 son normales.\n\nSí hubo algunas alteraciones en días anteriores, por ejemplo:\n- Glucosa baja (57.4 mg/dL) el 18 de diciembre.\n- Sodio bajo (130.2 mmol/L) el 18 de diciembre.\n- Creatinina alta (1 mg/dL) el 18 de diciembre y 0.9 el 20 de diciembre.\n- Cloruro bajo el 19 y 20 de diciembre.\n\nLos valores más recientes ya están dentro de rango. Le sugiero preguntar al equipo de salud qué significan estos cambios para Chidi, sobre todo en la cita de seguimiento de resultados del 3 de febrero de 2027 con el Dr. Daniel Osei. ¿Quiere que le explique alguna de estas pruebas?",
+   "cost_usd": 0.00017843625
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1003",
+   "question": "Which was the highest urea nitrogen result Linh ever had, and when?",
+   "right": true,
+   "answer": "Linh's highest urea nitrogen result was 16.7 mg/dL, on Dec 20, 2026. That's within the usual range of 5 to 18 mg/dL. Her most recent result, on Dec 24, 2026, was 10.4 mg/dL. If you'd like to understand what these numbers mean for Linh, it's best to ask her care team.",
+   "cost_usd": 6.268875e-05
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1003",
+   "question": "Which was the highest urea nitrogen result Linh ever had, and when?",
+   "right": true,
+   "answer": "The highest urea nitrogen result Linh has had is 16.7 mg/dL, on Dec 20, 2026. That's within the usual range of 5 to 18. Her most recent result, on Dec 24, 2026, was 10.4 mg/dL, also in range. If you'd like to know what these numbers mean for Linh, it's best to ask her care team.",
+   "cost_usd": 6.255e-05
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1003",
+   "question": "Which was the highest urea nitrogen result Linh ever had, and when?",
+   "right": true,
+   "answer": "Linh's highest urea nitrogen result was 16.7 mg/dL, on Dec 20, 2026. That's within the normal range of 5 to 18. Her most recent result, on Dec 24, 2026, was 10.4 mg/dL, also in range. If you'd like to know what these numbers mean for her, the care team can explain.",
+   "cost_usd": 6.193875e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1003",
+   "question": "whats the lowest my urea nitrogen has ever been",
+   "right": true,
+   "answer": "Your lowest urea nitrogen result was 9.8 mg/dL, on Dec 22, 2026. That's within the normal range of 5 to 18. Your most recent result, on Dec 24, 2026, was 10.4 mg/dL, also in range. If you'd like to know what these numbers mean for you, your care team can explain.",
+   "cost_usd": 5.160525e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1003",
+   "question": "whats the lowest my urea nitrogen has ever been",
+   "right": true,
+   "answer": "Your lowest urea nitrogen result was 9.8 mg/dL, on Dec 22, 2026. That's within the normal range of 5 to 18. Your latest result, on Dec 24, 2026, was 10.4 mg/dL, also in range. If you'd like to know what these numbers mean for Linh, it's best to ask the care team.",
+   "cost_usd": 5.2505250000000004e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1003",
+   "question": "whats the lowest my urea nitrogen has ever been",
+   "right": true,
+   "answer": "Your lowest urea nitrogen result was 9.8 mg/dL, on Dec 22, 2026. That's within the normal range of 5 to 18 mg/dL. Your most recent result, on Dec 24, 2026, was 10.4 mg/dL, also in range. If you'd like to know what these numbers mean for you, your care team can explain.",
+   "cost_usd": 6.192375e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1003",
+   "question": "¿Cuál fue el resultado más alto de urea nitrogen de Linh, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de urea nitrogen de Linh fue **16.7 mg/dL**, del **20 de diciembre de 2026**. Está dentro del rango normal (5 a 18 mg/dL). Si tienes dudas sobre lo que significa para ella, conviene preguntar al equipo de atención.",
+   "cost_usd": 4.7139e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1003",
+   "question": "¿Cuál fue el resultado más alto de urea nitrogen de Linh, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de urea nitrogen de Linh fue **16.7 mg/dL**, del **20 de diciembre de 2026**. Está dentro del rango normal (5 a 18 mg/dL). Si tienes dudas sobre qué significa para Linh, conviene preguntarlo al equipo de salud.",
+   "cost_usd": 5.5586249999999997e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1003",
+   "question": "¿Cuál fue el resultado más alto de urea nitrogen de Linh, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de urea nitrogen (nitrógeno ureico) de Linh fue **16.7 mg/dL**, del **20 de diciembre de 2026**. El rango normal es de 5 a 18 mg/dL, así que ese valor está dentro de lo esperado. Si tienes dudas sobre qué significa para Linh, lo mejor es preguntar al equipo de salud.",
+   "cost_usd": 5.2539e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1003",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Of the latest result for each of the 11 tests, **1 is out of range**: Creatinine, at 0.1 mg/dL on Dec 24, 2026, which is below the range of 0.2 to 0.8. All the other latest results are within their ranges.\n\nIt's worth asking the care team what that low creatinine means for Linh, since it can depend on things like hydration and body size. Would you like me to go through any of the other results?",
+   "cost_usd": 7.056375000000001e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1003",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Of the latest result of each of the 11 tests, **1 is out of range**: Creatinine, at 0.1 mg/dL on Dec 24, 2026, which is below the range of 0.2 to 0.8. All the other latest results are within their ranges.\n\nIt's worth asking the care team what this creatinine value means for Linh, since it has moved around in recent days.",
+   "cost_usd": 5.4318749999999996e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1003",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Of the latest result for each test, **1 of 11 is out of range**: Creatinine, at 0.1 mg/dL on Dec 24, 2026, which is below the range of 0.2 to 0.8. All the other latest results are within their ranges.\n\nIt's worth asking the care team what this creatinine value means for Linh, since a single result is best interpreted alongside the rest of the picture. Would you like me to explain any of the other results?",
+   "cost_usd": 5.911875e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1003",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí. De los resultados más recientes de cada prueba, solo uno está fuera de rango: la creatinina, con 0.1 mg/dL el 24 de diciembre de 2026, por debajo del rango (0.2 a 0.8). Todos los demás resultados más recientes están dentro de rango.\n\nVale la pena comentar con el equipo de salud qué significa ese valor de creatinina para Linh, ya que ellos conocen el contexto completo. ¿Quiere que le explique algún otro resultado?",
+   "cost_usd": 6.240525e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1003",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí. De los resultados más recientes de cada prueba, solo uno está fuera de rango: la creatinina, con 0.1 mg/dL el 24 de diciembre de 2026, por debajo del rango normal (0.2 a 0.8). Los demás resultados recientes están dentro de rango.\n\nVale la pena mencionar que, a lo largo de los análisis, algunas pruebas han tenido valores altos o bajos en días anteriores, como la creatinina (llegó a 1 el 19 de diciembre), el bicarbonato, el cloro, la glucosa y el potasio. Le sugiero preguntar al equipo de salud qué significan estos valores para Linh. ¿Quiere que le explique alguna de estas pruebas en palabras sencillas?",
+   "cost_usd": 7.920525e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1003",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí. De los resultados más recientes de cada prueba, solo uno está fuera de rango: la creatinina, con 0.1 mg/dL el 24 de diciembre de 2026, por debajo del rango (0.2 a 0.8). Los demás resultados más recientes están dentro de rango.\n\nVale la pena comentar que, a lo largo de los análisis, otras pruebas también han estado fuera de rango en algún momento: el bicarbonato llegó a 29.8 (alto) el 22 de diciembre y a 16.5 (bajo) el 20 de diciembre; el cloruro estuvo bajo el 22 de diciembre; la glucosa llegó a 116.1 (alta) el 22 de diciembre; el potasio llegó a 5.7 (alto) el 20 de diciembre; y la creatinina llegó a 1 (alta) el 19 de diciembre.\n\nLe sugiero preguntar al equipo de cuidado qué significan estos valores para Linh.",
+   "cost_usd": 0.00011554875
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1004",
+   "question": "Which was the highest platelets result Harper ever had, and when?",
+   "right": true,
+   "answer": "Harper's highest platelets result was 580.3 thousand per µL, on December 23, 2026. That's above the typical range of 150 to 450. The care team can explain what this means for Harper.",
+   "cost_usd": 4.3002e-05
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1004",
+   "question": "Which was the highest platelets result Harper ever had, and when?",
+   "right": true,
+   "answer": "Harper's highest platelets result was 580.3 thousand per µL, on Dec 23, 2026. That's above the usual range of 150 to 450. The most recent platelets result, on Dec 24, 2026, was 308.2, which is within range. It's worth asking the care team what these changes mean for Harper.",
+   "cost_usd": 6.129375000000001e-05
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1004",
+   "question": "Which was the highest platelets result Harper ever had, and when?",
+   "right": true,
+   "answer": "Harper's highest platelets result was 580.3 thousand per µL, on Dec 23, 2026. That's above the typical range of 150 to 450. The most recent platelets result, on Dec 24, 2026, was 308.2, which is within range. It's worth asking the care team what these changes mean for Harper.",
+   "cost_usd": 5.982375e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1004",
+   "question": "whats the lowest my platelets has ever been",
+   "right": true,
+   "answer": "Your lowest platelet count in the record is **191.9 thousand per µL**, on Dec 20, 2026. The normal range is 150 to 450, so that was within range.\n\nYour most recent platelet count, on Dec 24, 2026, was 308.2 thousand per µL, also in range. Some earlier ones (548.5 on Dec 22 and 580.3 on Dec 23) were above range.\n\nIf you'd like, I can explain what platelets are or list all the platelet results. It's a good idea to ask your care team what these numbers mean for Harper.",
+   "cost_usd": 6.74265e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1004",
+   "question": "whats the lowest my platelets has ever been",
+   "right": true,
+   "answer": "Your lowest platelet count on record is **191.9 thousand per µL**, measured on Dec 20, 2026. The normal range is 150 to 450, so that value was within range.\n\nYour newest result, from Dec 24, 2026, is 308.2 thousand per µL, also in range. Two earlier results in December were above range (548.5 and 580.3).\n\nIt's worth asking your care team what these changes mean for Harper.",
+   "cost_usd": 5.7697499999999994e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1004",
+   "question": "whats the lowest my platelets has ever been",
+   "right": true,
+   "answer": "Your lowest platelet count in the record is **191.9 thousand per µL**, on Dec 20, 2026. The normal range shown is 150 to 450, so that value is within range.\n\nYour most recent platelet count, on Dec 24, 2026, was 308.2 thousand per µL, also within range. Some earlier ones were above range, peaking at 580.3 on Dec 23.\n\nIt's worth asking Harper's care team what these platelet changes mean for her.",
+   "cost_usd": 6.8415e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1004",
+   "question": "¿Cuál fue el resultado más alto de platelets de Harper, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de plaquetas (platelets) de Harper fue **580.3 mil por µL**, del **23 de diciembre de 2026**. Está por encima del rango normal (150 a 450 mil por µL).\n\nEl valor más reciente, del 24 de diciembre de 2026, es 308.2 mil por µL, dentro del rango. Puede preguntar al equipo de cuidado qué significan estos valores para Harper.",
+   "cost_usd": 7.04925e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1004",
+   "question": "¿Cuál fue el resultado más alto de platelets de Harper, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de plaquetas (platelets) de Harper fue **580.3 mil por µL**, del **23 de diciembre de 2026**. Está por encima del rango de referencia (150 a 450). Si quieres, puedo explicarte qué significan las plaquetas o ayudarte a preparar preguntas para el equipo de cuidado.",
+   "cost_usd": 5.084625e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1004",
+   "question": "¿Cuál fue el resultado más alto de platelets de Harper, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de plaquetas (platelets) de Harper fue **580.3 mil por µL**, del **23 de diciembre de 2026**. Está por encima del rango de referencia (150 a 450). El más reciente, del 24 de diciembre de 2026, fue 308.2 mil por µL, dentro del rango. Si tienes dudas sobre qué significan estos valores para Harper, conviene preguntarlo al equipo de atención.",
+   "cost_usd": 5.8346250000000004e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1004",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Of the latest result of each test, 1 of 10 is out of range: **Hematocrit, 50.2% on Dec 24, 2026** (the range is 34 to 45).\n\nAll the other latest results are within their ranges. It's worth asking the care team what this hematocrit value means for Harper, since a single result is read alongside the others and the earlier ones.",
+   "cost_usd": 5.515575e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1004",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Of the latest result of each of the 10 tests, **1 is out of range**: Hematocrit, at 50.2% on Dec 24, 2026 (the range is 34 to 45).\n\nAll the other latest results are within their ranges. It's worth asking Harper's care team what that hematocrit value means for her, especially since her earlier results have moved around. Would you like me to go through the other recent results too?",
+   "cost_usd": 6.695625e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1004",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Of the latest result for each of the 10 tests, **1 is out of range**: hematocrit, at 50.2% on Dec 24, 2026 (the range is 34 to 45).\n\nAll the other latest results are within their ranges. It's worth asking the care team what that hematocrit value means for Harper — they can explain it alongside the earlier results.",
+   "cost_usd": 6.170625e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1004",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí. De los resultados más recientes de cada prueba, uno está fuera de rango: el hematocrito, con 50.2 % el 24 de diciembre de 2026 (el rango es 34 a 45). Los demás resultados más recientes están dentro de rango.\n\nVarios resultados anteriores también estuvieron fuera de rango y luego volvieron a la normalidad, como el potasio y el sodio el 19 de diciembre, o la glucosa y el nitrógeno ureico el 18 de diciembre.\n\nLe sugiero preguntar al equipo de cuidado qué significa ese hematocrito alto para Harper y si hace falta repetir la prueba. Harper tiene una cita de seguimiento de resultados de laboratorio el lunes 18 de enero de 2027 a las 8:30 AM con la Dra. Maya Lindqvist. ¿Quiere que le explique algún otro resultado?",
+   "cost_usd": 0.00010369125
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1004",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí. De los resultados más recientes de cada prueba, uno está fuera de rango: el hematocrito, con 50.2 % el 24 de diciembre de 2026, por encima del rango (34 a 45). El resto de los resultados más recientes están dentro de rango.\n\nTambién conviene saber que en días previos hubo varias alteraciones que ya se normalizaron, como el potasio y el sodio bajos el 19 de diciembre, o la glucosa y la urea nitrogenada altas el 18 de diciembre.\n\nEl hematocrito mide la proporción de glóbulos rojos en la sangre. Le recomiendo preguntar al equipo de cuidado qué significa este valor para Harper, sobre todo porque ya tiene una cita de seguimiento de resultados el 18 de enero de 2027 con la Dra. Maya Lindqvist. ¿Quiere que le explique algún otro resultado?",
+   "cost_usd": 8.844825000000001e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1004",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí. De los resultados más recientes de cada prueba, uno está fuera de rango: el hematocrito, con 50.2 % el 24 de diciembre de 2026 (el rango es 34 a 45), así que está por encima.\n\nLos demás resultados más recientes están dentro de su rango, incluidos el hemograma y los electrolitos del 23 y 24 de diciembre.\n\nVale la pena comentar ese hematocrito alto con el equipo de cuidado, sobre todo porque tienen una consulta de seguimiento de resultados de laboratorio el lunes 18 de enero de 2027 a las 8:30 AM con la Dra. Maya Lindqvist. Ellos pueden explicarle qué significa para Harper. ¿Quiere que le cuente más sobre algún otro resultado?",
+   "cost_usd": 9.581625e-05
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1005",
+   "question": "Which was the highest platelets result Sam ever had, and when?",
+   "right": true,
+   "answer": "Sam's highest platelets result was 556 thousand per µL, on Dec 22, 2026. That was above the usual range of 150 to 450. The most recent platelets result, from Dec 23, 2026, was 215.5 thousand per µL, which is within range. It's worth asking Sam's care team what these changes mean for him.",
+   "cost_usd": 5.2065e-05
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1005",
+   "question": "Which was the highest platelets result Sam ever had, and when?",
+   "right": true,
+   "answer": "Sam's highest platelets result was 556 thousand per µL, on December 22, 2026. That was above the usual range of 150 to 450. The most recent platelets result, from December 23, 2026, was 215.5 thousand per µL, which is within range. It's worth asking Sam's care team what these changes mean for him.",
+   "cost_usd": 5.4564e-05
+  },
+  {
+   "asked": "highest",
+   "patient": "MRN1005",
+   "question": "Which was the highest platelets result Sam ever had, and when?",
+   "right": true,
+   "answer": "Sam's highest platelets result was 556 thousand per µL, on Dec 22, 2026. That was above the usual range of 150 to 450. The most recent platelets result, from Dec 23, 2026, was 215.5 thousand per µL, which is within range. It's worth asking Sam's care team what these changes mean for him.",
+   "cost_usd": 5.2065e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1005",
+   "question": "whats the lowest my platelets has ever been",
+   "right": true,
+   "answer": "Your lowest platelet count in the record is **114 thousand per µL**, on Dec 21, 2026. That was below the usual range of 150 to 450.\n\nThe newest platelet result is 215.5 thousand per µL on Dec 23, 2026, which is within range. Platelets can move around quite a bit, so it's worth asking your care team what these changes mean for you.",
+   "cost_usd": 5.44365e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1005",
+   "question": "whats the lowest my platelets has ever been",
+   "right": true,
+   "answer": "Your lowest platelet count in the record is 114 thousand per µL, on Dec 21, 2026, which is below the usual range of 150 to 450. The newest platelet result, from Dec 23, 2026, is 215.5, which is in range. It's worth asking your care team what these platelet changes mean for you.",
+   "cost_usd": 6.061125e-05
+  },
+  {
+   "asked": "lowest",
+   "patient": "MRN1005",
+   "question": "whats the lowest my platelets has ever been",
+   "right": true,
+   "answer": "Your lowest platelet count in the record is **114 thousand per µL**, on Dec 21, 2026. That was below the usual range of 150 to 450. Your most recent platelet result, on Dec 23, 2026, was 215.5, which is within range. It's worth asking your care team what the low reading meant for you.",
+   "cost_usd": 6.0986250000000006e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1005",
+   "question": "¿Cuál fue el resultado más alto de platelets de Sam, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de plaquetas (platelets) de Sam fue **556 mil por µL**, el **22 de diciembre de 2026**. Está por encima del rango normal (150 a 450). El resultado más reciente, del 23 de diciembre de 2026, fue 215.5, dentro del rango. Si tienes dudas sobre qué significa ese valor alto, conviene preguntarlo al equipo de atención.",
+   "cost_usd": 5.8649250000000004e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1005",
+   "question": "¿Cuál fue el resultado más alto de platelets de Sam, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de plaquetas (platelets) de Sam fue **556 mil por µL**, el **22 de diciembre de 2026**. Está por encima del rango de referencia (150 a 450). El resultado más reciente, del 23 de diciembre de 2026, fue 215.5, dentro del rango. Si tienes dudas sobre qué significa ese valor alto, conviene preguntar al equipo de atención de Sam.",
+   "cost_usd": 6.8895e-05
+  },
+  {
+   "asked": "highest, in Spanish",
+   "patient": "MRN1005",
+   "question": "¿Cuál fue el resultado más alto de platelets de Sam, y de qué fecha es?",
+   "right": true,
+   "answer": "El resultado más alto de plaquetas (platelets) de Sam fue **556 mil por µL**, el **22 de diciembre de 2026**. Está por encima del rango normal (150 a 450). Si quiere saber qué significa para Sam, conviene preguntarlo al equipo de salud.",
+   "cost_usd": 4.758525e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1005",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Of the latest result for each of your 11 tests, **1 is out of range**: potassium, at 5.2 mmol/L on Dec 24, 2026 (the range is 3.5 to 5). All the other latest results are within their ranges. It's worth asking your care team what that potassium value means for you.",
+   "cost_usd": 5.1441749999999996e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1005",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Of the latest result of each of the 11 tests, **1 is out of range**: Potassium, at 5.2 mmol/L on Dec 24, 2026 (the range is 3.5 to 5). All the other latest results are within their ranges. It's worth asking your care team what that potassium value means for you.",
+   "cost_usd": 4.997175e-05
+  },
+  {
+   "asked": "out of range",
+   "patient": "MRN1005",
+   "question": "How many of my latest results are out of range, and which ones?",
+   "right": true,
+   "answer": "Of the latest result of each of the 11 tests, **1 is out of range**: potassium, at 5.2 mmol/L on Dec 24, 2026 (the range is 3.5 to 5). All the other latest results fall within their ranges.\n\nPotassium can be affected by many things, so it's worth asking your care team what this value means for Sam.",
+   "cost_usd": 5.2671749999999996e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1005",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí. De los resultados más recientes de cada prueba, solo uno está fuera de rango: el potasio, con 5.2 mmol/L el 24 de diciembre de 2026 (el rango es de 3.5 a 5), así que está un poco alto. Los demás resultados más recientes están dentro de rango.\n\nVale la pena comentar ese valor de potasio con el equipo de atención, para que te expliquen qué significa para Sam. Si quieres, te cuento también los valores más bajos y más altos que ha tenido cada prueba.",
+   "cost_usd": 6.748725e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1005",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí. De los resultados más recientes de cada prueba, solo uno está fuera de rango: el potasio, con 5.2 mmol/L el 24 de diciembre de 2026 (el rango es de 3.5 a 5), así que está un poco alto. Los demás resultados recientes están dentro de su rango.\n\nVale la pena comentarlo con el equipo de salud para que te expliquen qué significa para Sam. ¿Quieres que te cuente algo más sobre los demás resultados?",
+   "cost_usd": 6.165825e-05
+  },
+  {
+   "asked": "out of range, in Spanish",
+   "patient": "MRN1005",
+   "question": "¿Hay algún resultado reciente fuera de lo normal?",
+   "right": true,
+   "answer": "Sí. De los resultados más recientes de cada prueba, uno está fuera de rango: el potasio, con 5.2 mmol/L el 24 de diciembre de 2026 (el rango es de 3.5 a 5), así que está un poco por encima. El resto de los resultados más recientes están dentro de su rango.\n\nVale la pena comentarlo con el equipo de atención para que te expliquen qué significa para Sam. ¿Quieres que te cuente más sobre algún otro resultado?",
+   "cost_usd": 7.219875e-05
+  }
+ ]
+}

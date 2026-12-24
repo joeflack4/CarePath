@@ -186,7 +186,7 @@ def _tool_calling() -> List[Dict[str, Any]]:
 
 
 def _judge_check() -> List[Dict[str, Any]]:
-    file = RESULTS / "judge-check-2026-12-22.json"
+    file = RESULTS / "judge-check-2026-12-24.json"
     d = _read(file)
     sound = d["answers"] - d["invented"]
     return [_group("Answers that weren't used to build the judge", d["run_at"], file, [_row("The judge", [

@@ -11,9 +11,10 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from carepath_common.access import require_admin
+from carepath_common.github_proof import HEADER, GitHubWorkflows, NotAllowed
 from carepath_common.limits import RateLimiter, client_address
 from carepath_common.settings import AppSettings
-from features.agents import audit, messages, saved_tests
+from features.agents import audit, messages, recheck, saved_tests
 from features.agents.desk import ACTIONS, FAULTS, TOOLS
 from carepath_common.providers import listed
 from features.agents.model import HostedModel, ScriptedModel
@@ -44,6 +45,7 @@ router = APIRouter(dependencies=[Depends(require_admin)])
 
 CONTROLS = "agent_controls"
 JEV_IS_GONE = timedelta(seconds=10)  # It answers in 2, or the app stopped meanwhile
+CHECK_AUDIENCE = "carepath-match-check"  # What the token of the workflow that checks matches is made for
 
 
 class Settings(AppSettings):
@@ -72,6 +74,8 @@ class Settings(AppSettings):
     AGENT_SERVICE_URL: str = ""
     AGENT_SERVICE_APP_KEY: str = ""
     AGENT_SERVICE_PASS_KEY: str = ""
+    # Who may start the later check of code matches: workflow files on GitHub with their branch, comma-separated. Empty: nobody
+    MATCH_CHECK_WORKFLOWS: str = ""
     TRUST_X_FORWARDED_FOR: bool = False  # Only behind a proxy that appends the real client address
 
     @field_validator("AGENT_DEFAULT_VERSION")
@@ -343,11 +347,43 @@ async def run_test(id: str, request: Request, who: str = Depends(visitor)):
     return saved_tests.public(await saved_tests.run(agents.store, test, agents.model, agents.limits))
 
 
+# The later check of code matches
+
+async def may_check(request: Request) -> None:
+    """FastAPI dependency: what starts the check. It goes through every visitor's cases, so being the admin isn't enough."""
+    try:
+        await request.app.state.match_check_workflows.check(request.headers.get(HEADER, ""))
+    except NotAllowed as error:
+        logger.warning("Somebody without permission tried to check the code matches: %s", error)
+        raise HTTPException(status_code=403, detail="Only the owner of this app can start this check")
+
+
+@router.post("/match-checks", dependencies=[Depends(may_check)])
+async def check_matches(request: Request):
+    """Check the matches that are due. Only counts come back: the findings are in each visitor's own queue and audit trail."""
+    agents = request.app.state.agents
+    counts = await recheck.check_matches(agents.record, agents.store, datetime.now(timezone.utc))
+    return {**counts, "survives_restart": agents.store.name != "memory"}
+
+
 # The admin's queue
+
+async def _queue(request: Request, who: str) -> Dict[str, Any]:
+    """The queue. An item about a match that looks wrong also gets the match and its results, as they are now."""
+    agents = request.app.state.agents
+    found = await messages.queue(agents.store, who)
+    for item in found["items"]:
+        if item["kind"] == "check" and item["state"] == "open":
+            case = await agents.store.find_one(CASES, {"id": item["case_id"], "visitor": who})
+            codes = (item["check"]["local_code"], item["check"]["standard_code"])
+            item["match"] = next((m for m in await described(agents.record, case) if (m["local_code"], m["standard_code"]) == codes), None) \
+                if case else None
+    return found
+
 
 @router.get("/queue")
 async def get_queue(request: Request, who: str = Depends(visitor)):
-    return await messages.queue(request.app.state.agents.store, who)
+    return await _queue(request, who)
 
 
 class Close(BaseModel):
@@ -386,7 +422,7 @@ async def close_item(id: str, body: Close, request: Request, who: str = Depends(
             raise
     if item["kind"] == "result":
         await messages.note_decision(store, who, "result", item["created_at"], body.how == "send_draft")
-    return await messages.queue(store, who)
+    return await _queue(request, who)
 
 
 @router.post("/queue/{id}/look")
@@ -533,6 +569,8 @@ async def lifespan(app):
     model = HostedModel(*about, fallbacks=fallbacks) if real else ScriptedModel()
     # For short texts that somebody waits for, and can do without
     quick = HostedModel(*about, timeout=8, patient=False, fallbacks=fallbacks) if real else model
+    app.state.match_check_workflows = GitHubWorkflows(
+        [w.strip() for w in settings.MATCH_CHECK_WORKFLOWS.split(",") if w.strip()], CHECK_AUDIENCE)
     app.state.agent_limiter = RateLimiter("Too many cases. Please wait a minute and try again.")
     app.state.agent_controls_limiter = RateLimiter("Too many changes. Please wait a minute and try again.")
     jev = Jev(settings.TYPESAFE_API_KEY) if real and settings.TYPESAFE_API_KEY else None

@@ -22,7 +22,14 @@ function Results({ match }: { match: CodeMatch }) {
   );
 }
 
-function Match({ caseId, match, onChange }: { caseId: string; match: CodeMatch; onChange: () => void }) {
+interface MatchProps {
+  caseId: string;
+  match: CodeMatch;
+  onChange: () => void;
+  onUndone?: () => void; // Told only when undoing worked
+}
+
+export function Match({ caseId, match, onChange, onUndone }: MatchProps) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<unknown>(null);
@@ -34,6 +41,7 @@ function Match({ caseId, match, onChange }: { caseId: string; match: CodeMatch; 
     try {
       await undoMatch(caseId, match.local_code);
       setAsking(false);
+      onUndone?.();
     } catch (e) {
       setProblem(e);
     }
@@ -65,7 +73,9 @@ function Match({ caseId, match, onChange }: { caseId: string; match: CodeMatch; 
       {!undone && asking && (
         <div role="group" aria-label={`Undo ${match.local_code}?`} className="space-y-3 rounded-lg border border-amber-500 bg-amber-50 p-4">
           <p className="text-sm text-gray-900">
-            This takes back {count(match.results.length, 'result')}, as listed above. It can’t be reversed here.
+            {match.results.length === 0
+              ? 'There are no results to take back. This undoes the match itself. It can’t be reversed here.'
+              : `This takes back ${count(match.results.length, 'result')}, as listed above. It can’t be reversed here.`}
           </p>
           <div className="flex flex-wrap gap-3">
             <button type="button" autoFocus className={primaryButton} disabled={busy} onClick={() => void undo()}>{busy ? 'Undoing…' : 'Yes, undo it'}</button>

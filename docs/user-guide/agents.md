@@ -24,14 +24,16 @@ beside them, and the page compares the two. You also see its answer when you app
 
 ## Queue: what waits for a person
 
-One list, most urgent first: changes that need your approval, cases the agent handed over, unusual lab results, and requests that patients
-passed on from the chat.
+One list, most urgent first: changes that need your approval, cases the agent handed over, unusual lab results, requests that patients
+passed on from the chat, and code matches that look wrong when checked again 7 and 30 days later.
 
 ![The queue, with an unusual result and the words a model wrote about it](../media/user-guide/agents-queue.png)
 
 For an unusual result, the page shows why it was flagged, what a model wrote for the patient, and what the server checked in those words. You
 choose: send them, send the standard wording, or close it. With **Change the words** you write your own. They have to pass the same checks before you can send them. Until then the patient hears nothing. To try it, pick a result at the top of
 the page and choose **Have the lab send it**.
+
+For a match that looks wrong, the page shows why, the results read with it, and **Undo this match**. If the match is right, choose **Mark as done**.
 
 When a patient misses a result, choose **Have the agent look for it**. It takes the lab's newest rejected message for that patient and works on it as
 a case, with your approval where it needs one. If there is no such message, the request stays in the list for you.

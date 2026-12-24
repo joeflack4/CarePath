@@ -1,0 +1,36 @@
+# Once a day, has the live site check the code matches that were approved 7 and 30 days ago. No model is asked, so it costs nothing.
+# The app recognises this file on main by GitHub's signed token, so no key is stored. See docs/design-agents.md.
+#   gh workflow run match-check.yml      by hand
+# If a check fails, GitHub emails the owner. A match that looks wrong goes to the app's own queue, and nobody is emailed.
+name: Match check
+
+on:
+  schedule:
+    - cron: "23 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write  # For GitHub's token that says which workflow this is. It signs in to no cloud
+
+concurrency:
+  group: match-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: pip install httpx==0.28.1
+      - name: Check the matches
+        run: |
+          set -euo pipefail
+          python -u scripts/check_matches.py --url https://jf4.dev/carepath | tee -a "$GITHUB_STEP_SUMMARY"

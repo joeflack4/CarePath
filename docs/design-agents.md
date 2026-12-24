@@ -251,6 +251,38 @@ checked, and the results in the record that came from it. Each can be undone ([`
 - **Only the visitor's own cases,** and only once they have ended. The agent has no tool for this.
 - **After a restart** without a database for the patient record, the results are gone anyway, so there is nothing to take back.
 
+### Checking a match again
+
+A match can be approved in good faith and still be wrong. So each one is checked again **7 and 30 days** after it was approved, unless it was undone, by
+fixed rules and without a model ([`recheck.py`](../features/agents/recheck.py)). Matches that nobody was asked about, because the tool was on, are checked too.
+
+| Question | By |
+|---|---|
+| Do the lab's name and unit still fit the standard test, by the rules of today? | The same checks as before an approval |
+| Do the results read with the match look like that test? | Each is compared with the patient's nearest other result of the test, as the lab review does: a big change, or far outside its range while no other result is. With no other result: far outside the usual range of the test |
+
+- **It changes nothing in the record.** A match that looks wrong gets one item in the admin's queue: the reason, the match, its results and the same undo button. Undoing it closes the item.
+  An item that a person marked as done stays closed, unless a later check finds a new reason.
+- **Missing results** are neither fine nor wrong: the check says "The results are no longer there", and puts nothing in the queue for that alone.
+- **Each check is in the audit trail,** also when it found nothing.
+- **Running it twice does nothing more,** and a missed day is caught up. A case that hasn't ended yet, whose matches can't be undone, is left for a later day.
+- **Started** once a day by [`match-check.yml`](../.github/workflows/match-check.yml), and by hand with `gh workflow run match-check.yml`. The app accepts only GitHub's signed token for
+  that file on `main` of this repository, made for the audience `carepath-match-check` ([`github_proof.py`](../carepath_common/github_proof.py), as for
+  [experiments](design-experiments.md#who-may-start-a-run)). No key is stored. `MATCH_CHECK_WORKFLOWS` in [`deploy/targets.json`](../deploy/targets.json) names the file; empty: nobody.
+  The answer and the workflow's public log have counts only.
+
+**What it can and can't do on the live site today.** Postgres keeps the cases, with each match and a copy of the lab's message, and the queue and audit trail. The patient record and
+the lab's messages are in memory, and lost at every deploy and whenever Cloud Run stops the idle app. So:
+
+- **Values are almost never compared there.** After 7 days the results are nearly always gone. So a wrong match that only the values show, such as a urine test read as blood glucose, isn't found.
+- **Name and unit can still be checked,** from the case's copy. That finds a match that no longer fits because the rules changed, or one that a person approved although the
+  name didn't fit, which only version 1 of the agent allows.
+- **An item is only seen by the browser** that ran the case, like the rest of its queue. That browser is forgotten 30 days after its last visit, and nobody is emailed.
+- **Only the newest 500 cases are kept,** so on a busy week a case can be gone before it's due.
+- **GitHub switches schedules off** in a repository with no activity for 60 days.
+
+It becomes more useful once matches are kept for all of a lab's messages, and the patient record is in a database.
+
 ### Audit trail
 
 What the agent changes and what a person decides is also written down in FHIR R4 ([`audit.py`](../features/agents/audit.py)), in both loops:
@@ -259,6 +291,7 @@ What the agent changes and what a person decides is also written down in FHIR R4
 |---|---|---|
 | `AuditEvent` | A person approves or refuses, or undoes a match | The person who did it, and the agent that asked. With the evidence shown |
 | `AuditEvent` | The agent matches a code, replays a message or drafts a note, also if that failed | The agent, and the person who approved it. If nobody was asked, the one who started the case |
+| `AuditEvent` | A match is [checked again](#checking-a-match-again) | The server, without a person. With what it found |
 | `Provenance` | A result that a replay put into the record | The result and its version, the lab's message, the agent, and who approved the match |
 
 - **Only ever added to.** There is only code to add and to read, and a test checks that nothing else in the app uses the collection (`agent_audit`). It isn't protected from somebody who has the
@@ -666,6 +699,7 @@ Under `/agents`, for the admin only. Shapes are in [`frontend_chat/src/agents/ty
 | `GET /agents/cases`, `GET /agents/cases/{id}` | This visitor's cases. 404 for another visitor's |
 | `POST /agents/cases` | `{"scenario", "version"}`. Runs until the case ends or waits. 409 while paused, 429 over a limit |
 | `POST /agents/cases/{id}/decision` | `{"action_id", "approve"}`. 409 if that action isn't waiting |
+| `POST /agents/match-checks` | [Checks the matches](#checking-a-match-again) that are due, of all visitors, and answers with counts. Needs the workflow's token too: 403 without it |
 
 `POST /agent-tools/{tool}`, outside `/agents`, is only for the service that [runs the loop](#where-the-loop-runs).
 

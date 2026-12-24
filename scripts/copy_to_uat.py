@@ -39,7 +39,7 @@ COPIED = {
     "agent_inbox": "at id mrn read ref text title visitor written_by",
     "agent_opinions": "at cost_usd id jev kind model rules seconds sure",
     "agent_tests": "answers before case_id created_at expected id key planted_fault ran_at request runs scenario title visitor",
-    "agent_queue": "case_id created_at id key kind mrn own patient_name reason resolution review state test title to urgency visitor",
+    "agent_queue": "case_id check created_at id key kind mrn own patient_name reason resolution review state test title to urgency visitor",
     "experiment_records": "key patient record shown",
     "experiment_runs": """cost_estimated cost_usd experiment finished_at id live measures median_seconds part part_title providers purpose
         real_model revision sessions_done sessions_failed sessions_planned started_at started_by state updated_at versions working_seconds""",

@@ -36,7 +36,7 @@ if __name__ == "__main__":
     os.environ.update(
         DATA_STORE="memory", AGENTS_DATABASE_URL="", DEFAULT_LLM_MODE="mock", ALLOWED_LLM_MODES="", HF_API_TOKEN="",
         TYPESAFE_API_KEY="", APP_URL="", ENVIRONMENT="", LOGIN_MAX_PER_MINUTE="0", MLLP_PORT="0", SAMPLE_PAUSE_SECONDS="0",
-        AGENT_CASES_PER_MINUTE="0", EXPERIMENT_OPEN="false", EXPERIMENT_WORKFLOWS="", LANGSMITH_TRACING="false",
+        AGENT_CASES_PER_MINUTE="0", EXPERIMENT_OPEN="false", EXPERIMENT_WORKFLOWS="", MATCH_CHECK_WORKFLOWS="", LANGSMITH_TRACING="false",
     )
 
 from fastapi.testclient import TestClient  # noqa: E402

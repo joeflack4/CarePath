@@ -10,13 +10,13 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+from carepath_common.github_proof import HEADER, ISSUER, GitHubWorkflows
 from features import experiments
 from features.agents.model import ModelError, Reply
-from features.experiments import chat_facts, chat_scope, scope_judge
+from features.experiments import AUDIENCE, chat_facts, chat_scope, scope_judge
 from features.experiments.base import Experiment, Judged, JudgeFailed, Measure, Part, Question, Verdict, questions_fingerprint
 from features.experiments.budget import DAYS, Budget
 from features.experiments.chat import Answer, ChatFailed
-from features.experiments.proof import AUDIENCE, HEADER, ISSUER, GitHubWorkflows
 from features.experiments.rates import likely_range
 from features.experiments.runner import RECORDS, RESERVE_USD, RUNS, SESSIONS, TRIES, Limits, NotNow, Runner
 from service_chat.config import settings as chat_settings

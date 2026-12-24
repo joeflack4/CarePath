@@ -35,7 +35,7 @@ def test_cloudrun_settings():
     assert env["DEFAULT_LLM_MODE"] in LLM_MODES
     # Runs of experiments cost money. Only our own workflows on main may start them, and the files must exist
     assert "EXPERIMENT_OPEN" not in env
-    for workflow in env["EXPERIMENT_WORKFLOWS"].split(","):
+    for workflow in [*env["EXPERIMENT_WORKFLOWS"].split(","), *env["MATCH_CHECK_WORKFLOWS"].split(",")]:
         path = re.fullmatch(r"joeflack4/CarePath/(\.github/workflows/[\w-]+\.yml)@refs/heads/main", workflow)[1]
         assert (Path(__file__).parent.parent / path).exists()
     # Secrets are named here ("secret-name:version"), never written here
@@ -95,7 +95,7 @@ def test_uat_is_closed_and_shares_no_secret_with_the_live_site():
     # It uses the paid model, so with much smaller limits than the live site
     assert 0 < int(env["TRIAGE_MAX_PER_DAY"]) <= file_values()["TRIAGE_MAX_PER_DAY"] / 10
     assert int(env["AGENT_CASES_PER_DAY"]) <= file_values()["AGENT_CASES_PER_DAY"] / 5
-    assert not {"EXPERIMENT_WORKFLOWS", "EXPERIMENT_OPEN"} & set(env)  # No runs of experiments
+    assert not {"EXPERIMENT_WORKFLOWS", "EXPERIMENT_OPEN", "MATCH_CHECK_WORKFLOWS"} & set(env)  # No runs of experiments, no scheduled check
     known = set(ChatSettings.model_fields) | set(DbSettings.model_fields) | set(AgentSettings.model_fields) \
         | set(CombinedSettings.model_fields) | set(TraceSettings.model_fields) | set(LimitSettings.model_fields)
     assert set(env) <= known, "misspelled setting"

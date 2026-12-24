@@ -143,7 +143,7 @@ The limits, money caps, model names and timeouts are in [`config.yaml`](config.y
 | Google Secret Manager | The values of the secrets: model tokens, database addresses, passwords | See [deploy-cloudrun.md](docs/deploy-cloudrun.md#the-live-model) and [`scripts/set_secrets.py`](scripts/set_secrets.py). A new value is picked up when a copy starts again, so deploy |
 | AWS SSM Parameter Store | The values of the AWS services' secrets, listed in [`deploy/aws-secrets.json`](deploy/aws-secrets.json) | `make aws-secret`, then restart the service: [Secrets](docs/deploy.md#secrets) |
 | [`agent-metrics.yaml`](agent-metrics.yaml) | What counts as good enough, by measure. Only Joe changes an approved number | Merge to `main`. The weekly round reads it from there |
-| [`.github/workflows`](.github/workflows) | Schedules (UTC): [weekly experiments](.github/workflows/experiments.yml) Monday 00:17, [database backup](.github/workflows/backup.yml) nightly at 08:41, [live check](.github/workflows/live-check.yml) daily at 13:17 | Merge to `main` |
+| [`.github/workflows`](.github/workflows) | Schedules (UTC): [weekly experiments](.github/workflows/experiments.yml) Monday 00:17, [database backup](.github/workflows/backup.yml) nightly at 08:41, [code match check](.github/workflows/match-check.yml) daily at 09:23, [live check](.github/workflows/live-check.yml) daily at 13:17 | Merge to `main` |
 
 **Which one wins,** for a setting of the app, strongest first:
 
@@ -188,7 +188,7 @@ These depend on where a copy runs, or decide who gets in. Each is an environment
 | Model and search | `DEFAULT_LLM_MODE`, `ALLOWED_LLM_MODES`, `LLM_BACKEND`, `MODEL_CACHE_DIR`, `GGUF_N_THREADS`, `ENABLE_VECTOR_CONTEXT` (off everywhere; `VECTOR_TOP_K` and `VECTOR_TIMEOUT_SECONDS` are in `config.yaml`) |
 | Data | `DATA_STORE`, `SYNTHETIC_DATA_DIR`, `MONGODB_DB_NAME`, `MONGODB_SEED_IF_EMPTY`, `MONGODB_REFRESH_DAYS`, `MONGODB_CHAT_LOG_DAYS`, `FALL_BACK_TO_MEMORY` |
 | Addresses and ports | `APP_URL`, `AGENT_SERVICE_URL`, `DB_API_BASE_URL`, `CORS_ORIGINS`, `CHAT_API_PORT`, `API_PORT_DB_API`, `MLLP_PORT`, `FRONTEND_DIST` |
-| Access | `ENVIRONMENT`, `TRUST_X_FORWARDED_FOR`, `PAGE_IS_ELSEWHERE`, `EXPERIMENT_WORKFLOWS`, `EXPERIMENT_OPEN` |
+| Access | `ENVIRONMENT`, `TRUST_X_FORWARDED_FOR`, `PAGE_IS_ELSEWHERE`, `EXPERIMENT_WORKFLOWS`, `EXPERIMENT_OPEN`, `MATCH_CHECK_WORKFLOWS` |
 | Secrets | `HF_API_TOKEN`, `TYPESAFE_API_KEY`, `AGENTS_DATABASE_URL`, `AGENT_SERVICE_APP_KEY`, `AGENT_SERVICE_PASS_KEY`, `MONGODB_URI`, `VECTOR_DATABASE_URL`, `SERVICE_TOKEN`, `GATE_PASSWORD` |
 | Other | `LOG_LEVEL`, `TRACES`. `K_REVISION` is set by Cloud Run |
 

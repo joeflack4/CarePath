@@ -4,7 +4,7 @@
     python evals/experiment_run.py --url http://localhost:8080                   A copy started with EXPERIMENT_OPEN=true
     gh workflow run experiments.yml -f experiment=chat-facts -f start=true       The live site
 
-Only our workflow on GitHub can start a run on the live site, because each one costs money (features/experiments/proof.py). It
+Only our workflow on GitHub can start a run on the live site, because each one costs money (carepath_common/github_proof.py). It
 runs this script, which asks for one step after another. The app asks the questions, judges and saves.
 """
 import argparse
@@ -35,11 +35,11 @@ class Unreachable(Stopped):
     """No sensible answer, as can happen for a moment during a deploy. Asking again may help."""
 
 
-def proof():
+def proof(audience="carepath-experiments"):
     """GitHub's proof of which workflow this is. It lasts a few minutes, so there is a new one for each step."""
     if "ACTIONS_ID_TOKEN_REQUEST_URL" not in os.environ:
         return {}
-    response = httpx.get(os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"], params={"audience": "carepath-experiments"}, timeout=30,
+    response = httpx.get(os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"], params={"audience": audience}, timeout=30,
                          headers={"Authorization": f"Bearer {os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']}"})
     response.raise_for_status()
     return {"X-Workflow-Token": response.json()["value"]}
@@ -47,6 +47,8 @@ def proof():
 
 class App:
     """The app's API, signed in as the admin."""
+
+    audience = "carepath-experiments"  # What GitHub's proof is made for
 
     def __init__(self, client, url):
         self._client = client
@@ -62,7 +64,7 @@ class App:
 
     def _send(self, method, path, prove=False, **options):
         try:
-            response = self._client.request(method, f"{self._api}{path}", headers=proof() if prove else {}, **options)
+            response = self._client.request(method, f"{self._api}{path}", headers=proof(self.audience) if prove else {}, **options)
         except httpx.HTTPError as error:
             raise Unreachable(f"No answer ({type(error).__name__})") from error
         if response.status_code >= 400:

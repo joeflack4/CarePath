@@ -53,7 +53,7 @@ def matches_of(case: Record) -> List[Dict[str, Any]]:
     return found
 
 
-async def _affected(record: PatientRecord, case: Record, match: Dict[str, Any]) -> List[Record]:
+async def affected(record: PatientRecord, case: Record, match: Dict[str, Any]) -> List[Record]:
     """The results in the record that came from this case's messages by this match. Those the lab has corrected since aren't among them."""
     tried = {s["args"]["message_id"] for s in case["steps"] if s.get("tool") == "replay_message" and s["kind"] == "tool" and not s.get("refused")}
     ids = set()
@@ -83,7 +83,7 @@ async def described(record: PatientRecord, case: Record) -> List[Dict[str, Any]]
     """An ended case's matches with the results each affected: those in the record now or, once it's undone, those that were taken back."""
     if case["state"] not in ENDED:
         return []
-    return [{**m, "results": m["undone"]["results"] if m["undone"] else [_describe(r) for r in await _affected(record, case, m)]}
+    return [{**m, "results": m["undone"]["results"] if m["undone"] else [_describe(r) for r in await affected(record, case, m)]}
             for m in matches_of(case)]
 
 
@@ -104,14 +104,14 @@ async def _undo(record: PatientRecord, store: DataStore, case: Record, local_cod
     if not match["undone"]:
         # What will be taken back is saved first, so that the list survives if the app stops in the middle
         claim = {"local_code": local_code, "standard_code": match["standard_code"], "by": by, "at": now(), "finished": False,
-                 "results": [_describe(r) for r in await _affected(record, case, match)]}
+                 "results": [_describe(r) for r in await affected(record, case, match)]}
         case = await store.update_one(CASES, {"id": case["id"]}, {
             "undone": [*(case.get("undone") or []), claim], "matches": {k: v for k, v in case["matches"].items() if k != local_code}, "updated_at": now()})
         if not case:
             raise CantUndo("The case isn't kept any more")
     messages = {r["message_id"] for r in next(u for u in case["undone"] if _is(u, match))["results"]}
     async with record.lock([f"order:{case['order']}", *(f"control:{id}" for id in messages)]):  # As the lab feed does
-        for r in await _affected(record, case, match):
+        for r in await affected(record, case, match):
             await record.take_back(r, message_key=f"undone:{uuid.uuid4().hex}")
         for id in messages:
             await record.store.update_one(MESSAGES, {"message_key": id}, {

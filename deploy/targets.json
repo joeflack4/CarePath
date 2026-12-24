@@ -81,7 +81,8 @@
       "DEFAULT_LLM_MODE": "hosted",
       "TRACES": "gcp",
       "TRUST_X_FORWARDED_FOR": "true",
-      "EXPERIMENT_WORKFLOWS": "joeflack4/CarePath/.github/workflows/experiments.yml@refs/heads/main"
+      "EXPERIMENT_WORKFLOWS": "joeflack4/CarePath/.github/workflows/experiments.yml@refs/heads/main",
+      "MATCH_CHECK_WORKFLOWS": "joeflack4/CarePath/.github/workflows/match-check.yml@refs/heads/main"
     },
     "secrets": {
       "HF_API_TOKEN": "carepath-hf-api-token:latest",

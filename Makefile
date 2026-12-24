@@ -1,4 +1,4 @@
-.PHONY: targets target-on target-off require-aws-on install-dev install-features test test-e2e user-guide-media run-combined docker-build-combined docker-run-combined \
+.PHONY: aws-secret aws-secrets-check targets target-on target-off require-aws-on install-dev install-features test test-e2e user-guide-media run-combined docker-build-combined docker-run-combined \
 docker-build-all aws-up aws-down help install-db-api install-chat run-db-api run-chat load-synthetic generate-synthetic download-llm-model \
 install-chat-llm test-triage docker-build-db-api docker-build-chat docker-push-db-api docker-push-chat ecr-login \
 aws-login tf-login tf-init tf-plan tf-apply tf-destroy tf-destroy-nuclear shutdown-nodes shutdown-all shutdown-all-nuclear spinup-all deploy-db-api deploy-chat deploy-all mongo-local-start-macos \
@@ -21,6 +21,8 @@ help:
 	@echo "  make target-off t=TARGET - Switch a target off"
 	@echo "  make aws-up              - Create and deploy everything on AWS (needs aws on)"
 	@echo "  make aws-down            - Destroy everything on AWS"
+	@echo "  make aws-secret name=X   - Add or change one AWS secret (asks for it, hidden)"
+	@echo "  make aws-secrets-check   - Show which AWS secrets are there (never their values)"
 	@echo ""
 	@echo "Tests and the single-service app:"
 	@echo "  make install-dev         - Install what the tests need"
@@ -162,6 +164,13 @@ target-on target-off:
 
 require-aws-on:
 	@python3 -c 'import json, sys; json.load(open("$(TARGETS_FILE)"))["aws"]["enabled"] or sys.exit("AWS is switched off in $(TARGETS_FILE). To switch it on: make target-on t=aws")'
+
+# AWS secrets, in SSM Parameter Store (deploy/aws-secrets.json). They work while AWS is off, and cost nothing
+aws-secret:
+	@python3 scripts/aws_secrets.py put $(name)
+
+aws-secrets-check:
+	@python3 scripts/aws_secrets.py check
 
 # Tests and the single-service app
 install-dev:
@@ -342,7 +351,7 @@ tf-plan: require-aws-on
 	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
 	terraform plan
 
-tf-apply: require-aws-on
+tf-apply: require-aws-on aws-secrets-check
 	@echo "Applying Terraform changes..."
 	cd infra/terraform/envs/demo && \
 	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
@@ -350,7 +359,6 @@ tf-apply: require-aws-on
 
 tf-destroy:
 	@echo "Destroying Terraform resources..."
-	@export TF_VAR_hf_api_token="$$(grep '^HF_API_TOKEN=' .env 2>/dev/null | cut -d= -f2 || echo 'dummy')" && \
 	cd infra/terraform/envs/demo && \
 	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
 	terraform destroy
@@ -370,7 +378,6 @@ tf-destroy-nuclear:
 	fi
 	@echo ""
 	@echo "Step 1/2: Destroying Terraform resources..."
-	@export TF_VAR_hf_api_token="$$(grep '^HF_API_TOKEN=' .env 2>/dev/null | cut -d= -f2 || echo 'dummy')" && \
 	cd infra/terraform/envs/demo && \
 	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
 	terraform destroy -auto-approve
@@ -445,13 +452,11 @@ shutdown-all:
 	@aws s3 rm s3://carepath-demo-frontend --recursive --profile $(DEPLOY_AWS_PROFILE) --region $(DEPLOY_AWS_REGION) 2>/dev/null || echo "  (bucket already empty or doesn't exist)"
 	@echo ""
 	@echo "Step 2/3: Applying force_delete to ECR repositories..."
-	@export TF_VAR_hf_api_token="$$(grep '^HF_API_TOKEN=' .env 2>/dev/null | cut -d= -f2 || echo 'dummy')" && \
 	cd infra/terraform/envs/demo && \
 	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
 	terraform apply -target=module.ecr.aws_ecr_repository.chat_api -target=module.ecr.aws_ecr_repository.db_api -auto-approve
 	@echo ""
 	@echo "Step 3/3: Running terraform destroy..."
-	@export TF_VAR_hf_api_token="$$(grep '^HF_API_TOKEN=' .env 2>/dev/null | cut -d= -f2 || echo 'dummy')" && \
 	cd infra/terraform/envs/demo && \
 	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
 	terraform destroy -auto-approve
@@ -493,13 +498,11 @@ shutdown-all-nuclear:
 	@aws s3 rm s3://carepath-demo-frontend --recursive --profile $(DEPLOY_AWS_PROFILE) --region $(DEPLOY_AWS_REGION) 2>/dev/null || echo "  (bucket already empty or doesn't exist)"
 	@echo ""
 	@echo "Step 2/4: Applying force_delete to ECR repositories..."
-	@export TF_VAR_hf_api_token="$$(grep '^HF_API_TOKEN=' .env 2>/dev/null | cut -d= -f2 || echo 'dummy')" && \
 	cd infra/terraform/envs/demo && \
 	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
 	terraform apply -target=module.ecr.aws_ecr_repository.chat_api -target=module.ecr.aws_ecr_repository.db_api -auto-approve
 	@echo ""
 	@echo "Step 3/4: Running terraform destroy..."
-	@export TF_VAR_hf_api_token="$$(grep '^HF_API_TOKEN=' .env 2>/dev/null | cut -d= -f2 || echo 'dummy')" && \
 	cd infra/terraform/envs/demo && \
 	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
 	terraform destroy -auto-approve
@@ -515,7 +518,7 @@ shutdown-all-nuclear:
 spinup-all: aws-up
 aws-down: shutdown-all
 
-aws-up: require-aws-on
+aws-up: require-aws-on aws-secrets-check
 	@echo "This creates an EKS cluster, EC2 nodes, a NAT gateway and load balancers (10-15 min)."
 	@echo "They cost money until you run 'make aws-down'."
 	@read -p "Continue? [y/N] " confirm; [ "$$confirm" = "y" ] || [ "$$confirm" = "Y" ] || { echo "Aborted."; exit 1; }
@@ -532,7 +535,7 @@ aws-up: require-aws-on
 	@$(MAKE) k8s-config k8s-status k8s-get-urls
 
 # Deployment targets
-deploy-db-api: require-aws-on docker-build-db-api docker-push-db-api
+deploy-db-api: require-aws-on aws-secrets-check docker-build-db-api docker-push-db-api
 	@echo "Deploying db-api..."
 	@echo "Updating Terraform with new image..."
 	cd infra/terraform/envs/demo && \
@@ -540,7 +543,7 @@ deploy-db-api: require-aws-on docker-build-db-api docker-push-db-api
 	terraform apply -target=module.app.kubernetes_deployment.db_api -auto-approve
 	@echo "✅ db-api deployed successfully"
 
-deploy-chat: require-aws-on docker-build-chat docker-push-chat
+deploy-chat: require-aws-on aws-secrets-check docker-build-chat docker-push-chat
 	@echo "Deploying chat-api..."
 	@echo "Updating Terraform with new image..."
 	cd infra/terraform/envs/demo && \
@@ -552,7 +555,7 @@ deploy-chat: require-aws-on docker-build-chat docker-push-chat
 	@$(MAKE) frontend-deploy
 	@echo "✅ Frontend updated with latest API endpoints"
 
-deploy-all: require-aws-on docker-build-db-api docker-build-chat docker-push-db-api docker-push-chat
+deploy-all: require-aws-on aws-secrets-check docker-build-db-api docker-build-chat docker-push-db-api docker-push-chat
 	@echo "Deploying all services..."
 	@echo "Running full Terraform apply..."
 	cd infra/terraform/envs/demo && \

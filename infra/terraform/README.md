@@ -11,8 +11,9 @@ The infrastructure consists of:
 - **VPC**: Multi-AZ network with public and private subnets
 - **EKS Cluster**: Managed Kubernetes cluster with autoscaling node groups
 - **ECR Repositories**: Container registries for db-api and chat-api services
-- **MongoDB Atlas**: Managed MongoDB database
-- **Kubernetes Resources**: Deployments, Services, HPAs, Secrets, and ConfigMaps
+- **MongoDB**: an existing Atlas cluster, not created here
+- **Kubernetes Resources**: Deployments, Services, HPAs, service accounts and ConfigMaps
+- **Secrets**: in SSM Parameter Store, put there by a person, never by Terraform (see [Secrets](../../docs/deploy.md#secrets))
 
 ## Prerequisites
 
@@ -22,8 +23,8 @@ Before deploying, ensure you have:
 2. **Terraform** >= 1.5.0 installed
 3. **Docker** installed for building images
 4. **kubectl** installed for cluster management
-5. **MongoDB Atlas account** with API keys
-6. `.env`: Ensure that `MONGODB_URI` is set to your cloud deployment (e.g. MongoDB Atlas, rather than local)
+5. **A MongoDB cluster** (e.g. MongoDB Atlas)
+6. **The secrets** in SSM Parameter Store: [before switching AWS on](../../docs/deploy.md#before-switching-aws-on)
 
 ## Setup Instructions
 
@@ -61,12 +62,8 @@ Edit `terraform.tfvars` with your actual values:
 environment = "demo"
 aws_region  = "us-east-1"
 
-# MongoDB Atlas
-mongodb_atlas_org_id      = "your-org-id"
-mongodb_atlas_public_key  = "your-public-key"
-mongodb_atlas_private_key = "your-private-key"
-mongodb_username          = "carepath_admin"
-mongodb_password          = "your-secure-password"
+# No secrets here (docs/deploy.md, 'Secrets')
+mongodb_database_name = "carepath"
 
 # Docker Images (update after first deployment)
 db_api_image   = "123456789012.dkr.ecr.us-east-1.amazonaws.com/carepath-db-api:latest"
@@ -95,7 +92,6 @@ This will create:
 - VPC with public/private subnets across 2 AZs
 - EKS cluster with managed node group
 - ECR repositories for both services
-- MongoDB Atlas cluster
 - Kubernetes namespace, deployments, services, and HPAs
 
 ### 4. Build and Push Docker Images
@@ -168,14 +164,12 @@ kubectl get service chat-api-service -n carepath-demo
 - Enables image scanning on push
 
 ### MongoDB Atlas Module
-- Creates MongoDB Atlas project and cluster
-- Configures database user with read/write permissions
-- Sets up IP whitelist for EKS nodes
+- Not used. It takes a database password as a variable, which would put it in Terraform's state
 
 ### App Module
 - Creates Kubernetes namespace
 - Deploys db-api and chat-api services
-- Configures Secrets and ConfigMaps
+- Configures ConfigMaps, and a service account and IAM role for each service that can read only its own secrets
 - Sets up HPA for autoscaling (3-6 replicas)
 - Exposes chat-api via LoadBalancer
 
@@ -187,8 +181,10 @@ The following environment variables are used:
 - `DEPLOY_AWS_PROFILE` - AWS profile for deployment
 - `DEPLOY_AWS_REGION` - AWS region
 
-### In Kubernetes (via ConfigMap/Secret):
-- `MONGODB_URI` - MongoDB connection string (Secret)
+### Secrets (files in the pods, from SSM Parameter Store):
+- `MONGODB_URI`, `HF_API_TOKEN`, `SERVICE_TOKEN`
+
+### In Kubernetes (via ConfigMap):
 - `MONGODB_DB_NAME` - Database name
 - `DB_API_BASE_URL` - Internal URL to db-api service
 - `DEFAULT_LLM_MODE` - LLM mode (set by the `llm_mode` variable)
@@ -203,7 +199,7 @@ To destroy all infrastructure:
 make tf-destroy
 ```
 
-> **Warning**: This will delete all resources including the MongoDB cluster and data.
+> **Warning**: This deletes all resources that Terraform made. The MongoDB cluster and the SSM parameters stay.
 
 ## Troubleshooting
 
@@ -232,10 +228,7 @@ Ensure metrics-server is installed in your cluster.
 ### MongoDB Connection Issues
 Verify the MongoDB cluster is accessible:
 - Check MongoDB Atlas IP whitelist includes EKS NAT gateway IPs
-- Verify credentials in Kubernetes secret:
-  ```bash
-  kubectl get secret mongodb-secret -n carepath-demo -o yaml
-  ```
+- Check the secrets: `make aws-secrets-check`
 
 ## Cost Optimization
 

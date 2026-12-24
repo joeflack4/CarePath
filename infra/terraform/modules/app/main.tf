@@ -11,53 +11,6 @@ resource "kubernetes_namespace" "carepath" {
   }
 }
 
-# Secret for MongoDB connection
-resource "kubernetes_secret" "mongodb" {
-  metadata {
-    name      = "mongodb-secret"
-    namespace = kubernetes_namespace.carepath.metadata[0].name
-  }
-
-  data = {
-    MONGODB_URI = var.mongodb_connection_string
-  }
-
-  type = "Opaque"
-}
-
-# Secret for Hugging Face API Token
-resource "kubernetes_secret" "hf_api" {
-  metadata {
-    name      = "hf-api-secret"
-    namespace = kubernetes_namespace.carepath.metadata[0].name
-  }
-
-  data = {
-    HF_API_TOKEN = var.hf_api_token
-  }
-
-  type = "Opaque"
-}
-
-# How the DB API recognises the chat service. Made here, so nobody has to choose or store it
-resource "random_password" "service_token" {
-  length  = 48
-  special = false
-}
-
-resource "kubernetes_secret" "service_token" {
-  metadata {
-    name      = "service-token-secret"
-    namespace = kubernetes_namespace.carepath.metadata[0].name
-  }
-
-  data = {
-    SERVICE_TOKEN = random_password.service_token.result
-  }
-
-  type = "Opaque"
-}
-
 # ConfigMap for shared configuration
 resource "kubernetes_config_map" "app_config" {
   metadata {
@@ -112,6 +65,54 @@ resource "kubernetes_deployment" "db_api" {
       }
 
       spec {
+        service_account_name            = kubernetes_service_account.service["db-api"].metadata[0].name
+        automount_service_account_token = false
+
+        # Reads this service's secrets into files, before it starts (secrets.tf)
+        init_container {
+          name    = "read-secrets"
+          image   = var.secrets_init_image
+          command = ["/bin/sh", "-c", file("${path.module}/fetch_secrets.sh")]
+
+          dynamic "env" {
+            for_each = local.secrets_init_env["db-api"]
+            content {
+              name  = env.key
+              value = env.value
+            }
+          }
+
+          volume_mount {
+            name       = "secrets"
+            mount_path = local.secrets_dir
+          }
+
+          resources {
+            requests = {
+              cpu    = "50m"
+              memory = "128Mi"
+            }
+            limits = {
+              cpu    = "500m"
+              memory = "256Mi"
+            }
+          }
+
+          security_context {
+            run_as_user                = 10001 # The app's user, which is who reads the files
+            run_as_non_root            = true
+            allow_privilege_escalation = false
+          }
+        }
+
+        volume {
+          name = "secrets"
+          empty_dir {
+            medium     = "Memory"
+            size_limit = "1Mi"
+          }
+        }
+
         container {
           name  = "db-api"
           image = var.db_api_image
@@ -119,26 +120,6 @@ resource "kubernetes_deployment" "db_api" {
           port {
             container_port = 8001
             name           = "http"
-          }
-
-          env {
-            name = "SERVICE_TOKEN"
-            value_from {
-              secret_key_ref {
-                name = kubernetes_secret.service_token.metadata[0].name
-                key  = "SERVICE_TOKEN"
-              }
-            }
-          }
-
-          env {
-            name = "MONGODB_URI"
-            value_from {
-              secret_key_ref {
-                name = kubernetes_secret.mongodb.metadata[0].name
-                key  = "MONGODB_URI"
-              }
-            }
           }
 
           env {
@@ -170,6 +151,17 @@ resource "kubernetes_deployment" "db_api" {
                 key  = "LOG_LEVEL"
               }
             }
+          }
+
+          env {
+            name  = "SECRETS_DIR"
+            value = local.secrets_dir
+          }
+
+          volume_mount {
+            name       = "secrets"
+            mount_path = local.secrets_dir
+            read_only  = true
           }
 
           resources {
@@ -208,6 +200,8 @@ resource "kubernetes_deployment" "db_api" {
       }
     }
   }
+
+  depends_on = [aws_eks_pod_identity_association.service, aws_iam_role_policy.read_secrets]
 }
 
 resource "kubernetes_service" "db_api" {
@@ -298,6 +292,54 @@ resource "kubernetes_deployment" "chat_api" {
           fs_group = 10001
         }
 
+        service_account_name            = kubernetes_service_account.service["chat-api"].metadata[0].name
+        automount_service_account_token = false
+
+        # Reads this service's secrets into files, before it starts (secrets.tf)
+        init_container {
+          name    = "read-secrets"
+          image   = var.secrets_init_image
+          command = ["/bin/sh", "-c", file("${path.module}/fetch_secrets.sh")]
+
+          dynamic "env" {
+            for_each = local.secrets_init_env["chat-api"]
+            content {
+              name  = env.key
+              value = env.value
+            }
+          }
+
+          volume_mount {
+            name       = "secrets"
+            mount_path = local.secrets_dir
+          }
+
+          resources {
+            requests = {
+              cpu    = "50m"
+              memory = "128Mi"
+            }
+            limits = {
+              cpu    = "500m"
+              memory = "256Mi"
+            }
+          }
+
+          security_context {
+            run_as_user                = 10001 # The app's user, which is who reads the files
+            run_as_non_root            = true
+            allow_privilege_escalation = false
+          }
+        }
+
+        volume {
+          name = "secrets"
+          empty_dir {
+            medium     = "Memory"
+            size_limit = "1Mi"
+          }
+        }
+
         container {
           name  = "chat-api"
           image = var.chat_api_image
@@ -305,16 +347,6 @@ resource "kubernetes_deployment" "chat_api" {
           port {
             container_port = 8002
             name           = "http"
-          }
-
-          env {
-            name = "SERVICE_TOKEN"
-            value_from {
-              secret_key_ref {
-                name = kubernetes_secret.service_token.metadata[0].name
-                key  = "SERVICE_TOKEN"
-              }
-            }
           }
 
           env {
@@ -364,16 +396,6 @@ resource "kubernetes_deployment" "chat_api" {
 
           # Hugging Face API settings
           env {
-            name = "HF_API_TOKEN"
-            value_from {
-              secret_key_ref {
-                name = kubernetes_secret.hf_api.metadata[0].name
-                key  = "HF_API_TOKEN"
-              }
-            }
-          }
-
-          env {
             name = "HF_CHAT_MODEL"
             value_from {
               config_map_key_ref {
@@ -411,6 +433,17 @@ resource "kubernetes_deployment" "chat_api" {
                 key  = "HF_TEMPERATURE"
               }
             }
+          }
+
+          env {
+            name  = "SECRETS_DIR"
+            value = local.secrets_dir
+          }
+
+          volume_mount {
+            name       = "secrets"
+            mount_path = local.secrets_dir
+            read_only  = true
           }
 
           resources {
@@ -476,6 +509,8 @@ resource "kubernetes_deployment" "chat_api" {
       }
     }
   }
+
+  depends_on = [aws_eks_pod_identity_association.service, aws_iam_role_policy.read_secrets]
 }
 
 resource "kubernetes_service" "chat_api" {

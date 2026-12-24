@@ -41,6 +41,7 @@ jobs:
         env:
           TEST_MONGODB_URI: mongodb://localhost:27017
           TEST_POSTGRES_URL: postgresql://postgres@localhost:5432/postgres
+          AWS_CLI_AGAINST_FAKE: "1"  # The runner's AWS CLI, sent to a fake on this machine, with made-up keys
 
   python-packages:
     name: Python packages without known holes
@@ -141,6 +142,8 @@ jobs:
       # No backend and no credentials: this never contacts AWS
       - run: terraform init -backend=false -input=false -lockfile=readonly
       - run: terraform validate
+      # What the secrets' resources and manifests would be, with mock providers
+      - run: terraform test
 
   cloudrun-image:
     name: Cloud Run image (single service, browser tests)

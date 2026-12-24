@@ -53,7 +53,7 @@ module "eks" {
   depends_on = [module.network]
 }
 
-# MongoDB: Using existing Atlas cluster via mongodb_uri variable
+# MongoDB: an existing Atlas cluster, whose connection string is a parameter in SSM (modules/app/secrets.tf)
 # No Terraform-managed Atlas resources needed
 
 # App Module (Kubernetes Resources)
@@ -63,9 +63,12 @@ module "app" {
   namespace   = var.app_namespace
   environment = var.environment
 
+  # For the roles that let each service read its own secrets
+  cluster_name = var.cluster_name
+  aws_region   = var.aws_region
+
   # MongoDB Configuration (uses existing Atlas cluster)
-  mongodb_connection_string = var.mongodb_uri
-  mongodb_db_name           = var.mongodb_database_name
+  mongodb_db_name = var.mongodb_database_name
 
   # Docker Images - use ECR repository URLs with :latest tag
   db_api_image   = "${module.ecr.db_api_repo_url}:latest"
@@ -99,7 +102,6 @@ module "app" {
   model_cache_storage_size = var.model_cache_storage_size
 
   # Hugging Face Inference API Configuration
-  hf_api_token       = var.hf_api_token
   hf_chat_model      = var.hf_chat_model
   hf_timeout_seconds = var.hf_timeout_seconds
   hf_max_new_tokens  = var.hf_max_new_tokens

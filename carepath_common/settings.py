@@ -1,10 +1,16 @@
-"""Where settings come from, strongest first: arguments, environment variables, .env, then config.yaml in the root."""
+"""
+Where settings come from, strongest first: arguments, environment variables, .env, files in SECRETS_DIR, then
+config.yaml in the root.
+
+SECRETS_DIR is for AWS, where each secret is a file named after its setting (infra/terraform/modules/app/secrets.tf).
+"""
+import os
 from pathlib import Path
 from typing import Any, Dict
 
 import yaml
 from pydantic import model_validator
-from pydantic_settings import BaseSettings, InitSettingsSource, SettingsConfigDict
+from pydantic_settings import BaseSettings, InitSettingsSource, SecretsSettingsSource, SettingsConfigDict
 
 CONFIG_FILE = Path(__file__).resolve().parent.parent / "config.yaml"
 
@@ -22,7 +28,8 @@ class AppSettings(BaseSettings):
 
     @classmethod
     def settings_customise_sources(cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings):
-        return init_settings, env_settings, dotenv_settings, InitSettingsSource(settings_cls, file_values())
+        secret_files = SecretsSettingsSource(settings_cls, secrets_dir=os.environ.get("SECRETS_DIR") or None)
+        return init_settings, env_settings, dotenv_settings, secret_files, InitSettingsSource(settings_cls, file_values())
 
     @model_validator(mode="before")
     @classmethod

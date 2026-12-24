@@ -75,12 +75,7 @@ variable "node_capacity_type" {
 }
 
 # MongoDB Configuration (using existing Atlas cluster)
-variable "mongodb_uri" {
-  description = "MongoDB connection URI for existing Atlas cluster"
-  type        = string
-  sensitive   = true
-}
-
+# Secrets are not variables: see 'Secrets' in docs/deploy.md
 variable "mongodb_database_name" {
   description = "MongoDB database name"
   type        = string
@@ -214,12 +209,6 @@ variable "model_cache_storage_size" {
 }
 
 # Hugging Face Inference API Configuration
-variable "hf_api_token" {
-  description = "Hugging Face API token for Router API"
-  type        = string
-  sensitive   = true
-}
-
 variable "hf_chat_model" {
   description = "Hosted model with its provider, as in model:provider"
   type        = string

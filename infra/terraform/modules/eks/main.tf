@@ -206,3 +206,18 @@ resource "aws_eks_addon" "ebs_csi_driver" {
     Name = "${var.cluster_name}-ebs-csi-driver"
   }
 }
+
+#================================
+# EKS Pod Identity (how each service gets a role of its own, with no stored key)
+#================================
+
+# The node role's AmazonEKSWorkerNodePolicy already lets the agent hand out these roles
+resource "aws_eks_addon" "pod_identity" {
+  cluster_name = aws_eks_cluster.main.name
+  addon_name   = "eks-pod-identity-agent"
+
+  resolve_conflicts_on_create = "OVERWRITE"
+  resolve_conflicts_on_update = "OVERWRITE"
+
+  depends_on = [aws_eks_node_group.main]
+}

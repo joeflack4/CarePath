@@ -169,6 +169,14 @@ def test_the_real_aws_cli_understands_both_scripts(tmp_path):
            "AWS_SHARED_CREDENTIALS_FILE": os.devnull, "AWS_EC2_METADATA_DISABLED": "true",
            "DEPLOY_AWS_REGION": "us-east-1", "AWS_REGION": "us-east-1"}
     try:
+        base = ["aws", "ssm", "put-parameter", "--region", "us-east-1"]
+        said = []
+        for args, stdin in ((["--cli-input-json", "file:///dev/stdin"], json.dumps({"Name": "/a", "Value": "b", "Type": "SecureString"})),
+                            (["--name", "/a", "--type", "SecureString", "--value", "file:///dev/stdin"], "b")):
+            done = subprocess.run(base + args, input=stdin, env=env, capture_output=True, text=True, timeout=60)
+            said.append(f"{args} -> {done.returncode} {done.stderr} stored={stored.get('/a', {}).get('Value')!r}")
+            stored.clear()
+        pytest.fail("\n".join(said))
         for setting in aws_secrets.parameters():
             done = script(env, "put", setting, stdin=MADE_UP)
             assert done.returncode == 0, done.stderr

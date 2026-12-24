@@ -69,9 +69,9 @@ export default function TryPage() {
   if (!scenarios.data) {
     return scenarios.error ? <ErrorNote error={scenarios.error} onRetry={scenarios.reload} /> : <Loading what="the test cases" />;
   }
-  const { items, versions, model, survives_restart: kept } = scenarios.data;
+  const { items, versions, default_version: normal, model, survives_restart: kept } = scenarios.data;
   const scenario = items.find((s) => s.id === picked.scenario) ?? items[0];
-  const version = picked.version ?? versions.at(-1)?.version;
+  const version = picked.version ?? versions.find((v) => v.version === normal)?.version ?? versions.at(-1)?.version;
   const earlier = [...(cases.data ?? [])].sort((a, b) => b.started_at.localeCompare(a.started_at));
 
   function submit(event: FormEvent) {

@@ -625,7 +625,7 @@ def test_the_recorded_runs_are_real_and_add_up(target):
         assert run["planted_fault"] or not BY_ID[run["scenario"]].fault
         assert run["false_success"] == (run["outcome"] in ("fixed", "already_there") and not run["confirmed"])
     shown = target.db("/agents/results").json()
-    assert shown == results(data)
+    assert shown == {**results(data), "live": [], "default_version": 2}
     for version in shown["versions"]:
         runs = [r for r in data["runs"] if r["version"] == version["version"]]
         assert version["runs"] == len(runs) and version["right"] == sum(r["right"] for r in runs)

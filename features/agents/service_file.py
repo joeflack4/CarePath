@@ -3,13 +3,13 @@ import hashlib
 import json
 from typing import Any, Dict
 
-from features.agents.desk import BY_NAME, OUTCOMES, TOOLS
+from features.agents.desk import BY_NAME, OUTCOMES
 from features.agents.runner import SUCCESS, VERSIONS
 from features.agents.service_client import AGENT
 
 
-def _agent() -> Dict[str, Any]:
-    version, finish = VERSIONS[2], BY_NAME["finish"]
+def _agent(number: int = 2) -> Dict[str, Any]:
+    version, finish = VERSIONS[number], BY_NAME["finish"]
     # The service has its own "finish", so what ours says about the endings goes into the instructions
     instructions = f"{version.prompt}\nThe outcomes of finish: {finish.description.removeprefix('End the case. ')} " \
                    f"Its answer: {finish.arguments['summary']['description'].lower()}."
@@ -18,7 +18,7 @@ def _agent() -> Dict[str, Any]:
         "tools": [{
             "name": tool.name, "title": tool.what, "description": tool.description, "changes": tool.risk != "read", "mode": tool.normal,
             **({"evidence": True} if tool.name == "add_code_match" else {}), "parameters": tool.schema()["function"]["parameters"],
-        } for tool in TOOLS if tool is not finish],
+        } for tool in version.tools() if tool is not finish],
         "outcomes": list(OUTCOMES),
         "success": list(SUCCESS),
         "check": True,
@@ -32,10 +32,10 @@ def _agent() -> Dict[str, Any]:
     }
 
 
-def version_of(agent: Dict[str, Any]) -> str:
+def version_of(agent: Dict[str, Any], number: int = 2) -> str:
     """The version's number and a hash of the rest, so that any change to the agent changes it. Each run of the service names it."""
     rest = {name: value for name, value in agent.items() if name != "version"}
-    return f"{VERSIONS[2].number}-{hashlib.sha256(json.dumps(rest, sort_keys=True).encode()).hexdigest()[:12]}"
+    return f"{number}-{hashlib.sha256(json.dumps(rest, sort_keys=True).encode()).hexdigest()[:12]}"
 
 
 def content() -> Dict[str, Any]:
@@ -44,3 +44,4 @@ def content() -> Dict[str, Any]:
 
 
 AGENT_VERSION: str = content()["agents"][AGENT]["version"]
+ALL_VERSIONS: Dict[int, str] = {number: version_of(_agent(number), number) for number in VERSIONS}  # Kept with each case

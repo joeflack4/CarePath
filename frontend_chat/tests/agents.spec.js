@@ -1,4 +1,4 @@
-import { mockAgents } from './agents.fixtures'
+import { mockAgents, scenarios } from './agents.fixtures'
 import { expect, overflow, signIn, test } from './fixtures'
 
 // The Agents tab, against a made-up /agents API. The sign-in and the patient pages are the real app's.
@@ -81,6 +81,21 @@ test('Back is not undone when the patient list arrives at the same moment', asyn
   await arrived
   await page.waitForTimeout(300)
   await expect(page).toHaveURL(/#agents$/)
+})
+
+test('live cases are counted for each version', async ({ page }) => {
+  await open(page)
+  const live = page.getByRole('region', { name: 'Live cases, by version' })
+  await expect(live.getByRole('row', { name: /^Version 2 2-aaaaaaaaaaaa.* 8 of 9 1 more cut short 0 7.5 s/ })).toBeVisible()
+  await expect(live.getByRole('row', { name: /^Version 1 exact version not recorded.* 1 of 3 2 6 s/ })).toBeVisible()
+  await expect(live).toContainText('New cases get version 2')
+})
+
+test('the version that the server names is chosen, and it can be the older one', async ({ page }) => {
+  await open(page)
+  await page.route('**/agents/scenarios', async (route) => route.fulfill({ json: { ...scenarios, default_version: 1 } }))
+  await sections(page).getByRole('link', { name: 'Try it' }).click()
+  await expect(page.getByRole('radio', { name: /Version 1/ })).toBeChecked()
 })
 
 test('a test case opens its runs on one version', async ({ page }) => {

@@ -31,6 +31,8 @@ export const saveControls = (change: ControlsChange) => send<Controls>('PUT', '/
 
 export const fetchQueue = () => get<{ items: QueueItem[]; open: number; decisions?: Habits }>('/queue');
 export const closeItem = (id: string, how: CloseHow) => send<unknown>('POST', `/queue/${part(id)}/close`, { how });
+/** Answers only when the agent's case has ended or waits. case_id is null if no message of the lab fits */
+export const lookForResult = (id: string) => send<{ case_id: string | null }>('POST', `/queue/${part(id)}/look`, {});
 export const fetchReviewScenarios = () => list<ReviewScenario>('/reviews/scenarios');
 export const runReview = (scenario: string) => send<ReviewOutcome>('POST', '/reviews', { scenario });
 

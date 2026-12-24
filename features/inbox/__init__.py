@@ -93,7 +93,7 @@ async def pass_on(body: Ask, request: Request, user: User = Depends(require_user
         "A patient wants to hear from staff", "They asked in the chat for something that only staff can do.")
     await messages.ask_person(
         request.app.state.agents.store, who, "request", f"request:{user.mrn}:{body.to}:{body.test}", title=title, reason=reason,
-        mrn=user.mrn, patient_name=patient_name(patient) if patient else None,
+        mrn=user.mrn, patient_name=patient_name(patient) if patient else None, to=body.to, test=body.test,
     )
     return {"passed_on": True}
 

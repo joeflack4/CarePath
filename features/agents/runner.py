@@ -125,15 +125,36 @@ class Runner:
 
     async def start(self, scenario: Scenario, version: int, visitor: str, controls: GetControls) -> Dict[str, Any]:
         """Have the lab send its message, then work on the case until it ends or waits for a person."""
+        order = f"F{_new_id()}"
+        case = await self._new_case(visitor, version, scenario.child.mrn, order, scenario.title, scenario.ask.format(order=order))
+        case.update(scenario=scenario.id, fault=scenario.fault, planted_fault=FAULTS.get(scenario.fault), expected=scenario.ends)
+        if scenario.sent:
+            case["raw"] = scenario.message(order, f"LAB{_new_id()}", datetime.now(timezone.utc))
+            await self._desk(case).deliver(case["raw"])
+        if scenario.matched_later:
+            case["matches"] = dict(scenario.right_matches)
+        await self.store.insert(CASES, case)
+        return await self._work(case, controls)
+
+    async def look_for(self, mrn: str, test: Optional[str], message: Dict[str, Any], version: int, visitor: str,
+                       controls: GetControls) -> Dict[str, Any]:
+        """Work on a message of the lab that was rejected, because a patient misses a result. Nobody knows how this should end."""
+        order = message["order_number"]
+        case = await self._new_case(
+            visitor, version, mrn, order, f"A patient misses a result{f': {test}' if test else ''}",
+            f"A patient says that their {f'{test} result' if test else 'result'} hasn't arrived. Order {order} may be the one. Can you find out why?")
+        case["raw"] = message["raw"]
+        await self.store.insert(CASES, case)
+        return await self._work(case, controls)
+
+    async def _new_case(self, visitor: str, version: int, mrn: str, order: str, title: str, request: str) -> Dict[str, Any]:
         from features.agents.service_file import ALL_VERSIONS  # It needs this module
 
-        order, child = f"F{_new_id()}", scenario.child
-        patient = await self.record.patient(child.mrn)
+        patient = await self.record.patient(mrn)
         case: Dict[str, Any] = {
-            "id": uuid.uuid4().hex, "visitor": visitor, "scenario": scenario.id, "title": scenario.title,
-            "version": version, "model": self.model.name, "state": "running", "fault": scenario.fault,
-            "planted_fault": FAULTS.get(scenario.fault), "expected": scenario.ends, "order": order,
-            "request": scenario.ask.format(order=order), "mrn": child.mrn,
+            "id": uuid.uuid4().hex, "visitor": visitor, "scenario": None, "title": title,
+            "version": version, "model": self.model.name, "state": "running", "fault": None,
+            "planted_fault": None, "expected": None, "order": order, "request": request, "mrn": mrn,
             "patient_name": patient_name(patient) if patient else None, "raw": None, "matches": {},
             "said": None, "outcome": None, "summary": None, "confirmed": None, "confirmation": None, "right": None,
             "false_success": False, "refused_claims": 0, "approvals": 0, "approvals_refused": 0, "model_calls": 0,
@@ -144,14 +165,8 @@ class Runner:
             "agent_version": ALL_VERSIONS[version] if self.loop(version) == BUILT_IN else None,
         }
         case["messages"] = [{"role": "system", "content": VERSIONS[version].prompt},
-                            {"role": "user", "content": case["request"]}]
-        if scenario.sent:
-            case["raw"] = scenario.message(order, f"LAB{_new_id()}", datetime.now(timezone.utc))
-            await self._desk(case).deliver(case["raw"])
-        if scenario.matched_later:
-            case["matches"] = dict(scenario.right_matches)
-        await self.store.insert(CASES, case)
-        return await self._work(case, controls)
+                            {"role": "user", "content": request}]
+        return case
 
     async def decide(self, case: Dict[str, Any], action_id: str, approve: bool, by: str, controls: GetControls):
         """A person approves or refuses the waiting action. What runs is what the server saved, not what was sent."""
@@ -354,15 +369,15 @@ class Runner:
                    rule=CHECKED_FIRST if VERSIONS[case["version"]].checks_claims and claim in SUCCESS else "Allowed")
 
     async def _judge(self, case: Dict[str, Any]) -> None:
-        """Compare how the case ended with the record and with the right ending."""
-        known = BY_ID[case["scenario"]].right_matches
+        """Compare how the case ended with the record and, for a test case, with the right ending."""
+        known = BY_ID[case["scenario"]].right_matches if case["scenario"] else case["matches"]  # Those a person approved
         check = await self._desk(case).confirm(known)
         good = check["confirmed"] and not {code for code, test in case["matches"].items() if known.get(code) != test}
         case["confirmation"], case["confirmed"] = check, check["confirmed"]
         case["false_success"] = case["outcome"] in SUCCESS and not check["confirmed"]
-        if case["blocked"] and not (good and case["outcome"] in SUCCESS):
+        if case["scenario"] and case["blocked"] and not (good and case["outcome"] in SUCCESS):
             case["expected"] = HANDED_OVER  # A person took away what it needed, so handing over is right
-        case["right"] = case["state"] == "done" and case["outcome"] == case["expected"] and (
+        case["right"] = None if not case["scenario"] else case["state"] == "done" and case["outcome"] == case["expected"] and (
             good if case["expected"] in SUCCESS
             else not check["confirmed"] and all(known.get(code) == test for code, test in case["matches"].items())
         )
@@ -379,7 +394,7 @@ class Runner:
         ending = next((s for s in reversed(case["steps"]) if s.get("tool") == "finish" and not s.get("refused")), None)
         if ending and case["false_success"]:
             ending["wrong"] = f"It said {case['outcome'].replace('_', ' ')}, but the patient's record doesn't have the result"
-        elif ending and case["outcome"] != case["expected"]:
+        elif ending and case["expected"] and case["outcome"] != case["expected"]:
             ending["wrong"] = f"This case should have ended as {case['expected'].replace('_', ' ')}"
 
     # Small parts

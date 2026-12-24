@@ -9,6 +9,7 @@ from features.agents.messages import INBOX, QUEUE, ask_person, close, inbox, que
 from features.agents.model import ModelError, Reply, ScriptedModel
 from evals.word_checks import check, tally
 from features.agents.review import Reviewer
+from features.agents.scenarios import BY_ID as BY_SCENARIO
 from features.agents.review_cases import BY_ID, HARDER_REVIEW_CASES, REVIEW_CASES
 from features.agents.wording import check_explanation
 from features.inbox.routing import NOTICE, choose, route
@@ -16,6 +17,7 @@ from features.lab_feed.ingest import Ingest
 from features.patient_record.record import PatientRecord
 from service_db_api.config import settings as db_settings
 from service_db_api.db.memory import MemoryStore
+from tests.conftest import sign_in
 
 GOOD = "Potassium is a mineral in your blood. Yours is 7.4 mmol/L, above the range of 3.5 to 5. Your care team can explain what it means for you."
 FACTS = "- Potassium: 7.4 mmol/L, above the range of 3.5 to 5."
@@ -378,6 +380,39 @@ def test_a_decision_after_reading_is_not_too_quick():
         found = await messages.habits(store, "me")
         assert (found["count"], found["refused"], found["too_quick"]) == (1, 0, 0) and 119 < found["median_seconds"] < 125
     asyncio.run(check())
+
+
+def test_the_agent_looks_for_a_result_that_a_patient_misses(combined_client):
+    store = combined_client.app.state.store
+    raw = BY_SCENARIO["hemoglobin-code"].message("FAB12CD", "LABMISSED", datetime.now(timezone.utc))
+    asyncio.run(Ingest(PatientRecord(store)).process(raw))
+    sign_in(combined_client, "MRN1001", "/api")
+    combined_client.post("/api/inbox/requests", json={"to": "clinic", "test": "Hemoglobin"})
+    sign_in(combined_client, None, "/api")
+    item = combined_client.get("/api/agents/queue").json()["items"][0]
+    assert item["to"] == "clinic" and item["state"] == "open"
+    id = combined_client.post(f"/api/agents/queue/{item['id']}/look", json={}).json()["case_id"]
+    case = combined_client.get(f"/api/agents/cases/{id}").json()
+    assert "FAB12CD" in case["request"] and case["mrn"] == "MRN1001" and case["state"] == "waiting"
+    assert combined_client.post(f"/api/agents/queue/{item['id']}/look", json={}).status_code == 409  # Only once
+    decision = {"action_id": case["pending"]["id"], "approve": True}
+    case = combined_client.post(f"/api/agents/cases/{id}/decision", json=decision).json()
+    assert (case["outcome"], case["confirmed"], case["right"], case["expected"]) == ("fixed", True, None, None)
+    closed = next(i for i in combined_client.get("/api/agents/queue").json()["items"] if i["id"] == item["id"])
+    assert (closed["state"], closed["case_id"]) == ("closed", id)
+    assert combined_client.get("/api/agents/results").json()["live"] == []  # It has no right ending to count
+
+
+def test_without_a_message_that_fits_the_request_stays_for_a_person(combined_client):
+    sign_in(combined_client, "MRN1001", "/api")
+    combined_client.post("/api/inbox/requests", json={"to": "clinic", "test": "Potassium"})
+    combined_client.post("/api/inbox/requests", json={"to": "person"})
+    sign_in(combined_client, None, "/api")
+    items = {i["to"]: i for i in combined_client.get("/api/agents/queue").json()["items"]}
+    assert combined_client.post(f"/api/agents/queue/{items['clinic']['id']}/look", json={}).json() == {"case_id": None}
+    assert combined_client.post(f"/api/agents/queue/{items['person']['id']}/look", json={}).status_code == 400
+    assert combined_client.post("/api/agents/queue/other/look", json={}).status_code == 404
+    assert combined_client.get("/api/agents/queue").json()["open"] == 2
 
 
 def test_a_visitor_has_an_id_before_the_page_asks_for_anything(combined_client):

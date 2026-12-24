@@ -29,7 +29,7 @@ const item = (fields) => ({
 export const queueItems = () => [
   item({ id: 'q1', kind: 'result', urgency: 'urgent', title: 'Potassium is above its range', reason: 'An unusual result waits for a person.', review }),
   item({ id: 'q2', kind: 'approval', title: 'A code match waits for approval', reason: 'It changes how later results are read.', case_id: 'case-new' }),
-  item({ id: 'q3', kind: 'request', urgency: 'routine', title: 'Asked the clinic to look for Hemoglobin', reason: 'A patient asked from the chat.' }),
+  item({ id: 'q3', kind: 'request', urgency: 'routine', title: 'Asked the clinic to look for Hemoglobin', reason: 'A patient asked from the chat.', to: 'clinic' }),
   item({ id: 'q4', kind: 'handover', urgency: 'routine', title: 'A value that is not a number', reason: 'The agent handed it over.', case_id: 'case-old', state: 'closed', resolution: 'Marked as done' }),
 ]
 
@@ -40,7 +40,7 @@ const scenarios = [
 ]
 
 /** Answers the queue and review calls. Call it after mockAgents, so that it comes first. `fail` is a status for "METHOD /path" */
-export async function mockQueue(page, { items = queueItems(), fail = {}, decisions } = {}) {
+export async function mockQueue(page, { items = queueItems(), fail = {}, decisions, found = null } = {}) {
   const state = { items, sent: [] }
   await page.route(/\/api\/agents\/(queue|reviews)/, async (route) => {
     const request = route.request()
@@ -57,6 +57,7 @@ export async function mockQueue(page, { items = queueItems(), fail = {}, decisio
       if (!sent) state.items = [item({ id: 'q9', kind: 'result', urgency: 'urgent', title: 'A new high potassium', reason: 'Unusual.', review }), ...state.items]
       return json({ sent, mrn: sent ? 'MRN1002' : 'MRN1001', patient_name: sent ? 'Chidi Okafor' : 'Mateo Rivera', queue_id: sent ? null : 'q9', second_opinion: sent ? { ...doubt, needs_person: false, sure: 0.03 } : request.postDataJSON().scenario === 'falling' ? doubt : null })
     }
+    if (path.endsWith('/look')) return json({ case_id: found })
     const close = path.match(/^\/queue\/([^/]+)\/close$/)
     if (close) {
       const how = request.postDataJSON().how

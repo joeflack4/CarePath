@@ -99,7 +99,7 @@ class ScriptedModel:
                          "Your care team can explain what it means for you.", [])
         asked = {c["id"]: c["function"]["name"] for m in messages for c in m.get("tool_calls") or []}
         answers = [(asked[m["tool_call_id"]], json.loads(m["content"])) for m in messages if m["role"] == "tool"]
-        order = re.search(r"\bF[0-9A-F]{6}\b", messages[1]["content"])
+        order = re.search(r"\bF[0-9A-F]{6}\b|(?<=Order )[A-Z0-9]{5,}", messages[1]["content"])
         name, arguments, text = self._next(answers, order[0] if order else "")
         if name not in {tool["function"]["name"] for tool in tools}:  # Version 1 can't read the record
             outcome = "fixed" if "replay_message" in dict(answers) else "already_there"

@@ -222,6 +222,7 @@ export interface QueueItem {
   resolution: string | null; // How it was closed, in words
   case_id: string | null; // For approval and handover: #agents/case/<id>
   review: Review | null; // For result
+  to?: 'clinic' | 'person' | null; // For request. clinic: a result is missing, so the agent can look for it
 }
 
 /** How this visitor decided so far, in the answer of GET /agents/queue. The last 100 decisions about approvals and results */

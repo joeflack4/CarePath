@@ -62,6 +62,21 @@ test('it shows how you decide, and says when that was too quick to read', async 
   expect(await overflow(page)).toBe(0)
 })
 
+test('the agent can look for a result that a patient misses', async ({ page }) => {
+  const api = await open(page, 'agents/queue', { found: 'case-new' })
+  await expect(page.getByRole('button', { name: 'Have the agent look for it' })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Have the agent look for it' }).click()
+  await expect(page).toHaveURL(/#agents\/case\/case-new$/)
+  expect(api.sent).toEqual([{ path: '/queue/q3/look', body: {} }])
+})
+
+test('without a message that fits, the request stays and the page says why', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: 'Have the agent look for it' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'the lab may never have sent it' })).toBeFocused()
+  await expect(items(page)).toHaveCount(3)
+})
+
 for (const [button, how, words] of [
   ['Send the standard wording', 'send_standard', 'Sent the standard wording to Mateo Rivera’s inbox.'],
   ['Close without sending', 'dont_send', 'Closed. Nothing was sent.'],

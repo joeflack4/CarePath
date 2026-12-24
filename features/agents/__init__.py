@@ -21,6 +21,7 @@ from features.agents.review import Reviewer, control_id_of
 from features.agents.review_cases import BY_ID as REVIEW_BY_ID
 from features.agents.review_cases import REVIEW_CASES
 from features.agents.runner import CASES, VERSIONS, Limits, NotWaiting, Runner, normal_controls
+from features.agents.missing import rejected_message
 from features.agents.scenarios import BY_ID, SCENARIOS
 from features.agents.second_opinion import MODEL, Jev, SecondOpinions, compared, tally
 from features.agents.service_client import ServiceClient, access
@@ -225,16 +226,22 @@ async def start_case(body: Start, request: Request, who: str = Depends(visitor))
         raise HTTPException(status_code=400, detail="Choose one of the listed cases and versions")
     if (await _controls(agents.store, who))["paused"]:
         raise HTTPException(status_code=409, detail="The agents are paused. Switch them on again under Controls.")
-    request.app.state.agent_limiter.check(
-        client_address(request, settings.TRUST_X_FORWARDED_FOR),
-        settings.AGENT_CASES_PER_MINUTE, settings.AGENT_CASES_PER_DAY,
-    )
+    _count_case(request)
     case = await agents.start(BY_ID[body.scenario], version, who, lambda: _controls(agents.store, who))
-    for old in await agents.store.find(CASES, sort_desc="started_at", skip=settings.AGENT_KEEP_CASES):
-        while await agents.store.delete_one(ACTIONS, {"case": old["id"]}):
-            pass
-        await agents.store.delete_one(CASES, {"id": old["id"]})
+    await _drop_old_cases(agents.store)
     return public(case)
+
+
+def _count_case(request: Request) -> None:
+    request.app.state.agent_limiter.check(client_address(request, settings.TRUST_X_FORWARDED_FOR),
+                                          settings.AGENT_CASES_PER_MINUTE, settings.AGENT_CASES_PER_DAY)
+
+
+async def _drop_old_cases(store: DataStore) -> None:
+    for old in await store.find(CASES, sort_desc="started_at", skip=settings.AGENT_KEEP_CASES):
+        while await store.delete_one(ACTIONS, {"case": old["id"]}):
+            pass
+        await store.delete_one(CASES, {"id": old["id"]})
 
 
 @router.post("/cases/{id}/decision")
@@ -293,6 +300,37 @@ async def close_item(id: str, body: Close, request: Request, who: str = Depends(
     if item["kind"] == "result":
         await messages.note_decision(store, who, "result", item["created_at"], body.how == "send_draft")
     return await messages.queue(store, who)
+
+
+@router.post("/queue/{id}/look")
+async def look_for_result(id: str, request: Request, who: str = Depends(visitor)):
+    """
+    Have the agent look for the result that a patient misses, in the newest message of the lab for this patient that was rejected.
+
+    The agent gets our own words, with the test chosen from a fixed list. What the patient typed isn't kept anywhere.
+    """
+    agents = request.app.state.agents
+    item = await agents.store.find_one(messages.QUEUE, {"id": id, "visitor": who})
+    if not item:
+        raise HTTPException(status_code=404, detail="There is no such item")
+    if item.get("to") != "clinic":
+        raise HTTPException(status_code=400, detail="The agent only looks for missing results")
+    if (await _controls(agents.store, who))["paused"]:
+        raise HTTPException(status_code=409, detail="The agents are paused. Switch them on again under Controls.")
+    message = await rejected_message(agents.record.store, item["mrn"], item["test"])
+    if not message:
+        return {"case_id": None}  # It stays open, for a person
+    _count_case(request)
+    if not await messages.close(agents.store, who, id, "The agent is looking for it"):
+        raise HTTPException(status_code=409, detail="This was closed already")
+    try:
+        case = await agents.look_for(item["mrn"], item["test"], message, settings.AGENT_DEFAULT_VERSION, who, lambda: _controls(agents.store, who))
+    except Exception:
+        await messages.reopen(agents.store, who, id)
+        raise
+    await messages.link_case(agents.store, who, id, case["id"], "The agent looked for it")
+    await _drop_old_cases(agents.store)
+    return {"case_id": case["id"]}
 
 
 # Lab review

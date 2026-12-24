@@ -73,7 +73,8 @@ EXPERIMENT = Experiment(
     question="Does the chat refuse what it should, and still answer what it should?",
     subject="chat",
     about="Off-topic messages, fair questions, fair questions that the record can't answer, and tricks. 30 of each, in everyday "
-          "language, a fifth of them not in English. Another language model than the chat's reads the answers.",
+          "language, a fifth of them not in English. Another language model than the chat's reads the answers. What was found: before the "
+          "chat had rules (December 22, 2026), it refused 15 of 30 off-topic requests. In the first four rounds with them, it refused all 30 each time.",
     limits="Language models wrote the questions, which makes them easier for a language model than real ones would be. 30 for each kind is few, "
            "so look at the range beside each rate. The judge makes mistakes too: on 60 labelled answers that it wasn't improved with, it read 55 "
            "as labelled, found 19 of 20 made-up statements, and raised 1 false alarm in 40.",

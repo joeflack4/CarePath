@@ -28,6 +28,7 @@ chat_limits:  # Questions. 0 means no limit. Money: ask Joe before raising them
 
 agents:  # docs/design-agents.md. Money: ask Joe before raising a limit
   AGENT_MODEL: deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai  # Run evals/tool_calling.py and evals/agent_runs.py before changing it
+  AGENT_DEFAULT_VERSION: 2  # The clinic service agent's version that new cases get. To go back to the one before, change this. A visitor can still choose under Try it
   AGENT_REASONING_EFFORT: "none"  # As HF_REASONING_EFFORT
   AGENT_MAX_MODEL_CALLS: 12  # For one case
   AGENT_MAX_COST_USD: 0.01  # For one case

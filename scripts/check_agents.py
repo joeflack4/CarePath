@@ -16,6 +16,7 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
+# Always version 2, the one that the service runs, whatever AGENT_DEFAULT_VERSION says
 CASE = "never-sent"  # The shortest one, and it needs no person
 TRIES, WAIT = 2, 60  # Seconds between them: the service may be busy or slow to start
 
@@ -26,7 +27,7 @@ def ask(url: str) -> dict:
     with httpx.Client(base_url=url.rstrip("/"), timeout=200, auth=("carepath", password) if password else None) as client:
         client.post("/api/auth/login", json={"role": "admin"}).raise_for_status()
         app = client.get("/api/agents/scenarios").raise_for_status().json()
-        case = client.post("/api/agents/cases", json={"scenario": CASE}).raise_for_status().json()
+        case = client.post("/api/agents/cases", json={"scenario": CASE, "version": 2}).raise_for_status().json()
     return {"app": app.get("agent_version"), "loop": case.get("loop"), "service": case.get("agent_version"), "said": case.get("summary")}
 
 

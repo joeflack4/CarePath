@@ -4,7 +4,7 @@ import { fetchResults, fetchRuns } from './api';
 import { count, day, ENDINGS, modelName, money, seconds, words } from './format';
 import { recordedHref, runHref, runsHref } from './route';
 import { Trial } from './SecondOpinion';
-import type { CaseSummary, Results, VersionTotals } from './types';
+import type { CaseSummary, LiveTotals, Results, VersionTotals } from './types';
 import { Badge, DataTable, ErrorNote, Loading, Notice, Panel } from './ui';
 import useLoad from './useLoad';
 
@@ -94,6 +94,37 @@ const MEASURES: { name: string; value: (v: VersionTotals) => string }[] = [
   { name: 'Median time for a case', value: (v) => seconds(v.median_seconds) },
 ];
 
+/** What visitors' own cases came to. Recorded runs show what a version can do, and these whether it does it here */
+function LiveCases({ rows, normal }: { rows: LiveTotals[]; normal: number }) {
+  return (
+    <Panel heading="h3" id="live" title="Live cases, by version">
+      <p className="mb-3 text-sm text-gray-700">
+        Cases that visitors started under Try it, all together. The person decides what to approve, so a wrong ending can be theirs. New cases get version {normal} unless the visitor chooses another.
+      </p>
+      {rows.length === 0 ? <p className="text-sm text-gray-700">No live case has ended yet.</p> : (
+        <DataTable caption="Live cases by version" columns={['Version', 'Right ending', 'False successes', 'Median time', 'Cost', 'Last case']}>
+          {rows.map((r) => (
+            <tr key={`${r.version} ${r.agent_version} ${r.model}`}>
+              <th scope="row" className="py-2 pr-4 text-left align-top font-normal">
+                <span className="block font-medium text-gray-900">Version {r.version}</span>
+                <span className="block text-xs break-all text-gray-600">{r.agent_version ?? 'exact version not recorded'}, {modelName(r.model)}</span>
+              </th>
+              <td className="tabular-nums">
+                {r.right} of {r.cases}
+                {r.cut_short > 0 && <span className="block text-xs text-gray-600">{r.cut_short} more cut short</span>}
+              </td>
+              <td className={`tabular-nums ${r.false_successes > 0 ? 'font-semibold text-red-800' : ''}`}>{r.false_successes}</td>
+              <td className="tabular-nums">{r.median_seconds === null ? '–' : seconds(r.median_seconds)}</td>
+              <td className="tabular-nums">{money(r.cost_usd)}</td>
+              <td className="whitespace-nowrap">{day(r.last)}</td>
+            </tr>
+          ))}
+        </DataTable>
+      )}
+    </Panel>
+  );
+}
+
 export default function ResultsPage() {
   const { data, error, reload } = useLoad('results', load);
   if (!data) return error ? <ErrorNote error={error} onRetry={reload} /> : <Loading what="the results" />;
@@ -178,6 +209,7 @@ export default function ResultsPage() {
         </DataTable>
       </Panel>
 
+      <LiveCases rows={data.live} normal={data.default_version} />
       <Trial />
     </>
   );

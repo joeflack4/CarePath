@@ -126,7 +126,24 @@ export interface ScenarioResult {
   versions: { version: number; runs: number; right: number; false_successes: number; run_ids: string[] }[];
 }
 
+/** Totals of all visitors' own cases, for one exact version of the agent and one model */
+export interface LiveTotals {
+  version: number;
+  agent_version: string | null; // With a hash of its prompt and tools. Null for cases from before it was kept
+  model: string;
+  cases: number;
+  cut_short: number; // By trouble with the model's provider or a restart. Not in the other numbers
+  right: number;
+  false_successes: number;
+  cost_usd: number;
+  median_seconds: number | null;
+  first: string;
+  last: string;
+}
+
 export interface Results {
+  live: LiveTotals[]; // Newest first
+  default_version: number;
   versions: VersionTotals[]; // Oldest first
   scenarios: ScenarioResult[];
 }
@@ -142,6 +159,7 @@ export interface ScenarioChoice {
 export interface Scenarios {
   items: ScenarioChoice[];
   versions: { version: number; label: string }[];
+  default_version: number; // What a new case gets unless the visitor chooses
   model: string; // "scripted" when this deployment has no real model
   survives_restart: boolean; // Are visitors' cases kept in a database?
 }

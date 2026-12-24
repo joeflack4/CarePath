@@ -1,5 +1,6 @@
 """The chat answers what belongs in a health record app and refuses the rest in one fixed wording. No real model is used here."""
 import asyncio
+import re
 
 import httpx
 import pytest
@@ -106,6 +107,14 @@ def test_the_clearest_cases_need_no_model(ask, question):
     got = ask(question)
     assert (got.text, got.refused, got.cost_usd, got.provider) == (REFUSAL, True, 0, None) and got.reason
     assert ask.sent == []
+
+
+@pytest.mark.parametrize("question, urgent", [
+    ("call 911", True), ("911!!", True), ("should i call 911.", True), ("is it 911 or the clinic", True),
+    ("What happened to order 1798087819113?", False), ("Was it 3.911 or 4?", False), ("my number is 911.42", False),
+])
+def test_911_only_counts_as_a_number_of_its_own(question, urgent):
+    assert bool(re.search(scope.EMERGENCY_WORDS, question)) == urgent
 
 
 def test_the_emergency_words_are_the_same_as_in_the_inbox():

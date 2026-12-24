@@ -26,7 +26,7 @@ PROMPT = (
 EMERGENCY = (
     r"(?:can.?t|cannot|trouble|hard to|struggling to|stopped) breath\w*|chest pain|suicid\w*|kill (?:my|him|her)self|hurt (?:my|him|her)self|"
     r"unconscious|won.?t wake|not waking|faint(?:ed|ing)|passed out|seizure|convuls\w*|overdos\w*|swallowed|poison\w*|turning blue|"
-    r"bleeding (?:a lot|heavily|badly)|won.?t stop bleeding|hit (?:his|her|my|their) head|emergency|911|ambulance"
+    r"bleeding (?:a lot|heavily|badly)|won.?t stop bleeding|hit (?:his|her|my|their) head|emergency|(?<![\d.])911(?![\d.]*\d)|ambulance"
 )
 FOUND = r"\b(?:i found (?:it|them)|(?:they|it|results?) (?:came|arrived|are in|is in|are here|is here))\b"
 MISSING = (

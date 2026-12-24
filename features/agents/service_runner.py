@@ -21,13 +21,22 @@ BY_TOOLS = ("matches", "notes_to_lab")  # The fields that only the tools write
 STRICTNESS = ("on", "ask", "off")
 RUNNING, WAITING = "running", "waiting_for_approval"  # A run's status
 MODEL_IS_DOWN = "The model couldn't be reached"  # The service's words
-SIGN_OF_LIFE = timedelta(seconds=20)
+SILENT = timedelta(seconds=45)  # A running case that showed no sign of life for so long died with its app. Several times `beat_every`
+RESTARTED = "It stopped because the app restarted."
 
 Save = Callable[[], Awaitable[None]]
 
 
 class Halt(Exception):
     """The case has to stop here. The message says why, for the visitor."""
+
+
+def _utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _now() -> str:
+    return _utc().isoformat(timespec="milliseconds")
 
 
 def stricter(settings: Dict[str, str]) -> Dict[str, str]:
@@ -41,6 +50,7 @@ class ServiceRunner(Runner):
 
     look_every = 1.0  # Seconds. As often as the page asks for the steps
     hold = 25.0  # Seconds that one request stays open. On Cloud Run the service only works while one is
+    beat_every = 10.0  # Seconds between the signs of life of a case that is being worked on
     most = 150.0  # Seconds for one start or decision. Less than Cloud Run's 300 and messages.STUCK_AFTER
 
     def __init__(self, *args: Any, service: ServiceClient, **more: Any):
@@ -64,6 +74,59 @@ class ServiceRunner(Runner):
     async def _work(self, case: Dict[str, Any], controls: GetControls) -> Dict[str, Any]:
         if case.get("loop") != MULTIPAAS:
             return await super()._work(case, controls)
+        beat = asyncio.create_task(self._beat(case["id"]))
+        try:
+            return await self._work_with_service(case, controls)
+        finally:
+            beat.cancel()
+            await asyncio.gather(beat, return_exceptions=True)
+
+    async def _beat(self, id: str) -> None:
+        """Show that this copy of the app is still working on the case, also while it only waits for the service."""
+        while True:
+            await asyncio.sleep(self.beat_every)
+            try:
+                await self.store.update_one(CASES, {"id": id, "state": "running"}, {"updated_at": _now()})
+            except Exception as error:
+                logger.warning("No sign of life saved for agent case %s: %s", id, type(error).__name__)
+
+    async def stop_left_behind(self) -> None:
+        """
+        At the start: end the cases that died with an earlier copy of the app, and their runs in the service.
+
+        During a deploy that copy may still be at work. So a case is only ended once it has shown no sign of life for a while.
+        """
+        try:
+            found = await self.store.find(CASES, {"state": "running", "loop": MULTIPAAS}, leave_out=("messages", "steps", "raw"))
+            watched = {case["id"] for case in found}
+            while watched:
+                watched = {id for id in watched if await self._may_be_alive(id)}
+                if watched:
+                    await asyncio.sleep(self.beat_every)
+        except Exception as error:  # The app works without this. The page shows such a case as stopped anyway
+            logger.warning("Looking for cases left behind failed: %s", type(error).__name__)
+
+    async def _may_be_alive(self, id: str) -> bool:
+        """Is somebody still working on this case? If it's dead, end it."""
+        case = await self.store.find_one(CASES, {"id": id})
+        if not case or case["state"] != "running":
+            return False
+        if _utc() - datetime.fromisoformat(case["updated_at"]) < SILENT:
+            return True
+        # With the time we just read, so that this fails if there was a sign of life after all, or another copy was quicker
+        ended = await self.store.update_one(CASES, {"id": id, "state": "running", "updated_at": case["updated_at"]}, {
+            "state": "stopped", "summary": RESTARTED, "queue": [], "pending": None, "waiting_for": None, "updated_at": _now()})
+        if not ended:
+            return True
+        logger.info("Agent case %s was left behind by an earlier copy of the app, so it was stopped", id)
+        if case["run_id"]:  # From here on its tools are refused, so a run that can't be stopped soon ends too
+            try:
+                await self.service.stop(case["run_id"], wait=0)
+            except Exception as error:
+                logger.warning("The run of agent case %s could not be stopped: %s", id, type(error).__name__)
+        return False
+
+    async def _work_with_service(self, case: Dict[str, Any], controls: GetControls) -> Dict[str, Any]:
         save, why = self._saver(case, leave=BY_TOOLS), None
         try:
             async with asyncio.timeout(self.most) as limit:
@@ -137,8 +200,7 @@ class ServiceRunner(Runner):
                 seen, run = len(case["steps"]), await self.service.look(id)
                 if run and run["status"] == RUNNING:
                     self._take(case, run)
-                quiet = datetime.now(timezone.utc) - datetime.fromisoformat(case["updated_at"])
-                if len(case["steps"]) != seen or quiet > SIGN_OF_LIFE:
+                if len(case["steps"]) != seen:
                     await save()
         finally:
             held.cancel()

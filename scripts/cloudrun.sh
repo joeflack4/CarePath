@@ -46,10 +46,26 @@ fi
 
 URL="https://$SERVICE-$PROJECT_NUMBER.$REGION.run.app"
 ENV_FILE="$(mktemp)"
-trap 'rm -f "$ENV_FILE"' EXIT
+trap 'rm -f "$ENV_FILE" "$ENV_FILE.new" "$ENV_FILE.both"' EXIT
 
-if [ "$ACTION" = "agents" ]; then
-  if [ -z "$AGENTS" ]; then echo "The agents of $TARGET use the app's own loop"; exit 0; fi
+# Staging's agent service has no secrets in deploy/targets.json. Its keys are made here at each deploy, and the app gets them from it.
+# Anyone who may look at the service in Google Cloud can read them, but they open only staging, which has made-up data and no paid model
+OWN_KEYS="$(jq -r --arg t "$TARGET" '.[$t].agents | select(.enabled and .secrets == null) | "yes"' deploy/targets.json)"
+
+agents_with_own_keys() {
+  export KEY PASS  # For jq. As an argument, other programs could see them
+  KEY="$(openssl rand -hex 32)"
+  PASS="$(openssl rand -hex 32)"
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then printf '::add-mask::%s\n' "$KEY" "$PASS"; fi
+  # The model is the app's own scripted one, so nothing is paid (features/agents/service_model.py)
+  jq --arg t "$TARGET" --arg url "$URL" '.[$t].agents.env + {AGENTS_TOOLS_URL: "\($url)/agent-tools", AGENTS_MODEL: "scripted",
+    AGENTS_MODEL_URL: "\($url)/agent-model", AGENTS_MODEL_API_KEY: env.KEY, AGENTS_APP_KEY: env.KEY, AGENTS_PASS_KEY: env.PASS}' \
+    deploy/targets.json > "$ENV_FILE"
+  IDENTITY="$RUNTIME_SA"
+  SECRET_ARGS=(--clear-secrets)
+}
+
+agents_with_secrets() {
   # The same model as the app's, "name:provider", and the first other provider of it
   if [ "$(setting USE_SECOND_MODEL)" = "true" ]; then FROM_SETTINGS=(SECOND_MODEL SECOND_FALLBACK_PROVIDERS)
   else FROM_SETTINGS=(AGENT_MODEL HF_FALLBACK_PROVIDERS); fi
@@ -60,13 +76,19 @@ if [ "$ACTION" = "agents" ]; then
     '.[$t].agents.env + {AGENTS_TOOLS_URL: $tools, AGENTS_MODEL: $model, AGENTS_BACKUP_MODELS: $backup}' deploy/targets.json > "$ENV_FILE"
   SECRETS="$(jq -r --arg t "$TARGET" '.[$t].agents.secrets | to_entries | map("\(.key)=\(.value)") | join(",")' deploy/targets.json)"
   IDENTITY="$(jq -er --arg t "$TARGET" '.[$t].agents.identity' deploy/targets.json)@$PROJECT_ID.iam.gserviceaccount.com"
+  SECRET_ARGS=(--set-secrets "$SECRETS")
+}
+
+if [ "$ACTION" = "agents" ]; then
+  if [ -z "$AGENTS" ]; then echo "The agents of $TARGET use the app's own loop"; exit 0; fi
+  if [ -n "$OWN_KEYS" ]; then agents_with_own_keys; else agents_with_secrets; fi
   if [ -n "$IMAGE" ]; then FROM=(--image "$IMAGE")
   else FROM=(--source agents --build-service-account "projects/$PROJECT_ID/serviceAccounts/$BUILDER_SA"); fi
   # The limits in dollars are in deploy/targets.json. Don't raise them, or these, without asking Joe
   gcloud run deploy "$AGENTS" "${FROM[@]}" "${WHERE[@]}" \
     --service-account "$IDENTITY" --no-invoker-iam-check --ingress all \
     --min-instances 0 --max-instances 1 --concurrency 20 --timeout 150 \
-    --cpu 1 --memory 512Mi --env-vars-file "$ENV_FILE" --set-secrets "$SECRETS" --quiet
+    --cpu 1 --memory 512Mi --env-vars-file "$ENV_FILE" "${SECRET_ARGS[@]}" --quiet
   curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "https://$AGENTS-$PROJECT_NUMBER.$REGION.run.app/api/health"
   echo "agents_image=$(describe_image "$AGENTS")" >> "${GITHUB_OUTPUT:-/dev/null}"
   exit 0
@@ -77,6 +99,13 @@ SECRETS="$(jq -r --arg t "$TARGET" '.[$t].secrets | to_entries | map("\(.key)=\(
 if [ -n "$AGENTS" ]; then
   jq --arg url "https://$AGENTS-$PROJECT_NUMBER.$REGION.run.app" '. + {AGENT_SERVICE_URL: $url}' "$ENV_FILE" > "$ENV_FILE.new"
   mv "$ENV_FILE.new" "$ENV_FILE"
+fi
+if [ -n "$OWN_KEYS" ]; then
+  gcloud run services describe "$AGENTS" "${WHERE[@]}" --format json | jq -e '[.spec.template.spec.containers[0].env[] | {(.name): .value}]
+    | add | {AGENT_SERVICE_APP_KEY: (.AGENTS_APP_KEY // error("no key")), AGENT_SERVICE_PASS_KEY: (.AGENTS_PASS_KEY // error("no key"))}' > "$ENV_FILE.new"
+  jq -s '.[0] + .[1]' "$ENV_FILE" "$ENV_FILE.new" > "$ENV_FILE.both"
+  mv "$ENV_FILE.both" "$ENV_FILE"
+elif [ -n "$AGENTS" ]; then
   SECRETS="$SECRETS$(jq -r --arg t "$TARGET" '.[$t].agents.secrets
     | ",AGENT_SERVICE_APP_KEY=\(.AGENTS_APP_KEY),AGENT_SERVICE_PASS_KEY=\(.AGENTS_PASS_KEY)"' deploy/targets.json)"
   SECRETS="${SECRETS#,}"

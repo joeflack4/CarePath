@@ -102,7 +102,9 @@ def test_uat_is_closed_and_shares_no_secret_with_the_live_site():
 
 
 def test_agent_services_have_their_own_keys_and_low_limits():
-    assert "agents" not in TARGETS["staging"]  # Its agents are scripted
+    staging = TARGETS["staging"]["agents"]  # It asks the app's scripted model. scripts/cloudrun.sh makes its keys
+    assert set(staging) == {"enabled", "service", "env"} and TARGETS["staging"]["env"]["DEFAULT_LLM_MODE"] == "mock"
+    assert not {"AGENTS_MODEL", "AGENTS_MODEL_URL", "AGENTS_MODEL_API_KEY", "AGENTS_APP_KEY", "AGENTS_PASS_KEY"} & set(staging["env"])
     seen = set()
     for name in ("uat", "cloudrun"):
         target, agents = TARGETS[name], TARGETS[name]["agents"]

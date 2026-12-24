@@ -76,7 +76,7 @@ async def make_database(owner_url: str) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("target", choices=[name for name, target in TARGETS.items() if "agents" in target])
+    parser.add_argument("target", choices=[name for name, target in TARGETS.items() if "secrets" in target.get("agents", {})])  # Staging's needs nothing
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     app, agents = TARGETS[args.target], TARGETS[args.target]["agents"]

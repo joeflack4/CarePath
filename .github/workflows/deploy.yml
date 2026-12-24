@@ -101,6 +101,7 @@ jobs:
       target: uat
       enabled: ${{ needs.switches.outputs.uat == 'true' }}
       image: ${{ needs.staging.outputs.image }}
+      agents_image: ${{ needs.staging.outputs.agents_image }}
 
   cloudrun:
     name: Cloud Run ${{ needs.switches.outputs.cloudrun == 'true' && 'on' || 'off' }}
@@ -139,11 +140,11 @@ jobs:
         if: needs.switches.outputs.cloudrun == 'false'
         run: scripts/cloudrun.sh off cloudrun
 
-      # The agent service's image that UAT ran. Without UAT, it's built here
+      # The agent service's image that UAT or staging ran. Without them, it's built here
       - name: Deploy the agent service
         if: needs.switches.outputs.cloudrun == 'true'
         env:
-          IMAGE: ${{ needs.uat.outputs.agents_image }}
+          IMAGE: ${{ needs.uat.outputs.agents_image || needs.staging.outputs.agents_image }}
         run: scripts/cloudrun.sh agents cloudrun "$IMAGE"
 
       # The image that UAT or staging ran, so that it isn't built twice. Without them, it's built here

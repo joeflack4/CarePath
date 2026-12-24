@@ -36,7 +36,8 @@ site then runs the same image.
 
 - **Data:** the sample data, in memory, the same at every deploy. The agents' cases are kept in a Neon database of staging's own. These follow from the day it starts: the dates of the
   sample lab results, the children's growth measurements up to today and their ages, and the dates of chat logs.
-- **No cost:** its secrets are its password and its database's address (`carepath-staging-database-url`). The chat answers with the mock model and the agents are scripted. Limits are Cloud Run's, as for the live site, but the
+- **No cost:** its secrets are its password and its database's address (`carepath-staging-database-url`). The chat answers with the mock model. The agents run in
+  an agent service of staging's own, `carepath-staging-agents`, which asks the app's scripted model. Limits are Cloud Run's, as for the live site, but the
   chat's hourly limit for each account is off, because the browser tests ask more than that.
 - **Browser tests:** after each deploy, all of `frontend_chat/tests` runs against staging in headless Chromium, and a failure stops the live site's
   deploy. It includes whole visits with nothing stubbed (`journeys.spec.js`), on a computer and a phone. A failed run keeps traces, videos and
@@ -150,8 +151,11 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
   If the database can't be reached at the start, the app uses memory, and says so in its log and on the page. To switch it off, take
   `AGENTS_DATABASE_URL` out of `secrets` in `deploy/targets.json` and merge.
 - **Where it runs:** the clinic service agent's loop runs in CarePath's own copy of MultiPaaS, a separate agent service: `carepath-agents` for the live
-  site and `carepath-uat-agents` for UAT, each with its own database, keys and Google identity. It calls CarePath back for every tool. Staging's agents are
-  scripted, in the app. See [design-agents.md](design-agents.md).
+  site and `carepath-uat-agents` for UAT, each with its own database, keys and Google identity. It calls CarePath back for every tool. See [design-agents.md](design-agents.md).
+  - **Staging's copy,** `carepath-staging-agents`, needs no secret and no paid model. [`cloudrun.sh`](../scripts/cloudrun.sh) makes its keys at each deploy and gives
+    them to the app. It keeps runs in memory, uses the app's Google identity, and asks the app's scripted model
+    ([`service_model.py`](../features/agents/service_model.py)). After the deploy, one case with an approval has to end right. UAT and the live site then run the same image.
+    To switch it off, set `"enabled": false` under `agents` of `staging`.
   - **Go back to the app's own loop:** set `"enabled": false` under `agents` of `cloudrun` in `deploy/targets.json`, and merge.
   - **Newer version of the service:** change the image in `agents/Dockerfile`, run `evals/agent_runs.py` through it, and merge.
   - **"The agent service has version … of the agent" in the log:** the app and the service were deployed from different commits. A rollback goes back with the app

@@ -156,7 +156,13 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
     ([`service_model.py`](../features/agents/service_model.py)). After the deploy, one case with an approval has to end right. UAT and the live site then run the same image.
     To switch it off, set `"enabled": false` under `agents` of `staging`.
   - **Go back to the app's own loop:** set `"enabled": false` under `agents` of `cloudrun` in `deploy/targets.json`, and merge.
-  - **Newer version of the service:** change the image in `agents/Dockerfile`, run `evals/agent_runs.py` through it, and merge.
+  - **Newer version of the service:** copy the MultiPaaS image to `carepath-agents-base` first, because the registry deletes all but the newest 2 images of a
+    name after a day. Then put the copy's tag and digest in `agents/Dockerfile`, run `evals/agent_runs.py` through it, and merge soon: the copy before it may be deleted.
+
+    ```bash
+    R=us-central1-docker.pkg.dev/portfolio-demos-517703/cloud-run-source-deploy; docker buildx imagetools create -t $R/carepath-agents-base:multipaas-SHORT_COMMIT $R/multipaas:COMMIT
+    ```
+
   - **"The agent service has version … of the agent" in the log:** the app and the service were deployed from different commits. A rollback goes back with the app
     only, so expect it then if the agent changed. Otherwise deploy again: `gh workflow run deploy.yml`. During a deploy it can show for a few minutes.
   - **Limits:** in dollars, for each case and each day, under `agents` in `deploy/targets.json`.

@@ -1,4 +1,6 @@
 # CarePath's own copy of MultiPaaS, the agent service: the shared image at a fixed version, with our agent added.
-# To take a newer version, change the commit and digest here, run evals/agent_runs.py through it, and merge.
-FROM us-central1-docker.pkg.dev/portfolio-demos-517703/cloud-run-source-deploy/multipaas:e7d5151e67a7b4092d83bb1559632f69ce189841@sha256:5d2fb19676a1499a79dee6265bc68531d37ddf79d6e04fb7577b39c2cda64858
+# The version is MultiPaaS commit e7d5151e67a7b4092d83bb1559632f69ce189841, kept in the registry under a name of its own. The registry deletes
+# all but the newest 2 images of a name after a day, so the shared name "multipaas" can't be pinned for long.
+# To take a newer version, see "Newer version of the service" in docs/deploy-cloudrun.md.
+FROM us-central1-docker.pkg.dev/portfolio-demos-517703/cloud-run-source-deploy/carepath-agents-base:multipaas-e7d5151@sha256:4e93ea607f3db9c455856af8122636b6ca4d0be59988411789b8379b437d3bf4
 COPY agents.json /app/agents.json

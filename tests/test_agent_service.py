@@ -4,6 +4,7 @@ import json
 import re
 import time
 from contextlib import nullcontext
+from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
@@ -11,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import features.agents as agents
+from carepath_common.settings import file_values
 from features.agents import settings as agent_settings
 from features.agents.desk import NO_SUCH_MESSAGE
 from features.agents.model import ScriptedModel
@@ -18,7 +20,7 @@ from features.agents.runner import CASES, MULTIPAAS, PAUSED, Runner, normal_cont
 from features.agents.scenarios import BY_ID, SCENARIOS
 from features.agents.service_client import ServiceClient, access
 from features.agents.service_file import AGENT_VERSION, version_of
-from features.agents.service_runner import ServiceRunner, stricter
+from features.agents.service_runner import RESTARTED, ServiceRunner, stricter
 from features.agents.service_steps import ASKS_NOW, OFF, PAUSED_NOW
 from features.agents.service_tools import MAX_BODY, AgentTools, router
 from features.patient_record.record import OBSERVATIONS
@@ -28,6 +30,7 @@ from service_combined.config import settings as combined_settings
 from tests.conftest import sign_in
 from tests.fake_agent_service import APP_KEY, PASS_KEY, FakeService, make_pass
 from tests.test_agents import Bench, find, look_up, match, rules
+from tests.test_deploy_config import TARGETS
 from tests.test_gate import PASSWORD
 
 URL = "http://localhost:1"
@@ -407,6 +410,25 @@ def test_the_service_says_no(status, words):
     asyncio.run(check())
 
 
+def test_after_a_busy_minute_the_visitor_can_try_again():
+    """All visitors share the service's runs per minute. Whoever comes too late is told so, and nothing is left over."""
+    async def check():
+        bench = ServiceBench()
+        bench.service.troubles = [429] * 9
+        case = await bench.start()
+        assert case["summary"] == "The agent service is busy. Please try again in a minute." and not bench.service.runs
+        bench.service.troubles = []
+        assert (await bench.finish())["right"]
+    asyncio.run(check())
+
+
+@pytest.mark.parametrize("target", ["uat", "cloudrun"])
+def test_one_visitor_alone_cannot_use_up_the_service(target):
+    runs = int(TARGETS[target]["agents"]["env"]["AGENTS_RUNS_PER_MINUTE"])
+    own = TARGETS[target]["env"].get("AGENT_CASES_PER_MINUTE") or file_values()["AGENT_CASES_PER_MINUTE"]
+    assert 0 < int(own) <= runs / 2
+
+
 def test_a_lost_answer_starts_and_decides_nothing_twice():
     async def check():
         bench = ServiceBench()
@@ -430,6 +452,114 @@ def test_a_case_does_not_go_on_for_ever(monkeypatch):
     assert case["state"] == "stopped" and "too long" in case["summary"] and len(case["steps"]) > 3
 
 
+# Cases left behind by an app that died
+
+def silent(seconds):
+    return {"updated_at": (datetime.now(timezone.utc) - timedelta(seconds=seconds)).isoformat(timespec="milliseconds")}
+
+
+async def left_behind(bench, **more):
+    """A case whose app died while the service was working on it."""
+    held = asyncio.Event()
+
+    async def hold(_):
+        await held.wait()
+    bench.service.before_tool = hold
+    working = asyncio.create_task(bench.start())
+    while not (case := await bench.store.find_one(CASES, {"visitor": "me"})) or not case["run_id"]:
+        await asyncio.sleep(0.01)
+    working.cancel()
+    await asyncio.gather(working, return_exceptions=True)
+    held.set()
+    return await bench.store.update_one(CASES, {"id": case["id"]}, more)
+
+
+def test_a_new_start_ends_what_died_with_the_app():
+    async def check():
+        bench = ServiceBench()
+        case = await left_behind(bench, **silent(60))
+        assert case["state"] == "running"
+        await bench.runner.stop_left_behind()
+        kept = await bench.kept(case)
+        assert (kept["state"], kept["summary"]) == ("stopped", RESTARTED)
+        run = bench.service.runs[case["run_id"]]
+        await bench.service.tasks[run["id"]]
+        assert run["status"] == "stopped" and [a[1] for a in bench.service.asked].count("stop") == 1
+        await bench.runner.stop_left_behind()  # Nothing is left to do
+        assert [a[1] for a in bench.service.asked].count("stop") == 1
+    asyncio.run(check())
+
+
+def test_a_case_that_another_copy_of_the_app_works_on_is_left_alone(monkeypatch):
+    monkeypatch.setattr(ServiceRunner, "beat_every", 0.02)
+    monkeypatch.setattr("features.agents.service_runner.SILENT", timedelta(seconds=0.3))
+
+    async def check():
+        bench = ServiceBench()
+
+        async def slow(name):  # Longer than SILENT, and nothing else is saved meanwhile
+            await asyncio.sleep(0.5 if name == "find_messages" else 0)
+        bench.service.before_tool = slow
+        working = asyncio.create_task(bench.start())
+        while not (await bench.store.find(CASES, {"state": "running"})):
+            await asyncio.sleep(0.01)
+        other = ServiceRunner(bench.record, bench.store, ScriptedModel(), service=ServiceClient(URL, APP_KEY, bench.service.transport))
+        await asyncio.wait_for(other.stop_left_behind(), 5)  # It watches until the case waits for a person
+        assert (await working)["state"] == "waiting" and not [a for a in bench.service.asked if a[1] == "stop"]
+    asyncio.run(check())
+
+
+def test_a_copy_that_dies_during_a_deploy_is_noticed_later(monkeypatch):
+    monkeypatch.setattr(ServiceRunner, "beat_every", 0.02)
+    monkeypatch.setattr("features.agents.service_runner.SILENT", timedelta(seconds=0.2))
+
+    async def check():
+        bench = ServiceBench()
+        case = await left_behind(bench, **silent(0))
+        assert await bench.runner._may_be_alive(case["id"])
+        await asyncio.wait_for(bench.runner.stop_left_behind(), 5)
+        assert (await bench.kept(case))["state"] == "stopped"
+    asyncio.run(check())
+
+
+def test_a_sign_of_life_at_the_last_moment_counts(monkeypatch):
+    async def check():
+        bench = ServiceBench()
+        case = await left_behind(bench, **silent(60))
+        find_one = bench.store.find_one
+
+        async def then_a_beat(*args):
+            found = await find_one(*args)
+            await bench.store.update_one(CASES, {"id": case["id"]}, silent(0))
+            return found
+        with monkeypatch.context() as patched:
+            patched.setattr(bench.store, "find_one", then_a_beat)
+            assert await bench.runner._may_be_alive(case["id"])
+        assert (await bench.kept(case))["state"] == "running" and not [a for a in bench.service.asked if a[1] == "stop"]
+    asyncio.run(check())
+
+
+@pytest.mark.parametrize("more", [{"state": "waiting"}, {"state": "done"}, {"loop": "built-in"}], ids=str)
+def test_other_cases_are_not_touched(more):
+    async def check():
+        bench = ServiceBench()
+        case = await left_behind(bench, **silent(600), **more)
+        await bench.runner.stop_left_behind()
+        assert await bench.kept(case) == case and not [a for a in bench.service.asked if a[1] == "stop"]
+    asyncio.run(check())
+
+
+def test_a_case_ends_also_if_its_run_cannot_be_stopped(caplog):
+    async def check():
+        bench = ServiceBench()
+        case = await left_behind(bench, **silent(60))
+        bench.service.troubles = [httpx.ConnectError("no")] * 9
+        await bench.runner.stop_left_behind()
+        assert (await bench.kept(case))["state"] == "stopped" and "could not be stopped" in caplog.text
+        assert (await bench.call("check", {}, case["id"], run=case["run_id"])).json() == {"error": "This case isn't running"}
+    asyncio.run(check())
+
+
 def test_steps_are_saved_as_they_come():
     async def check():
         bench, seen = ServiceBench(), []
@@ -451,6 +581,18 @@ def test_going_back_to_the_built_in_loop_ends_a_waiting_case():
         case = await bench.decide(case)
         assert case["state"] == "stopped" and "isn't in use any more" in case["summary"] and case["matches"] == {}
     asyncio.run(check())
+
+
+def test_the_app_looks_for_cases_left_behind_when_it_starts(app_with_service, monkeypatch):
+    make, _ = app_with_service
+    looked = []
+
+    async def look(self):
+        looked.append(self)
+    monkeypatch.setattr(ServiceRunner, "stop_left_behind", look)
+    with make() as client:
+        client.get("/api/health")
+        assert len(looked) == 1
 
 
 # The settings

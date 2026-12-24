@@ -25,7 +25,7 @@ from features.agents.scenarios import BY_ID, SCENARIOS
 from features.agents.second_opinion import MODEL, Jev, SecondOpinions, compared, tally
 from features.agents.service_client import ServiceClient, access
 from features.agents.service_file import AGENT_VERSION
-from features.agents.service_runner import ServiceRunner
+from features.agents.service_runner import RESTARTED, ServiceRunner
 from features.agents.service_tools import AgentTools
 from features.agents.service_tools import router as service_router
 from features.base import Feature
@@ -162,7 +162,7 @@ def _settled(case: Dict[str, Any]) -> Dict[str, Any]:
     """A case whose request died, for example with the app, isn't running any more."""
     age = datetime.now(timezone.utc) - datetime.fromisoformat(case["updated_at"])
     if case["state"] == "running" and age > messages.STUCK_AFTER:
-        return {**case, "state": "stopped", "summary": "It stopped because the app restarted."}
+        return {**case, "state": "stopped", "summary": RESTARTED}
     if case["state"] == "waiting" and case["pending"].get("asking_jev") and age > JEV_IS_GONE:
         return {**case, "pending": {**case["pending"], "asking_jev": False}}
     return case
@@ -375,6 +375,7 @@ async def lifespan(app):
         app.state.review_limiter = RateLimiter()
         app.state.new_results = _on_new_results(app, Reviewer(PatientRecord(app.state.store), store, quick, second))
         app.state.quick_model = quick if real else None
+        left_behind = asyncio.create_task(app.state.agents.stop_left_behind()) if service else None
         logger.info("Agents use the model %s, and keep their cases in %s. Loop: %s", model.name, store.name, app.state.agents.loop(max(VERSIONS)))
         try:
             yield
@@ -385,6 +386,8 @@ async def lifespan(app):
             if jev:
                 await jev.close()
             if service:
+                left_behind.cancel()
+                await asyncio.gather(left_behind, return_exceptions=True)
                 await service.close()
 
 

@@ -78,8 +78,8 @@ limits what any visitor can do:
 - `/triage` has a per-visitor and a daily limit (`TRIAGE_MAX_PER_MINUTE`, `TRIAGE_MAX_PER_DAY`), and a maximum question length.
 - The public DB API is read-only, apart from the features' own routes: signing in makes a session, one button sends synthetic lab messages made on the
   server, and the growth chart keeps short-lived sign-ins. None stores anything a caller writes, and all are capped.
-- Only the chat service can write chat logs. The separate services on AWS share a service token for that, which Terraform
-  makes, and won't start without it. On Cloud Run the token is made at each start and never leaves the process.
+- Only the chat service can write chat logs. The separate services on AWS share a service token for that, kept in SSM
+  Parameter Store ([Secrets](deploy.md#secrets)), and won't start without it. On Cloud Run the token is made at each start and never leaves the process.
 - Stored chat logs are capped, and the page tells visitors that others can see their questions.
 
 This doesn't settle who may be the admin. See [#13](https://github.com/joeflack4/CarePath/issues/13).
@@ -96,3 +96,4 @@ This doesn't settle who may be the admin. See [#13](https://github.com/joeflack4
 | A limit, model or timeout, for every copy | `config.yaml` |
 | A setting that differs for Cloud Run | `cloudrun.env` in `deploy/targets.json` |
 | A setting for AWS | The config map in `infra/terraform/modules/app/main.tf` |
+| A secret for AWS | `deploy/aws-secrets.json`, then [Secrets](deploy.md#secrets) |

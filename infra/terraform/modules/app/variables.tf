@@ -11,13 +11,23 @@ variable "environment" {
   type        = string
 }
 
-# MongoDB Configuration
-variable "mongodb_connection_string" {
-  description = "MongoDB connection string"
+variable "cluster_name" {
+  description = "Name of the EKS cluster the services run on"
   type        = string
-  sensitive   = true
 }
 
+variable "aws_region" {
+  description = "AWS region of the cluster and of the secrets' parameters"
+  type        = string
+}
+
+variable "secrets_init_image" {
+  description = "AWS CLI image that reads each service's secrets before it starts. Pinned by digest"
+  type        = string
+  default     = "public.ecr.aws/aws-cli/aws-cli:2.44.8@sha256:907b541299a1205cec6fb80ac7c4aec3c7bff7159b1cf5e2241a03fe253e60a1"
+}
+
+# MongoDB Configuration. The connection string is a secret (secrets.tf)
 variable "mongodb_db_name" {
   description = "MongoDB database name"
   type        = string
@@ -156,12 +166,6 @@ variable "model_cache_storage_size" {
 }
 
 # Hugging Face Inference API Configuration
-variable "hf_api_token" {
-  description = "Hugging Face API token for Router API"
-  type        = string
-  sensitive   = true
-}
-
 variable "hf_chat_model" {
   description = "Hosted model with its provider, as in model:provider"
   type        = string

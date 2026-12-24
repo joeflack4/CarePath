@@ -141,13 +141,15 @@ The limits, money caps, model names and timeouts are in [`config.yaml`](config.y
 | [`deploy/targets.json`](deploy/targets.json) | What differs between the copies (live site `cloudrun`, `staging`, `uat`, `aws`), their on/off switches, and the **names** of their secrets | Merge to `main` |
 | `.env` (from [`.env.example`](.env.example)) | Your own computer. Never committed, never deployed | Restart the app |
 | Google Secret Manager | The values of the secrets: model tokens, database addresses, passwords | See [deploy-cloudrun.md](docs/deploy-cloudrun.md#the-live-model) and [`scripts/set_secrets.py`](scripts/set_secrets.py). A new value is picked up when a copy starts again, so deploy |
+| AWS SSM Parameter Store | The values of the AWS services' secrets, listed in [`deploy/aws-secrets.json`](deploy/aws-secrets.json) | `make aws-secret`, then restart the service: [Secrets](docs/deploy.md#secrets) |
 | [`agent-metrics.yaml`](agent-metrics.yaml) | What counts as good enough, by measure. Only Joe changes an approved number | Merge to `main`. The weekly round reads it from there |
 | [`.github/workflows`](.github/workflows) | Schedules (UTC): [weekly experiments](.github/workflows/experiments.yml) Monday 00:17, [database backup](.github/workflows/backup.yml) nightly at 08:41, [live check](.github/workflows/live-check.yml) daily at 13:17 | Merge to `main` |
 
 **Which one wins,** for a setting of the app, strongest first:
 
 1. An environment variable. On a deployed copy, that's its `env` and `secrets` in `deploy/targets.json`. On AWS, the
-   [Terraform config map](infra/terraform/modules/app/main.tf), which also sets the chat's model, timeout, tokens and temperature
+   [Terraform config map](infra/terraform/modules/app/main.tf), which also sets the chat's model, timeout, tokens and temperature.
+   Secrets there are files, not variables, and rank after `.env` ([Secrets](docs/deploy.md#secrets))
 2. `.env`, in the folder the app is started from
 3. `config.yaml`
 4. The default in the code, for settings that aren't in `config.yaml`

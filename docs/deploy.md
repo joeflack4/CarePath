@@ -2,7 +2,8 @@
 
 > **AWS is switched off.** The live demo runs on Cloud Run: see [deploy-cloudrun.md](deploy-cloudrun.md).
 >
-> To deploy to AWS, run `make target-on t=aws` and then `make aws-up`, which does the steps below in order.
+> **Before switching it on, do [Secrets: before switching AWS on](#before-switching-aws-on).**
+> Then, to deploy, run `make target-on t=aws` and `make aws-up`, which does the steps below in order.
 > `make aws-down` removes everything. First update the Kubernetes version
 > ([#29](https://github.com/joeflack4/CarePath/issues/29)) and check that the MongoDB cluster still exists.
 
@@ -12,16 +13,17 @@ This guide walks through deploying CarePath to AWS EKS with MongoDB Atlas.
 
 1. [Prerequisites](#prerequisites)
 2. [Environment Setup](#environment-setup)
-3. [Configuration](#configuration)
-4. [Step-by-Step Deployment](#step-by-step-deployment)
-5. [Finding Service URLs](#finding-service-urls)
-6. [Frontend Deployment](#frontend-deployment)
-7. [Verification](#verification)
-8. [Operations & Contingencies](#operations--contingencies)
+3. [Secrets](#secrets)
+4. [Configuration](#configuration)
+5. [Step-by-Step Deployment](#step-by-step-deployment)
+6. [Finding Service URLs](#finding-service-urls)
+7. [Frontend Deployment](#frontend-deployment)
+8. [Verification](#verification)
+9. [Operations & Contingencies](#operations--contingencies)
    - [Scaling Up/Down](#i-scaling-updown)
    - [Rolling Out Updates](#ii-rolling-out-updates)
    - [Rollbacks](#iii-rollbacks)
-9. [Troubleshooting](#troubleshooting)
+10. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -56,11 +58,9 @@ DEPLOY_AWS_ACCOUNT_ID=123456789012
 # Terraform State (can reuse existing backend from other projects)
 DEPLOY_TF_STATE_BUCKET_NAME=your-terraform-state-bucket
 DEPLOY_TF_DYNAMO_DB_TABLE=your-terraform-state-locks
-
-# MongoDB (your existing cluster connection string)
-MONGODB_URI=mongodb+srv://user:password@your-cluster.mongodb.net/?retryWrites=true&w=majority
-MONGODB_DB_NAME=carepath
 ```
+
+The deployed services' secrets don't come from `.env`: see [Secrets](#secrets).
 
 ### 2. Configure Terraform Backend
 
@@ -90,18 +90,85 @@ Create the variables file:
 cp infra/terraform/envs/demo/terraform.tfvars.example infra/terraform/envs/demo/terraform.tfvars
 ```
 
-Edit `terraform.tfvars` with your MongoDB URI:
+Edit `terraform.tfvars`:
 ```hcl
-environment = "demo"
-aws_region  = "us-east-1"
-
-# Use your existing MongoDB cluster
-mongodb_uri           = "mongodb+srv://user:password@your-cluster.mongodb.net/?retryWrites=true&w=majority"
+environment           = "demo"
+aws_region            = "us-east-1"
 mongodb_database_name = "carepath"
 ```
 
-**Note:** If you want Terraform to create a new MongoDB Atlas cluster instead, set `create_mongodb_atlas = true` and
-provide the Atlas API keys. See `terraform.tfvars.example` for details.
+No secrets go in this file. Terraform doesn't create the MongoDB cluster: use an existing one.
+
+---
+
+## Secrets
+
+The services' secrets are `SecureString` parameters in **SSM Parameter Store**, standard tier, encrypted with the
+account's own `aws/ssm` key. That costs nothing to keep. (Secrets Manager charges $0.40 a secret a month.)
+
+| Secret | Parameter | Read by |
+|---|---|---|
+| `SERVICE_TOKEN`, how the DB API knows the chat service | `/carepath/demo/shared/SERVICE_TOKEN` | `db-api`, `chat-api` |
+| `MONGODB_URI` | `/carepath/demo/db-api/MONGODB_URI` | `db-api` |
+| `HF_API_TOKEN` | `/carepath/demo/chat-api/HF_API_TOKEN` | `chat-api` |
+
+The list is [`deploy/aws-secrets.json`](../deploy/aws-secrets.json): names only, never values.
+
+**How a service gets them.** Each has a Kubernetes service account, tied by
+[EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html) to an IAM role that can read its
+own parameters and no others. No key is stored anywhere. Before the app starts, an init container
+([`fetch_secrets.sh`](../infra/terraform/modules/app/fetch_secrets.sh)) reads them into files in memory, and the app takes
+its settings from those files (`SECRETS_DIR`). No value is in a manifest, a Kubernetes Secret or Terraform's state.
+
+### Add or change a secret
+
+You need to be signed in (`make aws-login`), with `DEPLOY_AWS_REGION` in `.env` the same as `aws_region` in
+`terraform.tfvars`. This works while AWS is switched off.
+
+```bash
+make aws-secret name=HF_API_TOKEN    # Asks for it, without showing it
+make aws-secret name=MONGODB_URI     # The string for drivers, with its password filled in
+make aws-secret name=SERVICE_TOKEN   # Made at random. Nobody sees it
+```
+
+The value goes to the AWS CLI through standard input, so it's not in the command's arguments or your shell history.
+Don't use `aws ssm put-parameter --value ...`, which puts it in both. (If you've turned on the CLI's
+`cli_history`, turn it off first: it records requests.)
+
+A running service reads its secrets only when a pod starts. After a change:
+
+```bash
+make k8s-restart-chat      # after HF_API_TOKEN
+make k8s-restart-db-api    # after MONGODB_URI
+                           # after SERVICE_TOKEN, both, one right after the other. Chats aren't saved in between
+```
+
+**A new secret:** add the setting's name and parameter under its service in `deploy/aws-secrets.json` (under `generated`
+too if it can be random), put the value with `make aws-secret`, then `make tf-apply` and restart the service. The setting
+must be a field of that service's `Settings` class.
+
+### Check the secrets
+
+```bash
+make aws-secrets-check
+```
+
+It shows each parameter's name, version and date, and what's missing. It never reads a value. `make aws-up`,
+`make tf-apply` and the `make deploy-...` targets run it first, and stop if anything is missing.
+
+### Before switching AWS on
+
+1. Make new values rather than reuse old ones: a new Hugging Face token that can only call Inference Providers, and a
+   new database password.
+2. Put all three in place (above), and run `make aws-secrets-check`.
+3. Take old secrets out of your local files: `mongodb_uri` in `terraform.tfvars` is no longer used.
+4. If AWS was deployed before this change, Terraform's state held these values. The bucket of the state keeps old
+   versions if versioning is on: delete those of `carepath/demo/terraform.tfstate`, and replace the old token and password.
+
+### Remove them
+
+`make aws-down` leaves the parameters, which cost nothing, for the next time. To delete one:
+`aws ssm delete-parameter --name /carepath/demo/chat-api/HF_API_TOKEN` (with your `--profile` and `--region`).
 
 ---
 
@@ -658,6 +725,12 @@ See [Configuration > EC2 Node Capacity Type](#ec2-node-capacity-type) for more d
 - Reconfigure kubectl: `make k8s-config`
 - Verify IAM permissions
 
+### Pod stuck in `Init:Error` or `Init:CrashLoopBackOff`
+The service couldn't read a secret. `kubectl logs <pod-name> -c read-secrets -n carepath-demo` names the parameter.
+- `ParameterNotFound`: `make aws-secrets-check`, and check that the region is the cluster's
+- `AccessDeniedException`: the role or its Pod Identity association is missing or old. Run `make tf-apply`
+- No credentials: check that the agent runs, `kubectl get pods -n kube-system | grep pod-identity`, then restart the service
+
 ### Pod not starting
 - Check logs: `make k8s-logs s=chat-api`
 - Check events: `kubectl describe pod <pod-name> -n carepath-demo`
@@ -665,8 +738,7 @@ See [Configuration > EC2 Node Capacity Type](#ec2-node-capacity-type) for more d
 
 ### MongoDB connection issues
 - Verify your Atlas cluster allows connections from EKS node IPs (or has 0.0.0.0/0 for demo)
-- Check connection string in secret: `kubectl get secret mongodb-secret -n carepath-demo -o yaml`
-- Verify `mongodb_uri` in `terraform.tfvars` is correct
+- Run `make aws-secrets-check`, then put the string again if in doubt: `make aws-secret name=MONGODB_URI`
 
 ### LoadBalancer URL not available
 - Wait 2-3 minutes after deployment

@@ -211,7 +211,7 @@ kubectl delete pods -l app=chat-api -n carepath-demo
    - Image pull errors (check ECR permissions)
    - Resource limits exceeded
    - Health check failures
-   - Secret/ConfigMap issues
+   - A secret that can't be read (`Init:Error`; see [Secrets](deploy.md#secrets)), or ConfigMap issues
 
 #### Service Unreachable
 
@@ -237,9 +237,9 @@ kubectl delete pods -l app=chat-api -n carepath-demo
    make k8s-logs-db-errors
    ```
 
-2. **Verify secret exists:**
+2. **Verify the secrets exist** (see [Secrets](deploy.md#secrets)):
    ```bash
-   kubectl get secret mongodb-secret -n carepath-demo
+   make aws-secrets-check
    ```
 
 3. **Check MongoDB Atlas:**

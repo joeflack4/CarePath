@@ -6,8 +6,8 @@ aws_region  = "us-east-1"
 
 # =============================================================================
 # MongoDB Configuration (using existing Atlas cluster)
+# No secrets in this file. The connection string and tokens go in SSM Parameter Store: 'Secrets' in docs/deploy.md
 # =============================================================================
-mongodb_uri           = "mongodb+srv://user:password@your-cluster.mongodb.net/?retryWrites=true&w=majority"
 mongodb_database_name = "carepath"
 
 # =============================================================================

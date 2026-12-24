@@ -7,7 +7,8 @@ import pytest
 from features.lab_feed import mllp
 from features.lab_feed.hl7 import Hl7Error, Message, parse_time
 from features.lab_feed.ingest import MESSAGES, Ingest
-from features.lab_feed.synthetic import build_oru, generate_feed
+from features.lab_feed.catalog import BY_LOINC, TESTS
+from features.lab_feed.synthetic import UNUSUAL, build_oru, generate_feed, level
 from features.patient_record.record import PatientRecord
 from features.patient_record.synthetic import CHILDREN
 from service_db_api.config import settings
@@ -196,6 +197,26 @@ def test_mllp_splits_joins_and_limits_messages():
 def test_the_synthetic_feed_is_always_the_same_size():
     messages = generate_feed(datetime.now(timezone.utc))
     assert len(messages) == 57 and len(set(messages)) == 56
+
+
+def test_the_histories_are_calm_apart_from_what_is_unusual_on_purpose():
+    """#109: values jumped about at random, which no real history does."""
+    values = {}
+    for message in generate_feed(datetime(2026, 12, 24, 15, tzinfo=timezone.utc)):
+        lines = [line.split("|") for line in message.split("\r")]
+        mrn = next((line[3].split("^")[0] for line in lines if line[0] == "PID"), None)
+        for line in lines if mrn else ():
+            if line[0] == "OBX" and line[2] == "NM" and not lines[2][3].startswith(("FCORR", "FBAD")):
+                values.setdefault((mrn, line[3].split("^")[0]), []).append(float(line[5]))
+    assert set(UNUSUAL) <= set(values) and len(values) == len(CHILDREN) * len(TESTS)
+    for (mrn, loinc), found in values.items():
+        test, child = BY_LOINC[loinc], next(c for c in CHILDREN if c.mrn == mrn)
+        planned = set(UNUSUAL.get((mrn, loinc), {}).values())
+        assert not planned or planned & set(found)  # It has a result on such a day
+        near = 0.16 * (test.high - test.low)  # Two times WANDER, and rounding
+        assert all(abs(v - level(child, test)) <= near and test.low <= v <= test.high for v in found if v not in planned)
+    falling = values["MRN1004", "718-7"]
+    assert falling == sorted(falling, reverse=True) and min(falling) >= BY_LOINC["718-7"].low
 
 
 def test_feed_loads_through_mllp_at_startup(target):

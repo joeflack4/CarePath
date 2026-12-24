@@ -52,7 +52,7 @@ Lab results can vary for many reasons. It’s always best to talk with your care
   [POTASSIUM_QUESTION]: `The latest potassium result for Mateo is 4.1 mmol/L, which is within the normal range (3.5 to 5.0 mmol/L). Potassium is an important mineral that helps your muscles and nerves work properly, including the heart.
 
 Because lab results are best interpreted in the context of the whole picture, it’s always a good idea to talk with Mateo’s care team. They can help explain what this result means specifically for him.`,
-  [FOLLOW_UP_QUESTION]: `The potassium result just before the corrected one was 4.4 mmol/L, from Dec 22, 2026. That's also within the normal range of 3.5 to 5 mmol/L, so both of that day's readings were in range.
+  [FOLLOW_UP_QUESTION]: `The potassium result just before the corrected one was 4.2 mmol/L, from Dec 24, 2026. That's also within the normal range of 3.5 to 5 mmol/L, so both of that day's readings were in range.
 
 Potassium helps muscles and the heart work properly, and a value in range generally means the level is where it should be. What it means for Mateo specifically is best asked of his care team.`,
   [HEIGHT_QUESTION]: `Linh’s height is at the **23rd percentile** for her age and sex, which means she is taller than about 23% of girls her age and shorter than about 77%.

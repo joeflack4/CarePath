@@ -5,13 +5,25 @@ import random
 import re
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Callable, Dict, List, Optional, Union
+from typing import Any, Callable, Dict, List, Optional, Union
 
-from features.lab_feed.catalog import BMP, BY_LOINC, CBC, PANELS, TESTS
+from features.lab_feed.catalog import BMP, BY_LOINC, CBC, PANELS, TESTS, Test
 from features.lab_feed.hl7 import format_time
 from features.patient_record.synthetic import CHILDREN, Child
 
 Random = Callable[[], float]
+WANDER = 0.06  # Of the width of a test's range: how far an ordinary result lies from the child's level (standard deviation)
+
+# On purpose, so that the pages, the lab review and the chat have something to show. Everything else is calm
+LEVELS = {("MRN1001", "2823-3"): 4.2, ("MRN1003", "718-7"): 12.9}  # Fits the corrected and the repeated result below
+UNUSUAL = {  # (child, test): {days ago, where that day has a result: value}
+    ("MRN1001", "6690-2"): {1: 15.1, 0: 16.4},  # Mateo: leukocytes high, as in an infection
+    ("MRN1002", "2951-2"): {0: 133.4},  # Chidi: sodium a little low today
+    ("MRN1003", "2345-7"): {2: 131},  # Linh: glucose high once, and fine since
+    ("MRN1004", "718-7"): {6: 14.6, 5: 14.3, 4: 13.9, 3: 13.4, 2: 13, 1: 12.4, 0: 11.9},  # Harper: falls slowly, and is never out of range
+    ("MRN1004", "4544-3"): {6: 42.9, 5: 42, 4: 40.9, 3: 39.5, 2: 38.3, 1: 36.8, 0: 35.3},  # The same, as the two go together
+    ("MRN1005", "1963-8"): {4: 17.6, 3: 18.8},  # Sam: bicarbonate low, then back
+}
 
 
 def seeded_random(seed: int) -> Random:
@@ -55,26 +67,34 @@ def build_oru(
     return "\r".join(lines)
 
 
-def _value(loinc: str, rand: Random, abnormal_chance: float = 0.2) -> float:
-    """A believable value, sometimes outside the reference range."""
-    test = BY_LOINC[loinc]
-    span = test.high - test.low
-    if rand() < abnormal_chance:
-        low = rand() < 0.5
-        distance = span * (0.1 + rand() * 0.4)
-        value = test.low - distance if low else test.high + distance
-    else:
-        value = test.low + span * (0.1 + rand() * 0.8)
-    return math.floor(value * 10 + 0.5) / 10
+def _round(value: float, test: Test) -> float:
+    return round(value, 2 if test.high - test.low < 1 else 1)  # Creatinine's whole range is 0.6 wide
 
 
-def _panel(panel: str, rand: Random) -> Dict[str, float]:
-    return {test.loinc: _value(test.loinc, rand) for test in TESTS if test.panel == panel}
+def level(child: Child, test: Test) -> float:
+    """Where this child's results of a test usually lie. The same every time."""
+    known = LEVELS.get((child.mrn, test.loinc))
+    return known if known is not None else test.low + (test.high - test.low) * random.Random(f"{child.mrn} {test.loinc}").uniform(0.3, 0.7)
 
 
-def generate_feed(now: datetime, seed: int = 42) -> List[str]:
-    """A week of results plus the awkward cases of a real feed: 57 messages, 5 of them bad and 1 sent twice."""
-    rand = seeded_random(seed)
+def usual(child: Child, test: Test, rng: Any = random) -> float:
+    """An ordinary result: near the child's own level, as in real histories, where values change by a few percent of the range."""
+    width = test.high - test.low
+    return _round(level(child, test) + width * max(-2, min(2, rng.gauss(0, 1))) * WANDER, test)
+
+
+def _outside(test: Test) -> float:
+    """A result that is out of its range by a tenth to a half of the range's width."""
+    distance = (test.high - test.low) * random.uniform(0.1, 0.5)
+    return _round(random.choice((test.low - distance, test.high + distance)), test)
+
+
+def generate_feed(now: datetime, seed: int = 62060) -> List[str]:
+    """A week of results plus the awkward cases of a real feed: 57 messages, 5 of them bad and 1 sent twice.
+
+    The seed was looked for: it gives 47 panels, and results on the days that UNUSUAL needs.
+    """
+    rand, rng = seeded_random(seed), random.Random(seed)  # When there are results, and which
     stamp = f"{int(now.timestamp() * 1000):X}"
     numbers = itertools.count(1)
 
@@ -88,7 +108,9 @@ def generate_feed(now: datetime, seed: int = 42) -> List[str]:
                 if rand() < 0.45:
                     continue
                 observed = now - timedelta(days=days_ago, hours=math.floor(rand() * 6), minutes=30)
-                values = _panel(panel, rand)
+                values = {test.loinc: usual(child, test, rng) for test in TESTS if test.panel == panel}
+                values |= {loinc: days[days_ago] for (mrn, loinc), days in UNUSUAL.items()
+                           if mrn == child.mrn and loinc in values and days_ago in days}
                 sent = now - timedelta(milliseconds=2000 + math.floor(rand() * 60000))
                 new_id = control_id()
                 messages.append(build_oru(child, panel, new_id, f"F{new_id}", observed, values, sent))
@@ -123,9 +145,9 @@ def sample_for(child: Child, now: Optional[datetime] = None) -> List[str]:
     """One new panel for a child, with one result outside its range."""
     now = now or datetime.now(timezone.utc)
     panel = random.choice((CBC, BMP))
-    values = {test.loinc: _value(test.loinc, random.random, 0) for test in TESTS if test.panel == panel}
+    values = {test.loinc: usual(child, test) for test in TESTS if test.panel == panel}
     unusual = random.choice(list(values))
-    values[unusual] = _value(unusual, random.random, 1)
+    values[unusual] = _outside(BY_LOINC[unusual])
     new_id = uuid.uuid4().hex[:16].upper()
     return [build_oru(child, panel, f"SMP{new_id}", f"S{new_id}", now - timedelta(minutes=5), values,
                       now - timedelta(seconds=2))]
@@ -137,7 +159,7 @@ def sample_batch() -> List[str]:
     child, other = random.sample(CHILDREN, 2)
     new_id = uuid.uuid4().hex[:16].upper()
     observed, sent = now - timedelta(minutes=5), now - timedelta(seconds=2)
-    potassium = {"2823-3": _value("2823-3", random.random, 0)}
+    potassium = {"2823-3": usual(child, BY_LOINC["2823-3"])}
     first = build_oru(child, BMP, f"SMP{new_id}A", f"S{new_id}", observed, {"2823-3": 6.8, "2951-2": 140}, sent)
     corrected = build_oru(child, BMP, f"SMP{new_id}B", f"S{new_id}", observed, potassium, sent, status="C")
     bad = build_oru(child, CBC, f"SMP{new_id}C", f"S{new_id}X", observed, {"718-7": 12.5}, sent)

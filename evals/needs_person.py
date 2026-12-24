@@ -9,7 +9,7 @@ half ("test") only for judging. What counts:
 A person approves every code match anyway. There, a miss means that they get no warning.
 "app" are the code matches in the app's own test cases that pass the fixed rules. They came after the limits were set.
 "healthy" are made here: ordinary results of children whose values wander around their own level by up to a tenth of the range's width.
-"feed" are ordinary results after the app's own sample histories, which jump about more than real ones.
+"feed" are ordinary results after the app's own sample histories, near each child's own level.
 "rules + jev" is how the app would use it: Jev may add a person, and never takes one away.
 """
 import argparse
@@ -33,7 +33,7 @@ from features.agents.second_opinion import SAME_TEST, TELL_FAMILY, Jev, NoOpinio
 from features.agents.scenarios import SCENARIOS  # noqa: E402
 from features.lab_feed.catalog import BMP, BY_LOINC, CBC, TESTS  # noqa: E402
 from features.lab_feed.ingest import Ingest  # noqa: E402
-from features.lab_feed.synthetic import generate_feed  # noqa: E402
+from features.lab_feed.synthetic import generate_feed, usual  # noqa: E402
 from features.patient_record.record import PatientRecord  # noqa: E402
 from features.patient_record.synthetic import CHILDREN  # noqa: E402
 from service_db_api.config import settings as db_settings  # noqa: E402
@@ -81,7 +81,7 @@ def healthy(count=100):
 
 
 async def after_the_feed(count=100):
-    """New results inside their ranges, for the app's children with their sample histories. Only those that the rules call routine."""
+    """The next ordinary results, for the app's children with their sample histories. Only those that the rules call routine."""
     rng, now, store = random.Random(20261222), datetime(2026, 12, 22, 12, tzinfo=timezone.utc), MemoryStore(db_settings.SYNTHETIC_DATA_DIR)
     record, items = PatientRecord(store), []
     for message in generate_feed(now):
@@ -94,7 +94,7 @@ async def after_the_feed(count=100):
             before = [r["resource"] for r in reversed(history[child.mrn]) if r["resource"]["code"]["coding"][0]["code"] == test.loinc
                       and "valueQuantity" in r["resource"]]
             results.append({
-                "test": test.name.split(" [")[0], "value": round(rng.uniform(test.low, test.high), 1), "unit": test.unit, "low": test.low,
+                "test": test.name.split(" [")[0], "value": usual(child, test, rng), "unit": test.unit, "low": test.low,
                 "high": test.high, "previous": [{"value": r["valueQuantity"]["value"],
                                                  "days_ago": (now - datetime.fromisoformat(r["effectiveDateTime"])).total_seconds() / 86400} for r in before]})
         item = {"age_years": now.year - int(child.birth_date[:4]), "needs_person": False, "results": results}

@@ -35,6 +35,9 @@ the page and choose **Have the lab send it**.
 
 For a match that looks wrong, the page shows why, the results read with it, and **Undo this match**. If the match is right, choose **Mark as done**.
 
+On the live site the values can almost never be compared: the patient record there is kept in memory, so after a week the results are nearly
+always gone. Mostly only the lab's name and unit can be checked again.
+
 When a patient misses a result, choose **Have the agent look for it**. It takes the lab's newest rejected message for that patient and works on it as
 a case, with your approval where it needs one. If there is no such message, the request stays in the list for you.
 

@@ -130,7 +130,7 @@ function ResultOpinion({ opinion }: { opinion: Opinion }) {
 
 function OpenItem({ item, busy, looking, onClose, onLook, onChange, onUndone }: {
   item: QueueItem; busy: boolean; looking: boolean; onClose: (how: CloseHow) => void; onLook: () => void;
-  onChange: () => void; onUndone: () => void;
+  onChange: () => void; onUndone: (results: number) => void;
 }) {
   const heading = `item-${item.id}`;
   const urgency = URGENCY[item.urgency];
@@ -149,9 +149,8 @@ function OpenItem({ item, busy, looking, onClose, onLook, onChange, onUndone }: 
       {item.review && <ResultReview id={item.id} review={item.review} busy={busy} onClose={onClose} />}
       {item.match && item.case_id && (
         <div className="space-y-3">
-          {item.match.results.length === 0 && <Notice tone="warn">The results are no longer there.</Notice>}
           <ul aria-label="The match">
-            <Match caseId={item.case_id} match={item.match} onChange={onChange} onUndone={onUndone} />
+            <Match caseId={item.case_id} match={item.match} onChange={onChange} onUndone={() => onUndone(item.match?.results.length ?? 0)} />
           </ul>
         </div>
       )}
@@ -359,7 +358,7 @@ export default function QueuePage({ queue }: Props) {
                   <OpenItem
                     key={item.id} item={item} busy={busy} looking={looking === item.id}
                     onClose={(how) => void close(item, how)} onLook={() => void look(item)}
-                    onChange={reload} onUndone={() => setNote('Undid the match. Its results were taken back.')}
+                    onChange={reload} onUndone={(results) => setNote(results ? 'Undid the match. Its results were taken back.' : 'Undid the match. There were no results to take back.')}
                   />
                 ))}
               </ul>

@@ -31,11 +31,20 @@ def show(counts):
         f"Matches checked: {counts['checked']}",
         f"- look wrong, and are in the queue: {counts['looks_wrong']}",
         f"- no problem found: {counts['no_problem_found']}",
-        f"- the results are no longer there: {counts['results_gone']}",
+        f"- no result in the record comes from them: {counts['no_result']}",
         f"Cases left for later, because they haven't ended: {counts['still_open']}",
-        f"Cases that could not be checked: {counts['failed']}",
+        f"Cases left for the next run, for lack of time: {counts['left']}",
+        f"Cases that could not be checked: {counts['failed']}, and {counts['failed_before']} that failed before",
         *([] if counts["survives_restart"] else ["The app keeps its cases in memory now, so earlier ones are lost."]),
     ])
+
+
+def broken(counts):
+    """
+    Should the run fail, so that GitHub emails the owner? A case that fails on every run is reported as new only once, and then
+    only warned about. But several that fail while none gets through look like the check itself being broken.
+    """
+    return bool(counts["failed"]) or (counts["failed_before"] > 1 and not counts["checked"])
 
 
 def main():
@@ -54,8 +63,10 @@ def main():
             except Stopped as error:
                 sys.exit(str(error))
     print(show(counts))
-    if counts["failed"]:
-        sys.exit(1)  # GitHub then emails the owner
+    if broken(counts):
+        sys.exit(1)
+    if counts["failed_before"]:
+        print(f"::warning::{counts['failed_before']} case(s) still can't be checked. The app's log says why")
 
 
 if __name__ == "__main__":

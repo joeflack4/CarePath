@@ -58,11 +58,31 @@ async def mark_read(store: DataStore, visitor: str, mrn: str, id: str) -> bool:
 
 # Queue
 
+def _item(kind: str, details: Record) -> Record:
+    return {"kind": kind, "urgency": "soon", "mrn": None, "patient_name": None, "case_id": None, "review": None, "own": None, "to": None, "test": None,
+            "check": None, "state": "open", "resolution": None, **details}
+
+
+async def ask_unless_changed(store: DataStore, visitor: str, kind: str, ref: str, seen: Optional[Record], **details: Any) -> bool:
+    """
+    As ask_person, but only if the item is still as the caller read it: not there (`seen` is None), or in the same state.
+
+    False: it changed meanwhile, and nothing was written.
+    """
+    key, item = f"{visitor}:{ref}", _item(kind, details)
+    if seen:
+        return await store.update_one(QUEUE, {"key": key, "state": seen["state"]}, item) is not None
+    try:
+        await store.insert(QUEUE, {"id": uuid.uuid4().hex, "key": key, "visitor": visitor, "created_at": now(), **item})
+    except DuplicateRecordError:
+        return False
+    await _trim(store, QUEUE, "created_at", {"state": "closed"})
+    return True
+
+
 async def ask_person(store: DataStore, visitor: str, kind: str, ref: str, **details: Any) -> str:
     """Add something to the admin's queue, or bring what is there for the same `ref` up to date. Returns its id."""
-    key = f"{visitor}:{ref}"
-    item: Record = {"kind": kind, "urgency": "soon", "mrn": None, "patient_name": None, "case_id": None, "review": None, "own": None, "to": None, "test": None,
-                    "check": None, "state": "open", "resolution": None, **details}
+    key, item = f"{visitor}:{ref}", _item(kind, details)
     changed = await store.update_one(QUEUE, {"key": key}, item)
     if changed:
         return changed["id"]

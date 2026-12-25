@@ -14,6 +14,7 @@ from features.agents.undo import undo
 from features.experiments import AUDIENCE as OTHER_AUDIENCE
 from features.lab_feed import catalog
 from features.lab_feed.ingest import MESSAGES, Ingest
+from features.lab_feed.synthetic import generate_feed
 from features.patient_record.record import OBSERVATIONS
 from carepath_common.github_proof import HEADER
 from scripts import check_matches as script
@@ -57,7 +58,7 @@ async def an_earlier_result(bench, case, value):
 
 
 def found(**counts):
-    return {"checked": 0, "looks_wrong": 0, "no_problem_found": 0, "results_gone": 0, "still_open": 0, "failed": 0, **counts}
+    return {"checked": 0, "looks_wrong": 0, "no_problem_found": 0, "no_result": 0, "still_open": 0, "left": 0, "failed": 0, "failed_before": 0, **counts}
 
 
 @pytest.mark.parametrize("bench_of", [Bench, ServiceBench])
@@ -203,7 +204,7 @@ def test_a_name_that_no_longer_fits(monkeypatch, gone):
         monkeypatch.setattr("features.agents.desk.is_name_of", lambda name, test: False)  # A rule of today
         assert await check(bench, 7) == found(checked=1, looks_wrong=1)
         item, = await items(bench)
-        assert "The lab calls it: Hemoglobin" in item["reason"] and (recheck.NO_RESULTS in item["reason"]) == gone
+        assert "The lab calls it: Hemoglobin" in item["reason"] and (recheck.NONE_LEFT in item["reason"]) == gone
     asyncio.run(run())
 
 
@@ -227,10 +228,10 @@ def test_missing_results_are_neither_fine_nor_wrong(keeps_the_message):
                 pass
         if not keeps_the_message:
             await bench.store.update_one(CASES, {"id": case["id"]}, {"raw": None})
-        assert await check(bench, 7) == found(checked=1, results_gone=1)
+        assert await check(bench, 7) == found(checked=1, no_result=1)
         assert await items(bench) == []
         said = (await checks_in_trail(bench, case))[0]["outcomeDesc"]
-        assert said.startswith("The results are no longer there") and ("still fit" in said) == keeps_the_message
+        assert said.startswith(recheck.NONE_LEFT) and ("still fit" in said) == keeps_the_message
     asyncio.run(run())
 
 
@@ -264,6 +265,149 @@ def test_the_item_closes_when_the_match_is_undone_or_the_case_is_gone():
         await bench.store.delete_one(CASES, {"id": one["id"]})
         assert "isn't kept" in (await items(bench))[0]["resolution"]
     asyncio.run(run())
+
+
+# Two wrong matches, results that never came, and what a person does meanwhile
+
+async def urine_approved(bench):
+    case = await bench.start("urine-code")
+    while case["state"] == "waiting":
+        case = await bench.decide(case)
+    return case
+
+
+@pytest.mark.parametrize("seeded", [False, True])
+def test_two_wrong_matches_do_not_vouch_for_each_other(seeded):
+    async def run():
+        bench = Bench()
+        if seeded:
+            for raw in generate_feed(datetime.now(timezone.utc)):
+                await Ingest(bench.record).process(raw)
+        for _ in range(2):
+            await urine_approved(bench)
+        assert await check(bench, 7) == found(checked=2, looks_wrong=2)
+        reasons = [i["reason"] for i in await items(bench)]
+        assert all(("big change from" if seeded else "far outside the usual range") in r for r in reasons)
+        assert not any("from 14," in r for r in reasons)  # Never compared with the other wrong one
+    asyncio.run(run())
+
+
+def test_a_result_that_never_arrived_is_not_called_lost():
+    async def run():
+        bench = Bench()
+        case = await bench.start("silent-replay")
+        while case["state"] == "waiting":
+            case = await bench.decide(case)
+        assert await check(bench, 7) == found(checked=1, no_result=1)
+        said = (await checks_in_trail(bench, case))[0]["outcomeDesc"]
+        assert said.startswith(recheck.NONE_LEFT) and "no longer" not in said
+    asyncio.run(run())
+
+
+def test_a_new_nearest_value_does_not_reopen_an_item():
+    async def run():
+        bench = Bench()
+        case = await bench.finish("hemoglobin-code")
+        await an_earlier_result(bench, case, 9.1)
+        await check(bench, 7)
+        item, = await items(bench)
+        await messages.close(bench.store, "me", item["id"], "Marked as done")
+        for result in await bench.record.observations(case["mrn"], "laboratory"):
+            if result["order"] == "F000000":  # The sentence would now name another value
+                resource = {**result["resource"], "valueQuantity": {**result["resource"]["valueQuantity"], "value": 9.3}}
+                await bench.record.store.update_one(OBSERVATIONS, {"id": result["id"]}, {"resource": resource})
+        assert await check(bench, 30) == found(checked=1, looks_wrong=1)
+        assert (await items(bench))[0]["state"] == "closed"
+    asyncio.run(run())
+
+
+def test_an_item_closed_while_it_is_being_written_stays_closed(monkeypatch):
+    async def run():
+        bench = Bench()
+        case = await bench.finish("hemoglobin-code")
+        await an_earlier_result(bench, case, 9.1)
+        await check(bench, 7)
+        real = bench.store.find_one
+
+        async def closed_just_after_reading(collection, filters):
+            read = await real(collection, filters)
+            if collection == messages.QUEUE and read and read["state"] == "open":
+                await messages.close(bench.store, "me", read["id"], "Marked as done")
+            return read
+        monkeypatch.setattr(bench.store, "find_one", closed_just_after_reading)
+        await check(bench, 30)
+        monkeypatch.setattr(bench.store, "find_one", real)
+        item, = await items(bench)
+        assert (item["state"], item["resolution"]) == ("closed", "Marked as done")
+    asyncio.run(run())
+
+
+def test_a_check_made_again_adds_no_second_event(monkeypatch):
+    async def run():
+        bench = Bench()
+        case = await bench.finish("hemoglobin-code")
+        real = bench.store.insert
+
+        async def fails(collection, record):
+            if record.get("state") == "done" and ":check:" in record.get("key", ""):
+                raise ConnectionError
+            return await real(collection, record)
+        monkeypatch.setattr(bench.store, "insert", fails)
+        assert await check(bench, 7) == found(failed=1)  # The event is written, the mark that it was isn't
+        monkeypatch.setattr(bench.store, "insert", real)
+        assert await check(bench, 8) == found(checked=1, no_problem_found=1)
+        assert len(await checks_in_trail(bench, case)) == 1
+    asyncio.run(run())
+
+
+def test_the_time_budget_leaves_the_rest_for_the_next_run():
+    async def run():
+        bench = Bench()
+        await bench.finish("hemoglobin-code")
+        await bench.finish("platelet-code")
+        assert await recheck.check_matches(bench.record, bench.store, later(7), budget=0) == found(left=2)
+        assert await check(bench, 7) == found(checked=2, no_problem_found=2)
+    asyncio.run(run())
+
+
+def test_with_nothing_due_the_store_is_asked_twice(monkeypatch):
+    async def run():
+        bench = Bench()
+        for _ in range(3):
+            await bench.finish("hemoglobin-code")
+        await check(bench, 30)
+        calls = []
+        for name in ("find", "insert", "update_one", "delete_one", "count"):
+            async def counted(*args, _real=getattr(bench.store, name), **more):
+                calls.append(args[0])
+                return await _real(*args, **more)
+            monkeypatch.setattr(bench.store, name, counted)
+        assert await check(bench, 31) == found()
+        assert calls == [CASES, "agent_actions"]
+    asyncio.run(run())
+
+
+def test_a_damaged_case_is_reported_as_new_once(monkeypatch):
+    async def run():
+        bench = Bench()
+        good = await bench.finish("hemoglobin-code")
+        bad = await bench.finish("platelet-code")
+        steps = [{**s, "args": {}} if s.get("tool") == "add_code_match" else s for s in bad["steps"]]
+        await bench.store.update_one(CASES, {"id": bad["id"]}, {"steps": steps})
+        first = await check(bench, 7)
+        assert first == found(checked=1, no_problem_found=1, failed=1) and script.broken(first)
+        second = await check(bench, 8)
+        assert second == found(failed_before=1) and not script.broken(second)
+        assert len(await checks_in_trail(bench, good)) == 1
+        await bench.store.update_one(CASES, {"id": bad["id"]}, {"steps": bad["steps"]})  # Mended
+        assert await check(bench, 9) == found(checked=1, no_problem_found=1)
+        assert not await bench.store.find_one("agent_actions", {"key": f"{bad['id']}:check:failed"})
+    asyncio.run(run())
+
+
+def test_several_that_fail_and_none_that_gets_through_is_a_failure():
+    assert script.broken(found(failed_before=2))
+    assert not script.broken(found(failed_before=2, checked=1))
 
 
 # Who may start it, and what the queue shows
@@ -329,4 +473,5 @@ def test_the_workflow_file_fits_the_app():
     text = (Path(__file__).parent.parent / ".github/workflows/match-check.yml").read_text()
     assert "scripts/check_matches.py" in text and "schedule:" in text and "workflow_dispatch:" in text
     assert "google-github-actions" not in text and "secrets." not in text
+    assert "jq -r .cloudrun.enabled deploy/targets.json" in text and "2>&1 | tee" in text
     assert script.Checks.audience == agents.CHECK_AUDIENCE

@@ -261,11 +261,16 @@ fixed rules and without a model ([`recheck.py`](../features/agents/recheck.py)).
 | Do the lab's name and unit still fit the standard test, by the rules of today? | The same checks as before an approval |
 | Do the results read with the match look like that test? | Each is compared with the patient's nearest other result of the test, as the lab review does: a big change, or far outside its range while no other result is. With no other result: far outside the usual range of the test |
 
+Only results that needed no match count as "other results": the lab named the standard test itself, or CarePath added them. Otherwise two wrong matches would vouch for each other.
+
 - **It changes nothing in the record.** A match that looks wrong gets one item in the admin's queue: the reason, the match, its results and the same undo button. Undoing it closes the item.
-  An item that a person marked as done stays closed, unless a later check finds a new reason.
-- **Missing results** are neither fine nor wrong: the check says "The results are no longer there", and puts nothing in the queue for that alone.
-- **Each check is in the audit trail,** also when it found nothing.
+  An item that a person marked as done stays closed, unless a later check finds a new kind of problem: the name, the unit or the values.
+- **No result to look at** is neither fine nor wrong: the check says "No result in the record comes from this match", and puts nothing in the queue for that alone.
+  The result may never have arrived, been corrected by the lab since, or been lost at a restart.
+- **Each check is in the audit trail,** also when it found nothing, and only once, also if two copies of the app make it.
 - **Running it twice does nothing more,** and a missed day is caught up. A case that hasn't ended yet, whose matches can't be undone, is left for a later day.
+  A run stops taking cases after 60 seconds, and the next one goes on.
+- **A case that can't be checked,** for example with damaged data, fails the workflow the first time, and is a warning after that. If several fail and none gets through, it fails every time.
 - **Started** once a day by [`match-check.yml`](../.github/workflows/match-check.yml), and by hand with `gh workflow run match-check.yml`. The app accepts only GitHub's signed token for
   that file on `main` of this repository, made for the audience `carepath-match-check` ([`github_proof.py`](../carepath_common/github_proof.py), as for
   [experiments](design-experiments.md#who-may-start-a-run)). No key is stored. `MATCH_CHECK_WORKFLOWS` in [`deploy/targets.json`](../deploy/targets.json) names the file; empty: nobody.

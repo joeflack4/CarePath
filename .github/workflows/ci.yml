@@ -158,6 +158,11 @@ jobs:
           cache: npm
           cache-dependency-path: frontend_chat/package-lock.json
       - run: docker build -t carepath .
+      # Also with the chat's tools, which no deployment has (docs/design-tools.md). It reuses the layers above
+      - name: Build with the tools, and load them
+        run: |
+          docker build --build-arg MCP_TOOLS=true -t carepath-tools .
+          docker run --rm carepath-tools python -c "import service_chat.tools.loop"
       - name: Start it with Cloud Run's settings and memory limit
         run: |
           set -euo pipefail

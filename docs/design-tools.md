@@ -36,7 +36,9 @@ question ─▶ model, with the rules, the record and the tools ─▶ answer
   on a port, and there is **no new endpoint**. One server is made for each question.
 - **Where it reads:** the DB API, as the chat always has. On Cloud Run, while the switch is on, the in-process DB API also serves the routes of `features/patient_record`, which
   AWS's DB API serves anyway. Only the chat in the same process can reach them.
-- **Which questions:** those for the hosted model. Not mock or local models, and not a question that the fixed rules see as an emergency: nobody should wait for a lookup then.
+- **Which questions:** those for the hosted model. Not mock or local models. Nobody in danger should wait for a lookup: a question that the fixed rules see as an emergency
+  gets no tools, and the lookups stop as soon as the check of the question, which runs beside them, says emergency (or that the question is refused anyway). The check may
+  take up to 5 seconds, so an emergency that only it notices can wait that long before the answer without tools begins.
 - **If anything fails or a limit is reached,** the question is answered as without tools.
 
 ## One patient, and only reading
@@ -58,13 +60,24 @@ In [`config.yaml`](../config.yaml):
 |---|---|---|
 | `CHAT_TOOL_MAX_STEPS` | 2 rounds | The model is told to answer |
 | `CHAT_TOOL_MAX_CALLS` | 3 lookups | Further ones get "no more" |
-| `CHAT_TOOL_SECONDS` | 12 | Answered without tools. At worst a question takes 12 s more than today |
+| `CHAT_TOOL_SECONDS` | 12 | Answered without tools |
+| `CHAT_TOOL_ATTEMPT_SECONDS` | 5 | Another provider of the model is asked, and this one is asked last for a minute |
 | `CHAT_TOOL_RESULT_CHARACTERS` | 4,000 | Whole items are left out, the oldest first, and the result says how many there are |
-| `CHAT_TOOL_MAX_COST_USD` | $0.002 | Told to answer, or answered without tools. A call's cost is estimated, rather high, before it's made |
+| `CHAT_TOOL_MAX_COST_USD` | $0.005 | No lookup, or no tools at all |
 
-An answer after a failure is paid for on top of what the tools already cost. The limit on questions ([rate limits](design-rate-limits.md)) is unchanged: at its 500 questions a day,
-the money limit allows at most $1 a day with tools. Typical use is far below it ([measured](#measured)). The [experiments](design-experiments.md) set aside $0.001 for a question before
-they ask it, which a question with several lookups could pass.
+**Money.** The limit is for every call that answers a question. The price of an answer without tools is kept back before each call with them, so that it fits under the
+limit too. Calls are estimated before they're made, at 2.5 times list price, which a provider has charged ([what it costs](api-chat.md#what-it-costs)). For a child's
+first question that is about $0.0011 for a call with tools and $0.001 for one without, so the limit allows a lookup and leaves room for a long conversation, where
+there may be none. The real cost is usually a third of the estimate or less.
+
+- **Not in the limit:** the check of the question and the notes of a long conversation, which are paid for as today, tries that fail and are made again, and a price or a
+  number of tokens higher than assumed.
+- **A day:** the limit on questions ([rate limits](design-rate-limits.md)) is unchanged. At its 500 questions a day, answering costs at most about $2.50 with tools, apart from
+  what isn't in the limit. Typical use is far below that ([measured](#measured)).
+- **Experiments** set aside `CHAT_TOOL_MAX_COST_USD` more for each question while the tools are on. Their daily limit is unchanged.
+
+**Time.** Tools add at most `CHAT_TOOL_SECONDS` before the answer without them begins, and that answer may take as long as today's (`HF_TIMEOUT_SECONDS`, 30). A single
+provider that hangs costs about 5 seconds: the next one is asked, and the hanging one is asked last.
 
 ## In the chat log
 
@@ -82,7 +95,7 @@ In a container, build with `--build-arg MCP_TOOLS=true`. A deployment would need
 
 ## Measured
 
-On 2026-12-24, with `python evals/chat_tools.py` ([numbers](../evals/results/chat-tools-2026-12-24.json)). No language model was asked.
+On 2026-12-24, with `python evals/chat_tools.py` ([numbers](../evals/results/chat-tools-2026-12-24.json)). No language model was asked. The costs are estimates at about list price.
 
 | | |
 |---|---|

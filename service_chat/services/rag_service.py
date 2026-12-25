@@ -87,6 +87,11 @@ def _data(text: str) -> str:
     return _TAGS.sub("", text)
 
 
+def untagged(text: str) -> str:
+    """Text from the record without any of our tags, for what goes to the model outside the prompt (tools/loop.py)."""
+    return _SNIPPET_TAGS.sub("", _data(text))
+
+
 def _passages(snippets: Sequence[Tuple[str, str]]) -> str:
     inside = (f"<snippet>\n{_SNIPPET_TAGS.sub('', _data(f'{title}{chr(10)}{text}'))}\n</snippet>" for title, text in snippets)
     return "<snippets>\n" + "\n".join(inside) + "\n</snippets>"

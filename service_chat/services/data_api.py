@@ -5,6 +5,7 @@ When both run in one process (service_combined), the client is given a transport
 straight to the DB API app.
 """
 import logging
+import re
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
@@ -14,6 +15,10 @@ from fastapi import HTTPException, Request
 from carepath_common.access import SERVICE_HEADER, User
 
 logger = logging.getLogger(__name__)
+
+
+# What `read` may be asked for: one patient's record, and claims, which the caller narrows to the patient (tools/server.py)
+READABLE = re.compile(r"/patient-record/patients/[^/?#]+|/patients/[^/?#]+/(?:encounters|documents)|/claims")
 
 
 class PatientNotFoundError(Exception):
@@ -88,7 +93,9 @@ class DataApiClient:
         return response.json()
 
     async def read(self, path: str, params: Optional[Dict[str, Any]] = None) -> Any:
-        """One GET, for the tools (service_chat/tools). Raises DBAPIError."""
+        """One GET, for the tools (service_chat/tools), of a path in READABLE only. Raises DBAPIError."""
+        if not READABLE.fullmatch(path):
+            raise DBAPIError("Not a path that the tools may read")
         try:
             async with self._http(timeout=10.0) as client:
                 response = await client.get(path, params=params)

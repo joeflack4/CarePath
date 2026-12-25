@@ -179,9 +179,9 @@ class Runner:
         experiment = self.experiments[run["experiment"]]
         run = await self.store.update_one(RUNS, {"id": run["id"]}, {"updated_at": _now().isoformat()}) or run
         day, wanted = today(), await self._next(run, experiment)
-        reserved = 0
+        reserved, each = 0, RESERVE_USD + getattr(self.chat, "extra_reserve_usd", 0.0)
         if self.chat.costs_money:
-            while reserved < len(wanted) and await self.budget.reserve(day, RESERVE_USD):
+            while reserved < len(wanted) and await self.budget.reserve(day, each):
                 reserved += 1
             if wanted and not reserved:
                 return {"run": self.view(run), "problem": "The limit for today is reached. The run can go on tomorrow."}
@@ -193,13 +193,13 @@ class Runner:
                 if isinstance(outcome, BaseException):  # Such as the database. The question is tried again later
                     logger.error("A question of an experiment was lost: %s", type(outcome).__name__)
                     outcomes.append(False)
-                    spent += RESERVE_USD if self.chat.costs_money else 0
+                    spent += each if self.chat.costs_money else 0
                 elif outcome is not None:  # None: another request took it
                     outcomes.append(outcome[0])
                     spent += outcome[1]
         finally:
             if reserved:
-                await self.budget.settle(day, reserved * RESERVE_USD, spent)
+                await self.budget.settle(day, reserved * each, spent)
         run = await self._add_up(run["id"], time.monotonic() - started)
         failed = outcomes and not any(outcomes) and run["state"] != "finished"
         return {"run": self.view(run), "problem": "The last questions got no answer. The model may be busy. Please go on in a minute."

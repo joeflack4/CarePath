@@ -56,8 +56,9 @@ def chat_tools() -> Optional[Any]:
 class NoAnswer(Exception):
     """No model answered."""
 
-    def __init__(self, busy: bool, messages: List[Dict[str, str]]):
+    def __init__(self, busy: bool, messages: List[Dict[str, str]], tools_usd: float = 0.0):
         super().__init__("The model is busy" if busy else "The model failed")
+        self.tools_usd = tools_usd  # What the calls with tools may have cost
         self.busy = busy  # Trying again may help
         self.messages = messages
 
@@ -111,7 +112,7 @@ async def answer_question(data_api: DataApiClient, mrn: str, question: str, mode
             # Only the hosted model can call tools. Somebody who may be in danger isn't kept waiting for a lookup
             if settings.ENABLE_CHAT_TOOLS and mode == "hosted" and ruled != scope.EMERGENCY:
                 tools = chat_tools()
-                looked = await tools.answer(data_api.read, mrn, summary, told.messages) if tools else None
+                looked = await tools.answer(data_api.read, mrn, summary, told.messages, no_lookup) if tools else None
                 if looked:
                     note(step, lookups=len(looked.calls), stopped=looked.stopped)
                     spent = looked.cost_usd
@@ -122,6 +123,10 @@ async def answer_question(data_api: DataApiClient, mrn: str, question: str, mode
             note(step, model=said.model, provider=said.provider, tokens_in=said.tokens_in, tokens_out=said.tokens_out, cost_usd=said.cost_usd)
             return said
 
+    async def no_lookup() -> bool:
+        """The check found an emergency, or a question that is refused anyway: no time for tools."""
+        return (await asyncio.shield(checking)).kind in (scope.EMERGENCY, scope.OTHER)
+
     async def check_question():
         with span("chat: check the question", SpanKind.CLIENT, mode=mode) as step:
             found = await scope.check(mode, question, [turn.question for turn in past.turns],
@@ -129,7 +134,8 @@ async def answer_question(data_api: DataApiClient, mrn: str, question: str, mode
             note(step, kind=found.kind, failed=found.failed, cost_usd=found.cost_usd)
             return found
 
-    check, said = await asyncio.gather(check_question(), shorten_and_answer(), return_exceptions=True)
+    checking = asyncio.ensure_future(check_question())
+    check, said = await asyncio.gather(checking, shorten_and_answer(), return_exceptions=True)
     if isinstance(check, BaseException):
         raise check  # A mistake in our code. The check handles its own trouble
     failed = isinstance(said, BaseException)
@@ -142,7 +148,7 @@ async def answer_question(data_api: DataApiClient, mrn: str, question: str, mode
     if check.kind == scope.OTHER and not emergency:
         return answer(scope.REFUSAL, refused=True, reason="The check of the question says that it doesn't belong here", **known)
     if failed and not emergency:
-        raise NoAnswer(isinstance(said, ModelUnavailable), told.messages) from said
+        raise NoAnswer(isinstance(said, ModelUnavailable), told.messages, looked.at_most_usd if looked else 0.0) from said
 
     if failed:
         problem = "No model answered"

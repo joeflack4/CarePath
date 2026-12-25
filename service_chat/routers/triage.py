@@ -240,7 +240,7 @@ async def triage(
                 "tokens_in": answer.tokens_in,
                 "tokens_out": answer.tokens_out,
                 "characters_in": sum(len(message["content"]) for message in answer.messages)
-                + (answer.looked.offered_characters if answer.looked else 0)
+                + (answer.looked.offered_characters if answer.looked and answer.looked.said else 0)
             }
         ]
 

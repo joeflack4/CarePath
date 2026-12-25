@@ -623,3 +623,17 @@ def test_the_judge_knows_how_many_results_the_record_has():
         "test": "Glucose", "results": [result(90), result(91), result(92), result(93)], "in_record": 9, "lowest": result(60), "highest": result(93)}]})
     assert "Results in the record: 9" in known and "The record has older ones of Glucose" in known
     assert "lowest 60 (below range)" in known
+
+
+def test_a_question_that_may_cost_more_has_more_set_aside():
+    async def check(store):
+        chat = FakeChat(costs_money=True)
+        chat.typical_usd, chat.extra_reserve_usd = 0.00001, 0.005  # As the chat while its tools are on
+        r = runner(store, chat, [f"q{n}" for n in range(8)], daily=2 * (RESERVE_USD + 0.005), limits=Limits(at_once=8))
+        r.why_not = lambda: None  # A real model needs the database. This is only about the sum set aside
+        r._why_over = lambda run: None
+        await r.step(await start(r))
+        assert len(chat.asked) == 2  # Room for two, however many may go at once
+        assert (await store.find_one(DAYS, {}))["spent_usd"] == pytest.approx(0.0002)  # What it did cost
+
+    on_a(memory_store, check)

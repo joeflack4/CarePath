@@ -70,9 +70,10 @@ vector_search:  # Only with ENABLE_VECTOR_CONTEXT=true, which is off everywhere.
 chat_tools:  # Only with ENABLE_CHAT_TOOLS=true, which is off everywhere. See docs/design-tools.md. Money: ask Joe before raising them
   CHAT_TOOL_MAX_STEPS: 2  # Rounds of looking up for one question. Each adds a call of the model
   CHAT_TOOL_MAX_CALLS: 3  # Lookups for one question, in all rounds together
-  CHAT_TOOL_SECONDS: 12  # For all of it. After this, the question is answered without tools, within HF_TIMEOUT_SECONDS
+  CHAT_TOOL_SECONDS: 12  # For all the calls and lookups with tools. After this, the question is answered without them, which may take HF_TIMEOUT_SECONDS more
+  CHAT_TOOL_ATTEMPT_SECONDS: 5  # For one try with tools. Shorter than HF_ATTEMPT_SECONDS, so that there is time for another provider
   CHAT_TOOL_RESULT_CHARACTERS: 4000  # The most of one lookup that the model gets, about 1,300 tokens
-  CHAT_TOOL_MAX_COST_USD: 0.002  # For the model calls of one question with tools. A question costs about 0.0003 without
+  CHAT_TOOL_MAX_COST_USD: 0.005  # For the calls that answer one question, an answer without tools after them included, at 2.5 times list price. About 0.0003 without tools
 
 memory_store:
   MEMORY_MAX_CHAT_LOGS: 200  # The oldest are dropped first

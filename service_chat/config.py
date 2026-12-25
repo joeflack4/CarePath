@@ -60,8 +60,9 @@ class Settings(AppSettings):
     CHAT_TOOL_MAX_STEPS: int  # Rounds of looking up for one question
     CHAT_TOOL_MAX_CALLS: int  # Lookups for one question
     CHAT_TOOL_SECONDS: float  # For all of it. After this, the question is answered without tools
+    CHAT_TOOL_ATTEMPT_SECONDS: float  # For one try of a call with tools
     CHAT_TOOL_RESULT_CHARACTERS: int  # Of one result
-    CHAT_TOOL_MAX_COST_USD: float  # For one question
+    CHAT_TOOL_MAX_COST_USD: float  # For the calls that answer one question, with tools and without
 
     # Logging
     LOG_LEVEL: str = "INFO"

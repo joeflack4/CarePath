@@ -22,10 +22,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from fastapi.testclient import TestClient  # noqa: E402
 from mcp.client import Client  # noqa: E402
 
+from features.experiments.chat import CHARACTERS, PRICE_IN, PRICE_OUT  # noqa: E402
 from features.experiments.chat_facts import ASKED, CHILDREN  # noqa: E402
 from service_chat.config import settings  # noqa: E402
 from service_chat.services.rag_service import build_messages  # noqa: E402
-from service_chat.tools.loop import CHARACTERS, PRICE_IN, PRICE_OUT, TOOL_RULES  # noqa: E402
+from service_chat.tools.loop import TOOL_RULES  # noqa: E402
 from service_chat.tools.server import build_server, offered  # noqa: E402
 from service_db_api.app import create_app  # noqa: E402
 
@@ -96,7 +97,7 @@ async def measure(api):
         "result_characters": {"median": round(lookup), "most": max(sizes)},
         "start_server_and_list_ms": {"median": round(statistics.median(setups), 2), "slowest": round(max(setups), 2)},
         "lookup_ms": {"lookups": len(times), "median": round(statistics.median(times), 2), "slowest": round(max(times), 2)},
-        # Estimates with prices that are rather too high, and 200 tokens of answer
+        # Estimates with about list price, rather higher, and 200 tokens of answer
         "estimated_usd_a_question": {"without_tools": round(usd(size), 6), "offered_and_not_used": round(usd(size + added), 6),
                                      "one_lookup": round(usd(size + added, 30) + usd(size + added + lookup), 6)},
     }

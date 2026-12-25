@@ -55,6 +55,11 @@ class LiveChat:
         self._settings, self._data_api = settings, data_api
         self.costs_money = settings.DEFAULT_LLM_MODE == "hosted"
 
+    @property
+    def extra_reserve_usd(self) -> float:
+        """To set aside for a question on top of the usual: with tools, their calls may cost this much."""
+        return self._settings.CHAT_TOOL_MAX_COST_USD if self._settings.ENABLE_CHAT_TOOLS and self.costs_money else 0.0
+
     def versions(self) -> Dict[str, Any]:
         from service_chat.services import rag_service, scope
 
@@ -99,9 +104,12 @@ class LiveChat:
             raise ChatFailed("The patient's record could not be read") from error
         except NoAnswer as error:  # The chat's own code has logged the details, which aren't for the page
             logger.error("An experiment got no answer: %s", error)
-            raise ChatFailed("The model did not answer", self._estimate(error.messages, self._settings.HF_MAX_NEW_TOKENS)) from error
+            may_have_cost = self._estimate(error.messages, self._settings.HF_MAX_NEW_TOKENS) + error.tools_usd
+            raise ChatFailed("The model did not answer", may_have_cost) from error
         estimated = answer.cost_usd is None
         cost = self._estimate(answer.messages, len(answer.text) / CHARACTERS) if estimated else answer.cost_usd
+        if estimated and answer.looked:  # What is known about the calls with tools isn't dropped with the rest
+            cost += answer.looked.at_most_usd
         # With search by meaning on, the passages are part of what the chat was given, and are kept with the record
         snippets = [(m.title, m.text) for m in answer.search.matches] if answer.search else []
         record = {**answer.summary, "found_passages": snippets} if snippets else answer.summary

@@ -15,7 +15,7 @@ off, has [infra.md](infra.md).
 | "Too many questions", for everyone | The day's limit is used up, `TRIAGE_MAX_PER_DAY` | Wait: it counts the last 24 hours, or since the app started. Ask Joe before raising it |
 | An agent's case ends as stopped | The agent service is asleep, busy or down | [Read its errors](#read-the-errors), then [go back to the built-in loop](#switch-a-part-off) |
 | "A code match looks wrong" in the admin's queue | [The later check](design-agents.md#checking-a-match-again) found a match that doesn't fit | Read the reason, compare the results and open the case. If the match is wrong, press "Undo this match". If it's right, "Mark as done" |
-| A failed "Match check" run | The app didn't answer, or a case couldn't be checked | [Read the errors](#read-the-errors), then `gh workflow run match-check.yml`. It catches up, and running it twice does no harm |
+| A failed "Match check" run, or a warning on one | The app didn't answer, or a case couldn't be checked | [Read the errors](#read-the-errors), then `gh workflow run match-check.yml`. It catches up, and running it twice does no harm |
 | "Kept in memory" on the Agents page | Its database couldn't be reached at the start | Look at [Neon's status](https://neonstatus.com), then deploy again |
 | A failed "Deploy" run | Staging or UAT stopped a bad change. The live site is unchanged | Read the failed step. Fix it, or [skip a broken copy](deploy-cloudrun.md) |
 | "Image not found" when a deploy builds the agent service | The image that `agents/Dockerfile` pins was deleted from the registry | Pin one that exists: [Newer version of the service](deploy-cloudrun.md#the-agents) |

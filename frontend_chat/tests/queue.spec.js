@@ -209,9 +209,12 @@ test('a match that looks wrong shows its results, and can be undone from the que
   await expect(page.getByRole('status').filter({ hasText: 'Undid the match' })).toBeFocused()
 })
 
-test('a match that looks wrong says when its results are gone', async ({ page }) => {
+test('a match with no result left says so, also after it is undone', async ({ page }) => {
   await open(page, 'agents/queue', { items: [{ ...checked, match: { ...match, results: [] } }] })
-  await expect(page.getByText('The results are no longer there.', { exact: true })).toBeVisible()
+  await page.route('**/agents/cases/case-old/undo-match', (route) => route.fulfill({ json: {} }))
+  await expect(page.getByText('No result in the record comes from this match.')).toBeVisible()
   await page.getByRole('button', { name: 'Undo this match' }).click()
   await expect(page.getByText('There are no results to take back')).toBeVisible()
+  await page.getByRole('button', { name: 'Yes, undo it' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'There were no results to take back' })).toBeFocused()
 })

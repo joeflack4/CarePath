@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from features.patient_record.resources import Resource
-from service_db_api.db.base import DataStore, Record
+from service_db_api.db.base import DataStore, DuplicateRecordError, Record
 
 AUDIT = "agent_audit"
 DICOM = "http://dicom.nema.org/resources/ontology/DCM"
@@ -69,8 +69,8 @@ def _event(case: Case, code: str, display: str, action: str, by_person: bool, ro
     return {**event, "outcomeDesc": why} if why else event
 
 
-async def _add(store: DataStore, case: Case, resource: Resource) -> None:
-    id = uuid.uuid4().hex
+async def _add(store: DataStore, case: Case, resource: Resource, id: Optional[str] = None) -> None:
+    id = id or uuid.uuid4().hex
     await store.insert(AUDIT, {"id": id, "case": case["id"], "visitor": case["visitor"], "at": resource["recorded"],
                                "kind": resource["resourceType"], "resource": {**resource, "id": id}})
 
@@ -102,13 +102,21 @@ async def undone(store: DataStore, case: Case, match: Record, results: List[Reco
         details={"local_code": match["local_code"], "standard_code": match["standard_code"]}, changed=[_place(r) for r in results]))
 
 
-async def checked(store: DataStore, case: Case, match: Record, days: int, finding: str, detail: str, results: List[Record]) -> None:
-    """A match was checked again, some time after it was approved. Nobody was there: the server did it, by fixed rules."""
+async def checked(store: DataStore, case: Case, match: Record, days: int, finding: str, detail: str, results: List[Record], once: str) -> None:
+    """
+    A match was checked again, some time after it was approved. Nobody was there: the server did it, by fixed rules.
+
+    `once` names the check. Writing it a second time adds nothing.
+    """
     event = _event(case, "check_code_match", "Checked a code match again", EXECUTE, False, "Scheduled check", _person(None), why=detail,
                    message_id=match["message_id"], changed=[_place(r) for r in results],
                    details={"local_code": match["local_code"], "standard_code": match["standard_code"], "days_after": str(days), "finding": finding})
     server = {"type": "Device", "display": "CarePath's server, by fixed rules and without a model"}
-    await _add(store, case, {**event, "agent": [{"role": [{"text": "Scheduled check"}], "who": server, "requestor": True}]})
+    try:
+        await _add(store, case, {**event, "agent": [{"role": [{"text": "Scheduled check"}], "who": server, "requestor": True}]},
+                   id=uuid.uuid5(uuid.NAMESPACE_URL, f"urn:carepath:check:{once}").hex)
+    except DuplicateRecordError:
+        pass
 
 
 def _told(args: Dict[str, str]) -> Dict[str, str]:

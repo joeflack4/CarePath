@@ -1,12 +1,13 @@
 # Builds the data hub's two images from the one Dockerfile, in Cloud Build. scripts/cloudrun.sh runs it, only for a target whose
-# ingestion is on. It runs as the builder account that the app's own build uses, which may push to Artifact Registry
+# ingestion is on. It runs as the builder account that the app's own build uses, which may push to Artifact Registry.
+# With a BuildKit of its own: Cloud Build's Docker couldn't unpack Airflow's image ("invalid tar header", 2026-12-27)
 steps:
   - name: gcr.io/cloud-builders/docker
-    args: [build, --target, hub, --tag, "${_IMAGE}", .]
+    args: [buildx, create, --name, hub, --driver, docker-container, --use]
   - name: gcr.io/cloud-builders/docker
-    args: [build, --target, hub-airflow, --tag, "${_AIRFLOW_IMAGE}", .]
-images: ["${_IMAGE}", "${_AIRFLOW_IMAGE}"]
+    args: [buildx, build, --target, hub, --tag, "${_IMAGE}", --provenance=false, --output, "type=image,push=true,compression=gzip,force-compression=true", .]
+  - name: gcr.io/cloud-builders/docker
+    args: [buildx, build, --target, hub-airflow, --tag, "${_AIRFLOW_IMAGE}", --provenance=false, --output, "type=image,push=true,compression=gzip,force-compression=true", .]
 options:
   logging: CLOUD_LOGGING_ONLY  # Needed with an account of our own
-  env: [DOCKER_BUILDKIT=1]  # Builds only the stages that the target needs, not every one before it
 timeout: 1500s

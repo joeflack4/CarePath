@@ -339,6 +339,7 @@ run "app_agents_and_data_hub_on_aws" {
 
   assert {
     condition = (module.app[0].manifest_env["db-api"].HUB_URL == "http://hub.carepath-demo.svc.cluster.local:8010" &&
+      module.app[0].manifest_env["db-api"].HUB_MINUTES_PER_DAY == "0" &&
       module.app[0].secrets["db-api"]["HUB_APP_KEY"] == module.ingestion[0].secrets["hub"]["HUB_APP_KEY"] &&
     module.app[0].secrets["db-api"]["HUB_APP_KEY"] == "/carepath/demo/shared/HUB_APP_KEY")
     error_message = "The app can't reach the hub, or they have different keys"

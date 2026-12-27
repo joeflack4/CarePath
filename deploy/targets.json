@@ -50,7 +50,7 @@
     }
   },
   "staging": {
-    "enabled": true,
+    "enabled": false,
     "runs_on": {
       "app": "cloudrun",
       "agents": "cloudrun",
@@ -96,7 +96,7 @@
     }
   },
   "uat": {
-    "enabled": true,
+    "enabled": false,
     "runs_on": {
       "app": "cloudrun",
       "agents": "cloudrun",

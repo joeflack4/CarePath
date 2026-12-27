@@ -1,7 +1,10 @@
 # Deploying to Cloud Run
 
-CarePath runs on Google Cloud Run as one service. Merging to `main` deploys nothing. A deploy, `gh workflow run deploy.yml`, after Joe's yes, takes it to [staging](#staging), then to [UAT](#uat), and then to the live site;
-nothing is run by hand.
+CarePath runs on Google Cloud Run as one service. Merging to `main` deploys nothing. A deploy, `gh workflow run deploy.yml`, runs CI and takes it to the live site;
+nothing is run by hand. When [staging](#staging) and [UAT](#uat) are switched on, it goes through them first.
+
+**Staging and UAT are off since 2026-12-27,** because this is a demo without users (`enabled` in [`deploy/targets.json`](../deploy/targets.json)). Each deploy reads the switches.
+While they're off, nobody can open them, the live site's images are built in its own deploy, and the browser tests run in CI only.
 
 **Live:** https://jf4.dev/carepath (https://carepath-358109219573.us-central1.run.app)
 
@@ -10,7 +13,8 @@ Limits and models are in [`config.yaml`](../config.yaml). What differs for a cop
 
 | To | Do this |
 |---|---|
-| Deploy a change | Merge it to `main`, get Joe's yes, then `gh workflow run deploy.yml` |
+| Deploy a change | Merge it to `main`, then `gh workflow run deploy.yml`, once for each batch of work |
+| Test a risky change on staging and UAT first | `make target-on t=staging`, `make target-on t=uat`, merge, then deploy |
 | Switch it off or on | `make target-off t=cloudrun` or `make target-on t=cloudrun` (or `t=staging`, `t=uat`), then merge |
 | Deploy without staging and UAT, when staging is broken | `gh workflow run deploy.yml -f skip_staging=true` |
 | Deploy without UAT, when UAT is broken | `gh workflow run deploy.yml -f skip_uat=true` |

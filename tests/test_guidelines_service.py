@@ -28,13 +28,13 @@ from pydantic import ValidationError
 
 from service_chat.vector.embedder import FakeEmbedder
 from service_guidelines import documents, keys, tools
-from service_guidelines.agent import NOT_IN_DOCUMENTS, REFUSALS, TOO_DEAR, UNCHECKED, Agent, tagged, write_messages
+from service_guidelines.agent import NOT_IN_DOCUMENTS, REFUSALS, TOO_DEAR, UNCHECKED, Agent, says_nothing, tagged, write_messages
 from service_guidelines.app import create_app
 from service_guidelines.check import check, numbers
 from service_guidelines.model import Call, HostedModel, Reply, ScriptedModel, make_model
 from service_guidelines.settings import Settings
 from service_guidelines.store import Store
-from service_guidelines.urls import with_fragment
+from service_guidelines.urls import at_sentence, with_fragment
 
 FIXTURES = Path(__file__).parent / "data" / "guidelines"
 POSTGRES = os.environ.get("TEST_POSTGRES_URL")
@@ -202,7 +202,7 @@ class Documents:
 class Fake:
     """A model that says what it was told to, in order. The last thing it repeats."""
 
-    name, price = "fake", 1e-6
+    name, prices = "fake", (1e-6, 1e-6)
 
     def __init__(self, decide, write=(), cost=0.0001):
         self.decide, self.write, self.written, self.cost = list(decide), list(write), [], cost
@@ -525,3 +525,17 @@ def test_a_database_that_is_down_says_only_that(caplog):
                        client.post("/v1/ask", json={"question": "Flu vaccine?"}, headers=HEADERS)):
             assert answer.status_code == 503 and answer.json() == {"detail": "The database can't be reached"}, answer.text
     assert "secret-word" not in caplog.text
+
+
+@pytest.mark.parametrize("draft, nothing", [
+    ("The passages do not answer how often to screen [2].", True), ("The documents don't say.", True),
+    ("Medicare covers it for 12 weeks [1]. The passages do not give a price [1].", False), ("Medicare does not cover it [1].", False)])
+def test_a_draft_that_only_says_it_is_not_there_is_no_answer(draft, nothing):
+    assert says_nothing(draft) is nothing
+
+
+def test_a_cited_link_opens_at_the_sentence_that_the_answer_used():
+    text = "This part describes the device in general terms.\n\nPayment stops when no healing is seen in any 30-day period of treatment. It is a rule."
+    url = at_sentence(with_fragment("https://www.cms.gov/x?a=1", text), text, ["Medicare stops paying if there is no healing in a 30-day period."])
+    assert url.startswith("https://www.cms.gov/x?a=1#:~:text=Payment%20stops%20when") and url.count(":~:text=") == 1
+    assert at_sentence("https://www.cms.gov/x", "a | b", ["anything"]) == "https://www.cms.gov/x"

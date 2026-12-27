@@ -27,6 +27,7 @@ from service_guidelines.agent import SECONDS, TOO_SLOW, Agent
 from service_guidelines.model import ModelError, make_model
 from service_guidelines.settings import MIN_KEY, Settings
 from service_guidelines.store import Store
+from service_guidelines.urls import at_sentence
 
 logger = logging.getLogger(__name__)
 
@@ -105,7 +106,7 @@ class Service:
         self._count(visitor)
         await self.ready()
         day: date = datetime.now(timezone.utc).date()
-        reserved = settings.GUIDE_MAX_USD_PER_ASK if self.model.price else 0.0
+        reserved = settings.GUIDE_MAX_USD_PER_ASK if any(self.model.prices) else 0.0
         refused = await self.store.reserve(day, reserved, settings.GUIDE_USD_PER_DAY, settings.GUIDE_ASKS_PER_DAY)
         if refused:
             raise HTTPException(429, "This demo has reached its daily limit. Please try again tomorrow.")
@@ -120,10 +121,13 @@ class Service:
         reason = None if sentences else state.get("reason")
         order = list(dict.fromkeys(n for sentence in sentences for n in sentence.passages))
         renumbered = {old: new for new, old in enumerate(order, 1)}
+        claims = {n: [s.text for s in sentences if n in s.passages] for n in order}
+        cited = [_public({**given[old], "url": at_sentence(given[old]["url"], given[old]["text"], claims[old])}, new)
+                 for old, new in renumbered.items()]
         return {
             "id": uuid.uuid4().hex, "question": question, "answered": bool(sentences),
             "sentences": [{"text": s.text, "passages": [renumbered[n] for n in s.passages]} for s in sentences],
-            "passages": [_public(given[old], new) for old, new in renumbered.items()], "reason": reason,
+            "passages": cited, "reason": reason,
             "trace": state.get("trace", []), "model": self.model.name, "calls": state.get("calls", 0),
             "cost_usd": round(sum(spent), 6), "seconds": round(time.monotonic() - began, 3), "notice": NOTICE,
         }

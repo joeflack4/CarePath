@@ -41,7 +41,16 @@ locals {
   airflow_database = "postgresql://airflow:$(cat \"$SECRETS_DIR/AIRFLOW_DB_PASSWORD\")@${aws_db_instance.hub.address}:5432/airflow"
   airflow_exports  = "export HUB_AIRFLOW_DATABASE_URL=\"${local.airflow_database}\" && ${local.hub_database}"
   airflow_start    = "exec /usr/bin/dumb-init -- python /opt/app/service_hub/airflow/start.py" # The image's entry point
-  airflow_check    = "export AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=\"postgresql+psycopg2://${trimprefix(local.airflow_database, "postgresql://")}\" && airflow jobs check --hostname \"$(hostname)\" --job-type"
+  # Light on purpose: "airflow jobs check" loads all of Airflow each time, which took over 30 s of a small CPU share and got pods
+  # restarted (2026-12-27). The api-server knows every part's heartbeat. If it can't be asked, that's no reason to restart this part
+  airflow_check = <<-PYTHON
+    import json, sys, urllib.request
+    try:
+        parts = json.load(urllib.request.urlopen("${local.airflow_url}/api/v2/monitor/health", timeout=8))
+    except Exception:
+        sys.exit(0)
+    sys.exit(parts[sys.argv[1]]["status"] == "unhealthy")
+  PYTHON
 
   # Kafka keeps what was queued on its disk, so nothing has to be queued again after a restart
   hub_env = merge({ HUB_MLLP_PORT = "0", HUB_KAFKA_KEEPS = "true" }, var.hub_env, local.tls_env, {
@@ -57,14 +66,14 @@ locals {
     # No Fernet key, as the image has it: Airflow's database holds no secrets of the hub's
   })
 
-  # Each part of Airflow, and, for one without a port, the kind of job whose heartbeat says that it's well
+  # Each part of Airflow, and, for one without a port, its name in the api-server's health
   airflow_parts = {
     airflow-api-server = { part = "api-server", job = "", cpu = "100m", memory = "768Mi", cpu_limit = "1", memory_limit = "1536Mi" }
-    airflow-scheduler  = { part = "scheduler", job = "SchedulerJob", cpu = "250m", memory = "1024Mi", cpu_limit = "1500m", memory_limit = "2Gi" }
+    airflow-scheduler  = { part = "scheduler", job = "scheduler", cpu = "250m", memory = "1024Mi", cpu_limit = "1500m", memory_limit = "2Gi" }
     airflow-dag-processor = {
-      part = "dag-processor", job = "DagProcessorJob", cpu = "100m", memory = "384Mi", cpu_limit = "500m", memory_limit = "1Gi"
+      part = "dag-processor", job = "dag_processor", cpu = "100m", memory = "384Mi", cpu_limit = "500m", memory_limit = "1Gi"
     }
-    airflow-triggerer = { part = "triggerer", job = "TriggererJob", cpu = "50m", memory = "384Mi", cpu_limit = "500m", memory_limit = "1Gi" }
+    airflow-triggerer = { part = "triggerer", job = "triggerer", cpu = "50m", memory = "384Mi", cpu_limit = "500m", memory_limit = "1Gi" }
   }
 
   airflow_workloads = { for name, airflow in local.airflow_parts : name => {
@@ -75,7 +84,7 @@ locals {
     config_maps   = { ingestion-rds-ca = local.ca_dir }
     port          = airflow.job == "" ? 8080 : null
     health_path   = airflow.job == "" ? "/api/v2/monitor/health" : null
-    probe_command = airflow.job == "" ? null : ["/bin/sh", "-c", "${local.airflow_check} ${airflow.job}"]
+    probe_command = airflow.job == "" ? null : ["python", "-c", local.airflow_check, airflow.job]
     cpu           = airflow.cpu, memory = airflow.memory, cpu_limit = airflow.cpu_limit, memory_limit = airflow.memory_limit
   } }
 

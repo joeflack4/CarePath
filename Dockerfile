@@ -100,17 +100,20 @@ EXPOSE 8010 2576
 CMD ["uvicorn", "service_hub.main:app", "--host", "0.0.0.0", "--port", "8010", "--no-server-header"]
 
 # Airflow keeps its own packages. The hub's steps and dbt run in an environment of their own, /opt/hub
-FROM apache/airflow:slim-3.4.1-python3.12@sha256:905da62be50f8121ff4ee61efd567bf196ac575dd86f5fce487fdb53ef06f4f8 AS hub-airflow
+# Not from apache/airflow: Cloud Run can't import that image ("Container import failed", 2026-12-27). As there: user 50000, group 0
+FROM python:3.12-slim AS hub-airflow
+RUN apt-get update && apt-get install -y --no-install-recommends dumb-init && rm -rf /var/lib/apt/lists/* && \
+    useradd --uid 50000 --gid 0 --create-home airflow && install -d -o airflow -g root /opt/airflow /opt/airflow/config /opt/airflow/logs
+ENV AIRFLOW_HOME=/opt/airflow PYTHONUNBUFFERED=1 GUNICORN_CMD_ARGS="--worker-tmp-dir /dev/shm"
 COPY service_hub/airflow/requirements.txt /tmp/airflow-requirements.txt
-RUN pip install --no-cache-dir apache-airflow==3.4.1 -r /tmp/airflow-requirements.txt \
+RUN pip install --no-cache-dir "apache-airflow[postgres]==3.4.1" -r /tmp/airflow-requirements.txt \
     --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.12.txt
-USER root
 WORKDIR /opt/app
 COPY service_db_api/requirements.txt ./service_db_api/requirements.txt
 COPY service_hub/requirements.txt ./service_hub/requirements.txt
 COPY service_hub/dbt/requirements.txt ./service_hub/dbt/requirements.txt
 RUN python -m venv /opt/hub && \
-    PIP_USER=false /opt/hub/bin/pip install --no-cache-dir -r service_hub/requirements.txt -r service_hub/dbt/requirements.txt
+    /opt/hub/bin/pip install --no-cache-dir -r service_hub/requirements.txt -r service_hub/dbt/requirements.txt
 COPY carepath_common ./carepath_common
 COPY data/synthetic ./data/synthetic
 COPY features ./features

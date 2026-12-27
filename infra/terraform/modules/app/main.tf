@@ -4,7 +4,9 @@
 locals {
   in_cluster_mongo = var.mongodb == "in_cluster"
 
-  db_api_env = merge(var.app_env, { for name, value in { HUB_URL = var.hub_url } : name => value if value != "" }, {
+  # The hub's caps on minutes are for Cloud Run, where it's paid for by the minute. In the cluster it's always on
+  hub_env = var.hub_url == "" ? {} : { HUB_URL = var.hub_url, HUB_MINUTES_PER_DAY = "0", HUB_MINUTES_PER_VISITOR = "0" }
+  db_api_env = merge(var.app_env, local.hub_env, {
     DATA_STORE            = "mongo"
     MONGODB_DB_NAME       = "carepath"
     PAGE_IS_ELSEWHERE     = "false" # The page and the APIs share an address, so the session cookie reaches them

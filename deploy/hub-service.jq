@@ -33,8 +33,9 @@
            startupProbe: probe({httpGet: {path: "/api/health", port: 8010}})},
           {name: "kafka", image: "apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f",
            env: ({
+             # Not only localhost, or Cloud Run's startup probe can't reach it. From outside, only the hub's port can be reached
              KAFKA_NODE_ID: "1", KAFKA_PROCESS_ROLES: "broker,controller",
-             KAFKA_LISTENERS: "PLAINTEXT://localhost:9092,CONTROLLER://localhost:9093", KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://localhost:9092",
+             KAFKA_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://localhost:9093", KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://localhost:9092",
              KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT", KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER",
              KAFKA_CONTROLLER_QUORUM_VOTERS: "1@localhost:9093", KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1",
              KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1", KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1",

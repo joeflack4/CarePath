@@ -17,7 +17,7 @@ services:
     extends: {file: docker-compose.hub.yml, service: kafka}
     mem_limit: 640m
     environment:
-      KAFKA_LISTENERS: PLAINTEXT://localhost:9092,CONTROLLER://localhost:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://localhost:9093
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
       KAFKA_LOG_DIRS: /tmp/kafka-logs
     volumes: !reset []
@@ -51,7 +51,7 @@ services:
       postgres: {condition: service_healthy}
       kafka: {condition: service_healthy}
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/api/v2/monitor/health"]
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8080/api/v2/monitor/health')"]
       interval: 10s
       retries: 30
       start_period: 90s

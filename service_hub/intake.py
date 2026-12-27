@@ -8,6 +8,8 @@ from service_hub import eligibility, x12
 
 KINDS = ("hl7", "eligibility", "claim")
 MAX_RECORD_CHARS = 50_000
+MAX_HEAD_CHARS = 2_000  # A CSV header line, or a claim's envelope: each record gets a copy
+MAX_RECORDS_BYTES = 600_000  # All of a file's records together, if the caller doesn't say
 
 
 class IntakeError(ValueError):
@@ -46,48 +48,77 @@ def detect(text: str) -> Optional[str]:
     return "eligibility" if "member_id" in header and "payer_id" in header else None
 
 
-def _messages(text: str) -> List[str]:
+class _Records:
+    """The records of a file as they're cut. Stops at the first one that is too many or too much."""
+
+    def __init__(self, most: int, most_bytes: int):
+        self.most, self.room = most, most_bytes
+        self.found: List[str] = []
+
+    def too_many(self) -> IntakeError:
+        return IntakeError(413, f"A file can have at most {self.most} records")
+
+    def add(self, record: str) -> None:
+        if len(self.found) >= self.most:
+            raise self.too_many()
+        if len(record) > MAX_RECORD_CHARS:
+            raise IntakeError(413, f"A record can have at most {MAX_RECORD_CHARS} characters")
+        self.room -= len(record.encode())
+        if self.room < 0:
+            raise IntakeError(413, "The file's records are too large together")
+        self.found.append(record)
+
+
+def _messages(text: str, records: _Records) -> None:
     found: List[List[str]] = []
     for line in re.split(r"\r\n|\r|\n", text.replace("\x0b", "").replace("\x1c", "")):
         if not line.strip():
             continue
         if not found or line.lstrip("\ufeff ").startswith("MSH"):
+            if len(found) >= records.most:
+                raise records.too_many()
             found.append([])
         found[-1].append(line)
-    return ["\n".join(lines) for lines in found]
+    for lines in found:
+        records.add("\n".join(lines))
 
 
-def _rows(text: str) -> List[str]:
+def _rows(text: str, records: _Records) -> None:
     lines = [line + "\n" for line in text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n").split("\n")]
     reader = csv.reader(lines, strict=True)
-    header, records, done = "", [], 0
+    header, done = "", 0
     try:
         for row in reader:
             piece, done = "".join(lines[done:reader.line_num]).rstrip("\n"), reader.line_num
             if not any(cell.strip() for cell in row):
                 continue
             if header:
-                records.append(f"{header}\n{piece}")
+                if len(records.found) >= records.most:
+                    raise records.too_many()
+                records.add(f"{header}\n{piece}")
+            elif len(piece) > MAX_HEAD_CHARS:
+                raise IntakeError(422, f"The header line is longer than {MAX_HEAD_CHARS:,} characters")
             else:
                 header = piece
     except csv.Error:
         raise IntakeError(422, "The file can't be read as CSV: look for a quote that isn't closed, or a value that is far too long") from None
-    return records
 
 
-def _claims(text: str) -> List[str]:
+def _claims(text: str, records: _Records) -> None:
     """Each transaction with its own envelope. An interchange that isn't built as expected stays whole, for validation to say why."""
     try:
         whole = x12.read(text)
     except x12.X12Error:
-        return [text.strip()]
+        records.add(text.strip())
+        return
     interchanges: List[List[x12.Segment]] = []
     for segment in whole.segments:
         if segment[0] == "ISA" or not interchanges:
             interchanges.append([])
         interchanges[-1].append(segment)
 
-    records = []
+    if sum(segment[0] == "ST" for segment in whole.segments) > records.most or len(interchanges) > records.most:
+        raise records.too_many()
     for segments in interchanges:
         isa, iea = segments[0], segments[-1]
         groups, group, transaction, expected = [], None, None, True
@@ -107,8 +138,11 @@ def _claims(text: str) -> List[str]:
                 group = None
             else:
                 expected = False
+        for found in groups:
+            if sum(len(whole.element.join(part)) for part in (isa, found["gs"], found["ge"], iea)) > MAX_HEAD_CHARS:
+                raise IntakeError(422, f"The claim's envelope (ISA, GS, GE and IEA) is longer than {MAX_HEAD_CHARS:,} characters")
         if not expected or iea[0] != "IEA" or group is not None or not groups:
-            records.append(whole.text(segments))
+            records.add(whole.text(segments))
             continue
 
         def one(segment: x12.Segment, count: int) -> x12.Segment:
@@ -119,21 +153,17 @@ def _claims(text: str) -> List[str]:
 
         for found in groups:
             for transaction in found["transactions"]:
-                records.append(whole.text([isa, found["gs"], *transaction, one(found["ge"], len(found["transactions"])), one(iea, len(groups))]))
-    return records
+                records.add(whole.text([isa, found["gs"], *transaction, one(found["ge"], len(found["transactions"])), one(iea, len(groups))]))
 
 
-def split(kind: str, text: str, max_records: int) -> List[str]:
+def split(kind: str, text: str, max_records: int, max_bytes: int = MAX_RECORDS_BYTES) -> List[str]:
     if kind not in KINDS:
         raise IntakeError(422, "The kind must be hl7, eligibility or claim")
-    records = {"hl7": _messages, "eligibility": _rows, "claim": _claims}[kind](clean(text))
-    if not records:
+    records = _Records(max_records, max_bytes)
+    {"hl7": _messages, "eligibility": _rows, "claim": _claims}[kind](clean(text), records)
+    if not records.found:
         raise IntakeError(422, "There are no records in the file")
-    if len(records) > max_records:
-        raise IntakeError(413, f"A file can have at most {max_records} records")
-    if any(len(record) > MAX_RECORD_CHARS for record in records):
-        raise IntakeError(413, f"A record can have at most {MAX_RECORD_CHARS} characters")
-    return records
+    return records.found
 
 
 def patient_of(kind: str, raw: str) -> str:

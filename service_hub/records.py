@@ -8,7 +8,7 @@ import asyncio
 import hashlib
 import json
 import uuid
-from typing import Any, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Callable, Dict, Iterable, List, Sequence, Set, Tuple
 
 import asyncpg
 
@@ -19,8 +19,29 @@ FINISHED = ("loaded", "rejected", "duplicate", "replayed", "dismissed")
 MLLP_WORKSPACE = "mllp".ljust(32, "0")
 
 
+class Busy(intake.IntakeError):
+    def __init__(self):
+        super().__init__(429, "Another file of yours is still being stored. Try again in a moment")
+
+
 async def lock_workspace(connection: asyncpg.Connection, workspace: str) -> None:
+    """Wait for the workspace's lock, as the steps do."""
     await connection.execute("SELECT pg_advisory_xact_lock(hashtext('hub:' || $1))", workspace)
+
+
+async def locked(pool: asyncpg.Pool, workspace: str, action: Callable, patience: float = 2.0) -> Any:
+    """
+    Await action(connection) in a transaction that holds the workspace's lock, for the API. A request never waits for the
+    lock with a connection in hand, so many of them can't take the whole pool. After `patience` seconds it's Busy.
+    """
+    until = asyncio.get_running_loop().time() + patience
+    while True:
+        async with pool.acquire() as connection, connection.transaction():
+            if await connection.fetchval("SELECT pg_try_advisory_xact_lock(hashtext('hub:' || $1))", workspace):
+                return await action(connection)
+        if asyncio.get_running_loop().time() >= until:
+            raise Busy()
+        await asyncio.sleep(0.05)
 
 
 def _mrn(resource: Dict[str, Any]) -> str:
@@ -30,18 +51,31 @@ def _mrn(resource: Dict[str, Any]) -> str:
     return reference["reference"].removeprefix("Patient/")
 
 
-async def put(connection: asyncpg.Connection, workspace: str, resource: Dict[str, Any], record_id: Any, version: Optional[int] = None) -> None:
+PUT = (
+    "INSERT INTO hub.fhir_resources (workspace, resource_type, id, patient_mrn, resource, record_id, version) "
+    "VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (workspace, resource_type, id) DO UPDATE "
+    "SET patient_mrn = $4, resource = $5, record_id = $6, version = $7, updated_at = now()"
+)
+
+
+def _values(workspace: str, resource: Dict[str, Any], record_id: Any, version: int) -> tuple:
+    if "meta" in resource:
+        resource = {**resource, "meta": {"versionId": str(version)}}
+    return workspace, resource["resourceType"], resource["id"], _mrn(resource), resource, record_id, version
+
+
+async def put(connection: asyncpg.Connection, workspace: str, resource: Dict[str, Any], record_id: Any) -> None:
     """Add a resource, or take the place of the one with its id."""
-    number = version or 1 + (await connection.fetchval(
+    number = 1 + (await connection.fetchval(
         "SELECT version FROM hub.fhir_resources WHERE workspace = $1 AND resource_type = $2 AND id = $3",
         workspace, resource["resourceType"], resource["id"]) or 0)
-    if "meta" in resource:
-        resource = {**resource, "meta": {"versionId": str(number)}}
-    await connection.execute(
-        "INSERT INTO hub.fhir_resources (workspace, resource_type, id, patient_mrn, resource, record_id, version) "
-        "VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (workspace, resource_type, id) DO UPDATE "
-        "SET patient_mrn = $4, resource = $5, record_id = $6, version = $7, updated_at = now()",
-        workspace, resource["resourceType"], resource["id"], _mrn(resource), resource, record_id, number)
+    await connection.execute(PUT, *_values(workspace, resource, record_id, number))
+
+
+async def put_all(connection: asyncpg.Connection, workspace: str, resources: Sequence[tuple]) -> None:
+    """Many at once, each as (resource, record id, version)."""
+    if resources:
+        await connection.executemany(PUT, [_values(workspace, *one) for one in resources])
 
 
 async def ensure_workspace(connection: asyncpg.Connection, workspace: str) -> None:
@@ -52,23 +86,38 @@ async def ensure_workspace(connection: asyncpg.Connection, workspace: str) -> No
             "ON CONFLICT DO NOTHING", workspace, mrn, resource)
 
 
-async def rebuild(connection: asyncpg.Connection, workspace: str, resource_type: str, resource_id: str, without: Sequence[Any]) -> bool:
-    """Make one resource again from the loaded records other than `without`. False if none of them, nor CarePath, gives it."""
-    givers = await connection.fetch(
-        "SELECT r.id, r.kind, r.resources FROM hub.records r "
-        "JOIN LATERAL (SELECT min(e.id) AS step FROM hub.events e WHERE e.record_id = r.id AND e.what = 'loaded') l ON true "
-        "WHERE r.workspace = $1 AND r.status = 'loaded' AND NOT r.id = ANY($2::uuid[]) AND r.resources @> $3 ORDER BY l.step",
-        workspace, list(without), [{"resourceType": resource_type, "id": resource_id}])
-    content = fhir.seeded().get(resource_id) if resource_type == "Patient" else None
-    owner, version = None, 0
-    for giver in givers:
-        if resource_type == "Patient" and giver["kind"] == "hl7" and content:
+async def rebuild(connection: asyncpg.Connection, workspace: str, keys: Sequence[Tuple[str, str]], without: Sequence[Any]) -> Set[Tuple[str, str]]:
+    """
+    Make resources, named by (type, id), again from the loaded records other than `without`. Gives those that some record,
+    or CarePath, still gives. The others are left as they were, for the caller to delete. Its queries don't grow with `keys`.
+    """
+    if not keys:
+        return set()
+    rows = await connection.fetch(
+        "SELECT r.id, r.kind, x.value AS resource FROM hub.records r "
+        "CROSS JOIN LATERAL (SELECT min(e.id) AS step FROM hub.events e WHERE e.record_id = r.id AND e.what = 'loaded') l "
+        "CROSS JOIN LATERAL jsonb_array_elements(r.resources) x "
+        "JOIN unnest($3::text[], $4::text[]) AS k (resource_type, id) "
+        "ON k.resource_type = x.value->>'resourceType' AND k.id = x.value->>'id' "
+        "WHERE r.workspace = $1 AND r.status = 'loaded' AND NOT r.id = ANY($2::uuid[]) ORDER BY l.step",
+        workspace, list(without), [key[0] for key in keys], [key[1] for key in keys])
+    seeds = fhir.seeded()
+    made = {key: (seeds[key[1]], None, 0) for key in keys if key[0] == "Patient" and key[1] in seeds}  # Content, record, version
+    for row in rows:
+        key = (row["resource"]["resourceType"], row["resource"]["id"])
+        if key[0] == "Patient" and row["kind"] == "hl7" and key in made:
             continue  # A lab message only adds a patient who isn't known yet
-        content = next(r for r in giver["resources"] if r["resourceType"] == resource_type and r["id"] == resource_id)
-        owner, version = giver["id"], version + 1
-    if content:
-        await put(connection, workspace, content, owner, max(version, 1))
-    return bool(content)
+        made[key] = (row["resource"], row["id"], made.get(key, (None, None, 0))[2] + 1)
+    await put_all(connection, workspace, [(resource, record_id, max(version, 1)) for resource, record_id, version in made.values()])
+    return set(made)
+
+
+async def _delete(connection: asyncpg.Connection, workspace: str, keys: Sequence[Tuple[str, str]]) -> None:
+    if keys:
+        await connection.execute(
+            "DELETE FROM hub.fhir_resources f USING unnest($2::text[], $3::text[]) AS k (resource_type, id) "
+            "WHERE f.workspace = $1 AND f.resource_type = k.resource_type AND f.id = k.id",
+            workspace, [key[0] for key in keys], [key[1] for key in keys])
 
 
 async def take_out(connection: asyncpg.Connection, record: asyncpg.Record) -> None:
@@ -78,10 +127,9 @@ async def take_out(connection: asyncpg.Connection, record: asyncpg.Record) -> No
     `record` is its row from before that.
     """
     held = await connection.fetch("SELECT resource_type, id FROM hub.fhir_resources WHERE record_id = $1", record["id"])
-    for row in held:
-        if not await rebuild(connection, record["workspace"], row["resource_type"], row["id"], [record["id"]]):
-            await connection.execute("DELETE FROM hub.fhir_resources WHERE workspace = $1 AND resource_type = $2 AND id = $3",
-                                     record["workspace"], row["resource_type"], row["id"])
+    keys = [(row["resource_type"], row["id"]) for row in held]
+    still = await rebuild(connection, record["workspace"], keys, [record["id"]])
+    await _delete(connection, record["workspace"], [key for key in keys if key not in still])
     for earlier in await connection.fetch("SELECT id FROM hub.records WHERE replaced_by = $1 AND status = 'loaded'", record["id"]):
         if record["replaced_by"]:  # Something newer still stands: the earlier one now gave way to that
             await connection.execute("UPDATE hub.records SET replaced_by = $2 WHERE id = $1", earlier["id"], record["replaced_by"])
@@ -95,16 +143,19 @@ async def take_out(connection: asyncpg.Connection, record: asyncpg.Record) -> No
 async def forget(connection: asyncpg.Connection, workspace: str, ids: Sequence[Any]) -> None:
     """Delete old records and what only they gave. A patient that another's data is about stays."""
     held = await connection.fetch("SELECT resource_type, id, patient_mrn FROM hub.fhir_resources WHERE record_id = ANY($1::uuid[])", list(ids))
-    for row in sorted(held, key=lambda row: row["resource_type"] == "Patient"):  # Patients last: then it's clear who still needs them
-        key = (workspace, row["resource_type"], row["id"])
-        if await rebuild(connection, *key, ids):
-            continue
-        needed = row["resource_type"] == "Patient" and await connection.fetchval(
-            "SELECT EXISTS (SELECT 1 FROM hub.fhir_resources WHERE workspace = $1 AND patient_mrn = $2 AND resource_type <> 'Patient' "
-            "AND record_id IS NOT NULL AND NOT record_id = ANY($3::uuid[]))", workspace, row["patient_mrn"], list(ids))
-        await connection.execute(
-            "UPDATE hub.fhir_resources SET record_id = NULL WHERE workspace = $1 AND resource_type = $2 AND id = $3" if needed else
-            "DELETE FROM hub.fhir_resources WHERE workspace = $1 AND resource_type = $2 AND id = $3", *key)
+    keys = [(row["resource_type"], row["id"]) for row in held]
+    still = await rebuild(connection, workspace, keys, ids)
+    gone = [row for row in held if (row["resource_type"], row["id"]) not in still]
+    await _delete(connection, workspace, [(r["resource_type"], r["id"]) for r in gone if r["resource_type"] != "Patient"])
+    # Patients last: now it's clear who still needs them
+    patients = [row["id"] for row in gone if row["resource_type"] == "Patient"]
+    if patients:
+        needed = {row["patient_mrn"] for row in await connection.fetch(
+            "SELECT DISTINCT patient_mrn FROM hub.fhir_resources WHERE workspace = $1 AND patient_mrn = ANY($2::text[]) "
+            "AND resource_type <> 'Patient' AND record_id IS NOT NULL AND NOT record_id = ANY($3::uuid[])", workspace, patients, list(ids))}
+        await connection.execute("UPDATE hub.fhir_resources SET record_id = NULL WHERE workspace = $1 AND resource_type = 'Patient' "
+                                 "AND id = ANY($2::text[])", workspace, list(needed))
+        await _delete(connection, workspace, [("Patient", mrn) for mrn in patients if mrn not in needed])
     await connection.execute("DELETE FROM hub.records WHERE id = ANY($1::uuid[])", list(ids))
     await connection.execute("DELETE FROM hub.files f WHERE f.workspace = $1 AND NOT EXISTS (SELECT 1 FROM hub.records r WHERE r.file_id = f.id)",
                              workspace)
@@ -135,11 +186,10 @@ async def add_file(
     await trim_room(connection, workspace, most - len(pieces))  # First, as it also deletes files with no records
     await connection.execute("INSERT INTO hub.files (id, workspace, kind, name, origin, size, sha256) VALUES ($1, $2, $3, $4, $5, $6, $7)",
                              file_id, workspace, kind, name, origin, len(encoded), hashlib.sha256(encoded).hexdigest())
-    for line, (record_id, raw) in enumerate(zip(ids, pieces), 1):
-        await connection.execute("INSERT INTO hub.records (id, workspace, kind, file_id, line, raw, status, topic) "
-                                 "VALUES ($1, $2, $3, $4, $5, $6, 'received', $7)",
-                                 record_id, workspace, kind, file_id, line, raw, kafka.TOPICS[kind])
-        await event(connection, record_id, "received", who)
+    await connection.executemany(
+        "INSERT INTO hub.records (id, workspace, kind, file_id, line, raw, status, topic) VALUES ($1, $2, $3, $4, $5, $6, 'received', $7)",
+        [(record_id, workspace, kind, file_id, line, raw, kafka.TOPICS[kind]) for line, (record_id, raw) in enumerate(zip(ids, pieces), 1)])
+    await connection.executemany("INSERT INTO hub.events (record_id, what, who) VALUES ($1, 'received', $2)", [(i, who) for i in ids])
     return {"file_id": str(file_id), "kind": kind, "records": [str(i) for i in ids]}
 
 
@@ -170,16 +220,18 @@ async def publish(pool: asyncpg.Pool, broker: Any, ids: Iterable[Any]) -> int:
             key = f"{row['workspace']}:{intake.patient_of(kind, row['raw']) or row['id']}"
             messages.append((key, json.dumps(value, ensure_ascii=False).encode()))
         places = await asyncio.to_thread(broker.publish, topic, messages)
-        for row, place in zip(batch, places):
-            if not place:
-                continue
-            sent += 1
-            async with pool.acquire() as connection, connection.transaction():
-                changed = await connection.fetchval(
-                    'UPDATE hub.records SET status = \'queued\', partition = $2, "offset" = $3, updated_at = now() '
-                    "WHERE id = $1 AND status = 'received' RETURNING id", row["id"], *place)
-                if changed:  # A quick consumer may have taken it on already
-                    await event(connection, row["id"], "queued", "hub")
+        confirmed = [(row["id"], *place) for row, place in zip(batch, places) if place]
+        if not confirmed:
+            continue
+        sent += len(confirmed)
+        async with pool.acquire() as connection, connection.transaction():
+            changed = await connection.fetch(
+                'UPDATE hub.records r SET status = \'queued\', partition = p.partition, "offset" = p."offset", updated_at = now() '
+                'FROM unnest($1::uuid[], $2::int[], $3::bigint[]) AS p (id, partition, "offset") '
+                "WHERE r.id = p.id AND r.status = 'received' RETURNING r.id", *map(list, zip(*confirmed)))
+            # A quick consumer may have taken some on already
+            await connection.executemany("INSERT INTO hub.events (record_id, what, who) VALUES ($1, 'queued', 'hub')",
+                                         [(row["id"],) for row in changed])
     return sent
 
 

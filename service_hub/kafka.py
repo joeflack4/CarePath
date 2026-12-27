@@ -3,6 +3,7 @@ Kafka, as the hub uses it. The calls block, so async code runs them in a thread.
 
 MemoryKafka has the same calls and keeps everything in this process, for tests without a broker.
 """
+import heapq
 import threading
 import time
 from datetime import datetime, timezone
@@ -10,7 +11,8 @@ from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 TOPICS = {"hl7": "intake.hl7", "eligibility": "intake.eligibility", "claim": "intake.claims"}
 PARTITIONS = 3
-SCAN = 1000  # How far back in each partition the page's look at a topic goes
+SCAN = 200  # How far back in each partition the page's look at a topic goes
+HELD_BYTES = 5_000_000  # The most of a topic that one look keeps in memory
 
 
 class Message(NamedTuple):
@@ -34,6 +36,24 @@ def _message(found) -> Message:
     return Message(found.partition(), found.offset(), at, (found.key() or b"").decode("utf-8", "replace"), found.value() or b"")
 
 
+class Newest:
+    """Of the messages shown to it, those whose key starts with `prefix`: the newest, within HELD_BYTES."""
+
+    def __init__(self, prefix: str):
+        self.prefix, self.held, self._heap = prefix, 0, []
+
+    def add(self, message: Message) -> None:
+        if not message.key.startswith(self.prefix):
+            return
+        heapq.heappush(self._heap, (message.at, message.offset, message.partition, message))
+        self.held += len(message.value)
+        while self.held > HELD_BYTES:
+            self.held -= len(heapq.heappop(self._heap)[3].value)  # The oldest goes
+
+    def newest(self, limit: int) -> List[Message]:
+        return [entry[3] for entry in sorted(self._heap, key=lambda entry: entry[:3], reverse=True)[:limit]]
+
+
 class Kafka:
     def __init__(self, servers: str):
         self.servers = servers
@@ -45,10 +65,10 @@ class Kafka:
 
         return AdminClient({"bootstrap.servers": self.servers})
 
-    def _consumer(self, group: str):
+    def _consumer(self, group: str, **more):
         from confluent_kafka import Consumer
 
-        return Consumer({"bootstrap.servers": self.servers, "group.id": group, "enable.auto.commit": False, "auto.offset.reset": "earliest"})
+        return Consumer({"bootstrap.servers": self.servers, "group.id": group, "enable.auto.commit": False, "auto.offset.reset": "earliest", **more})
 
     def ready(self) -> bool:
         try:
@@ -113,12 +133,12 @@ class Kafka:
                     raise
                 time.sleep(0.5)
 
-    def _read(self, consumer, limit: int, idle: float, ends: Optional[Dict[int, int]] = None) -> List[Message]:
+    def _read(self, consumer, limit: int, idle: float, ends: Optional[Dict[int, int]] = None, keep=None) -> None:
+        """Poll, giving each message to `keep`, until there are `limit`, the ends are reached, or nothing comes for `idle` seconds."""
         from confluent_kafka import KafkaError, KafkaException
 
-        found: List[Message] = []
-        last = time.monotonic()
-        while len(found) < limit and time.monotonic() - last < idle and (ends is None or ends):
+        seen, last = 0, time.monotonic()
+        while seen < limit and time.monotonic() - last < idle and (ends is None or ends):
             message = consumer.poll(0.2)
             if message is None:
                 continue
@@ -126,11 +146,10 @@ class Kafka:
                 if message.error().code() == KafkaError._PARTITION_EOF:
                     continue
                 raise KafkaException(message.error())
-            last = time.monotonic()
-            found.append(_message(message))
+            last, seen = time.monotonic(), seen + 1
+            keep(_message(message))
             if ends and message.offset() + 1 >= ends.get(message.partition(), 0):
                 ends.pop(message.partition(), None)
-        return found
 
     def take(self, topic: str, group: str, limit: int = 500, idle: float = 3.0) -> Batch:
         """
@@ -143,7 +162,8 @@ class Kafka:
         try:
             kept = self._committed(consumer, topic, 30)
             consumer.assign([TopicPartition(topic, t.partition, t.offset if t.offset >= 0 else OFFSET_BEGINNING) for t in kept])
-            messages = self._read(consumer, limit, idle)
+            messages: List[Message] = []
+            self._read(consumer, limit, idle, keep=messages.append)
         except Exception:
             consumer.close()
             raise
@@ -159,7 +179,7 @@ class Kafka:
         """The newest messages whose key starts with `prefix`."""
         from confluent_kafka import TopicPartition
 
-        consumer = self._consumer("hub-look")
+        consumer = self._consumer("hub-look", **{"queued.max.messages.kbytes": HELD_BYTES // 1000})
         try:
             starts, ends = [], {}
             for p in self._partitions(consumer, topic):
@@ -170,11 +190,11 @@ class Kafka:
             if not starts:
                 return []
             consumer.assign(starts)
-            found = self._read(consumer, SCAN * PARTITIONS, 2.0, ends)
+            mine = Newest(prefix)
+            self._read(consumer, SCAN * PARTITIONS, 2.0, ends, keep=mine.add)
         finally:
             consumer.close()
-        mine = [m for m in found if m.key.startswith(prefix)]
-        return sorted(mine, key=lambda m: (m.at, m.offset), reverse=True)[:limit]
+        return mine.newest(limit)
 
     def size(self, topic: str, group: str) -> Tuple[int, int]:
         """How many messages the topic holds, and how many the group hasn't dealt with."""

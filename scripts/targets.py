@@ -9,44 +9,46 @@
 
 Each deployment has three choices, runs_on.app, runs_on.agents and runs_on.ingestion. An unknown key or value is refused.
 The data hub (ingestion) has a switch of its own, ingestion.enabled. While it's off, its choice does nothing.
+So has the guideline search, guidelines.enabled. It runs on Cloud Run only. A deployment without the block doesn't have it.
 """
 import argparse
 import json
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Set, Tuple
 
 FILE = Path(__file__).resolve().parent.parent / "deploy" / "targets.json"
 
 DEPLOYMENTS = ("aws", "staging", "uat", "cloudrun")
 # Where each part may run. A later part gets a line of its own here
 CHOICES = {"app": ("cloudrun", "eks"), "agents": ("cloudrun", "aws"), "ingestion": ("cloudrun", "eks")}
-KEYS = {"enabled", "runs_on", "service", "env", "secrets", "agents", "ingestion", "copy_from", "mongodb"}
+KEYS = {"enabled", "runs_on", "service", "env", "secrets", "agents", "ingestion", "guidelines", "copy_from", "mongodb"}
 AGENT_KEYS = {"enabled", "service", "identity", "env", "secrets"}
-INGESTION_KEYS = AGENT_KEYS
+INGESTION_KEYS = GUIDELINES_KEYS = AGENT_KEYS
 # Named under ingestion.secrets, never written under env
 HUB_SECRETS = ("HUB_DATABASE_URL", "HUB_APP_KEY")
+GUIDELINES_SECRETS = ("GUIDE_DATABASE_URL", "GUIDE_APP_KEY", "HF_API_TOKEN")
 MONGODB = ("in_cluster", "external")
 
 
-def ingestion_problems(name: str, ingestion: Any) -> List[str]:
-    """What's wrong with a deployment's "ingestion" block."""
-    if not isinstance(ingestion, dict):
-        return [f"{name}.ingestion is a block"]
-    found = [f"{name}.ingestion: unknown key {key!r}" for key in ingestion if key not in INGESTION_KEYS]
-    if type(ingestion.get("enabled")) is not bool:
-        found.append(f"{name}.ingestion.enabled is true or false")
+def block_problems(name: str, part: str, block: Any, keys: Set[str], needed: Tuple[str, ...]) -> List[str]:
+    """What's wrong with a deployment's "ingestion" or "guidelines" block. `needed` are settings that are secrets."""
+    if not isinstance(block, dict):
+        return [f"{name}.{part} is a block"]
+    found = [f"{name}.{part}: unknown key {key!r}" for key in block if key not in keys]
+    if type(block.get("enabled")) is not bool:
+        found.append(f"{name}.{part}.enabled is true or false")
     for key in ("service", "identity"):
-        if not (isinstance(ingestion.get(key), str) and ingestion[key]):
-            found.append(f"{name}.ingestion.{key} is a name")
-    env, secrets = ingestion.get("env", {}), ingestion.get("secrets", {})
+        if not (isinstance(block.get(key), str) and block[key]):
+            found.append(f"{name}.{part}.{key} is a name")
+    env, secrets = block.get("env", {}), block.get("secrets", {})
     if not (isinstance(env, dict) and all(isinstance(value, str) for value in env.values())):
-        found.append(f"{name}.ingestion.env holds text values")
-    elif set(env) & set(HUB_SECRETS):
-        found.append(f"{name}.ingestion.env: {' and '.join(HUB_SECRETS)} are secrets, named under ingestion.secrets")
+        found.append(f"{name}.{part}.env holds text values")
+    elif set(env) & set(needed):
+        found.append(f"{name}.{part}.env: {' and '.join(needed)} are secrets, named under {part}.secrets")
     if not (isinstance(secrets, dict) and all(isinstance(ref, str) and re.fullmatch(r"[\w-]+:(latest|\d+)", ref) for ref in secrets.values())):
-        found.append(f"{name}.ingestion.secrets names them, as \"secret-name:version\"")
+        found.append(f"{name}.{part}.secrets names them, as \"secret-name:version\"")
     return found
 
 
@@ -74,7 +76,12 @@ def problems(targets: Dict[str, Any]) -> List[str]:
         found += [f"{name}: unknown key {key!r}" for key in target if key not in KEYS]
         found += [f"{name}.agents: unknown key {key!r}" for key in target.get("agents", {}) if key not in AGENT_KEYS]
         if "ingestion" in target:
-            found += ingestion_problems(name, target["ingestion"])
+            found += block_problems(name, "ingestion", target["ingestion"], INGESTION_KEYS, HUB_SECRETS)
+        if "guidelines" in target:
+            guidelines = target["guidelines"]
+            found += block_problems(name, "guidelines", guidelines, GUIDELINES_KEYS, GUIDELINES_SECRETS)
+            if isinstance(guidelines, dict) and guidelines.get("enabled") is True and not set(GUIDELINES_SECRETS) <= set(guidelines.get("secrets") or {}):
+                found.append(f"{name}: with the guideline search on, guidelines.secrets names {', '.join(GUIDELINES_SECRETS)}")
         if type(target.get("enabled")) is not bool:
             found.append(f"{name}.enabled is true or false")
         runs_on = target.get("runs_on")

@@ -3,6 +3,7 @@
 #   scripts/cloudrun.sh deploy TARGET [IMAGE]   without IMAGE, builds one from this folder
 #   scripts/cloudrun.sh agents TARGET [IMAGE]   deploys its copy of the agent service, from agents/. Before the app
 #   scripts/cloudrun.sh hub TARGET [IMAGE AIRFLOW_IMAGE]   deploys its data hub, if ingestion is on. Before the app. Without images, builds them
+#   scripts/cloudrun.sh guidelines TARGET [IMAGE]   deploys its guideline search, if that's on. Before the app. Without IMAGE, builds one
 #   scripts/cloudrun.sh off TARGET              closes them all to the internet. Nothing is deleted
 #   scripts/cloudrun.sh previous TARGET         prints the image that worked before the one it runs now
 # runs_on of the target says which of the two parts are on Cloud Run (both, unless it says otherwise):
@@ -10,7 +11,7 @@
 #   app "eks": no app here ("deploy" refuses), and the agent service calls the app at APP_ON_AWS_URL
 #   ingestion "eks": no hub here, and the app here isn't told of one
 # Needs PROJECT_ID, PROJECT_NUMBER, REGION, RUNTIME_SA and BUILDER_SA. In GitHub Actions it sets the outputs
-# "url" and "image", "agents_image", or "hub_image" and "airflow_image". Used by the workflows deploy.yml, deploy-copy.yml and rollback.yml.
+# "url" and "image", "agents_image", "guidelines_image", or "hub_image" and "airflow_image". Used by the workflows deploy.yml, deploy-copy.yml and rollback.yml.
 set -euo pipefail
 
 ACTION="$1"
@@ -37,8 +38,11 @@ INGESTION_ON="$(jq -r --arg t "$TARGET" '.[$t].runs_on.ingestion // "cloudrun"' 
 HUB=""
 if [ -n "$INGESTION" ] && [ "$INGESTION_ON" = "cloudrun" ]; then HUB="$INGESTION"; fi
 
+# The guideline search's service, empty unless this target's guidelines are on
+GUIDELINES="$(jq -r --arg t "$TARGET" '.[$t].guidelines | select(.enabled) | .service' deploy/targets.json)"
+
 if [ "$ACTION" = "off" ]; then
-  for NAME in "$SERVICE" $(jq -r --arg t "$TARGET" '.[$t].agents.service // empty' deploy/targets.json) $INGESTION; do
+  for NAME in "$SERVICE" $(jq -r --arg t "$TARGET" '.[$t].agents.service // empty' deploy/targets.json) $INGESTION $GUIDELINES; do
     FOUND="$(gcloud run services list "${WHERE[@]}" --filter "metadata.name=$NAME" --format 'value(metadata.name)')"
     if [ -z "$FOUND" ]; then echo "$NAME isn't deployed"; continue; fi
     gcloud run services update "$NAME" "${WHERE[@]}" --ingress internal --quiet
@@ -94,6 +98,31 @@ if [ "$ACTION" = "hub" ]; then
   ENV_FILE="$(mktemp)"
   trap 'rm -f "$ENV_FILE" "$ENV_FILE.new"' EXIT
   deploy_hub
+  exit 0
+fi
+
+# The guideline search: one small container that stops when idle. It's open to the internet, for MCP clients, and checks a key on every
+# route but its health. It can read no patient data: it has its own identity, and a database user that can use only its own schema
+if [ "$ACTION" = "guidelines" ]; then
+  if [ -z "$GUIDELINES" ]; then echo "$TARGET has no guideline search: guidelines is off"; exit 0; fi
+  if [ -z "$IMAGE" ]; then
+    IMAGE="$REGION-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/carepath-guidelines:${GITHUB_SHA:-$(git rev-parse HEAD)}"
+    gcloud builds submit . --config deploy/cloudbuild-guidelines.yaml --substitutions "_IMAGE=$IMAGE" \
+      --service-account "projects/$PROJECT_ID/serviceAccounts/$BUILDER_SA" --project "$PROJECT_ID" \
+      --gcs-source-staging-dir "gs://run-sources-$PROJECT_ID-$REGION/carepath-guidelines" --suppress-logs --quiet
+  fi
+  ENV_FILE="$(mktemp)"
+  trap 'rm -f "$ENV_FILE"' EXIT
+  URL="https://$GUIDELINES-$PROJECT_NUMBER.$REGION.run.app"
+  jq --arg t "$TARGET" --arg url "$URL" '.[$t].guidelines.env + {GUIDE_PUBLIC_URL: $url}' deploy/targets.json > "$ENV_FILE"
+  # Money: the size and the one instance. Ask Joe before raising them
+  gcloud run deploy "$GUIDELINES" --image "$IMAGE" "${WHERE[@]}" \
+    --service-account "$(jq -er --arg t "$TARGET" '.[$t].guidelines.identity' deploy/targets.json)@$PROJECT_ID.iam.gserviceaccount.com" \
+    --no-invoker-iam-check --ingress all --min-instances 0 --max-instances 1 --concurrency 20 --timeout 60 --cpu-boost \
+    --cpu 1 --memory 512Mi --env-vars-file "$ENV_FILE" \
+    --set-secrets "$(jq -r --arg t "$TARGET" '.[$t].guidelines.secrets | to_entries | map("\(.key)=\(.value)") | join(",")' deploy/targets.json)" --quiet
+  curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "$URL/api/health"
+  echo "guidelines_image=$IMAGE" >> "${GITHUB_OUTPUT:-/dev/null}"
   exit 0
 fi
 
@@ -184,6 +213,12 @@ elif [ -n "$AGENTS" ]; then
   SECRETS="$SECRETS$(jq -r --arg t "$TARGET" '.[$t].agents.secrets
     | ",AGENT_SERVICE_APP_KEY=\(.AGENTS_APP_KEY),AGENT_SERVICE_PASS_KEY=\(.AGENTS_PASS_KEY)"' deploy/targets.json)"
   SECRETS="${SECRETS#,}"
+fi
+# The guideline search's address and key. The key is the same secret that its service reads
+if [ -n "$GUIDELINES" ]; then
+  jq --arg url "https://$GUIDELINES-$PROJECT_NUMBER.$REGION.run.app" '. + {GUIDE_SERVICE_URL: $url}' "$ENV_FILE" > "$ENV_FILE.new"
+  mv "$ENV_FILE.new" "$ENV_FILE"
+  SECRETS="${SECRETS:+$SECRETS,}GUIDE_APP_KEY=$(jq -er --arg t "$TARGET" '.[$t].guidelines.secrets.GUIDE_APP_KEY' deploy/targets.json)"
 fi
 # The data hub's address and key. The key is the same secret that the hub reads
 if [ -n "$HUB" ]; then

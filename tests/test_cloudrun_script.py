@@ -279,3 +279,36 @@ def test_a_data_hub_on_eks_is_none_of_cloud_runs_business(run, with_hub):
 def test_an_app_on_eks_cannot_have_a_data_hub_on_cloud_run(run, with_hub):
     done = run.call("hub", "aws", cwd=with_hub("aws", {"app": "eks"}))
     assert done.returncode != 0 and "set runs_on.ingestion" in done.stdout and not calls(run)
+
+
+GUIDELINES = TARGETS["cloudrun"]["guidelines"]
+
+
+def test_the_guideline_search_gets_its_own_identity_secrets_and_small_size(run):
+    _, args, env = run("guidelines", "cloudrun", "an-image", GUIDELINES["service"])
+    assert after(args, "--image") == "an-image" and after(args, "--service-account") == f"{GUIDELINES['identity']}@p.iam.gserviceaccount.com"
+    assert (after(args, "--memory"), after(args, "--cpu"), after(args, "--min-instances"), after(args, "--max-instances")) == ("512Mi", "1", "0", "1")
+    assert after(args, "--set-secrets") == ",".join(f"{name}={ref}" for name, ref in GUIDELINES["secrets"].items())
+    assert env == {**GUIDELINES["env"], "GUIDE_PUBLIC_URL": f"https://{GUIDELINES['service']}-1.r.run.app"}
+    # The database of the app and the agents, with everything about patients, isn't among what it gets
+    assert TARGETS["cloudrun"]["secrets"]["AGENTS_DATABASE_URL"] not in GUIDELINES["secrets"].values()
+
+
+def test_the_app_is_told_of_its_guideline_search(run):
+    _, args, env = run("deploy", "cloudrun")
+    assert env["GUIDE_SERVICE_URL"] == f"https://{GUIDELINES['service']}-1.r.run.app" and "GUIDE_APP_KEY" not in env
+    assert f"GUIDE_APP_KEY={GUIDELINES['secrets']['GUIDE_APP_KEY']}" in after(args, "--set-secrets").split(",")
+
+
+def test_its_image_is_built_first_and_off_closes_it(run):
+    run("guidelines", "cloudrun", "", GUIDELINES["service"], GITHUB_SHA="abc")
+    build = next(line for line in (run.folder / "calls").read_text().splitlines() if line.startswith("builds submit"))
+    assert "deploy/cloudbuild-guidelines.yaml" in build and "carepath-guidelines:abc" in build
+    run.call("off", "cloudrun")
+    assert f"services update {GUIDELINES['service']}" in (run.folder / "calls").read_text()
+
+
+def test_a_target_without_it_deploys_none(run):
+    done = run.call("guidelines", "staging")
+    assert done.returncode == 0 and "no guideline search" in done.stdout and not list(run.folder.glob("*.args"))
+    assert "GUIDE_SERVICE_URL" not in run("deploy", "uat")[2]

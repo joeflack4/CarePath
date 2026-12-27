@@ -1,0 +1,10 @@
+# Builds the guideline search's image from the one Dockerfile, in Cloud Build. scripts/cloudrun.sh runs it, only for a target whose
+# guidelines are on. It runs as the builder account that the app's own build uses, which may push to Artifact Registry.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, --target, guidelines, --tag, "${_IMAGE}", .]
+    env: [DOCKER_BUILDKIT=1]  # Builds only the stages that this one needs
+images: ["${_IMAGE}"]
+options:
+  logging: CLOUD_LOGGING_ONLY  # Needed with an account of our own
+timeout: 900s

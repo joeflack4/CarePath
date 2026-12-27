@@ -201,6 +201,19 @@
         "HUB_DATABASE_URL": "carepath-hub-database-url:latest",
         "HUB_APP_KEY": "carepath-hub-app-key:latest"
       }
+    },
+    "guidelines": {
+      "enabled": true,
+      "service": "carepath-guidelines",
+      "identity": "carepath-guidelines-runtime",
+      "env": {
+        "TRUST_X_FORWARDED_FOR": "true"
+      },
+      "secrets": {
+        "GUIDE_DATABASE_URL": "carepath-guidelines-database-url:latest",
+        "GUIDE_APP_KEY": "carepath-guidelines-app-key:latest",
+        "HF_API_TOKEN": "carepath-hf-api-token:latest"
+      }
     }
   }
 }

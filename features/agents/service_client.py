@@ -15,6 +15,7 @@ WAITS = (0.5, 2, 5)  # Seconds before asking again
 PATIENCE = 30  # Seconds for one answer, beside what we asked it to wait. It may have to start first
 LOCAL = ("localhost", "127.0.0.1", "::1")
 MIN_KEY = 32  # Characters. The service asks for as many
+IN_CLUSTER = ".svc.cluster.local"  # A service of the same Kubernetes cluster. Its traffic stays inside it
 
 Run = Dict[str, Any]
 
@@ -38,8 +39,8 @@ def access(url: str, app_key: str, pass_key: str) -> Optional[Access]:
     parts = urlsplit(given["AGENT_SERVICE_URL"])
     if missing:
         problem = f"{', '.join(missing)} not set"
-    elif parts.scheme != "https" and not (parts.scheme == "http" and parts.hostname in LOCAL):
-        problem = "AGENT_SERVICE_URL needs https, except on this computer"
+    elif parts.scheme != "https" and not (parts.scheme == "http" and (parts.hostname in LOCAL or (parts.hostname or "").endswith(IN_CLUSTER))):
+        problem = "AGENT_SERVICE_URL needs https, except on this computer or inside a cluster"
     elif short := [name for name, value in list(given.items())[1:] if len(value) < MIN_KEY]:
         problem = f"{', '.join(short)} needs at least {MIN_KEY} characters"
     else:

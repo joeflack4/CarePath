@@ -1,0 +1,2 @@
+# Temporal's settings that can change while it runs. Its image wants the file, at config/dynamicconfig/docker.yaml. Nothing differs from the defaults.
+{}

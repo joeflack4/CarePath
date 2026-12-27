@@ -1,0 +1,86 @@
+2026-12-26T23:02:52.611-05:00    ok: the app runs on port 53511
+2026-12-26T23:02:52.611-05:00  docker compose up --build --detach
+2026-12-26T23:03:01.589-05:00  the worker takes work
+2026-12-26T23:03:01.695-05:00  running: agents-api, agents-worker, postgres, temporal, temporal-ui
+2026-12-26T23:03:01.695-05:00  === A case that waits: the worker restarted, approved after the restart ===
+2026-12-26T23:03:02.063-05:00  case dc781cf072264ae0b4ba9cf3672d9cb0 (The lab used its own code for hemoglobin), run case-case-dc781cf072264ae0b4ba9cf3672d9cb0
+2026-12-26T23:03:02.063-05:00    ok: the case waits for a person to approve {'local_code': 'HGB', 'message_id': 'LAB04B811', 'reason': 'The lab calls it Hemoglobin, in g/dL.', 'standard_code': '718-7'}
+2026-12-26T23:03:02.077-05:00    ok: the Temporal workflow waits for the same action
+2026-12-26T23:03:02.078-05:00  docker compose stop agents-worker
+2026-12-26T23:03:02.591-05:00    ok: stopped: agents-worker. Running: agents-api, postgres, temporal, temporal-ui
+2026-12-26T23:03:02.684-05:00    ok: no worker runs
+2026-12-26T23:03:02.691-05:00    ok: the case still waits, with its 7 steps
+2026-12-26T23:03:02.693-05:00    ok: the app still shows it waiting
+2026-12-26T23:03:02.693-05:00  docker compose start agents-worker
+2026-12-26T23:03:06.536-05:00  the worker takes work
+2026-12-26T23:03:06.536-05:00  approving
+2026-12-26T23:03:06.875-05:00    ok: the approval was taken (no error)
+2026-12-26T23:03:06.877-05:00  the case ended: done, fixed. “The result is in the record now.”
+2026-12-26T23:03:06.877-05:00    ok: it ended as fixed
+2026-12-26T23:03:06.878-05:00    ok: the record confirms it: Every result in the lab's message is in the patient's record, once, with the same value.
+2026-12-26T23:03:06.882-05:00    ok: exactly one replay
+2026-12-26T23:03:06.882-05:00    ok: exactly one match: HGB to 718-7
+2026-12-26T23:03:06.882-05:00    ok: one approval
+2026-12-26T23:03:06.882-05:00  === A case that waits: worker, Temporal server and API restarted, approved after the restart ===
+2026-12-26T23:03:07.219-05:00  case d3a31168b34a45f6acefeae03cdf4504 (The lab used its own code for hemoglobin), run case-case-d3a31168b34a45f6acefeae03cdf4504
+2026-12-26T23:03:07.219-05:00    ok: the case waits for a person to approve {'local_code': 'HGB', 'message_id': 'LAB03FF7E', 'reason': 'The lab calls it Hemoglobin, in g/dL.', 'standard_code': '718-7'}
+2026-12-26T23:03:07.226-05:00    ok: the Temporal workflow waits for the same action
+2026-12-26T23:03:07.226-05:00  docker compose stop agents-worker agents-api temporal
+2026-12-26T23:03:09.149-05:00    ok: stopped: agents-worker, agents-api, temporal. Running: postgres, temporal-ui
+2026-12-26T23:03:09.149-05:00  docker compose start temporal agents-api
+2026-12-26T23:03:11.584-05:00    ok: no worker runs
+2026-12-26T23:03:11.593-05:00    ok: the case still waits, with its 7 steps
+2026-12-26T23:03:11.595-05:00    ok: the app still shows it waiting
+2026-12-26T23:03:11.595-05:00  docker compose start agents-worker
+2026-12-26T23:03:15.185-05:00  the worker takes work
+2026-12-26T23:03:15.185-05:00  approving
+2026-12-26T23:03:15.528-05:00    ok: the approval was taken (no error)
+2026-12-26T23:03:15.530-05:00  the case ended: done, fixed. “The result is in the record now.”
+2026-12-26T23:03:15.530-05:00    ok: it ended as fixed
+2026-12-26T23:03:15.530-05:00    ok: the record confirms it: Every result in the lab's message is in the patient's record, once, with the same value.
+2026-12-26T23:03:15.534-05:00    ok: exactly one replay
+2026-12-26T23:03:15.534-05:00    ok: exactly one match: HGB to 718-7
+2026-12-26T23:03:15.534-05:00    ok: one approval
+2026-12-26T23:03:15.534-05:00  === A case that waits: the worker restarted, approved while no worker runs ===
+2026-12-26T23:03:15.911-05:00  case b5400d762f4a419abbcb84e19ba592aa (The lab used its own code for hemoglobin), run case-case-b5400d762f4a419abbcb84e19ba592aa
+2026-12-26T23:03:15.911-05:00    ok: the case waits for a person to approve {'local_code': 'HGB', 'message_id': 'LAB0749A3', 'reason': 'The lab calls it Hemoglobin, in g/dL.', 'standard_code': '718-7'}
+2026-12-26T23:03:15.918-05:00    ok: the Temporal workflow waits for the same action
+2026-12-26T23:03:15.918-05:00  docker compose stop agents-worker
+2026-12-26T23:03:16.452-05:00    ok: stopped: agents-worker. Running: agents-api, postgres, temporal, temporal-ui
+2026-12-26T23:03:16.547-05:00    ok: no worker runs
+2026-12-26T23:03:16.555-05:00    ok: the case still waits, with its 7 steps
+2026-12-26T23:03:16.558-05:00    ok: the app still shows it waiting
+2026-12-26T23:03:16.558-05:00  approving while no worker runs
+2026-12-26T23:03:20.006-05:00    ok: the decision is kept by Temporal: the run shows as running, and nothing happens yet
+2026-12-26T23:03:20.006-05:00  docker compose start agents-worker
+2026-12-26T23:03:23.722-05:00  the worker takes work
+2026-12-26T23:03:23.722-05:00    ok: the approval was taken (no error)
+2026-12-26T23:03:23.726-05:00  the case ended: done, fixed. “The result is in the record now.”
+2026-12-26T23:03:23.726-05:00    ok: it ended as fixed
+2026-12-26T23:03:23.726-05:00    ok: the record confirms it: Every result in the lab's message is in the patient's record, once, with the same value.
+2026-12-26T23:03:23.730-05:00    ok: exactly one replay
+2026-12-26T23:03:23.730-05:00    ok: exactly one match: HGB to 718-7
+2026-12-26T23:03:23.730-05:00    ok: one approval
+2026-12-26T23:03:23.730-05:00  === A case that waits: worker, Temporal server and API restarted, approved while no worker runs ===
+2026-12-26T23:03:24.062-05:00  case 573aae53d8d24a189a387bd5d630312e (The lab used its own code for hemoglobin), run case-case-573aae53d8d24a189a387bd5d630312e
+2026-12-26T23:03:24.062-05:00    ok: the case waits for a person to approve {'local_code': 'HGB', 'message_id': 'LABB29093', 'reason': 'The lab calls it Hemoglobin, in g/dL.', 'standard_code': '718-7'}
+2026-12-26T23:03:24.069-05:00    ok: the Temporal workflow waits for the same action
+2026-12-26T23:03:24.069-05:00  docker compose stop agents-worker agents-api temporal
+2026-12-26T23:03:26.048-05:00    ok: stopped: agents-worker, agents-api, temporal. Running: postgres, temporal-ui
+2026-12-26T23:03:26.048-05:00  docker compose start temporal agents-api
+2026-12-26T23:03:28.497-05:00    ok: no worker runs
+2026-12-26T23:03:28.509-05:00    ok: the case still waits, with its 7 steps
+2026-12-26T23:03:28.511-05:00    ok: the app still shows it waiting
+2026-12-26T23:03:28.511-05:00  approving while no worker runs
+2026-12-26T23:03:31.977-05:00    ok: the decision is kept by Temporal: the run shows as running, and nothing happens yet
+2026-12-26T23:03:31.977-05:00  docker compose start agents-worker
+2026-12-26T23:03:35.834-05:00  the worker takes work
+2026-12-26T23:03:35.834-05:00    ok: the approval was taken (no error)
+2026-12-26T23:03:35.837-05:00  the case ended: done, fixed. “The result is in the record now.”
+2026-12-26T23:03:35.837-05:00    ok: it ended as fixed
+2026-12-26T23:03:35.837-05:00    ok: the record confirms it: Every result in the lab's message is in the patient's record, once, with the same value.
+2026-12-26T23:03:35.841-05:00    ok: exactly one replay
+2026-12-26T23:03:35.841-05:00    ok: exactly one match: HGB to 718-7
+2026-12-26T23:03:35.841-05:00    ok: one approval
+2026-12-26T23:03:36.022-05:00  docker compose down
+2026-12-26T23:03:38.352-05:00  PASSED: 4 variant(s)

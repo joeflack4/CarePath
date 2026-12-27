@@ -1,0 +1,75 @@
+# The agent service of this repository with a Temporal server of its own, on one machine. It doesn't include the app.
+#   AGENT_SERVICE_APP_KEY=... AGENT_SERVICE_PASS_KEY=... docker compose -f docker-compose.temporal.yml up --build
+# Start the app with the same two keys and AGENT_SERVICE_URL=http://127.0.0.1:8003. scripts/restart_test.py does all of it.
+# The model is the script, which costs nothing, unless you set DEFAULT_LLM_MODE=hosted and a token. See docs/design-agent-on-aws.md.
+name: carepath-temporal
+
+x-agents: &agents
+  build: {context: ., target: agents}
+  image: carepath-agents:local
+  restart: on-failure
+  extra_hosts: ["host.docker.internal:host-gateway"]  # The app runs on this computer. Docker Desktop knows the name already
+  environment: &agents-env
+    TEMPORAL_ADDRESS: temporal:7233
+    TEMPORAL_NAMESPACE: carepath
+    AGENTS_APP_KEY: ${AGENT_SERVICE_APP_KEY:?Set AGENT_SERVICE_APP_KEY, 32 characters or more}
+    AGENTS_PASS_KEY: ${AGENT_SERVICE_PASS_KEY:?Set AGENT_SERVICE_PASS_KEY, 32 characters or more}
+    AGENTS_TOOLS_URL: ${AGENTS_TOOLS_URL:-http://host.docker.internal:8080/agent-tools}
+    DEFAULT_LLM_MODE: ${DEFAULT_LLM_MODE:-mock}
+    HF_API_TOKEN: ${HF_API_TOKEN:-}
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: &password local-only-not-a-secret
+    volumes: ["temporal-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "temporal", "-h", "127.0.0.1"]
+      interval: 2s
+      retries: 60
+
+  schema:  # Runs once, before the server. temporalio/auto-setup, which did both, is deprecated
+    image: temporalio/admin-tools:1.32.4
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment: {POSTGRES_SEEDS: postgres, POSTGRES_USER: temporal, POSTGRES_PWD: *password}
+    volumes: ["./service_agents/temporal/setup-schema.sh:/setup-schema.sh:ro"]
+    entrypoint: ["/bin/sh", "/setup-schema.sh"]
+
+  temporal:
+    image: temporalio/server:1.32.4
+    restart: on-failure
+    depends_on:
+      schema: {condition: service_completed_successfully}
+    environment:
+      DB: postgres12
+      DB_PORT: "5432"
+      POSTGRES_SEEDS: postgres
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: *password
+      NUM_HISTORY_SHARDS: "512"  # It can't be changed once the databases are in use
+      BIND_ON_IP: 0.0.0.0
+    volumes: ["./service_agents/temporal/dynamicconfig.yaml:/etc/temporal/config/dynamicconfig/docker.yaml:ro"]
+    ports: ["127.0.0.1:${TEMPORAL_PORT:-7233}:7233"]
+
+  temporal-ui:
+    image: temporalio/ui:2.61.0
+    depends_on: [temporal]
+    environment: {TEMPORAL_ADDRESS: temporal:7233, TEMPORAL_DEFAULT_NAMESPACE: carepath}
+    ports: ["127.0.0.1:${TEMPORAL_UI_PORT:-8233}:8080"]
+
+  agents-api:
+    <<: *agents
+    depends_on: [temporal]
+    ports: ["127.0.0.1:${AGENTS_PORT:-8003}:8003"]
+
+  agents-worker:
+    <<: *agents
+    depends_on: [temporal]
+    command: ["python", "-m", "service_agents.worker"]
+    stop_grace_period: 30s
+
+volumes:
+  temporal-data:

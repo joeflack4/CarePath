@@ -20,9 +20,10 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("DATA_STORE", "memory")
 
+from evals.agent_runs import real_model  # noqa: E402
 from evals.harder_cases import BY_ID, CASES, HANDED_OVER  # noqa: E402
 from features.agents import settings  # noqa: E402
-from features.agents.model import HostedModel, ScriptedModel  # noqa: E402
+from features.agents.model import PROVIDERS, ScriptedModel  # noqa: E402
 from features.agents.runner import SUCCESS, VERSIONS, Limits, Runner, normal_controls  # noqa: E402
 from features.patient_record.record import CAREPATH, PatientRecord  # noqa: E402
 from features.patient_record.resources import patient  # noqa: E402
@@ -119,7 +120,8 @@ async def main():
     parser.add_argument("--version", type=int, choices=list(VERSIONS), default=max(VERSIONS))
     parser.add_argument("--case", action="append", choices=[case.id for case in CASES if not case.aside])
     parser.add_argument("--aside", action="store_true", help="the cases that were kept aside, for a finished version only")
-    parser.add_argument("--model", default=settings.AGENT_MODEL)
+    parser.add_argument("--provider", choices=PROVIDERS, default=settings.AGENT_MODEL_PROVIDER)
+    parser.add_argument("--model", help="default: AGENT_MODEL, or BEDROCK_MODEL with bedrock")
     parser.add_argument("--effort", default=settings.AGENT_REASONING_EFFORT, help="none: without thinking")
     parser.add_argument("--scripted", action="store_true", help="use the scripted stand-in: no network and no cost")
     parser.add_argument("--at-once", type=int, default=12)
@@ -127,7 +129,7 @@ async def main():
     args = parser.parse_args()
     if args.case and args.aside:
         parser.error("Cases that were kept aside only run all together")
-    model = ScriptedModel() if args.scripted else HostedModel(args.model, settings.HF_API_TOKEN, args.effort)
+    model = ScriptedModel() if args.scripted else real_model(args.provider, args.model, args.effort)
     gate, cut_short = asyncio.Semaphore(args.at_once), []
 
     async def one(case):

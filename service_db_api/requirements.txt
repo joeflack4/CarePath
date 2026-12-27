@@ -9,3 +9,4 @@ pydantic-settings==2.16.4
 asyncpg==0.32.0
 PyJWT[crypto]==2.15.1
 PyYAML==6.0.3  # For config.yaml and agent-metrics.yaml
+boto3==1.45.8  # Amazon Bedrock, only with AGENT_MODEL_PROVIDER=bedrock

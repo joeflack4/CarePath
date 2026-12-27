@@ -1,6 +1,7 @@
 """Record runs of the clinic service agent: every test case, on every version, several times.
 
     HF_API_TOKEN=... python evals/agent_runs.py --repeat 5 --save
+    python evals/agent_runs.py --provider bedrock --repeat 5 --save     with an AWS identity; then evals/compare_providers.py
 
 Each run gets a new, empty copy of the app's data, so runs can't affect each other. A script plays the person who approves:
 it approves only the right match. A run that the provider cuts short, because it's busy or down, says nothing about the agent, so
@@ -33,7 +34,7 @@ import uvicorn  # noqa: E402
 from fastapi import FastAPI, Request  # noqa: E402
 
 from features.agents import settings  # noqa: E402
-from features.agents.model import HostedModel, ScriptedModel  # noqa: E402
+from features.agents.model import BEDROCK, PROVIDERS, ScriptedModel, is_real, make_model  # noqa: E402
 from features.agents.results import FILE, public, results  # noqa: E402
 from features.agents.runner import CASES, VERSIONS, Limits, Runner, normal_controls  # noqa: E402
 from features.agents.scenarios import BY_ID, SCENARIOS  # noqa: E402
@@ -45,6 +46,23 @@ from features.patient_record.resources import patient  # noqa: E402
 from features.patient_record.synthetic import CHILDREN  # noqa: E402
 from service_db_api.config import settings as db_settings  # noqa: E402
 from service_db_api.db.memory import MemoryStore  # noqa: E402
+
+
+BEDROCK_FILE = FILE.parent.parent.parent.parent / "evals" / "results" / "agent-runs-bedrock.json"  # The console's file is left alone
+
+
+def real_model(provider=None, name=None, effort=None):
+    """The model of the settings, or the one named. Never the script, and only the provider that is named: a run measures one model."""
+    provider = provider or settings.AGENT_MODEL_PROVIDER
+    changes = {"AGENT_MODEL_PROVIDER": provider, "DEFAULT_LLM_MODE": "hosted", "HF_FALLBACK_PROVIDERS": ""}
+    if name:
+        changes["BEDROCK_MODEL" if provider == BEDROCK else "AGENT_MODEL"] = name
+    if effort is not None:
+        changes["AGENT_REASONING_EFFORT"] = effort
+    chosen = settings.model_copy(update=changes)
+    if not is_real(chosen):
+        sys.exit("No model: set HF_API_TOKEN, or use --scripted")
+    return make_model(chosen)
 
 
 async def controls(visitor=None):
@@ -133,15 +151,17 @@ async def main():
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--version", type=int, action="append", choices=list(VERSIONS))
     parser.add_argument("--scenario", action="append", choices=list(BY_ID))
-    parser.add_argument("--model", default=settings.AGENT_MODEL)
+    parser.add_argument("--provider", choices=PROVIDERS, default=settings.AGENT_MODEL_PROVIDER)
+    parser.add_argument("--model", help="default: AGENT_MODEL, or BEDROCK_MODEL with bedrock")
     parser.add_argument("--effort", default=settings.AGENT_REASONING_EFFORT, help="none: without thinking")
     parser.add_argument("--scripted", action="store_true", help="use the scripted stand-in: no network and no cost")
-    parser.add_argument("--out", type=Path, default=FILE, help="where --save writes")
-    parser.add_argument("--save", action="store_true", help=f"write {FILE.name}, which the console shows")
+    parser.add_argument("--out", type=Path, help="where --save writes")
+    parser.add_argument("--save", action="store_true", help=f"write {FILE.name}, which the console shows, or {BEDROCK_FILE.name} with bedrock")
     parser.add_argument("--at-once", type=int, default=20, help="more than this overloads the provider and skews the times")
     parser.add_argument("--service", metavar="URL", help="have this MultiPaaS run the loop, for version 2")
     parser.add_argument("--port", type=int, default=8099, help="with --service: where this script serves the tools")
     args = parser.parse_args()
+    args.out = args.out or (BEDROCK_FILE if args.provider == BEDROCK else FILE)
     if args.save and args.scripted:
         parser.error("Only runs of a real model are shown in the console")
     service = tools = server = None
@@ -155,7 +175,7 @@ async def main():
         service, tools = ServiceClient(allowed.url, allowed.app_key), EveryCopy(allowed.pass_key)
         server, serving = await serve(tools, args.port, args.scripted)
 
-    model = ScriptedModel() if args.scripted else HostedModel(args.model, settings.HF_API_TOKEN, args.effort)
+    model = ScriptedModel() if args.scripted else real_model(args.provider, args.model, args.effort)
     gate = asyncio.Semaphore(args.at_once)
 
     cut_short = []
@@ -179,7 +199,7 @@ async def main():
         await service.close()
         server.should_exit = True
         await serving
-    data = {"recorded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    data = {"recorded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "provider": "scripted" if args.scripted else args.provider,
             "cut_short": {"runs": len(cut_short), "cost_usd": round(sum(cut_short), 6)},
             "runs": [{**public(run), "approvals_refused": run["approvals_refused"]} for run in runs]}
     show(data)
@@ -189,7 +209,8 @@ async def main():
             for passage in (step["result"] or {}).get("passages", []):
                 passage["text"] = passage["text"][:120] + "…"  # The pages are in the app, so don't repeat them in every run
         lines = ",\n".join(json.dumps(run, ensure_ascii=False, separators=(",", ":")) for run in data["runs"])
-        args.out.write_text(f'{{"recorded_at": "{data["recorded_at"]}", "cut_short": {json.dumps(data["cut_short"])}, "runs": [\n{lines}\n]}}\n', encoding="utf-8")
+        head = json.dumps({key: value for key, value in data.items() if key != "runs"})
+        args.out.write_text(f'{head[:-1]}, "runs": [\n{lines}\n]}}\n', encoding="utf-8")
         print(f"\nSaved {len(runs)} runs, {args.out.stat().st_size // 1024} KB")
 
 

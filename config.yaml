@@ -27,6 +27,9 @@ chat_limits:  # Questions. 0 means no limit. Money: ask Joe before raising them
   CHAT_BLOCK_HOURS: "1,2,6,24"  # For the first offense, the second and so on. One more pauses the account
 
 agents:  # docs/design-agents.md. Money: ask Joe before raising a limit
+  AGENT_MODEL_PROVIDER: huggingface  # or bedrock (docs/design-agent-on-aws.md). With bedrock, BEDROCK_MODEL counts, and AGENT_MODEL and USE_SECOND_MODEL don't for the agents
+  BEDROCK_MODEL: global.anthropic.claude-haiku-5-5  # Its price has to be in features/agents/bedrock.py, or a case stops early
+  BEDROCK_REGION: us-east-1
   AGENT_MODEL: deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai  # Run evals/tool_calling.py and evals/agent_runs.py before changing it
   AGENT_DEFAULT_VERSION: 2  # The clinic service agent's version that new cases get. To go back to the one before, change this. A visitor can still choose under Try it
   AGENT_REASONING_EFFORT: "none"  # As HF_REASONING_EFFORT

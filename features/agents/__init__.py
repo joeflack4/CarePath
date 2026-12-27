@@ -40,6 +40,7 @@ from features.visitors import visitor
 from service_db_api.db.base import DataStore, DuplicateRecordError
 
 logger = logging.getLogger(__name__)
+OWN_MODEL = "the agent service's own"
 router = APIRouter(dependencies=[Depends(require_admin)])
 
 CONTROLS = "agent_controls"
@@ -204,7 +205,9 @@ async def scenarios(request: Request):
                    "planted_fault": FAULTS.get(s.fault)} for s in SCENARIOS],
         "versions": [{"version": v.number, "label": v.label} for v in VERSIONS.values()],
         "default_version": settings.AGENT_DEFAULT_VERSION,
-        "model": agents.model.name,
+        # On AWS only the agent service has a model for them, and this app isn't told which until a case runs
+        "model": OWN_MODEL if isinstance(agents, ServiceRunner) and agents.model.name == "scripted" and settings.DEFAULT_LLM_MODE != "mock"
+        else agents.model.name,
         "agent_version": AGENT_VERSION,  # For scripts/check_agents.py
         "survives_restart": agents.store.name != "memory",
     }

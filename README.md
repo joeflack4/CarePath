@@ -154,7 +154,7 @@ The limits, money caps, model names and timeouts are in [`config.yaml`](config.y
 
 | Where | What it's for | How a change takes effect |
 |---|---|---|
-| [`config.yaml`](config.yaml) | Settings somebody may want to tune: limits, money caps, models, timeouts | Merge to `main`, then deploy (`gh workflow run deploy.yml`, after Joe's yes). Locally, restart the app |
+| [`config.yaml`](config.yaml) | Settings somebody may want to tune: limits, money caps, models, timeouts | Merge to `main`, then deploy (`gh workflow run deploy.yml`). Locally, restart the app |
 | [`deploy/targets.json`](deploy/targets.json) | What differs between the copies (live site `cloudrun`, `staging`, `uat`, `aws`), their on/off switches, and the **names** of their secrets | Merge to `main`, then deploy |
 | `.env` (from [`.env.example`](.env.example)) | Your own computer. Never committed, never deployed | Restart the app |
 | Google Secret Manager | The values of the secrets: model tokens, database addresses, passwords | See [deploy-cloudrun.md](docs/deploy-cloudrun.md#the-live-model) and [`scripts/set_secrets.py`](scripts/set_secrets.py). A new value is picked up when a copy starts again, so deploy |
@@ -195,7 +195,7 @@ Raising a limit or a money cap can cost money: **ask Joe first.**
 To let the live site answer 600 questions a day, once Joe agrees:
 
 1. In `config.yaml`, set `TRIAGE_MAX_PER_DAY: 600`, and the value in the table above (a test compares them).
-2. Merge to `main`, then deploy: `gh workflow run deploy.yml`, after Joe's yes. UAT keeps its own 50, from `deploy/targets.json`.
+2. Merge to `main`, then deploy: `gh workflow run deploy.yml`. UAT keeps its own 50, from `deploy/targets.json`.
 
 On your own computer, a line such as `TRIAGE_MAX_PER_DAY=600` in `.env` is enough.
 

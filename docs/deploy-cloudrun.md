@@ -1,6 +1,6 @@
 # Deploying to Cloud Run
 
-CarePath runs on Google Cloud Run as one service. Merging to `main` deploys it to [staging](#staging), then to [UAT](#uat), and then to the live site;
+CarePath runs on Google Cloud Run as one service. Merging to `main` deploys nothing. A deploy, `gh workflow run deploy.yml`, after Joe's yes, takes it to [staging](#staging), then to [UAT](#uat), and then to the live site;
 nothing is run by hand.
 
 **Live:** https://jf4.dev/carepath (https://carepath-358109219573.us-central1.run.app)
@@ -10,14 +10,14 @@ Limits and models are in [`config.yaml`](../config.yaml). What differs for a cop
 
 | To | Do this |
 |---|---|
-| Deploy a change | Merge it to `main` |
+| Deploy a change | Merge it to `main`, get Joe's yes, then `gh workflow run deploy.yml` |
 | Switch it off or on | `make target-off t=cloudrun` or `make target-on t=cloudrun` (or `t=staging`, `t=uat`), then merge |
 | Deploy without staging and UAT, when staging is broken | `gh workflow run deploy.yml -f skip_staging=true` |
 | Deploy without UAT, when UAT is broken | `gh workflow run deploy.yml -f skip_uat=true` |
 | Go back to the version before, without a build | `gh workflow run rollback.yml`, then revert the bad change too |
 | See which version is where | The summary on the deploy run's page |
 | Redeploy without a change | `gh workflow run deploy.yml` |
-| Undo a bad deploy | Revert its pull request and merge |
+| Undo a bad deploy | Revert its pull request, merge, then `gh workflow run deploy.yml` |
 | Watch a deploy | `gh run watch` |
 | Try the same container locally | `make docker-run-combined`, then open http://localhost:8080 |
 | Test the live API | `make test-triage` |
@@ -30,7 +30,7 @@ delete it in the [Cloud Run console](https://console.cloud.google.com/run?projec
 
 ## Staging
 
-A second service, `carepath-staging` (https://carepath-staging-358109219573.us-central1.run.app), deployed first on every merge.
+A second service, `carepath-staging` (https://carepath-staging-358109219573.us-central1.run.app), deployed first at every deploy.
 The live site is deployed only if staging starts, is closed to everyone without its password, and answers a question. The live
 site then runs the same image.
 
@@ -92,7 +92,7 @@ count restarts with the service.
 If one provider of the model is busy or gone, another one is asked, and the chat answers 503 when none of them does. See
 [Which model](design-agents.md#which-model).
 
-To go back to the mock answer, set `"DEFAULT_LLM_MODE": "mock"` in `deploy/targets.json` and merge.
+To go back to the mock answer, set `"DEFAULT_LLM_MODE": "mock"` in `deploy/targets.json`, merge and deploy.
 
 The token is stored in Google Secret Manager, set up once by the account's owner:
 
@@ -148,14 +148,14 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
   ```
 
   If the database can't be reached at the start, the app uses memory, and says so in its log and on the page. To switch it off, take
-  `AGENTS_DATABASE_URL` out of `secrets` in `deploy/targets.json` and merge.
+  `AGENTS_DATABASE_URL` out of `secrets` in `deploy/targets.json`, merge and deploy.
 - **Where it runs:** the clinic service agent's loop runs in CarePath's own copy of MultiPaaS, a separate agent service: `carepath-agents` for the live
   site and `carepath-uat-agents` for UAT, each with its own database, keys and Google identity. It calls CarePath back for every tool. See [design-agents.md](design-agents.md).
   - **Staging's copy,** `carepath-staging-agents`, needs no secret and no paid model. [`cloudrun.sh`](../scripts/cloudrun.sh) makes its keys at each deploy and gives
     them to the app. It keeps runs in memory, uses the app's Google identity, and asks the app's scripted model
     ([`service_model.py`](../features/agents/service_model.py)). After the deploy, one case with an approval has to end right. UAT and the live site then run the same image.
     To switch it off, set `"enabled": false` under `agents` of `staging`.
-  - **Go back to the app's own loop:** set `"enabled": false` under `agents` of `cloudrun` in `deploy/targets.json`, and merge.
+  - **Go back to the app's own loop:** set `"enabled": false` under `agents` of `cloudrun` in `deploy/targets.json`, merge and deploy.
   - **Newer version of the service:** copy the MultiPaaS image to `carepath-agents-base` first, because the registry deletes all but the newest 2 images of a
     name after a day. Then put the copy's tag and digest in `agents/Dockerfile`, run `evals/agent_runs.py` through it, and merge soon: the copy before it may be deleted.
 

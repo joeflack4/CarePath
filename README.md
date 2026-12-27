@@ -70,7 +70,7 @@ even while one is off. See the [design](docs/design-dual-deploy.md) for the reas
 
 ```bash
 make targets                  # Which deployments are on
-make target-off t=cloudrun    # Switch one off or on (t=aws or t=cloudrun), then merge to main
+make target-off t=cloudrun    # Switch one off or on (t=aws or t=cloudrun), then merge to main and deploy
 ```
 
 ### Quick start
@@ -140,8 +140,8 @@ The limits, money caps, model names and timeouts are in [`config.yaml`](config.y
 
 | Where | What it's for | How a change takes effect |
 |---|---|---|
-| [`config.yaml`](config.yaml) | Settings somebody may want to tune: limits, money caps, models, timeouts | Merge to `main` and it deploys. Locally, restart the app |
-| [`deploy/targets.json`](deploy/targets.json) | What differs between the copies (live site `cloudrun`, `staging`, `uat`, `aws`), their on/off switches, and the **names** of their secrets | Merge to `main` |
+| [`config.yaml`](config.yaml) | Settings somebody may want to tune: limits, money caps, models, timeouts | Merge to `main`, then deploy (`gh workflow run deploy.yml`, after Joe's yes). Locally, restart the app |
+| [`deploy/targets.json`](deploy/targets.json) | What differs between the copies (live site `cloudrun`, `staging`, `uat`, `aws`), their on/off switches, and the **names** of their secrets | Merge to `main`, then deploy |
 | `.env` (from [`.env.example`](.env.example)) | Your own computer. Never committed, never deployed | Restart the app |
 | Google Secret Manager | The values of the secrets: model tokens, database addresses, passwords | See [deploy-cloudrun.md](docs/deploy-cloudrun.md#the-live-model) and [`scripts/set_secrets.py`](scripts/set_secrets.py). A new value is picked up when a copy starts again, so deploy |
 | AWS SSM Parameter Store | The values of the AWS services' secrets, listed in [`deploy/aws-secrets.json`](deploy/aws-secrets.json) | `make aws-secret`, then restart the service: [Secrets](docs/deploy.md#secrets) |
@@ -178,7 +178,7 @@ Raising a limit or a money cap can cost money: **ask Joe first.**
 To let the live site answer 600 questions a day, once Joe agrees:
 
 1. In `config.yaml`, set `TRIAGE_MAX_PER_DAY: 600`, and the value in the table above (a test compares them).
-2. Merge to `main`. It deploys by itself. UAT keeps its own 50, from `deploy/targets.json`.
+2. Merge to `main`, then deploy: `gh workflow run deploy.yml`, after Joe's yes. UAT keeps its own 50, from `deploy/targets.json`.
 
 On your own computer, a line such as `TRIAGE_MAX_PER_DAY=600` in `.env` is enough.
 

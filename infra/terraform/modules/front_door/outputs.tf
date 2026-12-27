@@ -1,10 +1,10 @@
 output "url" {
-  description = "The deployment's address"
-  value       = "https://${aws_cloudfront_distribution.main.domain_name}"
+  description = "The deployment's address. Without a public one, that of the private tunnel (scripts/aws_tunnel.py)"
+  value       = var.public ? "https://${aws_cloudfront_distribution.main[0].domain_name}" : "http://localhost:8090"
 }
 
 output "distribution_id" {
-  value = aws_cloudfront_distribution.main.id
+  value = var.public ? aws_cloudfront_distribution.main[0].id : ""
 }
 
 output "page_bucket" {

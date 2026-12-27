@@ -104,7 +104,7 @@ def main() -> int:
     args = parser.parse_args()
     with httpx.Client(base_url=f"{args.url.rstrip('/')}/api", timeout=200) as app:
         try:
-            check(app.post("/auth/login", json={"role": "admin"}).status_code == 200, "the app answers at its public address")
+            check(app.post("/auth/login", json={"role": "admin"}).status_code == 200, "the app answers")
             survives(app, args.scenario, args.hard, args.while_stopped)
         except (Wrong, httpx.HTTPError) as error:
             log(f"FAILED: {error}")

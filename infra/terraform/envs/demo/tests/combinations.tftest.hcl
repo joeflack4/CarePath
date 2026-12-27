@@ -239,6 +239,32 @@ run "the_mixed_choices_need_the_other_sides_address" {
   expect_failures = [terraform_data.aws_switch]
 }
 
+# For an AWS account that may not use CloudFront yet. Then nothing is reachable from the internet
+run "without_a_public_address" {
+  command = plan
+
+  variables {
+    public_address = false
+  }
+
+  assert {
+    condition     = output.distribution_id == "" && output.url == "http://localhost:8090" && module.app[0].manifest_env["db-api"].APP_URL == output.url
+    error_message = "It has a public address, or the app thinks so"
+  }
+}
+
+run "the_mixed_choices_need_a_public_address" {
+  command = plan
+
+  variables {
+    agents_run_on     = "cloudrun"
+    agent_service_url = "https://agents.example.com"
+    public_address    = false
+  }
+
+  expect_failures = [terraform_data.aws_switch]
+}
+
 run "a_region_without_certificates_is_refused" {
   command = plan
 

@@ -107,6 +107,13 @@ Change a choice from AWS back to Cloud Run only after `make aws-down`.
 For the in-cluster database, nothing more is needed. For an outside one, such as Atlas, add `"mongodb": "external"` to the
 `aws` deployment and put `MONGODB_URI` by hand.
 
+### Without a public address
+
+The public address is CloudFront's, and AWS refuses it to an account that isn't verified ("Your account must be verified before
+you can add new CloudFront resources"). AWS Support does that. Until then, `make aws-up public=0` makes everything else, and
+nothing is reachable from the internet. `make frontend-build` and `make aws-tunnel` then open the app at http://localhost:8090
+and Temporal's page at http://localhost:8233, on this computer only. The mixed choices below need the public address.
+
 ### The mixed choices
 
 The Cloud Run side of the `aws` deployment (`carepath-demo-aws`, `carepath-demo-aws-agents`) is deployed by hand with

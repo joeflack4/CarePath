@@ -48,14 +48,14 @@ def test_what_is_left_is_listed_marked_and_without_the_account(account, capsys):
         "ec2 describe-instances": {"Reservations": [{"Instances": [{"InstanceId": "i-gone", "State": {"Name": "terminated"},
                                                                     "Tags": [{"Key": "Project", "Value": "CarePath"}]}]}]},
         "ec2 describe-nat-gateways": {"NatGateways": [{"NatGatewayId": "nat-old", "State": "deleted"}]},
-        "logs describe-log-groups": {"logGroups": [{"logGroupName": "/aws/eks/carepath-demo-cluster/cluster"}]},
+        "logs describe-log-groups": {"logGroups": [{"logGroupName": "/aws/eks/carepath-demo-eks/cluster"}]},
         "ecr describe-repositories": {"repositories": [{"repositoryArn": f"arn:aws:ecr:us-east-1:{ACCOUNT}:repository/carepath-agents"}]},
         "eks list-clusters": {"clusters": ["somebody-elses"]},
     })
     code, text = run(capsys)
     assert code == 1 and ACCOUNT not in text and "<account>" in text
     assert "tagged  vol-0123456789" in text and "other   vol-9999999999" in text and "other   somebody-elses" in text
-    assert "named   /aws/eks/carepath-demo-cluster/cluster" in text
+    assert "named   /aws/eks/carepath-demo-eks/cluster" in text
     assert "i-gone" not in text and "nat-old" not in text
     assert "3 thing(s) of CarePath's that can cost money are left." in text
 

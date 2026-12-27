@@ -188,8 +188,8 @@ module "front_door" {
   private_subnet_ids     = module.network[0].private_subnet_ids
   node_security_group_id = module.eks[0].node_security_group_id
   node_autoscaling_group = module.eks[0].node_autoscaling_group
-
-  depends_on = [module.network]
+  # No depends_on here: it would put off reading CloudFront's policies until the apply, and then the plan for the distribution
+  # fails ("inconsistent final plan"). What this module needs first is behind the network's outputs
 }
 
 # Optional: a role for the Cloud Run side to call Bedrock without stored keys. Free, and needs no cluster

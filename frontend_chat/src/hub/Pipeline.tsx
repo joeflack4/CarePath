@@ -4,11 +4,11 @@ import { Badge, DataTable, Notice, Panel } from '../agents/ui';
 import { count, type Tone } from '../agents/format';
 import { linkButton } from '../components/patient/Panel';
 import { formatTime } from '../services/format';
-import useLive from '../services/useLive';
 import { hubUrl } from './api';
 import { asLines } from './text';
-import type { Check, Message, Overview, Run } from './types';
-import { KIND, recordHref } from './words';
+import type { Check, Message, Overview, Run, Status } from './types';
+import usePoll from './usePoll';
+import { KIND, moving, recordHref } from './words';
 
 const RUN: Record<Run['status'], { label: string; tone: Tone }> = {
   running: { label: '… Running', tone: 'info' },
@@ -24,13 +24,14 @@ const CHECK: Record<Check['status'], { label: string; tone: Tone }> = {
 const counted = (counts: Run['counts']) =>
   Object.entries(counts).map(([name, n]) => `${name.replace(/_/g, ' ')}: ${typeof n === 'number' || typeof n === 'string' ? n : JSON.stringify(n)}`).join(', ');
 
-export default function Pipeline({ overview }: { overview: Overview }) {
+export default function Pipeline({ overview, wake }: { overview: Overview; wake: number }) {
   const [chosen, setChosen] = useState('');
   const topic = chosen || (overview.topics.find((t) => t.messages > 0) ?? overview.topics[0])?.name || 'intake.hl7';
 
   return (
     <>
       <Panel id="hub-topics" title="Kafka topics">
+        <p className="mb-3 text-sm text-gray-600">The topics’ totals and the runs below are everyone’s. The messages are only yours.</p>
         <DataTable caption="Kafka topics" columns={['Topic', 'Holds', 'Messages', 'Waiting']}>
           {overview.topics.map((t) => (
             <tr key={t.name}>
@@ -46,7 +47,7 @@ export default function Pipeline({ overview }: { overview: Overview }) {
               {overview.topics.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}
             </select>
           </label>
-          <Messages key={topic} topic={topic} />
+          <Messages key={topic} topic={topic} wake={wake} busy={overview.topics.some((t) => t.waiting > 0) || overview.runs.some((r) => r.status === 'running') || Object.values(overview.counts).some((of) => Object.keys(of ?? {}).some((s) => moving(s as Status)))} />
         </div>
       </Panel>
 
@@ -88,8 +89,8 @@ export default function Pipeline({ overview }: { overview: Overview }) {
   );
 }
 
-function Messages({ topic }: { topic: string }) {
-  const { data, error } = useLive(hubUrl(`/topics/${topic}/messages`, { limit: 5 })) as { data: { messages: Message[] } | null; error: string | null };
+function Messages({ topic, wake, busy }: { topic: string; wake: number; busy: boolean }) {
+  const { data, error } = usePoll<{ messages: Message[] }>(hubUrl(`/topics/${topic}/messages`, { limit: 5 }), () => busy, wake);
   if (error && !data) return <div className="mt-3"><Notice tone="bad" role="alert">The messages could not be read: {error}</Notice></div>;
   if (!data) return <p role="status" className="mt-3 text-sm text-gray-600">Reading from Kafka…</p>;
   if (data.messages.length === 0) return <p className="mt-3 text-sm text-gray-700">Nothing of yours is in this topic.</p>;

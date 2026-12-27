@@ -5,6 +5,7 @@ import json
 import time
 from datetime import datetime, timedelta, timezone
 from functools import partial
+from random import Random
 
 import httpx
 import pytest
@@ -23,7 +24,8 @@ ID = "11111111-2222-3333-4444-555555555555"
 def switch_on(monkeypatch, transport):
     monkeypatch.setattr(data_hub.settings, "HUB_URL", URL)
     monkeypatch.setattr(data_hub.settings, "HUB_APP_KEY", KEY)
-    for name in ("HUB_FILES_PER_MINUTE", "HUB_FILES_PER_DAY", "HUB_MINUTES_PER_DAY"):
+    for name in ("HUB_FILES_PER_MINUTE", "HUB_FILES_PER_DAY", "HUB_MINUTES_PER_DAY",
+                 "HUB_MINUTES_PER_VISITOR", "HUB_FILES_PER_DAY_PER_VISITOR", "HUB_READS_PER_MINUTE"):
         monkeypatch.setattr(data_hub.settings, name, 0)
     monkeypatch.setattr(data_hub, "HubClient", partial(HubClient, transport=transport))
 
@@ -161,32 +163,145 @@ class Clock:
         self.now += timedelta(**time)
 
 
+def count(store, clock, per_day=10**6, address="1.2.3.4", per_visitor=0, **options):
+    """A new meter each time: the counts are in the store."""
+    return Minutes(store, clock).use(per_day, address, per_visitor, **options)
+
+
+async def counted(store, key="hub"):
+    return (await store.find_one("hub_minutes", {"key": key}))["minutes"]
+
+
 def test_how_minutes_are_counted():
     async def scenario():
         store, clock = MemoryStore(data_dir="nowhere"), Clock()
 
         async def used(limit=1000):
-            await Minutes(store, clock).use(limit)  # A new one each time: the count is in the store
-            return (await store.find_one("hub_minutes", {"key": "hub"}))["minutes"]
+            await count(store, clock, limit)
+            return await counted(store)
 
-        assert await used() == 16  # The start: this minute, and the idle time after it
+        assert await used() == 16  # This minute, and the idle time after it
         clock.on(seconds=30)
         assert await used() == 16
-        clock.on(minutes=1)
-        assert await used() == 17
-        clock.on(minutes=14)  # Not idle long enough to have stopped
-        assert await used() == 18
-        clock.on(minutes=15)
-        assert await used() == 34
-        assert await used(limit=34) == 34  # The last minute may be used up to its end
+        clock.on(minutes=14)  # The instance stayed up all along
+        assert await used() == 30
+        clock.on(minutes=40)  # It had stopped
+        assert await used() == 46
+        assert await used(limit=46) == 46  # The last minute may be used up to its end
         clock.on(minutes=1)
         with pytest.raises(HTTPException) as refused:
-            await used(limit=34)
+            await used(limit=46)
         assert refused.value.status_code == 503
+        await count(store, clock, 46, refuse=False)  # A call that was under way still counts
+        assert await counted(store) == 47
         clock.on(days=1)
-        assert await used(limit=34) == 16  # A new day
+        assert await used(limit=46) == 16  # A new day
 
     asyncio.run(scenario())
+
+
+def up_by_day(calls):
+    """How long the instance really was up on each day: from each call until 15 minutes after it."""
+    spans = []
+    for call in sorted(calls):
+        end = call + timedelta(minutes=15)
+        if spans and call <= spans[-1][1]:
+            spans[-1][1] = end
+        else:
+            spans.append([call, end])
+    days = {}
+    for start, end in spans:
+        while start < end:
+            midnight = datetime.combine(start.date() + timedelta(days=1), datetime.min.time(), timezone.utc)
+            day = start.date().isoformat()
+            days[day] = days.get(day, 0) + (min(end, midnight) - start).total_seconds() / 60
+            start = midnight
+    return days
+
+
+def gaps(seed):
+    random = Random(seed)
+    return [random.choice([random.uniform(0, 3), random.uniform(10, 20), random.uniform(20, 90)]) * 60 for _ in range(200)]
+
+
+@pytest.mark.parametrize("seconds", [
+    [14 * 60] * 43, [14 * 60 + 59] * 40, [15 * 60 + 1] * 40, [16 * 60] * 40, [3] * 2000, [61] * 300,
+    [1, 1, 1, 40 * 60] * 20, gaps(1), gaps(2), gaps(3),
+], ids=["every-14", "almost-15", "just-over-15", "every-16", "busy", "every-minute", "bursts", "random-1", "random-2", "random-3"])
+def test_the_count_is_never_under_the_time_up(seconds):
+    async def scenario():
+        store, clock = MemoryStore(data_dir="nowhere"), Clock()
+        clock.now = datetime(2026, 1, 5, 20, 0, 59, tzinfo=timezone.utc)  # So that some patterns pass midnight
+        calls, seen = [], {}
+        for gap in [0, *seconds]:
+            clock.on(seconds=gap)
+            await count(store, clock)
+            calls.append(clock.now)
+            seen[clock.now.date().isoformat()] = await counted(store)
+        true = up_by_day(calls)
+        for day, minutes in seen.items():
+            assert true[day] <= minutes <= true[day] * 1.1 + 17, day
+
+    asyncio.run(scenario())
+
+
+def test_a_call_every_14_minutes_cannot_keep_it_up_for_hours():
+    async def scenario():
+        store, clock, calls = MemoryStore(data_dir="nowhere"), Clock(), []
+        for _ in range(100):
+            try:
+                await count(store, clock, 60)
+                calls.append(clock.now)
+            except HTTPException:
+                pass
+            clock.on(minutes=14)
+        assert all(40 < minutes <= 60 for minutes in up_by_day(calls).values())  # On each of the two days
+
+    asyncio.run(scenario())
+
+
+def test_each_visitor_has_a_share_of_the_minutes():
+    async def scenario():
+        store, clock = MemoryStore(data_dir="nowhere"), Clock()
+
+        def call(address):
+            return count(store, clock, 100, address, 30)
+
+        for _ in range(15):
+            await call("1.1.1.1")
+            clock.on(minutes=1)
+        with pytest.raises(HTTPException) as refused:
+            await call("1.1.1.1")
+        assert refused.value.status_code == 429 and "your share" in refused.value.detail
+        before = await counted(store)
+        await call("2.2.2.2")  # Somebody else goes on
+        assert await counted(store) == before + 1
+        assert "1.1.1.1" not in str(await store.find("hub_minutes"))  # Addresses are kept as hashes
+
+    asyncio.run(scenario())
+
+
+def test_each_visitor_has_a_share_of_the_files_and_reads(hub, target, monkeypatch):
+    monkeypatch.setattr(data_hub.settings, "TRUST_X_FORWARDED_FOR", True)
+    monkeypatch.setattr(data_hub.settings, "HUB_FILES_PER_DAY_PER_VISITOR", 1)
+    monkeypatch.setattr(data_hub.settings, "HUB_FILES_PER_DAY", 2)
+    monkeypatch.setattr(data_hub.settings, "HUB_READS_PER_MINUTE", 2)
+
+    def send(address):
+        return post(target, "/samples", {"kind": "hl7", "what": "good"}, headers={"X-Forwarded-For": address})
+
+    def read(address):
+        return target.browser.get(f"{target.prefix}/data-hub/records", headers={"X-Forwarded-For": address})
+
+    assert send("1.1.1.1").status_code == 202
+    refused = send("1.1.1.1")
+    assert refused.status_code == 429 and "your share" in refused.json()["detail"]
+    assert send("2.2.2.2").status_code == 202  # The refused one used none of everyone's two
+    assert "daily limit" in send("3.3.3.3").json()["detail"]
+    assert [read("1.1.1.1").status_code for _ in range(3)] == [200, 200, 429]
+    assert read("2.2.2.2").status_code == 200
+    calls = len(hub.state.calls)
+    assert read("1.1.1.1").status_code == 429 and len(hub.state.calls) == calls
 
 
 def answering(monkeypatch, handler):

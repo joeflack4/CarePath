@@ -93,6 +93,7 @@ test('the pipeline shows topics, messages, runs and tests in words', async ({ pa
   await expect(checks).toContainText('! Warn')
   await expect(checks).toContainText('Every claim has a known patient.')
   await expect(checks).toContainText('1 row failed it')
+  await expect(page.getByText('The messages are only yours.')).toBeVisible()
 })
 
 test('while the hub starts, the page says so', async ({ page }) => {
@@ -145,4 +146,66 @@ test('fits a phone', async ({ page }) => {
   await page.goto('/#hub/pipeline')
   await expect(page.getByRole('list', { name: 'Messages in intake.hl7' })).toBeVisible()
   expect(await overflow(page)).toBeLessThanOrEqual(0)
+})
+
+/** Count the overview's calls, and how many were under way at once. Each takes `slow` milliseconds to answer */
+async function watch(page, slow = 0) {
+  const seen = { calls: 0, open: 0, most: 0 }
+  await page.route('**/api/data-hub/overview', async (route) => {
+    seen.calls += 1
+    seen.most = Math.max(seen.most, ++seen.open)
+    await new Promise((done) => setTimeout(done, slow))
+    seen.open -= 1
+    await route.fallback()
+  })
+  return seen
+}
+
+/** As the browser does when the tab goes out of sight, or comes back */
+const hide = (page, hidden) => page.evaluate((value) => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => value })
+  document.dispatchEvent(new Event('visibilitychange'))
+}, hidden)
+
+test('a slow answer is waited for before the page asks again', async ({ page }) => {
+  await signIn(page)
+  await mockHub(page)
+  const seen = await watch(page, 1500)
+  await page.clock.install()
+  await page.goto('/#hub')
+  await expect.poll(() => seen.calls).toBe(1)
+  await page.clock.runFor(60_000) // The page's time only. The answer is still on its way
+  expect(seen.calls).toBe(1)
+  await expect(page.getByRole('region', { name: 'The way of a record' })).toBeVisible()
+  expect(seen.most).toBe(1)
+})
+
+test('the page asks less often when nothing moves, not while hidden, and pauses when nobody is there', async ({ page }) => {
+  await signIn(page)
+  await mockHub(page)
+  const seen = await watch(page)
+  await page.clock.install()
+  await page.goto('/#hub')
+  await expect(records(page)).toBeVisible()
+  const first = seen.calls
+  await page.clock.runFor(8000)
+  expect(seen.calls).toBe(first) // Nothing is on its way: 10 seconds, not 4
+  await page.clock.runFor(3000)
+  await expect.poll(() => seen.calls).toBe(first + 1)
+
+  await hide(page, true)
+  await page.clock.runFor(60_000)
+  expect(seen.calls).toBe(first + 1)
+  await hide(page, false)
+  await expect.poll(() => seen.calls).toBe(first + 2)
+
+  await page.clock.fastForward('11:00')
+  const resume = page.getByRole('button', { name: 'Resume' })
+  await expect(resume).toBeVisible()
+  const paused = seen.calls
+  await page.clock.runFor(60_000)
+  expect(seen.calls).toBe(paused)
+  await resume.click()
+  await expect.poll(() => seen.calls).toBe(paused + 1)
+  await expect(resume).toHaveCount(0)
 })

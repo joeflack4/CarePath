@@ -2,27 +2,36 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Notice } from '../agents/ui';
 import { linkButton } from '../components/patient/Panel';
-import useLive from '../services/useLive';
 import { hubUrl } from './api';
 import Pipeline from './Pipeline';
 import RecordPage from './RecordPage';
 import Records, { type Filter } from './Records';
 import Send from './Send';
 import Strip from './Strip';
-import type { Overview } from './types';
-import { hubHref, pipelineHref } from './words';
+import usePoll from './usePoll';
+import type { Overview, Status } from './types';
+import { hubHref, moving, pipelineHref } from './words';
 
 const STARTING = 'Kafka and Airflow are starting, about a minute.';
+
+/** Whether anything is on its way, so that it's worth asking again soon */
+const busy = (o: Overview) => !o.ready.kafka || !o.ready.airflow || o.topics.some((t) => t.waiting > 0) ||
+  o.runs.some((r) => r.status === 'running') ||
+  Object.values(o.counts).some((of) => Object.entries(of ?? {}).some(([status, n]) => n > 0 && moving(status as Status)));
 
 export default function HubPage({ path }: { path: string }) {
   const [view, id = ''] = path.split('/');
   const record = view === 'record' && id ? decodeURIComponent(id) : null;
   const pipeline = view === 'pipeline';
-  const { data: overview, error, paused, resume } = useLive(hubUrl('/overview')) as {
-    data: Overview | null; error: string | null; paused: boolean; resume: () => void;
-  };
+  // Raised to ask again at once: after something was sent or changed, and by "Resume"
+  const [wake, setWake] = useState(0);
+  const again = useCallback(() => setWake((n) => n + 1), []);
+  const { data: overview, error, paused } = usePoll<Overview>(hubUrl('/overview'), busy, wake);
   const [filter, setFilter] = useState<Filter>({ kind: '', status: 'rejected' });
-  const showAll = useCallback(() => setFilter({ kind: '', status: '' }), []);
+  const sent = useCallback(() => {
+    setFilter({ kind: '', status: '' });
+    again();
+  }, [again]);
   const box = useRef<HTMLDivElement>(null);
   const shown = useRef(path);
 
@@ -64,14 +73,14 @@ export default function HubPage({ path }: { path: string }) {
         {starting && <Notice tone="warn">{overview.ready.database ? STARTING : 'The database is not answering yet.'} What you send now is kept, and moves on once they’re up.</Notice>}
       </div>
       {error && <Notice tone="bad" role="alert">{error}</Notice>}
-      {paused && <p className="text-sm text-gray-700">Live updates paused. <button type="button" className={linkButton} onClick={resume}>Resume</button></p>}
+      {paused && <p className="text-sm text-gray-700">Live updates paused. <button type="button" className={linkButton} onClick={again}>Resume</button></p>}
 
       <div ref={box} tabIndex={-1} role="region" aria-label={record ? 'One record' : pipeline ? 'Pipeline' : 'Record list'} className="min-w-0 space-y-5 outline-none">
-        {record ? <RecordPage key={record} id={record} /> : pipeline ? overview && <Pipeline overview={overview} /> : (
+        {record ? <RecordPage key={record} id={record} wake={wake} onChanged={again} /> : pipeline ? overview && <Pipeline overview={overview} wake={wake} /> : (
           <>
             {overview && <Strip overview={overview} />}
-            <Send onSent={showAll} />
-            <Records filter={filter} onFilter={setFilter} />
+            <Send onSent={sent} />
+            <Records filter={filter} onFilter={setFilter} wake={wake} />
           </>
         )}
       </div>

@@ -14,6 +14,7 @@ from carepath_common.limits import RateLimiter, client_address
 from carepath_common.settings import AppSettings
 from features.base import Feature
 from features.data_hub.client import HubClient, access
+from features.data_hub.limits import FileLimits
 from features.data_hub.minutes import Minutes
 from features.visitors import visitor
 
@@ -25,6 +26,9 @@ class Settings(AppSettings):
     HUB_FILES_PER_DAY: int = Field(ge=0)
     HUB_MAX_FILE_BYTES: int = Field(gt=0)
     HUB_MINUTES_PER_DAY: int = Field(ge=0)
+    HUB_MINUTES_PER_VISITOR: int = Field(ge=0)
+    HUB_FILES_PER_DAY_PER_VISITOR: int = Field(ge=0)
+    HUB_READS_PER_MINUTE: int = Field(ge=0)
     HUB_TIMEOUT_SECONDS: float = Field(gt=0)
     HUB_START_TIMEOUT_SECONDS: float = Field(gt=0)
     TRUST_X_FORWARDED_FOR: bool = False  # Only behind a proxy that appends the real client address
@@ -89,15 +93,24 @@ class Hub:
             raise HTTPException(404, "Not found")
         self.request, self.user, self.workspace = request, user, workspace
 
+    def address(self) -> str:
+        return client_address(self.request, settings.TRUST_X_FORWARDED_FOR)
+
     def count_file(self) -> None:
-        self.request.app.state.data_hub_limiter.check(
-            client_address(self.request, settings.TRUST_X_FORWARDED_FOR),
-            settings.HUB_FILES_PER_MINUTE, settings.HUB_FILES_PER_DAY,
+        self.request.app.state.data_hub_files.check(
+            self.address(), settings.HUB_FILES_PER_MINUTE, settings.HUB_FILES_PER_DAY, settings.HUB_FILES_PER_DAY_PER_VISITOR,
         )
 
     async def ask(self, method: str, path: str, params: Optional[Dict[str, Any]] = None, body: Optional[Dict[str, Any]] = None):
-        await self.request.app.state.data_hub_minutes.use(settings.HUB_MINUTES_PER_DAY)
-        return await self.client.ask(method, f"/v1{path}", self.workspace, self.user.role, params, body)
+        state, address = self.request.app.state, self.address()
+        if method == "GET" or path.endswith("/dismiss"):  # Everything that count_file doesn't count
+            state.data_hub_reads.check(address, settings.HUB_READS_PER_MINUTE, 0)
+        minutes = (settings.HUB_MINUTES_PER_DAY, address, settings.HUB_MINUTES_PER_VISITOR)
+        await state.data_hub_minutes.use(*minutes)
+        try:
+            return await self.client.ask(method, f"/v1{path}", self.workspace, self.user.role, params, body)
+        finally:
+            await state.data_hub_minutes.use(*minutes, refuse=False)  # A slow call keeps the instance up longer
 
 
 @router.get("/status")
@@ -162,7 +175,8 @@ async def messages(name: Topic, hub: Hub = Depends(), limit: int = Query(10, ge=
 async def lifespan(app):
     to = access(settings.HUB_URL, settings.HUB_APP_KEY)
     app.state.data_hub = HubClient(to, settings.HUB_TIMEOUT_SECONDS, settings.HUB_START_TIMEOUT_SECONDS) if to else None
-    app.state.data_hub_limiter = RateLimiter("Too many files. Please wait a minute and try again.")
+    app.state.data_hub_files = FileLimits()
+    app.state.data_hub_reads = RateLimiter("Too many requests to the data hub. Please wait a minute and try again.")
     app.state.data_hub_minutes = Minutes(app.state.store)
     try:
         yield

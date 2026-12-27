@@ -26,7 +26,7 @@ class Settings(AppSettings):
     AGENTS_RETRY_SECONDS: float = 1.0  # Before the first retry of a model or tool call. It doubles after that
 
     # The model, as features/agents/model.py's make_model wants it
-    AGENT_MODEL_PROVIDER: str = "huggingface"
+    AGENT_MODEL_PROVIDER: str
     DEFAULT_LLM_MODE: str = "hosted"
     HF_API_TOKEN: str = ""  # Without it (and without Bedrock), the scripted model answers
     AGENT_MODEL: str
@@ -35,8 +35,8 @@ class Settings(AppSettings):
     USE_SECOND_MODEL: bool  # carepath_common/settings.py puts it in the first one's place
     SECOND_MODEL: str
     SECOND_FALLBACK_PROVIDERS: str
-    BEDROCK_MODEL: str = ""
-    BEDROCK_REGION: str = ""
+    BEDROCK_MODEL: str
+    BEDROCK_REGION: str
     BEDROCK_ROLE_ARN: str = ""
 
     @field_validator("AGENTS_APP_KEY", "AGENTS_PASS_KEY")

@@ -136,6 +136,11 @@ jobs:
           AIRFLOW_IMAGE: ${{ needs.uat.outputs.airflow_image || needs.staging.outputs.airflow_image }}
         run: scripts/cloudrun.sh hub cloudrun "$IMAGE" "$AIRFLOW_IMAGE"
 
+      # Does nothing unless guidelines is on for the live site. No copy has it, so its image is built here
+      - name: Deploy the guideline search
+        if: needs.switches.outputs.cloudrun == 'true'
+        run: scripts/cloudrun.sh guidelines cloudrun
+
       # The agent service's image that UAT or staging ran. Without them, it's built here
       - name: Deploy the agent service
         if: needs.switches.outputs.cloudrun == 'true'

@@ -46,7 +46,7 @@ On AWS, only what somebody outside needs is public ([which paths](../infra/terra
 
 `staging`, `uat` and `cloudrun` (the live site) may not use `eks` for the app. The `aws` deployment takes all four. A later
 The third choice is the [data hub](design-data-hub.md), `runs_on.ingestion`: `cloudrun` or `eks`. It does something only while the deployment's
-`ingestion.enabled` is true, which it is nowhere yet. `make runs-on t=aws ingestion=eks` sets it.
+`ingestion.enabled` is true, as it is for staging and the live site. `make runs-on t=aws ingestion=eks` sets it.
 
 | `ingestion` | With | How the app reaches the hub |
 |---|---|---|

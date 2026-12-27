@@ -269,5 +269,5 @@ Run `make help` for every command.
 - **Frontend:** React, Vite, Tailwind
 - **LLM:** DeepSeek V4.1 Flash (hosted by Hugging Face); optional local Qwen models
 - **Search by meaning (off):** Postgres with pgvector, bge-small-en-v1.5 with ONNX Runtime
-- **Data hub (off):** Apache Kafka, Apache Airflow, dbt, FHIR R4, Postgres
+- **Data hub:** Apache Kafka, Apache Airflow, dbt, FHIR R4, Postgres
 - **Infrastructure:** Docker, GitHub Actions, GCP Cloud Run, AWS EKS, Terraform

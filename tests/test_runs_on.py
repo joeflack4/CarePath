@@ -26,8 +26,8 @@ def test_the_committed_file():
         assert TARGETS[name]["runs_on"] == {"app": "cloudrun", "agents": "cloudrun", "ingestion": "cloudrun"}
     aws = TARGETS["aws"]
     assert aws["enabled"] is False and aws["runs_on"] == {"app": "eks", "agents": "aws", "ingestion": "cloudrun"}
-    # The data hub is off everywhere, the aws deployment included, and its secrets are each deployment's own
-    assert not any(target["ingestion"]["enabled"] for target in TARGETS.values())
+    # The data hub is on where Joe agreed to it (2026-12-27), and its secrets are each deployment's own
+    assert {name for name, target in TARGETS.items() if target["ingestion"]["enabled"]} == {"staging", "cloudrun"}
     hubs = [target["ingestion"] for target in TARGETS.values()]
     for key in ("service", "identity"):
         assert len({hub[key] for hub in hubs}) == len(hubs) and all(6 <= len(hub[key]) <= 30 for hub in hubs)

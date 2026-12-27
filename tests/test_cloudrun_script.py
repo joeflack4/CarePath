@@ -201,12 +201,13 @@ def calls(run):
 
 
 @pytest.mark.parametrize("target", ["staging", "uat", "cloudrun"])
-def test_with_the_data_hub_off_nothing_of_it_is_deployed(run, target):
-    done = run.call("hub", target)
+def test_with_the_data_hub_off_nothing_of_it_is_deployed(run, with_hub, target):
+    off = with_hub(target, enabled=False)
+    done = run.call("hub", target, cwd=off)
     assert done.returncode == 0 and "ingestion is off" in done.stdout and not calls(run)
     if target == "staging":  # Its app takes its keys from its agent service
-        run("agents", target, "", TARGETS[target]["agents"]["service"])
-    _, args, env = run("deploy", target)
+        run("agents", target, "", TARGETS[target]["agents"]["service"], cwd=off)
+    _, args, env = run("deploy", target, cwd=off)
     assert "HUB_URL" not in env and "HUB_APP_KEY" not in " ".join(args)
 
 
@@ -255,7 +256,7 @@ def test_without_images_the_data_hubs_are_built_first(run, with_hub):
 
 def test_the_app_is_told_of_its_data_hub(run, with_hub):
     _, args, env = run("deploy", "cloudrun", cwd=with_hub())
-    _, before_args, before = run("deploy", "cloudrun")
+    _, before_args, before = run("deploy", "cloudrun", cwd=with_hub(enabled=False))
     assert env.pop("HUB_URL") == HUB_URL and env == before
     added = f",HUB_APP_KEY={HUB['secrets']['HUB_APP_KEY']}"
     assert after(args, "--set-secrets") == after(before_args, "--set-secrets") + added

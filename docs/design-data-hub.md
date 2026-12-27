@@ -1,6 +1,6 @@
 # Design: the data hub
 
-**Tracks:** the "health data pipeline" demo. **Status:** built, and tested locally ([evidence](evidence/data-hub-local-2026-12-27.txt)). Off by default: the live site doesn't use it until its switch is on.
+**Tracks:** the "health data pipeline" demo. **Status:** built, and tested locally ([evidence](evidence/data-hub-local-2026-12-27.txt)). `ingestion.enabled` in `deploy/targets.json` is its switch.
 
 The data hub takes in health data from outside: HL7 v2 lab messages, CSV eligibility files, and X12-style claims (a part of the 837P format, not all of it).
 Every record goes through Kafka. Airflow runs the steps that check it, map it to FHIR and load it into PostgreSQL, and dbt tests what was loaded. A person fixes
@@ -145,7 +145,7 @@ Only the API needs `HUB_APP_KEY`. A database with its own certificate authority 
 
 ## Where it runs
 
-A third key in `deploy/targets.json`, `runs_on.ingestion`: `cloudrun` or `eks`. And `ingestion.enabled`, which is false everywhere at first.
+A third key in `deploy/targets.json`, `runs_on.ingestion`: `cloudrun` or `eks`. And `ingestion.enabled`, which is true for staging and the live site.
 
 | | Cloud Run | AWS EKS |
 |---|---|---|

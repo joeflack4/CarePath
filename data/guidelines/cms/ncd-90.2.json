@@ -1,0 +1,33 @@
+{
+ "id": "ncd-90.2",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "90.2",
+ "title": "Next Generation Sequencing (NGS)",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=372&ncdver=2",
+ "published": "2020-01-27",
+ "version": "Version 2",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Diagnostic Laboratory Tests, Diagnostic Services in Outpatient Hospital, Diagnostic Tests (other)"
+  },
+  {
+   "heading": "Item/Service Description: A. General",
+   "text": "Clinical laboratory diagnostic tests can include tests that, for example, predict the risk associated with one or more genetic variations. In addition, in vitro companion diagnostic laboratory tests provide a report of test results of genetic variations and are essential for the safe and effective use of a corresponding therapeutic product. Next Generation Sequencing (NGS) is one technique that can measure one or more genetic variations as a laboratory diagnostic test, such as when used as a companion in vitro diagnostic test.\n\nThis National Coverage Determination (NCD) is only applicable to diagnostic lab tests using NGS for somatic (acquired) and germline (inherited) cancer. Medicare Administrative Contractors (MACs) may determine coverage of diagnostic lab tests using NGS for RNA sequencing and protein analysis."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: B. Nationally Covered Indications",
+   "text": "1. Somatic (Acquired) Cancer\n\nEffective for services performed on or after March 16, 2018, the Centers for Medicare & Medicaid Services (CMS) has determined that Next Generation Sequencing (NGS) as a diagnostic laboratory test is reasonable and necessary and covered nationally, when performed in a Clinical Laboratory Improvement Amendments (CLIA)-certified laboratory, when ordered by a treating physician, and when all of the following requirements are met:\n\n- Patient has:\n- either recurrent, relapsed, refractory, metastatic, or advanced stage III or IV cancer; and\n- not been previously tested with the same test using NGS for the same cancer genetic content, and\n- decided to seek further cancer treatment (e.g., therapeutic chemotherapy).\n- The diagnostic laboratory test using NGS must have:\n- Food & Drug Administration (FDA) approval or clearance as a companion in vitro diagnostic; and,\n- an FDA-approved or -cleared indication for use in that patient’s cancer; and,\n- results provided to the treating physician for management of the patient using a report template to specify treatment options.\n\n2. Germline (Inherited) Cancer\n\nEffective for services performed on or after January 27, 2020, CMS has determined that NGS as a diagnostic laboratory test is reasonable and necessary and covered nationally for patients with germline (inherited) cancer, when performed in a CLIA-certified laboratory, when ordered by a treating physician and when all of the following requirements are met:\n\n- Patient has:\n- ovarian or breast cancer; and,\n- a clinical indication for germline (inherited) testing for hereditary breast or ovarian cancer; and,\n- a risk factor for germline (inherited) breast or ovarian cancer; and\n- not been previously tested with the same germline test using NGS for the same germline genetic content.\n- The diagnostic laboratory test using NGS must have all of the following:\n- FDA-approval or clearance; and,\n- results provided to the treating physician for management of the patient using a report template to specify treatment options."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: C. Nationally Non-Covered Indications",
+   "text": "1. Somatic (Acquired) Cancer\n\nEffective for services performed on or after March 16, 2018, NGS as a diagnostic laboratory test for patients with acquired (somatic) cancer are non-covered if the cancer patient does not meet the criteria noted in section B.1., above."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: D. Other",
+   "text": "1. Somatic (Acquired) Cancer\n\nEffective for services performed on or after March 16, 2018, Medicare Administrative Contractors (MACs) may determine coverage of NGS as a diagnostic laboratory test for patients with advanced cancer only when the test is performed in a CLIA-certified laboratory, when ordered by a treating physician, and when the patient has:\n\n- either recurrent, relapsed, refractory, metastatic, or advanced stages III or IV cancer; and,\n- not been previously tested with the same test using NGS for the same cancer genetic content, and\n- decided to seek further cancer treatment (e.g., therapeutic chemotherapy).\n\n2. Germline (Inherited) Cancer\n\nEffective for services performed on or after January 27, 2020, MACs may determine coverage of NGS as a diagnostic laboratory test for patients with germline (inherited) cancer only when the test is performed in a CLIA-certified laboratory, when ordered by a treating physician, when results are provided to the treating physician for management of the patient and when the patient has:\n\n- any cancer diagnosis; and,\n- a clinical indication for germline (inherited) testing of hereditary cancers; and,\n- a risk factor for germline (inherited) cancer; and,\n- not been previously tested with the same germline test using NGS for the same germline genetic content.\n\n(This NCD last reviewed January 2020)"
+  }
+ ]
+}

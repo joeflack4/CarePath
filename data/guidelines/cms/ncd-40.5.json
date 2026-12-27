@@ -1,0 +1,25 @@
+{
+ "id": "ncd-40.5",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "40.5",
+ "title": "Treatment of Obesity",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=38&ncdver=4",
+ "published": "2013-09-24",
+ "version": "Version 4",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Incident to a physician's professional Service, Physicians' Services"
+  },
+  {
+   "heading": "Indications and Limitations of Coverage",
+   "text": "Please note section 40.5 has been removed from the NCD Manual and incorporated into NCD 100.1."
+  },
+  {
+   "heading": "Cross Reference",
+   "text": "See §§100.1, 100.8, and 100.11."
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "id": "ncd-20.19",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "20.19",
+ "title": "Ambulatory Blood Pressure Monitoring",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=254&ncdver=3",
+ "published": "2019-07-02",
+ "version": "Version 3",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Diagnostic Tests (other)"
+  },
+  {
+   "heading": "Item/Service Description: A. General",
+   "text": "Ambulatory Blood Pressure Monitoring (ABPM) is a diagnostic test that allows for the identification of various types of high blood pressure (BP). ABPM devices are small portable machines that are connected to a blood pressure cuff worn by patients that record blood pressure at regular periods over 24 to 48 hours while the patient goes about their normal activities, including sleep. The recording is interpreted by a physician or non-physician practitioner, and appropriate action is taken based on the findings. Diagnosis and treatment of high BP is important for the management of various conditions including cardiovascular disease and kidney disease."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: B. Nationally Covered Indications",
+   "text": "For dates of service on and after July 2, 2019, the Centers for Medicare & Medicaid Services (CMS) believes that the evidence is sufficient to determine that ABPM is reasonable and necessary for the diagnosis of hypertension in Medicare beneficiaries under the following circumstances:\n\n- For beneficiaries with suspected white coat hypertension, which is defined as average office BP of systolic BP > 130 mm Hg but < 160 mm Hg, or diastolic BP > 80 mm Hg but < 100 mm Hg on two separate clinic/office visits with at least two separate measurements made at each visit, and with at least two BP measurements taken outside the office which are < 130/80 mm Hg.\n- For beneficiaries with suspected masked hypertension, which is defined as average office BP between 120 mm Hg and 129 mm Hg for systolic BP, or between 75 mm HG and 79 mm Hg for diastolic BP on two separate clinic/office visits with at least two separate measurements made at each visit, and at least two BP measurements taken outside the office which are ≥ 130/80 mm Hg.\n\nABPM devices must be:\n\n- capable of producing standardized plots of BP measurements for 24 hours with daytime and night-time windows and normal BP bands demarcated; and,\n- provided to patients with oral and written instructions and a test run in the physician’s office must be performed; and,\n- interpreted by the treating physician or treating non-physician practitioner.\n\nFor eligible patients, ABPM is covered once per year."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: D. Other",
+   "text": "Coverage of other indications for ABPM not indicated above are at the discretion of the Medicare Administrative Contractors.\n\n(Last reviewed July 2019.)"
+  }
+ ]
+}

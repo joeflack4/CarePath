@@ -1,0 +1,25 @@
+{
+ "id": "ncd-210.2.1",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "210.2.1",
+ "title": "Screening for Cervical Cancer with Human Papillomavirus (HPV)",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=365&ncdver=1",
+ "published": "2015-07-09",
+ "version": "Version 1",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Additional Preventive Services"
+  },
+  {
+   "heading": "Item/Service Description",
+   "text": "A. General\n\nMedicare covers a screening pelvic examination and Pap test for all female beneficiaries at 12 or 24 month intervals, based on specific risk factors. See 42 C.F.R. § 410.56; Medicare National Coverage Determinations Manual, § 210.2.1 Current Medicare coverage does not include the HPV testing. Pursuant to §1861(ddd) of the Social Security Act, the Secretary may add coverage of \"additional preventive services\" if certain statutory requirements are met."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage",
+   "text": "B. Nationally Covered Indications\n\nEffective for services performed on or after July 9, 2015, CMS has determined that the evidence is sufficient to add Human Papillomavirus (HPV) testing once every five years as an additional preventive service benefit under the Medicare program for asymptomatic beneficiaries aged 30 to 65 years in conjunction with the Pap smear test. CMS will cover screening for cervical cancer with the appropriate U.S. Food and Drug Administration (FDA) approved/cleared laboratory tests, used consistent with FDA approved labeling and in compliance with the Clinical Laboratory Improvement Act (CLIA) regulations.\n\nC. Nationally Non-Covered Indications\n\nUnless specifically covered in this NCD, any other NCD, by statute or regulation, preventive services are non-covered by Medicare.\n\nD. Other\n\nN/A\n\n(This NCD last reviewed July 2015.)"
+  }
+ ]
+}

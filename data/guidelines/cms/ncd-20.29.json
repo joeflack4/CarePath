@@ -1,0 +1,33 @@
+{
+ "id": "ncd-20.29",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "20.29",
+ "title": "Hyperbaric Oxygen Therapy",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=12&ncdver=4",
+ "published": "2017-04-03",
+ "version": "Version 4",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Incident to a physician's professional Service, Outpatient Hospital Services Incident to a Physician's Service, Physicians' Services"
+  },
+  {
+   "heading": "Item/Service Description",
+   "text": "For purposes of coverage under Medicare, hyperbaric oxygen (HBO) therapy is a modality in which the entire body is exposed to oxygen under increased atmospheric pressure."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: A. Covered Conditions",
+   "text": "Program reimbursement for HBO therapy will be limited to that which is administered in a chamber (including the one man unit) and is limited to the following conditions:\n\n- Acute carbon monoxide intoxication,\n- Decompression illness,\n- Gas embolism,\n- Gas gangrene,\n- Acute traumatic peripheral ischemia. HBO therapy is a valuable adjunctive treatment to be used in combination with accepted standard therapeutic measures when loss of function, limb, or life is threatened.\n- Crush injuries and suturing of severed limbs. As in the previous conditions, HBO therapy would be an adjunctive treatment when loss of function, limb, or life is threatened.\n- Progressive necrotizing infections (necrotizing fasciitis),\n- Acute peripheral arterial insufficiency,\n- Preparation and preservation of compromised skin grafts (not for primary management of wounds),\n- Chronic refractory osteomyelitis, unresponsive to conventional medical and surgical management,\n- Osteoradionecrosis as an adjunct to conventional treatment,\n- Soft tissue radionecrosis as an adjunct to conventional treatment,\n- Cyanide poisoning,\n- Actinomycosis, only as an adjunct to conventional therapy when the disease process is refractory to antibiotics and surgical treatment,\n- Diabetic wounds of the lower extremities in patients who meet the following three criteria:\n- Patient has type I or type II diabetes and has a lower extremity wound that is due to diabetes;\n- Patient has a wound classified as Wagner grade III or higher; and\n- Patient has failed an adequate course of standard wound therapy.\n\nThe use of HBO therapy is covered as adjunctive therapy only after there are no measurable signs of healing for at least 30 –days of treatment with standard wound therapy and must be used in addition to standard wound care. Standard wound care in patients with diabetic wounds includes: assessment of a patient’s vascular status and correction of any vascular problems in the affected limb if possible, optimization of nutritional status, optimization of glucose control, debridement by any means to remove devitalized tissue, maintenance of a clean, moist bed of granulation tissue with appropriate moist dressings, appropriate off-loading, and necessary treatment to resolve any infection that might be present. Failure to respond to standard wound care occurs when there are no measurable signs of healing for at least 30 consecutive days. Wounds must be evaluated at least every 30 days during administration of HBO therapy. Continued treatment with HBO therapy is not covered if measurable signs of healing have not been demonstrated within any 30-day period of treatment."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: B. Noncovered Conditions",
+   "text": "All other indications not specified under §270.4(A) are not covered under the Medicare program. No program payment may be made for any conditions other than those listed in §270.4(A).\n\nNo program payment may be made for HBO in the treatment of the following conditions:\n\n- Cutaneous, decubitus, and stasis ulcers.\n- Chronic peripheral vascular insufficiency.\n- Anaerobic septicemia and infection other than clostridial.\n- Skin burns (thermal).\n- Senility.\n- Myocardial infarction.\n- Cardiogenic shock.\n- Sickle cell anemia.\n- Acute thermal and chemical pulmonary damage, i.e., smoke inhalation with pulmonary insufficiency.\n- Acute or chronic cerebral vascular insufficiency.\n- Hepatic necrosis.\n- Aerobic septicemia.\n- Nonvascular causes of chronic brain syndrome (Pick’s disease, Alzheimer’s disease, Korsakoff’s disease).\n- Tetanus.\n- Systemic aerobic infection.\n- Organ transplantation.\n- Organ storage.\n- Pulmonary emphysema.\n- Exceptional blood loss anemia.\n- Multiple Sclerosis.\n- Arthritic Diseases.\n- Acute cerebral edema."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: C. Topical Application of Oxygen",
+   "text": "Section C-Topical Application of Oxygen has been removed from NCD 20.29. Effective for dates of service on and after (04/03/17), Medicare Administrative Contractors (MACs) acting within their respective jurisdictions may determine coverage of topical application of oxygen for chronic non-healing wounds. Cross reference: §270.5 of this manual.\n\n(This NCD was last reviewed April 2017)"
+  }
+ ]
+}

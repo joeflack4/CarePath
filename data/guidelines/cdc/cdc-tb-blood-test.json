@@ -1,0 +1,85 @@
+{
+ "id": "cdc-tb-blood-test",
+ "collection": "guideline",
+ "source": "CDC",
+ "number": null,
+ "title": "Clinical Testing Guidance for Tuberculosis: Interferon Gamma Release Assay",
+ "url": "https://www.cdc.gov/tb/hcp/testing-diagnosis/interferon-gamma-release-assay.html",
+ "published": "2024-05-21",
+ "version": "Reviewed May 9, 2024",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Key points",
+   "text": "- TB blood tests (interferon-gamma release assay or IGRA) are methods of determining whether a person is infected with TB bacteria.\n- TB blood tests measure the immune response to TB proteins in whole blood.\n- Two TB blood tests are commercially available and approved by the U.S. Food and Drug Administration."
+  },
+  {
+   "heading": "Background: About the TB blood test",
+   "text": "The TB blood test (interferon gamma release assay [IGRA]) mixes a patient’s blood samples with peptides that simulate antigens derived from TB bacteria and with controls. The TB antigens were chosen because they are found in M. tuberculosis complex, including M. bovis, but they are absent from BCG and from the majority of other mycobacteria.\n\nIn most people infected with TB bacteria, specific immunity develops within six to eight weeks. Then, some white blood cells can respond to the simulated TB antigens releasing interferon-gamma (IFN-γ). The tests measure the level of IFN-γ response. Control substances are used for comparison purposes to help verify test results and to determine a person’s background level of IFN-γ.\n\nKeep Reading: Testing for Tuberculosis: Blood Test\n\nThe U.S. Food and Drug Administration (FDA) has approved these two TB blood tests that are commercially available in the United States:\n\n- QuantiFERON®-TB Gold Plus (QFT-Plus)\n- T-SPOT®.TB test (T-Spot)"
+  },
+  {
+   "heading": "Background: About the TB blood test: Comparison of the QFT-Plus and the T-Spot",
+   "text": "Characteristics | QFT-Plus | T-Spot\nProcessing time | Within 16 hours (whole blood) | Within 8 to 32 hours (blood cells)\nM. tuberculosis antigens | ESAT-6 and CFP-10 | ESAT-6 and CFP-10\nMeasurement | IFN-γ concentration | Number of IFN-γ producing cells (spots)\nPossible results | Positive, negative, indeterminate | Positive, negative, invalid, borderline"
+  },
+  {
+   "heading": "Background: Advantages and disadvantages of the TB blood test (compared to the TB skin test)",
+   "text": "The TB blood tests serve the same purpose as the tuberculin skin test, but they have functional and diagnostic differences."
+  },
+  {
+   "heading": "Background: Advantages and disadvantages of the TB blood test (compared to the TB skin test): Advantages",
+   "text": "- Requires only one patient visit to do the test\n- Does not cause booster phenomenon (unlike the TB skin test)\n- Not subject to biases and errors associated with TB skin test placement and reading\n- Results can be available within 24 hours\n- Unaffected by the bacille Calmette-Guérin (BCG) TB vaccine and most nontuberculosis mycobacteria"
+  },
+  {
+   "heading": "Background: Advantages and disadvantages of the TB blood test (compared to the TB skin test): Disadvantages",
+   "text": "- Blood samples must be processed within 8 to 32 hours after collection\n- Errors in collecting or transporting blood specimens or in running and interpreting the test can decrease the accuracy of TB blood tests\n- It may take several days for results to be available, depending on the laboratory and clinic\n- Tests may be more expensive than TB skin tests"
+  },
+  {
+   "heading": "Determining an approach: Reminder‎",
+   "text": "Providers should review the FDA-approved product labeling for the IGRA for information about the test characteristics, the precautions, and recommendations about how to interpret results.\n\nCDC has resources to help health care providers talk to patients about TB testing and treatment.\n\nHealth care providers are encouraged to use TB blood tests to test for TB infection. TB blood tests are the preferred method of testing for:\n\n- People who have received the BCG vaccine\n- People who might be less likely to return for TB skin test reading and interpretation\n\nHealth care providers should take into account the following factors when considering the TB blood test for a patient:"
+  },
+  {
+   "heading": "Determining an approach: Age",
+   "text": "Current recommend the TB skin test as the method of testing for children younger than 5 years of age, while noting that some experts use TB blood tests in younger children. Health care providers may choose to consult the guidance1 on the use of TB blood tests in children. The collection of a sufficient blood sample can be a practical barrier to testing very young children with a TB blood test."
+  },
+  {
+   "heading": "Determining an approach: Vaccinations: Live virus vaccination",
+   "text": "Vaccination with live viruses, including measles, mumps, rubella, oral polio, varicella, and yellow fever may interfere with TB blood test reactions. For persons scheduled to receive a TB blood test, testing should be done:\n\n- Either on the same day as vaccination with live-virus vaccine or\n- At least one month after the administration of the live-virus vaccine"
+  },
+  {
+   "heading": "Determining an approach: Vaccinations: Other vaccinations",
+   "text": "Vaccination with inactivated viruses does not interfere with TB blood test reactions.\n\nCOVID-19 vaccination should not be delayed because of testing for TB infection. TB blood tests are not expected to affect the safety or the effectiveness of COVID-19 vaccines. Testing for TB infection with a TB blood test can be done before, during, or after a COVID-19 vaccination visit."
+  },
+  {
+   "heading": "Determining an approach: TB history",
+   "text": "TB blood tests (and TB skin tests) should not be performed on people who have written documentation of a previous positive TB test result (TB blood test or TB skin test) or treatment for TB disease. Most people who have a positive TB test result will continue to have a positive test result. Additional TB blood tests will probably not contribute to medical care, regardless of the result."
+  },
+  {
+   "heading": "Testing guidelines",
+   "text": "Health care providers should be properly trained on how to conduct a TB blood test. Health care providers should read the instructions from the manufacturer and follow the steps below:\n\n- Confirm arrangements for testing in a qualified laboratory. Some laboratories may only offer one type of TB blood test, or none at all.\n- Arrange for delivery of the blood sample to the laboratory within the time the laboratory specifies to ensure testing of samples containing viable blood cells.\n- Draw a blood sample from the patient according the test manufacturer's instructions. Note that the instructions for blood collection and initial processing are different for the two TB blood tests.\n- Schedule a follow-up appointment for the patient to receive test results.\n- Provide follow-up evaluation and treatment as needed based on test results."
+  },
+  {
+   "heading": "How to interpret test results",
+   "text": "Interpretation of TB blood test results depends on the test being used:\n\nQFT-Plus results are based on the amount of IFN-γ that is released in response to the antigens and to the control substances after the blood has been incubated these substances.\n\nT-Spot results are based on comparing the number of IFN-γ producing cells (spots) produced after the blood has been incubated with these substances.\n\nLaboratories should provide both the qualitative and quantitative results:\n\n- For qualitative results\n- QFT-Plus results are reported as positive, negative, or indeterminate.\n- T-Spot results are reported as positive, borderline, negative, or invalid.\n- Quantitative results are reported as numerical values that include responses to the TB antigen and two controls, nil and mitogen.\n- Specific guidance is not available for interpreting quantitative IGRA results.\n- These results may be helpful for understanding qualitative results in individual cases, in combination with risk factors."
+  },
+  {
+   "heading": "How to interpret test results: Interpretation of TB blood test results",
+   "text": "A positive test result usually means TB infection. More tests, such as a chest radiograph, are needed to rule out TB disease.\n\nA negative test result means TB infection is unlikely, but cannot be excluded, especially if the patient:\n\n- Has signs and symptoms consistent with TB disease or\n- Has a high risk for developing TB disease once infected with TB bacteria (e.g., the patient is immunocompromised)\n\nA borderline, indeterminate (QFT-Plus only), or invalid (T-spot only) test result means the test did not provide useful information about the likelihood of TB infection. Repeating a TB blood test or performing a TB skin test may be useful."
+  },
+  {
+   "heading": "Test accuracy: False-positive results",
+   "text": "Errors in running and interpreting the test can decrease the accuracy of TB blood tests and lead to false-positive results. Health care providers should perform the test according to the manufacturer’s instructions."
+  },
+  {
+   "heading": "Test accuracy: False-negative results",
+   "text": "Some people have a negative TB blood test result even though they are infected with TB bacteria.\n\nFalse-negative TB blood test results may occur if the TB infection occurred within 8 weeks of testing because it can take 2 to 8 weeks after being infected with TB bacteria for the body's immune system to mount a response detectable by the test. Negative TB blood test results for contacts of persons with infectious TB disease should be confirmed with a repeat test 8 to 10 weeks after their last exposure to TB.\n\nPatients with untreated, advanced HIV infection (or AIDS) or advanced immunosuppression, such as sepsis, can also have false-negative results.\n\nOther factors that can cause a false-negative TB blood test result:\n\n- Incorrect blood sample collection,\n- Incorrect handling of the blood collection tubes, or\n- Incorrect performance of the assay."
+  },
+  {
+   "heading": "What to do with test results",
+   "text": "A person with a positive TB blood test result or symptoms of TB disease should be evaluated for TB disease. This includes performing:\n\n- A chest radiograph and\n- Appropriate bacteriologic examinations of sputum specimens\n\nIf latent TB infection is diagnosed, short and convenient treatment regimens are available. Treatment for latent TB infection is 90% effective for preventing the development of TB disease. Your state or local TB program can provide additional information on treating latent TB infection.\n\nIt is important to note that a negative TB blood test results does not exclude the diagnosis of TB disease, especially for patients with severe TB illness or infection with HIV."
+  },
+  {
+   "heading": "What to do with test results: Reminder‎",
+   "text": "Presumed and confirmed cases of TB disease should be reported to the health department. Latent TB infection is a reportable condition in some states.\n\nContact your state TB program for the reporting requirements in your state.\n\nKeep Reading: Clinical and Laboratory Diagnosis for Tuberculosis"
+  }
+ ]
+}

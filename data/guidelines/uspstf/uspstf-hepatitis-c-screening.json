@@ -1,0 +1,49 @@
+{
+ "id": "uspstf-hepatitis-c-screening",
+ "collection": "guideline",
+ "source": "USPSTF",
+ "number": null,
+ "title": "Hepatitis C Virus Infection in Adolescents and Adults: Screening",
+ "url": "https://uspstf.ahrq.gov/uspstf/recommendation/hepatitis-c-screening",
+ "published": "2020-03-02",
+ "version": "2020",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Recommendation Summary",
+   "text": "Population | Recommendation | Grade\nAdults aged 18 to 79 years | The USPSTF recommends screening for hepatitis C virus (HCV) infection in adults aged 18 to 79 years. | B"
+  },
+  {
+   "heading": "Clinician Summary",
+   "text": "What does the USPSTF recommend? | For adults aged 18 to 79 years: Grade B Screen adults for hepatitis C virus (HCV) infection.\nTo whom does this recommendation apply? | Asymptomatic adults (including pregnant persons) aged 18 to 79 years without known liver disease.\nWhat’s new? | This recommendation expands the population that should be screened. The USPSTF now recommends that all adults aged 18 to 79 years be screened. Previously, it recommended screening adults born between 1945 and 1965 and others at high risk.\nHow to implement this recommendation? | Screen. Screen adults aged 18 to 79 years with anti–HCV antibody testing followed by confirmatory polymerase chain reaction testing. - The USPSTF also suggests that clinicians consider screening persons younger than 18 years and older than 79 years who are at high risk for infection (eg, those with past or current injection drug use). Adults with a positive screening test result are usually followed up with a diagnostic evaluation using 1 of various noninvasive tests. Treatment typically consists of oral direct-acting antiviral regimens for 8 to 12 weeks. Important considerations include: - Communicating that screening is voluntary and undertaken only with the patient's knowledge - Informing patients about HCV infection, how it can (and cannot) be acquired, the meaning of positive and negative test results, and the benefits and harms of treatment - Providing patients the opportunity to ask questions and to decline screening\nHow often? | One-time screening for most adults. Periodically screen persons with continued risk for HCV infection (eg, persons with past or current injection drug use). There is limited evidence to determine how often to screen persons at increased risk.\nWhat are other relevant USPSTF recommendations? | The USPSTF has made recommendations on screening for hepatitis B virus infection in pregnant persons, hepatitis B virus infection in adults, and HIV infection. These recommendations are available at uspstf.ahrq.gov.\nWhere to read the full recommendation statement? | Visit the USPSTF website to read the full recommendation statement. This includes more details on the rationale of the recommendation, including benefits and harms; supporting evidence; and recommendations of others."
+  },
+  {
+   "heading": "Importance",
+   "text": "Hepatitis C virus (HCV) is the most common chronic blood-borne pathogen in the US and a leading cause of complications from chronic liver disease. Hepatitis C virus infection is associated with more deaths than the top 60 other reportable infectious diseases combined, including HIV. The most important risk factor for HCV infection is past or current injection drug use. In the US, an estimated 4.1 million persons have past or current HCV infection (ie, they test positive for the anti-HCV antibody). Of these persons who test positive for the anti-HCV antibody, approximately 2.4 million have current infections based on testing with molecular assays for HCV RNA. The estimated prevalence of chronic HCV infection is approximately 1.0% (2013 to 2016). An estimated 44,700 new HCV infections occurred in the US in 2017. Cases of acute HCV infection have increased approximately 3.8-fold (2010 to 2017) over the last decade because of increasing injection drug use and improved surveillance. The most rapid increase in acute HCV incidence has been in young adults aged 20 to 39 years who inject drugs, with increases in both sexes but more pronounced in men. Rates increased especially in American Indian/Alaskan Native and non-Hispanic white populations."
+  },
+  {
+   "heading": "Practice Considerations: Patient Population Under Consideration",
+   "text": "This recommendation applies to all asymptomatic adults aged 18 to 79 years without known liver disease."
+  },
+  {
+   "heading": "Practice Considerations: Assessment of Risk",
+   "text": "Although all adults aged 18 to 79 years should be screened, a number of risk factors increase risk. The most important risk factor for HCV infection is past or current injection drug use. In the US, recent increases in HCV incidence have predominantly been among young persons who inject drugs (PWID). Approximately one-third of PWID aged 18 to 30 years are infected with HCV, and 70% to 90% of older PWID are infected. Clinicians may want to consider screening in adolescents younger than 18 years and in adults older than 79 years who are at high risk (eg, past or current injection drug use).\n\nPregnant adults should be screened. HCV prevalence has doubled in women aged 15 to 44 years from 2006 to 2014. From 2011 to 2014, 0.73% of pregnant women tested had an HCV infection, with a 68% increase in the proportion of infants born to HCV-infected mothers. Approximately 1700 infected infants are born annually to 29,000 HCV-infected mothers. Because of the increasing prevalence of HCV in women aged 15 to 44 years and in infants born to HCV-infected mothers, clinicians may want to consider screening pregnant persons younger than 18 years."
+  },
+  {
+   "heading": "Practice Considerations: Screening Tests",
+   "text": "Screening with anti-HCV antibody testing followed by polymerase chain reaction testing for HCV RNA is accurate for identifying patients with chronic HCV infection. Currently, diagnostic evaluations are often performed with various noninvasive tests that have lower risk for harm than liver biopsy for diagnosing fibrosis stage or cirrhosis in persons who screen positive.\n\nAmong patients with abnormal results on liver function tests (measurement of aspartate aminotransferase, alanine aminotransferase, or bilirubin levels) who were tested for reasons other than HCV screening, finding the cause of the abnormality often includes testing for HCV infection and is considered case finding rather than screening; therefore, it is outside the scope of this recommendation."
+  },
+  {
+   "heading": "Practice Considerations: Screening Intervals",
+   "text": "Most adults need to be screened only once. Persons with continued risk for HCV infection (eg, PWID) should be screened periodically. There is limited information about the specific screening interval that should occur in persons who continue to be at risk for new HCV infection or how pregnancy changes the need for additional screening."
+  },
+  {
+   "heading": "Practice Considerations: Screening Implementation",
+   "text": "Important considerations for implementation of screening include (1) communicating to patients that screening is voluntary and undertaken only with the patient’s knowledge and understanding that HCV screening is planned; (2) informing patients about HCV infection, how it can (and cannot) be acquired, the meaning of positive and negative test results, and the benefits and harms of treatment; and (3) providing patients the opportunity to ask questions and to decline screening.\n\nSome health care systems serving insured populations, some academic medical centers, and the Veterans Health Administration have achieved high rates of HCV screening and treatment. However, national HCV screening rates in community health centers and from the National Health Interview Study were 8.3% and 17.3%, respectively; 1 study of 4 safety-net primary care practices serving low-income and uninsured or underserved populations found that only 0.8% of persons born in 1945 through 1965 were screened over a 1-year period. Implementation of successful screening may require addressing various barriers to screening and treatment in diverse populations, such as the uninsured."
+  },
+  {
+   "heading": "Practice Considerations: Treatment",
+   "text": "The purpose of antiviral treatment regimens for HCV infection is to prevent long-term health complications of chronic HCV infection (eg, cirrhosis, liver failure, and hepatocellular carcinoma).\n\nCurrently, all oral direct-acting antiviral (DAA) regimens without interferon have been accepted as the standard treatment for chronic HCV infection. Antiviral therapy is not generally considered during pregnancy because of the lack of data on the safety of newer DAA regimens during pregnancy and breastfeeding."
+  }
+ ]
+}

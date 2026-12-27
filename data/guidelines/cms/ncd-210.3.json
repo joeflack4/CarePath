@@ -1,0 +1,41 @@
+{
+ "id": "ncd-210.3",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "210.3",
+ "title": "Colorectal Cancer Screening Tests",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=281&ncdver=8",
+ "published": "2026-06-08",
+ "version": "Version 8",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Colorectal Cancer Screening Tests"
+  },
+  {
+   "heading": "Item/Service Description: A. General",
+   "text": "Sections 1861(s)(2)(R) and 1861(pp) of the Social Security Act (the Act) and regulations at 42 CFR 410.37 authorize Medicare coverage for screening colorectal cancer tests under Medicare Part B. The statute and regulations authorize the Secretary to add other tests and procedures (and modifications to tests and procedures for colorectal cancer screening) as the Secretary finds appropriate based on consultation with appropriate organizations."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage",
+   "text": "B. Nationally Covered Indications"
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: 1. Fecal Occult Blood Tests (FOBT) (effective January 1, 2004)",
+   "text": "Fecal occult blood tests (FOBTs) are generally divided into two types: immunoassay and guaiac types. Immunoassay (or immunochemical) fecal occult blood tests (iFOBT) use “antibodies directed against human globin epitopes. While most iFOBTs use spatulas to collect stool samples, some use a brush to collect toilet water surrounding the stool. Most iFOBTs require laboratory processing.\n\nGuaiac fecal occult blood tests (gFOBT) use a peroxidase reaction to indicate presence of the heme portion of hemoglobin. Guaiac turns blue after oxidation by oxidants or peroxidases in the presence of an oxygen donor such as hydrogen peroxide. Most FOBTs use sticks to collect stool samples and may be developed in a physician’s office or a laboratory. In 1998, Medicare began reimbursement for guaiac FOBTs, but not immunoassay type tests for colorectal cancer screening. Since the fundamental process is similar for other iFOBTs, the Centers for Medicare & Medicaid Services evaluated colorectal cancer screening using immunoassay FOBTs in general.\n\nMedicare covers one screening FOBT per annum for the early detection of colorectal cancer. This means that Medicare will cover one gFOBT or one iFOBT at a frequency of every 12 months; i.e., at least 11 months have passed following the month in which the last covered screening FOBT was performed, for beneficiaries aged 45 years and older. The beneficiary completes the existing gFOBT by taking samples from two different sites of three consecutive stools; the beneficiary completes the iFOBT by taking the appropriate number of stool samples according to the specific manufacturer’s instructions. This screening requires a written order from the beneficiary’s attending physician (“Attending physician” means a doctor of medicine or osteopathy (as defined in §1861(r)(1) of the Act), physician assistant, nurse practitioner, or clinical nurse specialist who is fully knowledgeable about the beneficiary’s medical condition, and who would be responsible for using the results of any examination performed in the overall management of the beneficiary’s specific medical problem.)\n\nThe minimum age for FOBT is reduced to 45 years and older."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: 2. Non-Invasive Biomarker Tests",
+   "text": "Biomarker testing detects molecular markers shed by colorectal cancer and pre- malignant colorectal epithelial neoplasia into blood, bodily secretions, or directly into the intestinal lumen. Through the use of selective enrichment and amplification techniques, tests are designed to detect very small amounts of markers to identify colorectal cancer or pre-malignant colorectal neoplasia.\n\nNon-Invasive Biomarker tests are covered once every 3 years under the following conditions:\n\n- Ordering Criteria\n- When ordered by the physician, physician assistant, nurse practitioner, or clinical nurse specialist who will use the results in the management of the patient.\n- Patient Criteria\n- Age 45 to 85 years; and,\n- Asymptomatic (no signs or symptoms of colorectal disease including but not limited to lower gastrointestinal pain, blood in stool, positive non-invasive biomarker colorectal cancer screening test); and,\n- At average risk of developing colorectal cancer (no personal history of adenomatous polyps, colorectal cancer, or inflammatory bowel disease, including Crohn’s Disease and ulcerative colitis; no family history of colorectal cancers or adenomatous polyps, familial adenomatous polyposis, or hereditary nonpolyposis colorectal cancer); and,\n- Provided with information about the test performance and the importance of a follow-on colonoscopy if the test returns a positive result.\n- Test Criteria\n- The test must be Food and Drug Administration (FDA) market authorized and indicated for colorectal cancer screening; and,\n- The test must achieve the requirements of the FDA-required post-approval study as specified in the Safety and Effectiveness Data (SSED) to continue coverage; and\n- The test must be processed in a CLIA certified laboratory; and,\n- The test must demonstrate performance characteristics that meet EITHER Criteria 1, a sensitivity of greater than or equal to 90% and a specificity greater than or equal to 87%, OR Criteria 2, a sensitivity of greater than or equal to 79% and a specificity of greater than or equal to 90% in the detection of colorectal cancer compared to the recognized standard (accepted as colonoscopy at this time), based on the FDA labeling.\n\nTest Performance Criteria 1 | Test Performance Criteria 2\nSensitivity for CRC | ≥ 90% | ≥ 79%\nSpecificity for CRC | ≥ 87% | ≥ 90%\n\nC. Nationally Non-Covered Indications\n\nAll other indications for colorectal cancer screening not otherwise specified in the Act and regulations, or otherwise specified above remain nationally non-covered."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: D. Other",
+   "text": "(This NCD was last reviewed June 2026 and includes updates finalized in the Calendar Year 2025 Physician Fee Schedule final rule 89 FR 97710)"
+  },
+  {
+   "heading": "Cross Reference",
+   "text": "Also see NCD for Fecal Occult Blood Test (§190.34)."
+  }
+ ]
+}

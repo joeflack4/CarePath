@@ -1,0 +1,33 @@
+{
+ "id": "ncd-30.3",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "30.3",
+ "title": "Acupuncture",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=11&ncdver=2",
+ "published": "2020-01-21",
+ "version": "Version 2",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Incident to a physician's professional Service, Inpatient Hospital Services, Outpatient Hospital Services Incident to a Physician's Service, Physicians' Services"
+  },
+  {
+   "heading": "Item/Service Description: A. General",
+   "text": "Acupuncture is the selection and manipulation of specific acupuncture points by a variety of needling and non-needling techniques."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: B. Nationally Covered Indications",
+   "text": "Effective for claims with dates of service on and after January 21, 2020, acupuncture is only covered for chronic low back pain under section 1862(a)(1)(A) of the Social Security Act (the Act). See National Coverage Determination section 30.3.3 for specific coverage criteria."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: C. Nationally Non-Covered Indications",
+   "text": "Medicare reimbursement for acupuncture, as an anesthetic, or as an analgesic or for other therapeutic purposes, may not be made unless the specific indication is excepted. All indications for acupuncture outside of NCD section 30.3.3 remain non-covered."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: D. Other",
+   "text": "N/A\n\n(This NCD last reviewed January 2020.)"
+  }
+ ]
+}

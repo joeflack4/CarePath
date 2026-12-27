@@ -1,0 +1,53 @@
+{
+ "id": "uspstf-low-dose-aspirin-use-for-the-prevention-of-morbidity-and-mortality-from-preeclampsia-preventive-medication",
+ "collection": "guideline",
+ "source": "USPSTF",
+ "number": null,
+ "title": "Aspirin Use to Prevent Preeclampsia and Related Morbidity and Mortality: Preventive Medication",
+ "url": "https://uspstf.ahrq.gov/uspstf/recommendation/low-dose-aspirin-use-for-the-prevention-of-morbidity-and-mortality-from-preeclampsia-preventive-medication",
+ "published": "2021-09-28",
+ "version": "2021",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Recommendation Summary",
+   "text": "Population | Recommendation | Grade\nPregnant persons at high risk for preeclampsia | The USPSTF recommends the use of low-dose aspirin (81 mg/day) as preventive medication after 12 weeks of gestation in persons who are at high risk for preeclampsia. See the Practice Considerations section for information on high risk and aspirin dose. | B"
+  },
+  {
+   "heading": "Clinician Summary",
+   "text": "What does the USPSTF recommend? | For pregnant persons: Prescribe low-dose (81 mg/d) aspirin after 12 weeks of gestation to persons who are at high risk for preeclampsia. Grade B See “How to implement this recommendation?” for definition of high risk.\nTo whom does this recommendation apply? | Asymptomatic pregnant persons who are at high risk for preeclampsia and have no prior adverse events with low-dose aspirin. See “How to implement this recommendation?” for definition of high risk.\nWhat’s new? | This recommendation is consistent with the 2014 USPSTF recommendation. It is strengthened by new evidence from additional trials demonstrating reduced risks of perinatal mortality with aspirin use.\nHow to implement this recommendation? | - Assess Risk. Determine if a pregnant person is at high risk for preeclampsia when obtaining the patient medical history. Pregnant persons are at high risk for preeclampsia if they have 1 or more of the following risk factors: - History of preeclampsia - Multifetal gestation - Chronic hypertension - Pregestational type 1 or 2 diabetes - Kidney disease - Autoimmune disease (ie, systemic lupus erythematosus, antiphospholipid syndrome) Combinations of multiple moderate-risk factors may be also be used, such as nulliparity (having never given birth), obesity (ie, prepregnancy body mass index >30), family history of preeclampsia (ie, mother, sister), maternal age of 35 years or older, personal history factors (eg, low birth weight or small for gestational age, previous adverse pregnancy outcome, >10-year pregnancy interval), in vitro conception, and lower income. Black persons are associated with increased risk due to environmental, social, and historical inequities shaping health exposures, access to health care, and the unequal distribution of resources, not biological propensities. - Prescribe. If patient is at high risk for preeclampsia, prescribe low-dose aspirin (81 mg/d) after 12 weeks of gestation.\nHow often? | Once daily after 12 weeks of gestation\nWhat are other relevant USPSTF recommendations? | The USPSTF recommends that all women planning or capable of pregnancy take a daily supplement containing 0.4 to 0.8 mg (400 to 800 µg) of folic acid. This and other recommendations for pregnant persons are available at https://uspstf.ahrq.gov.\nWhere to read the full recommendation statement? | Visit the USPSTF website to read the full recommendation statement. This includes more details on the rationale of the recommendation, including benefits and harms; supporting evidence; and recommendations of others."
+  },
+  {
+   "heading": "Importance",
+   "text": "Preeclampsia is one of the most serious health problems that affect pregnant persons. It is a multisystem inflammatory syndrome that is often progressive but has an unclear etiology. Worldwide, preeclampsia is the second most common cause of maternal morbidity and mortality. It is a complication in approximately 4% of pregnancies in the US and contributes to both maternal and infant morbidity and mortality. Preeclampsia also accounts for 6% of preterm births and 19% of medically indicated preterm births in the US.\n\nThere are racial and ethnic disparities in the prevalence of and mortality from preeclampsia. Non-Hispanic Black women are at greater risk for developing preeclampsia than other women and experience higher rates of maternal and infant morbidity and perinatal mortality than other racial and ethnic groups. In the US, the rate of maternal death from preeclampsia is higher among non-Hispanic Black women than non-Hispanic White women. Disparities in risk factors for preeclampsia, access to early prenatal care, and obstetric interventions may account for some of the differences in prevalence and clinical outcomes. These disparities largely result from historical and current manifestations of structural racism that influence environmental exposures, access to health resources, and overall health status."
+  },
+  {
+   "heading": "USPSTF Assessment of Magnitude of Net Benefit",
+   "text": "The US Preventive Services Task Force (USPSTF) concludes with moderate certainty that there is a substantial net benefit of daily low-dose aspirin use to reduce the risk for preeclampsia, preterm birth, small for gestational age/intrauterine growth restriction, and perinatal mortality in pregnant persons at high risk for preeclampsia.\n\nSee Table 2 for more information on the USPSTF recommendation rationale and assessment. For more details on the methods the USPSTF uses to determine the net benefit, see the USPSTF Procedure Manual."
+  },
+  {
+   "heading": "Practice Considerations: Patient Population Under Consideration",
+   "text": "This recommendation applies to pregnant persons who are at high risk for preeclampsia and who have no prior adverse effects with or contraindications to low-dose aspirin."
+  },
+  {
+   "heading": "Practice Considerations: Definitions",
+   "text": "Preeclampsia is a disease defined by hypertension (defined as office-based blood pressure ≥140/90 mm Hg on 2 separate occasions during the second half of pregnancy [>20 weeks]), accompanied by proteinuria. Proteinuria is defined as a 24-hour urine collection containing greater than 300 mg protein, a single voided urine protein to creatinine ratio of 0.3 or greater, or a urine dipstick reading of 2+ (used only if other quantitative methods are not available). In the absence of proteinuria, preeclampsia is diagnosed as hypertension with any of the following: thrombocytopenia, impaired liver function, kidney insufficiency, pulmonary edema, or cerebral or visual disturbances."
+  },
+  {
+   "heading": "Practice Considerations: Assessment of Risk",
+   "text": "Risk factors of preeclampsia can be categorized into those obtained by medical history, clinical examination, laboratory tests, and imaging. Most clinicians use medical history to identify pregnant persons at increased risk. Predictive models that combine risk factors to identify pregnant persons at risk for preeclampsia, such as serum biomarkers, uterine artery Doppler ultrasonography, and clinical history and measures, have been developed. However, there is limited evidence from external validation and implementation studies to demonstrate sufficient accuracy of predictive models for clinical use.\n\nBased on the risk assessment approaches used in the studies included in this review and the broader literature on clinical risk factors for preeclampsia, a pragmatic approach for identifying individuals who are candidates for aspirin prophylaxis is outlined in Table 1. This approach may help to identify a patient population with an absolute risk for preeclampsia of at least 8%, which is consistent with the lowest preeclampsia incidence observed in control groups in studies reviewed by the USPSTF. Pregnant persons with 1 or more high-risk factors should receive low-dose aspirin. Pregnant persons with moderate-risk factors may also benefit from low-dose aspirin (Table 1). Clinicians should use clinical judgment in assessing the risk for preeclampsia and discuss the benefits and harms of low-dose aspirin use with their patients."
+  },
+  {
+   "heading": "Practice Considerations: Treatment or Intervention",
+   "text": "Interventions to manage preeclampsia, such as antihypertensive medication, early delivery, and magnesium sulfate treatment can reduce complications and mortality. The definitive treatment for preeclampsia is delivery of the placenta. However, manifestations of preeclampsia may take days or weeks to resolve, with some cases presenting in the postpartum period and requiring additional intervention. Evidence demonstrates that aspirin use reduces the risk of preeclampsia in high-risk populations."
+  },
+  {
+   "heading": "Practice Considerations: Timing and Dosage",
+   "text": "Effective dosages of low-dose aspirin range from 60 to 150 mg/d. Although studies did not evaluate a dosage of 81 mg/d, low-dose aspirin is available in the US as 81-mg tablets, which is a reasonable dose for prophylaxis in pregnant persons at high risk for preeclampsia.\n\nLow-dose aspirin use should be initiated after 12 weeks of gestation (studies most often initiated before 20 weeks of gestation)."
+  },
+  {
+   "heading": "Practice Considerations: Implementation",
+   "text": "Risk factors, based on medical history, may help guide clinicians and their patients in the decision to begin aspirin use (Table 1). Pregnant persons with 1 or more high-risk factors should receive low-dose aspirin. Pregnant persons with 2 or more moderate-risk factors may also benefit from low-dose aspirin (Table 1), but the evidence is less certain for this approach. Clinicians should use clinical judgment in assessing the risk for preeclampsia and discuss the benefits and harms of low-dose aspirin use with their patients. In October 2020, the US Food and Drug Administration released a safety drug communication warning that the use of nonsteroidal anti-inflammatory drugs around 20 weeks of gestation or later may cause rare but serious kidney problems in unborn infants, resulting in low levels of amniotic fluid. An exception to this warning is the use of an 81-mg dose of aspirin for certain pregnancy-related conditions under the direction of a health care clinician."
+  }
+ ]
+}

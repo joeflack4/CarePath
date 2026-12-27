@@ -1,0 +1,33 @@
+{
+ "id": "ncd-210.1",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "210.1",
+ "title": "Prostate Cancer Screening Tests",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=268&ncdver=2",
+ "published": "2006-06-19",
+ "version": "Version 2",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Prostate Cancer Screening Tests"
+  },
+  {
+   "heading": "Indications and Limitations of Coverage",
+   "text": "CIM 50-55\n\nCovered"
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: A. General",
+   "text": "Section 4103 of the Balanced Budget Act of 1997 provides for coverage of certain prostate cancer screening tests subject to certain coverage, frequency, and payment limitations. Medicare will cover prostate cancer screening tests/procedures for the early detection of prostate cancer. Coverage of prostate cancer screening tests includes the following procedures furnished to an individual for the early detection of prostate cancer:\n\n- Screening digital rectal examination; and\n- Screening prostate specific antigen blood test"
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: B. Screening Digital Rectal Examinations",
+   "text": "Screening digital rectal examinations are covered at a frequency of once every 12 months for men who have attained age 50 (at least 11 months have passed following the month in which the last Medicare-covered screening digital rectal examination was performed). Screening digital rectal examination means a clinical examination of an individual's prostate for nodules or other abnormalities of the prostate. This screening must be performed by a doctor of medicine or osteopathy (as defined in §1861(r)(1) of the Act), or by a physician assistant, nurse practitioner, clinical nurse specialist, or certified nurse midwife (as defined in §1861(aa) and §1861(gg) of the Act) who is authorized under State law to perform the examination, fully knowledgeable about the beneficiary's medical condition, and would be responsible for using the results of any examination performed in the overall management of the beneficiary's specific medical problem."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: C. Screening Prostate Specific Antigen Tests",
+   "text": "Screening prostate specific antigen tests are covered at a frequency of once every 12 months for men who have attained age 50 (at least 11 months have passed following the month in which the last Medicare-covered screening prostate specific antigen test was performed). Screening prostate specific antigen tests (PSA) means a test to detect the marker for adenocarcinoma of prostate. PSA is a reliable immunocytochemical marker for primary and metastatic adenocarcinoma of prostate. This screening must be ordered by the beneficiary's physician or by the beneficiary's physician assistant, nurse practitioner, clinical nurse specialist, or certified nurse midwife (the term \"attending physician\" is defined in §1861(r)(1) of the Act to mean a doctor of medicine or osteopathy and the terms \"physician assistant, nurse practitioner, clinical nurse specialist, or certified nurse midwife\" are defined in §1861(aa) and §1861(gg) of the Act) who is fully knowledgeable about the beneficiary's medical condition, and who would be responsible for using the results of any examination (test) performed in the overall management of the beneficiary's specific medical problem."
+  }
+ ]
+}

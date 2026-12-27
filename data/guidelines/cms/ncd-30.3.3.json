@@ -1,0 +1,29 @@
+{
+ "id": "ncd-30.3.3",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "30.3.3",
+ "title": "Acupuncture for Chronic Lower Back Pain (cLBP)",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=373&ncdver=1",
+ "published": "2020-01-21",
+ "version": "Version 1",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Item/Service Description: A. General",
+   "text": "Acupuncture is the selection and manipulation of specific acupuncture points by a variety of needling and non-needling techniques."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: B. Nationally Covered Indications",
+   "text": "Effective for services performed on or after January 21, 2020, CMS will cover acupuncture for Medicare patients with chronic Lower Back Pain (cLBP). Up to 12 visits in 90 days are covered for Medicare beneficiaries under the following circumstance:\n\n- For the purpose of this decision, cLBP is defined as:\n- Lasting 12 weeks or longer;\n- nonspecific, in that it has no identifiable systemic cause (i.e., not associated with metastatic, inflammatory, infectious, etc.disease);\n- not associated with surgery; and,\n- not associated with pregnancy.\n- An additional 8 sessions will be covered for those patients demonstrating an improvement.\n- No more than 20 acupuncture treatments may be administered annually\n- Treatment must be discontinued if the patient is not improving or is regressing.\n\nPhysicians (as defined in 1861(r)(1) of the Social Security Act (the Act) may furnish acupuncture in accordance with applicable state requirements.\n\nPhysician assistants (PAs), nurse practitioners (NPs)/clinical nurse specialists (CNSs) (as identified in 1861(aa)(5) of the Act), and auxiliary personnel may furnish acupuncture if they meet all applicable state requirements and have:\n\n- a masters or doctoral level degree in acupuncture or Oriental Medicine from a school accredited by the Accreditation Commission on Acupuncture and Oriental Medicine (ACAOM); and,\n- a current, full, active, and unrestricted license to practice acupuncture in a State, Territory, or Commonwealth (i.e. Puerto Rico) of the United States, or District of Columbia.\n\nAuxiliary personnel furnishing acupuncture must be under the appropriate level of supervision of a physician, PA, or NP/CNS required by our regulations at 42 CFR §§ 410.26 and 410.27."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: C. Nationally Non-Covered Indications",
+   "text": "All types of acupuncture including dry needling for any condition other than cLBP are non-covered by Medicare."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: D. Other",
+   "text": "N/A\n\n(This NCD last reviewed January 2020.)"
+  }
+ ]
+}

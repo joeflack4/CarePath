@@ -1,0 +1,57 @@
+{
+ "id": "uspstf-cognitive-impairment-in-older-adults-screening",
+ "collection": "guideline",
+ "source": "USPSTF",
+ "number": null,
+ "title": "Cognitive Impairment in Older Adults: Screening",
+ "url": "https://uspstf.ahrq.gov/uspstf/recommendation/cognitive-impairment-in-older-adults-screening",
+ "published": "2020-02-25",
+ "version": "2020",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Recommendation Summary",
+   "text": "Population | Recommendation | Grade\nOlder adults | The USPSTF concludes that the current evidence is insufficient to assess the balance of benefits and harms of screening for cognitive impairment in older adults. | I"
+  },
+  {
+   "heading": "Clinician Summary",
+   "text": "What does the USPSTF recommend? | For asymptomatic, community-dwelling adults 65 years and older: I statement The USPSTF found that the evidence is insufficient to assess the balance of benefits and harms of screening for cognitive impairment in older adults. More research is needed.\nTo whom does this recommendation apply? | Community-dwelling adults 65 years and older without recognized signs or symptoms of cognitive impairment. It does not apply to persons who are hospitalized or living in institutions such as nursing homes.\nWhat's new? | This recommendation is consistent with the 2014 USPSTF statement\nHow to implement this recommendation? | There is insufficient evidence to recommend for or against screening for cognitive impairment. Clinicians should remain alert to early signs or symptoms of cognitive impairment (eg, problems with memory or language) and evaluate as appropriate.\nWhere to read the full recommendation statement? | Visit the USPSTF website (https://uspstf.ahrq.gov) to read the full recommendation statement. This includes more details on the rationale of the recommendation, including benefits and harms; supporting evidence; and recommendations of others."
+  },
+  {
+   "heading": "Importance",
+   "text": "According to the American Psychiatric Association’s Diagnostic and Statistical Manual of Mental Disorders (Fifth Edition) (DSM-5), dementia (also known as major neurocognitive disorder) is defined by a significant decline in 1 or more cognitive domains that interferes with a person’s independence in daily activities. The 6 cognitive domains identified in the DSM-5 are complex attention, executive function, learning and memory, language, perceptual motor function, and social cognition. Dementia affects an estimated 2.4 to 5.5 million persons in the United States, and its prevalence increases with age. Dementia affects an estimated 3.2% of persons aged 65 to 74 years, 9.9% of those aged 75 to 84 years, and 29.3% of those 85 years or older.\n\nMild cognitive impairment (MCI) differs from dementia in that the impairment is not severe enough to interfere with independent daily functioning. Some persons with MCI may progress to dementia, while some do not. One systematic review found that 32% of persons with MCI develop dementia over 5 years. However, studies have also shown that between 10% and 40% of persons with MCI may return to normal cognition over approximately 4 to 5 years. The prevalence of MCI is difficult to estimate, in part because of differing diagnostic criteria, leading to a wide range of prevalence estimates (3%-42%) in adults 65 years or older. In this recommendation statement, “cognitive impairment” refers to both dementia and MCI."
+  },
+  {
+   "heading": "USPSTF Assessment of Magnitude of Net Benefit",
+   "text": "The US Preventive Services Task Force (USPSTF) concludes that the evidence is lacking, and the balance of benefits and harms of screening for cognitive impairment cannot be determined (Table)."
+  },
+  {
+   "heading": "Practice Considerations: Patient Population Under Consideration",
+   "text": "This recommendation applies to community-dwelling older adults 65 years or older, without recognized signs or symptoms of cognitive impairment. Early detection and diagnosis of dementia through the assessment of signs and symptoms recognized by the patient, family, or clinician, which may be subtle, are not considered screening and are therefore not the focus of this recommendation."
+  },
+  {
+   "heading": "Practice Considerations: Assessment of Risk",
+   "text": "Increasing age is the strongest known risk factor for cognitive impairment. The ε4 allele of the apolipoprotein E (apoE) gene is a reported risk factor for Alzheimer disease in white and Asian populations. Other risk factors include cardiovascular risk factors (eg, diabetes, hypertension, or hypercholesterolemia), depression, physical frailty, low education level, and low social support level. Several dietary and lifestyle factors have been reported as associated with decreased risk of cognitive impairment. These include adequate folic acid intake, low saturated fat intake, higher longer-chain omega-3 fatty acid intake, high fruit and vegetable intake, the Mediterranean diet, moderate alcohol intake (1 to 6 drinks per week vs abstention), higher educational attainment, cognitive engagement, social engagement, and higher physical activity levels."
+  },
+  {
+   "heading": "Practice Considerations: Screening Tests",
+   "text": "Many different brief screening tests for cognitive impairment are available. Screening tests generally include asking patients to perform a series of tasks that assess 1 or more domains of cognitive function. These tests are not intended to diagnose MCI or dementia. A positive screening test result should lead to additional testing that can include blood tests, radiology examinations, and a medical and neuropsychologic evaluation to confirm the diagnosis of dementia and determine its subtype.\n\nThe most well-studied screening instrument is the Mini-Mental State Examination (MMSE). Other screening instruments include the clock drawing test (CDT), Memory Impairment Screen (MIS)/MIS by Telephone (MIS-T), Mental Status Questionnaire (MSQ), Mini-Cog verbal fluency, 8-Item Informant Interview (AD8), Functional Activities Questionnaire (FAQ), 7-Minute Screen (7MS), Abbreviated Mental Test (AMT), Montreal Cognitive Assessment (MoCA), St. Louis University Mental Status Examination (SLUMS), Telephone Instrument for Cognitive Status (TICS), and Informant Questionnaire on Cognitive Decline in the Elderly (IQCODE). For more information on all screening instruments reviewed by the USPSTF, see the full evidence report."
+  },
+  {
+   "heading": "Practice Considerations: Treatment and Interventions",
+   "text": "Treatment of cognitive impairment may focus on one or more signs and symptoms, including cognition, quality of life, mood, and behavioral impairments.\n\nSeveral pharmacologic and nonpharmacologic interventions aim to slow, prevent, or reverse cognitive impairment; stabilize or improve functional performance; improve caregiver burden and depression; or improve patient, caregiver, and clinician decision-making. Pharmacologic treatments approved by the US Food and Drug Administration for Alzheimer disease include acetylcholinesterase inhibitors (AChEIs) and memantine. Nonpharmacologic interventions include cognitive training, cognitive rehabilitation, cognitive stimulation interventions, exercise, peer support, psychoeducation, and care management."
+  },
+  {
+   "heading": "Practice Considerations: Suggestions for Practice Regarding the I Statement: Potential Preventable Burden",
+   "text": "Dementia affects an estimated 2.4 to 5.5 million persons in the United States, and its prevalence increases with age. Dementia affects an estimated 9.9% of persons aged 75 to 84 years and 29.3% of those 85 years or older. Subjective memory issues are common in adults, with studies showing that approximately 50% to 75% of adults have at least minor concerns about their memory.\n\nAlthough there is insufficient evidence to recommend for or against screening for cognitive impairment, there may be important reasons to identify cognitive impairment early. Burdens of cognitive impairment include direct effects on the patient (eg, loss of function and relationships, financial misjudgments, and nonadherence with recommended therapies), direct effects on caregivers (eg, burden and depression), and effects on society (eg, costs of care). Early detection of cognitive impairment can allow for identification and treatment of reversible causes, may help clinicians anticipate problems patients may have in understanding and adhering to medical treatment plans, and may also be useful by providing a basis for advance planning on the part of patients and families. Clinicians should remain alert to early signs or symptoms of cognitive impairment (eg, problems with memory or language) and evaluate the individual as appropriate. However, none of the potential benefits of screening have been clearly demonstrated in clinical trials."
+  },
+  {
+   "heading": "Practice Considerations: Suggestions for Practice Regarding the I Statement: Potential Harms",
+   "text": "Evidence about the harms of screening is limited. One potential harm is labeling a person with an illness that is typically progressive and for which treatment appears to have limited effectiveness. Some studies have shown higher stress, greater depression, and lower quality of life in persons aware of a diagnosis of cognitive impairment, while others have found no such association. Evidence about the effects of false-positive results is limited. AChEIs are associated with harms, some of which are serious, including central nervous system disturbances, bradycardia, and falls. Evidence about the harms of nonpharmacologic interventions is limited, but these harms are assumed to be small."
+  },
+  {
+   "heading": "Practice Considerations: Suggestions for Practice Regarding the I Statement: Current Practice",
+   "text": "Most commonly, evaluation for or diagnosis of cognitive impairment occurs as a result of patient- or caregiver-reported concerns or symptoms, or clinician’s suspicion. As many as 29% to 76% of patients with dementia are unrecognized in the primary care setting. In 2011, Medicare added detection of cognitive impairment to its annual wellness visit. The Centers for Medicare & Medicaid Services recommend assessing a patient’s cognitive function by direct observation; considering information and concerns reported by the patient, family members, friends, caregivers, and others; and, if deemed appropriate, using a brief validated, structured cognitive assessment tool."
+  }
+ ]
+}

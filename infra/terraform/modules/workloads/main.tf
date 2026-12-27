@@ -111,7 +111,7 @@ resource "time_sleep" "pod_identity" {
 }
 
 resource "kubernetes_deployment_v1" "workload" {
-  for_each = var.workloads
+  for_each = { for name, workload in var.workloads : name => workload if !workload.identity_only }
 
   metadata {
     name      = each.key
@@ -243,7 +243,7 @@ resource "kubernetes_deployment_v1" "workload" {
             }
           }
 
-          # Health: asked over HTTP if there's a path, else whether the port takes a connection
+          # Health: asked over HTTP if there's a path, by a command if there's one, else whether the port takes a connection
           liveness_probe {
             dynamic "http_get" {
               for_each = each.value.health_path == null ? [] : [each.value.health_path]
@@ -253,14 +253,20 @@ resource "kubernetes_deployment_v1" "workload" {
               }
             }
             dynamic "tcp_socket" {
-              for_each = each.value.health_path == null ? [1] : []
+              for_each = each.value.health_path == null && each.value.probe_command == null ? [1] : []
               content {
                 port = coalesce(each.value.health_port, each.value.port)
               }
             }
+            dynamic "exec" {
+              for_each = each.value.probe_command == null ? [] : [each.value.probe_command]
+              content {
+                command = exec.value
+              }
+            }
             initial_delay_seconds = 60
-            period_seconds        = 20
-            timeout_seconds       = 10
+            period_seconds        = each.value.probe_command == null ? 20 : 60 # A command may take a while, and much CPU
+            timeout_seconds       = each.value.probe_command == null ? 10 : 30
             failure_threshold     = 6
           }
 
@@ -273,14 +279,20 @@ resource "kubernetes_deployment_v1" "workload" {
               }
             }
             dynamic "tcp_socket" {
-              for_each = each.value.health_path == null ? [1] : []
+              for_each = each.value.health_path == null && each.value.probe_command == null ? [1] : []
               content {
                 port = coalesce(each.value.health_port, each.value.port)
               }
             }
+            dynamic "exec" {
+              for_each = each.value.probe_command == null ? [] : [each.value.probe_command]
+              content {
+                command = exec.value
+              }
+            }
             initial_delay_seconds = 5
-            period_seconds        = 10
-            timeout_seconds       = 10
+            period_seconds        = each.value.probe_command == null ? 10 : 30
+            timeout_seconds       = each.value.probe_command == null ? 10 : 30
             failure_threshold     = 3
           }
         }

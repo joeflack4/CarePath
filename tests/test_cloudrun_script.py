@@ -13,7 +13,16 @@ pytestmark = pytest.mark.skipif(not all(map(shutil.which, ("bash", "jq", "openss
 
 GCLOUD = r"""#!/usr/bin/env bash
 # Keeps what is deployed, and answers "describe" from it
-if [ "$2" = "deploy" ]; then
+echo "$*" >> "$KEPT/calls"
+if [ "$2 $3" = "services replace" ]; then
+  cp "$4" "$KEPT/hub.json"
+elif [ "$2 $3" = "services set-iam-policy" ]; then
+  cp "$5" "$KEPT/hub.policy"
+elif [ "$1 $2" = "builds submit" ]; then
+  :
+elif [ "$2 $3" = "services list" ]; then
+  echo "found"
+elif [ "$2" = "deploy" ]; then
   printf '%s\n' "$@" > "$KEPT/$3.args"
   while [ $# -gt 0 ]; do if [ "$1" = "--env-vars-file" ]; then cp "$2" "$KEPT/last.env"; fi; shift; done
 elif [[ "$*" == *"--format json"* ]]; then
@@ -32,8 +41,8 @@ def run(tmp_path):
         (tmp_path / "bin" / name).write_text(text)
         (tmp_path / "bin" / name).chmod(0o755)
 
-    def call(action, target, image="", cwd=ROOT, **extra):
-        return subprocess.run(["bash", "scripts/cloudrun.sh", action, target, image], cwd=cwd, capture_output=True, text=True, timeout=30, env={
+    def call(action, target, image="", airflow="", cwd=ROOT, **extra):
+        return subprocess.run(["bash", "scripts/cloudrun.sh", action, target, image, airflow], cwd=cwd, capture_output=True, text=True, timeout=30, env={
             **os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "KEPT": str(tmp_path), "PROJECT_ID": "p", "PROJECT_NUMBER": "1",
             "REGION": "r", "RUNTIME_SA": "app@p", "BUILDER_SA": "builder@p", "GITHUB_ACTIONS": "true", "GITHUB_OUTPUT": str(tmp_path / "output"),
             "AWS_AGENTS_URL": "", "APP_ON_AWS_URL": "", **extra})
@@ -163,3 +172,109 @@ def test_the_addresses_on_aws_change_nothing_for_the_others(run, target):
                  [a for a in args if "tmp" not in a]) for _, args, env in (agents, app)]
     before = deployed()
     assert deployed(AWS_AGENTS_URL="https://other", APP_ON_AWS_URL="https://other") == before
+
+
+@pytest.fixture
+def with_hub(tmp_path):
+    """A copy of the script and its files with the live site's data hub switched on, or a deployment placed as the test says."""
+    def make(target="cloudrun", runs_on=None, enabled=True):
+        root = tmp_path / f"hub-{target}-{enabled}-{'-'.join((runs_on or {}).values())}"
+        for name in ("scripts/cloudrun.sh", "config.yaml", "deploy/hub-service.jq"):
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / name, root / name)
+        changed = json.loads(json.dumps(TARGETS))
+        changed[target]["ingestion"]["enabled"] = enabled
+        changed["aws"]["enabled"] = True
+        changed[target]["runs_on"].update(runs_on or {})
+        (root / "deploy" / "targets.json").write_text(json.dumps(changed))
+        return root
+    return make
+
+
+HUB = TARGETS["cloudrun"]["ingestion"]
+HUB_URL = f"https://{HUB['service']}-1.r.run.app"
+
+
+def calls(run):
+    file = run.folder / "calls"
+    return file.read_text().splitlines() if file.exists() else []
+
+
+@pytest.mark.parametrize("target", ["staging", "uat", "cloudrun"])
+def test_with_the_data_hub_off_nothing_of_it_is_deployed(run, target):
+    done = run.call("hub", target)
+    assert done.returncode == 0 and "ingestion is off" in done.stdout and not calls(run)
+    if target == "staging":  # Its app takes its keys from its agent service
+        run("agents", target, "", TARGETS[target]["agents"]["service"])
+    _, args, env = run("deploy", target)
+    assert "HUB_URL" not in env and "HUB_APP_KEY" not in " ".join(args)
+
+
+def test_the_data_hub_is_one_instance_that_only_the_app_may_call(run, with_hub):
+    done = run.call("hub", "cloudrun", "hub-image", "airflow-image", cwd=with_hub(), GITHUB_OUTPUT=str(run.folder / "hub.out"))
+    assert done.returncode == 0, done.stderr
+    service = json.loads((run.folder / "hub.json").read_text())
+    template = service["spec"]["template"]
+    notes, spec = template["metadata"]["annotations"], template["spec"]
+    containers = {one["name"]: one for one in spec["containers"]}
+    assert service["metadata"]["name"] == HUB["service"] and spec["serviceAccountName"] == f"{HUB['identity']}@p.iam.gserviceaccount.com"
+    assert service["metadata"]["annotations"]["run.googleapis.com/invoker-iam-disabled"] == "false"
+    assert notes["autoscaling.knative.dev/maxScale"] == "1" and "autoscaling.knative.dev/minScale" not in notes
+    assert notes["run.googleapis.com/cpu-throttling"] == "false" and notes["run.googleapis.com/startup-cpu-boost"] == "true"
+    assert json.loads(notes["run.googleapis.com/container-dependencies"]) == {"hub": ["kafka"], "airflow": ["postgres", "kafka"]}
+    assert set(containers) == {"hub", "kafka", "airflow", "postgres"} and all("startupProbe" in one for one in containers.values())
+    assert [name for name, one in containers.items() if "ports" in one] == ["hub"] and containers["hub"]["ports"] == [{"containerPort": 8010}]
+    assert (containers["hub"]["image"], containers["airflow"]["image"], containers["airflow"]["args"]) == ("hub-image", "airflow-image", ["all"])
+    # Money: 2 vCPU and 4 GiB in all. Ask Joe before raising them
+    assert sum(int(one["resources"]["limits"]["cpu"].removesuffix("m")) for one in containers.values()) == 2000
+    assert sum(int(one["resources"]["limits"]["memory"].removesuffix("Mi")) for one in containers.values()) == 4096
+
+    env = {name: {e["name"]: e.get("value", e.get("valueFrom")) for e in one["env"]} for name, one in containers.items()}
+    assert env["hub"]["HUB_KAFKA_KEEPS"] == "false" and env["hub"]["HUB_MLLP_PORT"] == "0" and env["hub"]["HUB_KAFKA"] == "localhost:9092"
+    for name, setting in (("hub", "HUB_DATABASE_URL"), ("hub", "HUB_APP_KEY"), ("airflow", "HUB_DATABASE_URL")):
+        secret, version = HUB["secrets"][setting].split(":")
+        assert env[name][setting] == {"secretKeyRef": {"name": secret, "key": version}}
+    assert "HUB_APP_KEY" not in env["airflow"]
+    # Its Airflow has no sign-in, so nobody has a password or key of it to keep
+    assert env["airflow"]["AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS"] == "true" and env["airflow"]["HUB_KAFKA"] == "localhost:9092"
+
+    assert json.loads((run.folder / "hub.policy").read_text()) == {"bindings": [{"role": "roles/run.invoker", "members": ["serviceAccount:app@p"]}]}
+    assert not any("allUsers" in call or "builds" in call or "no-invoker-iam-check" in call for call in calls(run))
+    assert (run.folder / "hub.out").read_text() == "hub_image=hub-image\nairflow_image=airflow-image\n"
+
+
+def test_without_images_the_data_hubs_are_built_first(run, with_hub):
+    done = run.call("hub", "cloudrun", cwd=with_hub(), GITHUB_SHA="abc")
+    assert done.returncode == 0, done.stderr
+    build = calls(run)[0]
+    images = [f"r-docker.pkg.dev/p/cloud-run-source-deploy/{name}:abc" for name in ("carepath-hub", "carepath-hub-airflow")]
+    assert build.startswith("builds submit . --config deploy/cloudbuild-hub.yaml") and "serviceAccounts/builder@p" in build
+    assert f"_IMAGE={images[0]},_AIRFLOW_IMAGE={images[1]}" in build
+    assert run.call("hub", "cloudrun", "only-one", cwd=with_hub()).returncode != 0
+
+
+def test_the_app_is_told_of_its_data_hub(run, with_hub):
+    _, args, env = run("deploy", "cloudrun", cwd=with_hub())
+    _, before_args, before = run("deploy", "cloudrun")
+    assert env.pop("HUB_URL") == HUB_URL and env == before
+    added = f",HUB_APP_KEY={HUB['secrets']['HUB_APP_KEY']}"
+    assert after(args, "--set-secrets") == after(before_args, "--set-secrets") + added
+
+
+def test_off_closes_the_data_hub_too(run, with_hub):
+    done = run.call("off", "cloudrun", cwd=with_hub())
+    assert done.returncode == 0, done.stderr
+    assert any(call.startswith(f"run services update {HUB['service']} ") and "--ingress internal" in call for call in calls(run))
+
+
+def test_a_data_hub_on_eks_is_none_of_cloud_runs_business(run, with_hub):
+    root = with_hub("aws", {"app": "cloudrun", "agents": "cloudrun", "ingestion": "eks"})
+    done = run.call("hub", "aws", cwd=root)
+    assert done.returncode == 0 and "runs on EKS" in done.stdout and not calls(run)
+    _, args, env = run("deploy", "aws", cwd=root)
+    assert "HUB_URL" not in env and "HUB_APP_KEY" not in " ".join(args)
+
+
+def test_an_app_on_eks_cannot_have_a_data_hub_on_cloud_run(run, with_hub):
+    done = run.call("hub", "aws", cwd=with_hub("aws", {"app": "eks"}))
+    assert done.returncode != 0 and "set runs_on.ingestion" in done.stdout and not calls(run)

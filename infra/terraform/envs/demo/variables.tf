@@ -33,6 +33,18 @@ variable "agents_run_on" {
   default     = null
 }
 
+# The data hub (docs/design-data-hub.md): where it runs, and whether it does. null: as targets.json
+variable "ingestion_runs_on" {
+  description = "cloudrun or eks"
+  type        = string
+  default     = null
+}
+
+variable "ingestion_enabled" {
+  type    = bool
+  default = null
+}
+
 variable "mongodb" {
   description = "in_cluster: a MongoDB pod with a disk. external: the cluster that MONGODB_URI names, such as Atlas. null: as targets.json"
   type        = string
@@ -110,8 +122,9 @@ variable "node_instance_types" {
 }
 
 variable "node_desired_size" {
-  type    = number
-  default = 1
+  description = "null: 1, or 2 with the data hub on EKS"
+  type        = number
+  default     = null
 }
 
 variable "node_min_size" {
@@ -120,8 +133,9 @@ variable "node_min_size" {
 }
 
 variable "node_max_size" {
-  type    = number
-  default = 2
+  description = "null: 2, or 3 with the data hub on EKS"
+  type        = number
+  default     = null
 }
 
 variable "node_capacity_type" {

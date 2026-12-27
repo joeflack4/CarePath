@@ -1,0 +1,12 @@
+# Builds the data hub's two images from the one Dockerfile, in Cloud Build. scripts/cloudrun.sh runs it, only for a target whose
+# ingestion is on. It runs as the builder account that the app's own build uses, which may push to Artifact Registry
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, --target, hub, --tag, "${_IMAGE}", .]
+  - name: gcr.io/cloud-builders/docker
+    args: [build, --target, hub-airflow, --tag, "${_AIRFLOW_IMAGE}", .]
+images: ["${_IMAGE}", "${_AIRFLOW_IMAGE}"]
+options:
+  logging: CLOUD_LOGGING_ONLY  # Needed with an account of our own
+  env: [DOCKER_BUILDKIT=1]  # Builds only the stages that the target needs, not every one before it
+timeout: 1500s

@@ -50,6 +50,11 @@ def aws_target() -> Dict[str, Any]:
     return json.loads(TARGETS_FILE.read_text())["aws"]
 
 
+def hub_on_aws(target: Dict[str, Any]) -> bool:
+    """Whether the data hub runs on AWS: switched on, and on EKS."""
+    return bool(target.get("ingestion", {}).get("enabled")) and target.get("runs_on", {}).get("ingestion") == "eks"
+
+
 def needed(target: Dict[str, Any]) -> Dict[str, str]:
     """The settings, and their parameters, that what runs on AWS reads. As envs/demo/main.tf picks them."""
     runs_on = target.get("runs_on", {})
@@ -59,11 +64,14 @@ def needed(target: Dict[str, Any]) -> Dict[str, str]:
         services += ["db-api", "chat-api"] + (["mongo"] if target.get("mongodb", "in_cluster") == "in_cluster" else [])
     if agents:
         services += ["agents-api", "agents-worker", "temporal"]
+    hub = hub_on_aws(target)
+    if hub:
+        services += ["hub", "airflow", "ingestion-db-init"]
     hugging_face = app and target.get("env", {}).get("DEFAULT_LLM_MODE", "hosted") != "mock"
     listed = json.loads(SECRETS_FILE.read_text())["services"]
     names = parameters()
     return {setting: names[setting] for service in services for setting in listed[service]
-            if setting != "HF_API_TOKEN" or hugging_face}
+            if (setting != "HF_API_TOKEN" or hugging_face) and (setting != "HUB_APP_KEY" or hub)}
 
 
 def where() -> List[str]:

@@ -169,6 +169,59 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
   - **How it was set up,** once: `python scripts/setup_agent_service.py uat`, then `cloudrun`, with the app's Python. `--dry-run` shows what it would do.
 - **Recorded runs** come with the app. `python evals/agent_runs.py --repeat 5 --save` records a new set.
 
+## The data hub
+
+The [data hub](design-data-hub.md) is off for every target (`ingestion.enabled` in [`deploy/targets.json`](../deploy/targets.json)), and nothing of it has been
+deployed yet.
+
+When it's on and `runs_on.ingestion` is `cloudrun`, the Deploy workflow runs `scripts/cloudrun.sh hub TARGET` before the app:
+
+- **Images:** `hub` and `hub-airflow`, built from the one `Dockerfile` in Cloud Build ([`cloudbuild-hub.yaml`](../deploy/cloudbuild-hub.yaml)) as the builder
+  account. Staging builds them, and UAT and the live site run the same ones.
+- **One service, one instance,** made from [`hub-service.jq`](../deploy/hub-service.jq): the hub's API, Kafka, Airflow (all parts in one container) and a
+  Postgres for Airflow's own tables. 2 vCPU and 4 GiB in all. No instance runs while nobody uses it, and there's never more than one. The CPU stays allocated
+  while the instance is up, since Airflow works between requests. A cold start takes about a minute or two, and Kafka and Airflow start empty.
+- **Closed:** Google refuses a request without the identity of the app's runtime account before an instance starts. That account alone has `roles/run.invoker`
+  on the service; the script replaces the whole policy at each deploy. The hub also asks for its key.
+- **The app** gets `HUB_URL` and the secret `HUB_APP_KEY`. `scripts/cloudrun.sh off TARGET` closes the hub too. Switching only `ingestion.enabled` off leaves
+  the old service there, closed and idle: delete it in the console.
+
+### What it costs
+
+Prices and free allowance from [Google's pricing page](https://cloud.google.com/run/pricing), read 2026-12-27 (us-central1, instance-based billing):
+$0.000018 for a vCPU-second, $0.000002 for a GiB-second, and each month 240,000 vCPU-seconds and 450,000 GiB-seconds free for the billing account.
+
+| | |
+|---|---|
+| An hour of the instance (2 vCPU, 4 GiB) | about $0.16 |
+| What the free allowance covers | about 31 hours a month (memory runs out first; CPU would last 33) |
+| The app's cap, `HUB_MINUTES_PER_DAY` = 60 in [`config.yaml`](../config.yaml) | at most 31 hours in a month of 31 days: just inside the free allowance |
+| If it ran all month | about $110 more |
+
+The cap counts 16 minutes for each start, for the minutes that the instance stays up after its last call. The margin is small: another service on the same
+billing account with instance-based billing, or the extra CPU at each start, takes it past the allowance by cents. A rollback or a deploy starts an instance
+that the cap doesn't count. The images in Artifact Registry (Airflow's is large) and the builds may add cents. **The CPU, the memory, the one instance and the
+cap are money: ask Joe before raising any of them.**
+
+### Turning it on, once
+
+For the live site (`cloudrun`); UAT and staging have names of their own in `targets.json`. The account's owner does this.
+
+```bash
+P=portfolio-demos-517703
+gcloud iam service-accounts create carepath-hub-runtime --project $P
+# A Postgres database of its own in Neon. Its pooled address, pasted when asked
+read -rsp "Address: " U && printf %s "$U" | gcloud secrets create carepath-hub-database-url --project $P --data-file=- ; unset U
+openssl rand -hex 32 | tr -d '\n' | gcloud secrets create carepath-hub-app-key --project $P --data-file=-
+for S in carepath-hub-database-url carepath-hub-app-key; do
+  gcloud secrets add-iam-policy-binding $S --project $P --member serviceAccount:carepath-hub-runtime@$P.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor
+done
+gcloud secrets add-iam-policy-binding carepath-hub-app-key --project $P --member serviceAccount:carepath-runtime@$P.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor
+```
+
+The workflow's account must also be able to start a Cloud Build as the builder account, run a service as `carepath-hub-runtime`, and set that service's IAM
+policy. Whether it already can is only known at the first deploy. Then set `"enabled": true` under `ingestion`, merge, and ask Joe before the deploy.
+
 ## MongoDB and Postgres
 
 What is kept where, and how to switch each on or off: [databases.md](databases.md).

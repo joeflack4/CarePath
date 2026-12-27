@@ -2,18 +2,21 @@
 # Deploys one target of deploy/targets.json to Cloud Run, or closes it.
 #   scripts/cloudrun.sh deploy TARGET [IMAGE]   without IMAGE, builds one from this folder
 #   scripts/cloudrun.sh agents TARGET [IMAGE]   deploys its copy of the agent service, from agents/. Before the app
-#   scripts/cloudrun.sh off TARGET              closes both to the internet. Nothing is deleted
+#   scripts/cloudrun.sh hub TARGET [IMAGE AIRFLOW_IMAGE]   deploys its data hub, if ingestion is on. Before the app. Without images, builds them
+#   scripts/cloudrun.sh off TARGET              closes them all to the internet. Nothing is deleted
 #   scripts/cloudrun.sh previous TARGET         prints the image that worked before the one it runs now
 # runs_on of the target says which of the two parts are on Cloud Run (both, unless it says otherwise):
 #   agents "aws": no agent service here, and the app gets AGENT_SERVICE_URL from AWS_AGENTS_URL
 #   app "eks": no app here ("deploy" refuses), and the agent service calls the app at APP_ON_AWS_URL
+#   ingestion "eks": no hub here, and the app here isn't told of one
 # Needs PROJECT_ID, PROJECT_NUMBER, REGION, RUNTIME_SA and BUILDER_SA. In GitHub Actions it sets the outputs
-# "url" and "image", or "agents_image". Used by the workflows deploy.yml, deploy-copy.yml and rollback.yml.
+# "url" and "image", "agents_image", or "hub_image" and "airflow_image". Used by the workflows deploy.yml, deploy-copy.yml and rollback.yml.
 set -euo pipefail
 
 ACTION="$1"
 TARGET="$2"
 IMAGE="${3:-}"
+AIRFLOW_IMAGE="${4:-}"
 SERVICE="$(jq -er --arg t "$TARGET" '.[$t].service' deploy/targets.json)"
 WHERE=(--project "$PROJECT_ID" --region "$REGION")
 
@@ -28,8 +31,14 @@ fi
 # Empty unless this target's agents run in the agent service. Without it, the app uses its own loop
 AGENTS="$(jq -r --arg t "$TARGET" '.[$t].agents | select(.enabled) | .service' deploy/targets.json)"
 
+# The data hub's service, empty unless this target's ingestion is on. HUB: the same, if it runs on Cloud Run
+INGESTION="$(jq -r --arg t "$TARGET" '.[$t].ingestion | select(.enabled) | .service' deploy/targets.json)"
+INGESTION_ON="$(jq -r --arg t "$TARGET" '.[$t].runs_on.ingestion // "cloudrun"' deploy/targets.json)"
+HUB=""
+if [ -n "$INGESTION" ] && [ "$INGESTION_ON" = "cloudrun" ]; then HUB="$INGESTION"; fi
+
 if [ "$ACTION" = "off" ]; then
-  for NAME in "$SERVICE" $(jq -r --arg t "$TARGET" '.[$t].agents.service // empty' deploy/targets.json); do
+  for NAME in "$SERVICE" $(jq -r --arg t "$TARGET" '.[$t].agents.service // empty' deploy/targets.json) $INGESTION; do
     FOUND="$(gcloud run services list "${WHERE[@]}" --filter "metadata.name=$NAME" --format 'value(metadata.name)')"
     if [ -z "$FOUND" ]; then echo "$NAME isn't deployed"; continue; fi
     gcloud run services update "$NAME" "${WHERE[@]}" --ingress internal --quiet
@@ -52,6 +61,38 @@ if [ "$ACTION" = "previous" ]; then
     [sort_by(.metadata.creationTimestamp) | reverse[]
       | select(any(.status.conditions[]; .type == "Ready" and .status == "True")) | .spec.containers[0].image
       | select(. != $now)][0] // error("There is no earlier version")'
+  exit 0
+fi
+
+# The data hub: one instance that holds the hub's API, Kafka, Airflow and the Postgres for Airflow's own tables. It starts with a visit
+# and stops when idle. Only the app's Google identity may call it: anyone else is refused before an instance starts
+deploy_hub() {
+  if [ -n "$IMAGE$AIRFLOW_IMAGE" ] && { [ -z "$IMAGE" ] || [ -z "$AIRFLOW_IMAGE" ]; }; then echo "::error::Give both images, or neither"; exit 1; fi
+  if [ -z "$IMAGE" ]; then
+    local repository="$REGION-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy" tag="${GITHUB_SHA:-$(git rev-parse HEAD)}"
+    IMAGE="$repository/carepath-hub:$tag"
+    AIRFLOW_IMAGE="$repository/carepath-hub-airflow:$tag"
+    gcloud builds submit . --config deploy/cloudbuild-hub.yaml --substitutions "_IMAGE=$IMAGE,_AIRFLOW_IMAGE=$AIRFLOW_IMAGE" \
+      --service-account "projects/$PROJECT_ID/serviceAccounts/$BUILDER_SA" --project "$PROJECT_ID" --suppress-logs --quiet
+  fi
+  # Money: the CPU and memory limits (2 vCPU and 4 GiB in all) and the one instance are what the hub costs. Ask Joe before raising them
+  jq --arg t "$TARGET" --arg name "$HUB" --arg identity "$(jq -er --arg t "$TARGET" '.[$t].ingestion.identity' deploy/targets.json)@$PROJECT_ID.iam.gserviceaccount.com" \
+    --arg image "$IMAGE" --arg airflow "$AIRFLOW_IMAGE" -f deploy/hub-service.jq deploy/targets.json > "$ENV_FILE"
+  gcloud run services replace "$ENV_FILE" "${WHERE[@]}" --quiet
+  # The whole policy, so that nobody else stays in it
+  jq -n --arg member "serviceAccount:$RUNTIME_SA" '{bindings: [{role: "roles/run.invoker", members: [$member]}]}' > "$ENV_FILE.new"
+  gcloud run services set-iam-policy "$HUB" "$ENV_FILE.new" "${WHERE[@]}" --quiet
+  printf 'hub_image=%s\nairflow_image=%s\n' "$IMAGE" "$AIRFLOW_IMAGE" >> "${GITHUB_OUTPUT:-/dev/null}"
+  echo "Deployed $HUB, closed to all but $RUNTIME_SA"
+}
+
+if [ "$ACTION" = "hub" ]; then
+  if [ -z "$INGESTION" ]; then echo "$TARGET has no data hub: ingestion is off"; exit 0; fi
+  if [ -z "$HUB" ]; then echo "The data hub of $TARGET runs on EKS: no hub service on Cloud Run"; exit 0; fi
+  if [ "$APP_ON" = "eks" ]; then echo "::error::With the app on EKS, set runs_on.ingestion of $TARGET to eks"; exit 1; fi
+  ENV_FILE="$(mktemp)"
+  trap 'rm -f "$ENV_FILE" "$ENV_FILE.new"' EXIT
+  deploy_hub
   exit 0
 fi
 
@@ -142,6 +183,12 @@ elif [ -n "$AGENTS" ]; then
   SECRETS="$SECRETS$(jq -r --arg t "$TARGET" '.[$t].agents.secrets
     | ",AGENT_SERVICE_APP_KEY=\(.AGENTS_APP_KEY),AGENT_SERVICE_PASS_KEY=\(.AGENTS_PASS_KEY)"' deploy/targets.json)"
   SECRETS="${SECRETS#,}"
+fi
+# The data hub's address and key. The key is the same secret that the hub reads
+if [ -n "$HUB" ]; then
+  jq --arg url "https://$HUB-$PROJECT_NUMBER.$REGION.run.app" '. + {HUB_URL: $url}' "$ENV_FILE" > "$ENV_FILE.new"
+  mv "$ENV_FILE.new" "$ENV_FILE"
+  SECRETS="${SECRETS:+$SECRETS,}HUB_APP_KEY=$(jq -er --arg t "$TARGET" '.[$t].ingestion.secrets.HUB_APP_KEY' deploy/targets.json)"
 fi
 if [ -n "$SECRETS" ]; then SECRET_ARGS=(--set-secrets "$SECRETS"); else SECRET_ARGS=(--clear-secrets); fi
 if [ -n "$IMAGE" ]; then

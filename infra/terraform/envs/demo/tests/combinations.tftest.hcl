@@ -1,4 +1,4 @@
-# The four choices of what runs on AWS, checked without an account: every provider is a mock.
+# The choices of what runs on AWS, checked without an account: every provider is a mock. The data hub is off unless a run switches it on.
 #   terraform init -backend=false && terraform test
 
 mock_provider "aws" {
@@ -52,6 +52,21 @@ override_module {
   target = module.agents[0].module.password
   outputs = {
     value = "made-up"
+  }
+}
+
+override_module {
+  target = module.ingestion[0].module.password
+  outputs = {
+    value = "made-up"
+  }
+}
+
+override_resource {
+  target          = module.ingestion[0].aws_db_instance.hub
+  override_during = plan
+  values = {
+    address = "hub-db.example"
   }
 }
 
@@ -282,6 +297,211 @@ run "switched_off" {
 
   variables {
     targets_file = null
+  }
+
+  expect_failures = [terraform_data.aws_switch]
+}
+
+# With the data hub off, as everywhere at first, nothing about it is made or changed
+run "the_data_hub_is_off" {
+  command = plan
+
+  variables {
+    ingestion_runs_on = "eks"
+  }
+
+  assert {
+    condition = (length(module.ingestion) == 0 && toset(local.images) == toset(["db-api", "chat-api", "agents"]) &&
+      !contains(keys(module.app[0].manifest_env["db-api"]), "HUB_URL") && !contains(keys(module.app[0].secrets["db-api"]), "HUB_APP_KEY") &&
+    local.node_desired_size == 1 && local.node_max_size == 2)
+    error_message = "Something of the data hub is there although it's off"
+  }
+}
+
+run "app_agents_and_data_hub_on_aws" {
+  command = plan
+
+  variables {
+    ingestion_runs_on = "eks"
+    ingestion_enabled = true
+  }
+
+  assert {
+    condition     = length(module.ingestion) == 1 && toset(local.images) == toset(["db-api", "chat-api", "agents", "hub", "hub-airflow"])
+    error_message = "The data hub or its images are missing"
+  }
+
+  # One node can't hold it all. The sum is in main.tf's comment
+  assert {
+    condition     = local.node_desired_size == 2 && local.node_max_size == 3 && module.ingestion[0].memory_requests_mib == 3840
+    error_message = "Too few nodes, or the pods ask for another amount than main.tf counts with"
+  }
+
+  assert {
+    condition = (module.app[0].manifest_env["db-api"].HUB_URL == "http://hub.carepath-demo.svc.cluster.local:8010" &&
+      module.app[0].secrets["db-api"]["HUB_APP_KEY"] == module.ingestion[0].secrets["hub"]["HUB_APP_KEY"] &&
+    module.app[0].secrets["db-api"]["HUB_APP_KEY"] == "/carepath/demo/shared/HUB_APP_KEY")
+    error_message = "The app can't reach the hub, or they have different keys"
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for env in values(module.ingestion[0].manifest_env) : [
+        for name in keys(env) : !contains(["HUB_APP_KEY", "HUB_DATABASE_URL", "HUB_AIRFLOW_DATABASE_URL", "HUB_AIRFLOW_JWT_SECRET", "HUB_AIRFLOW_PASSWORD", "PGPASSWORD", "AIRFLOW__DATABASE__SQL_ALCHEMY_CONN"], name)
+      ]
+    ]))
+    error_message = "A secret is in a manifest's environment"
+  }
+
+  # Only the job that makes the databases reads the master password, and each side only its own database's
+  assert {
+    condition = (!anytrue([for name, secrets in module.ingestion[0].secrets : contains(keys(secrets), "INGESTION_DB_PASSWORD") if name != "ingestion-db-init"]) &&
+    !contains(keys(module.ingestion[0].secrets["hub"]), "AIRFLOW_DB_PASSWORD"))
+    error_message = "A pod reads a password that isn't its own"
+  }
+
+  assert {
+    condition = (module.ingestion[0].manifest_env["hub"].HUB_KAFKA == "kafka.carepath-demo.svc.cluster.local:9092" &&
+      module.ingestion[0].manifest_env["airflow-triggerer"].HUB_KAFKA == module.ingestion[0].manifest_env["hub"].HUB_KAFKA &&
+      module.ingestion[0].manifest_env["hub"].HUB_KAFKA_KEEPS == "true" && module.ingestion[0].manifest_env["hub"].HUB_MLLP_PORT == "0" &&
+    module.ingestion[0].manifest_env["hub"].PGSSLMODE == "verify-full")
+    error_message = "The hub's settings are wrong"
+  }
+
+  assert {
+    condition = (strcontains(module.ingestion[0].commands["airflow-scheduler"], "start.py scheduler") &&
+      strcontains(module.ingestion[0].commands["airflow-dag-processor"], "start.py dag-processor") &&
+      strcontains(module.ingestion[0].commands["hub"], "--port 8010") &&
+    strcontains(module.ingestion[0].commands["hub"], "sslmode=verify-full"))
+    error_message = "A part is started wrongly"
+  }
+
+  # Nothing gets in unless a rule says so
+  assert {
+    condition = (join(",", module.ingestion[0].network_policies["hub"].from) == "db-api" &&
+      join(",", module.ingestion[0].network_policies["hub"].ports) == "8010" &&
+      join(",", sort(module.ingestion[0].network_policies["kafka"].from)) == "airflow-api-server,airflow-dag-processor,airflow-scheduler,airflow-triggerer,hub" &&
+      join(",", module.ingestion[0].network_policies["airflow-api-server"].from) == "hub" &&
+    alltrue([for app in module.ingestion[0].network_policies["airflow"].from : startswith(app, "airflow-")]))
+    error_message = "Someone may connect who shouldn't"
+  }
+
+  assert {
+    condition = (!module.ingestion[0].database.publicly_accessible && !module.ingestion[0].database.has_password && module.ingestion[0].database.encrypted &&
+    module.ingestion[0].database.instance_class == "db.t4g.micro" && module.ingestion[0].database.skip_final_snapshot)
+    error_message = "The database is public, its password is in the state, or destroy would leave something"
+  }
+
+  assert {
+    condition = (module.ingestion[0].disk.reclaim_policy == "Delete" &&
+    contains(values(module.ingestion[0].disk.parameters), "Project=CarePath"))
+    error_message = "Kafka's disk would be left behind, or not known as CarePath's"
+  }
+
+  assert {
+    condition = (alltrue([for type in module.ingestion[0].service_types : type == "ClusterIP"]) &&
+    !anytrue([for path in module.front_door[0].paths : strcontains(path, "hub")]))
+    error_message = "Something of the data hub is public"
+  }
+}
+
+run "app_and_data_hub_on_aws_agents_on_cloud_run" {
+  command = plan
+
+  variables {
+    agents_run_on     = "cloudrun"
+    agent_service_url = "https://agents.example.com"
+    ingestion_runs_on = "eks"
+    ingestion_enabled = true
+  }
+
+  assert {
+    condition     = length(module.ingestion) == 1 && length(module.app) == 1 && length(module.agents) == 0 && local.node_desired_size == 2
+    error_message = "Wrong parts"
+  }
+}
+
+# Reached only through kubectl (make aws-tunnel): no front door, with or without a public address
+run "data_hub_alone_on_aws" {
+  command = plan
+
+  variables {
+    app_runs_on       = "cloudrun"
+    agents_run_on     = "cloudrun"
+    ingestion_runs_on = "eks"
+    ingestion_enabled = true
+  }
+
+  assert {
+    condition = (length(module.ingestion) == 1 && length(module.eks) == 1 && length(module.network) == 1 && length(module.front_door) == 0 &&
+    length(module.app) == 0 && length(module.agents) == 0 && join(",", local.images) == "hub,hub-airflow" && output.url == "" && local.node_desired_size == 2)
+    error_message = "Wrong parts"
+  }
+}
+
+run "node_counts_that_are_set_win" {
+  command = plan
+
+  variables {
+    ingestion_runs_on = "eks"
+    ingestion_enabled = true
+    node_desired_size = 1
+    node_max_size     = 1
+  }
+
+  assert {
+    condition     = local.node_desired_size == 1 && local.node_max_size == 1
+    error_message = "The counts in the variables don't count"
+  }
+}
+
+run "data_hub_on_cloud_run_makes_nothing_here" {
+  command = plan
+
+  variables {
+    app_runs_on       = "cloudrun"
+    agents_run_on     = "cloudrun"
+    ingestion_enabled = true
+  }
+
+  assert {
+    condition     = length(module.eks) == 0 && length(module.ingestion) == 0 && length(terraform_data.aws_switch) == 0
+    error_message = "Something is made on AWS although nothing runs there"
+  }
+}
+
+run "data_hub_on_eks_with_only_the_agents_is_refused" {
+  command = plan
+
+  variables {
+    app_runs_on       = "cloudrun"
+    app_tools_url     = "https://app.example.com/agent-tools"
+    ingestion_runs_on = "eks"
+    ingestion_enabled = true
+  }
+
+  expect_failures = [terraform_data.aws_switch]
+}
+
+run "data_hub_on_cloud_run_with_the_app_on_eks_is_refused" {
+  command = plan
+
+  variables {
+    ingestion_enabled = true
+  }
+
+  expect_failures = [terraform_data.aws_switch]
+}
+
+run "data_hub_alone_needs_the_region_certificates" {
+  command = plan
+
+  variables {
+    app_runs_on       = "cloudrun"
+    agents_run_on     = "cloudrun"
+    ingestion_runs_on = "eks"
+    ingestion_enabled = true
+    aws_region        = "eu-west-1"
   }
 
   expect_failures = [terraform_data.aws_switch]

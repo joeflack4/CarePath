@@ -14,6 +14,7 @@ from service_chat.config import Settings as ChatSettings
 from service_combined.config import Settings as CombinedSettings
 from carepath_common.telemetry import Settings as TraceSettings
 from service_db_api.config import Settings as DbSettings
+from service_hub.settings import Settings as HubSettings
 
 TARGETS = json.loads((Path(__file__).parent.parent / "deploy" / "targets.json").read_text())
 
@@ -118,3 +119,17 @@ def test_agent_services_have_their_own_keys_and_low_limits():
         # Money: ask Joe before raising these
         assert 0 < float(agents["env"]["AGENTS_USD_PER_RUN"]) <= 0.01
         assert 0 < float(agents["env"]["AGENTS_USD_PER_DAY"]) <= 0.5
+
+
+def test_the_data_hubs_settings_are_known_and_its_cloud_build_makes_both_images():
+    for name, target in TARGETS.items():
+        assert set(target["ingestion"]["env"]) <= set(HubSettings.model_fields), f"misspelled setting in {name}"
+        assert set(target["ingestion"]["secrets"]) == {"HUB_DATABASE_URL", "HUB_APP_KEY"}
+    root = Path(__file__).parent.parent
+    built = re.findall(r"--target, ([\w-]+),", (root / "deploy" / "cloudbuild-hub.yaml").read_text())
+    assert built == ["hub", "hub-airflow"]
+    dockerfile = (root / "Dockerfile").read_text()
+    assert all(re.search(rf"^FROM \S+ AS {target}$", dockerfile, re.MULTILINE) for target in built)
+    # On EKS the hub's command is written again, after the database's address is made: the same as the image's
+    module = re.search(r'CMD \["uvicorn", "(service_hub[\w.]*:app)"', dockerfile)[1]
+    assert f"exec uvicorn {module} " in (root / "infra" / "terraform" / "modules" / "ingestion" / "main.tf").read_text()

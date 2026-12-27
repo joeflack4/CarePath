@@ -39,6 +39,12 @@ variable "agent_service_url" {
   type        = string
 }
 
+variable "hub_url" {
+  description = "Where the data hub is, in this cluster. Empty: there is none"
+  type        = string
+  default     = ""
+}
+
 variable "disk_tags" {
   description = "Tags for the database's disk"
   type        = map(string)

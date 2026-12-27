@@ -14,6 +14,8 @@ from scripts import aws_secrets
 from service_chat.config import Settings as ChatSettings
 from service_db_api.config import Settings as DbSettings
 from features.agents import Settings as AgentSettings
+from features.data_hub import Settings as HubPageSettings
+from service_hub.settings import Settings as HubSettings
 from service_agents.config import Settings as AgentServiceSettings
 
 ROOT = Path(__file__).parent.parent
@@ -65,10 +67,14 @@ def test_the_deployments_wait_for_their_pod_identity():
 
 def test_every_secret_is_a_setting_of_the_service_that_reads_it():
     # db-api also runs the features, which have the agent service's address and keys
-    settings = {"db-api": [DbSettings, AgentSettings], "chat-api": [ChatSettings], "agents-api": [AgentServiceSettings],
+    settings = {"db-api": [DbSettings, AgentSettings, HubPageSettings], "chat-api": [ChatSettings], "agents-api": [AgentServiceSettings],
                 "agents-worker": [AgentServiceSettings]}
     for service, classes in settings.items():
         assert set(LISTED["services"][service]) <= {name for cls in classes for name in cls.model_fields}, service
+    # The hub's two containers. The database's password isn't a setting: the pod makes the address from it
+    assert set(LISTED["services"]["hub"]) - {"HUB_DB_PASSWORD"} <= set(HubSettings.model_fields)
+    start = (ROOT / "service_hub" / "airflow" / "start.py").read_text()
+    assert all(f'"{name}"' in start for name in LISTED["services"]["airflow"] if name.startswith("HUB_AIRFLOW_"))
     # A path says who reads it: the service's own folder, or the shared one
     for service, listed in LISTED["services"].items():
         assert all(path.split("/")[0] in (service, "shared") for path in listed.values()), service
@@ -105,6 +111,20 @@ def test_a_setting_comes_from_its_file(tmp_path, monkeypatch, cls, setting):
     assert getattr(cls(), setting) == MADE_UP
     monkeypatch.setenv(setting, "from-the-environment")
     assert getattr(cls(), setting) == "from-the-environment"
+
+
+def test_the_data_hub_needs_secrets_only_while_it_is_on():
+    def hub(app, agents, ingestion, enabled=True):
+        return set(aws_secrets.needed({"runs_on": {"app": app, "agents": agents, "ingestion": ingestion}, "env": {},
+                                       "ingestion": {"enabled": enabled}}))
+
+    own = {"HUB_APP_KEY", "HUB_DB_PASSWORD", "AIRFLOW_DB_PASSWORD", "INGESTION_DB_PASSWORD",
+           "HUB_AIRFLOW_JWT_SECRET", "HUB_AIRFLOW_PASSWORD"}
+    assert hub("cloudrun", "cloudrun", "eks") == own and set(aws_secrets.parameters()) >= own
+    assert hub("eks", "aws", "eks") == set(aws_secrets.needed(target("eks", "aws"))) | own
+    assert hub("eks", "aws", "eks", enabled=False) == set(aws_secrets.needed(target("eks", "aws")))
+    assert not hub("cloudrun", "cloudrun", "cloudrun")
+    assert {aws_secrets.parameters()[name] for name in own} <= set(aws_secrets.generated())
 
 
 def test_a_value_reaches_aws_through_standard_input_only(stub):

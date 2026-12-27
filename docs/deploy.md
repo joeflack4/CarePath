@@ -30,7 +30,7 @@ DEPLOY_ADMIN_CIDR=203.0.113.7/32   # Your address (curl -s https://checkip.amazo
   `make aws-up`, `aws-plan`, `aws-down` and `aws-budget` stop without a profile and an account id, and Terraform refuses any
   other account. The shell and the command line win over `.env`: `make aws-up DEPLOY_AWS_REGION=us-east-1`. Terraform's own
   plans and Docker's pushes show the account id on screen; `make aws-status` hides it.
-- With the agents on AWS in another region than `us-east-1`, put that region's
+- With the agents or the data hub on AWS in another region than `us-east-1`, put that region's
   [RDS root certificates](https://truststore.pki.rds.amazonaws.com) into `infra/terraform/modules/agents/` first.
   `DEPLOY_ADMIN_CIDR` can be `admin_cidrs` in `terraform.tfvars` instead. It has no default, and `0.0.0.0/0` is refused.
 - The Terraform state's S3 bucket: copy `infra/terraform/envs/demo/backend.hcl.example` to `backend.hcl` and fill it in.
@@ -50,7 +50,8 @@ make aws-budget limit=50 email=you@example.com
 
 While everything is up, expect about $0.27 an hour ($200 a month) in `us-east-1`, plus the model and traffic: the EKS control
 plane ($0.10), one t3.large node, one NAT gateway, the load balancer, the database and public addresses. These are estimates:
-check the pricing pages.
+check the pricing pages. With the data hub on EKS, add a second t3.large and a second small database, about $0.10 an hour more
+(estimate, not checked against the pricing pages).
 
 ## Secrets
 
@@ -66,6 +67,10 @@ only, never values.
 | `MONGODB_URI` | `db-api` | from the password; by hand for an outside database |
 | `POSTGRES_PWD` | Temporal, and Terraform to make the database | at random |
 | `HF_API_TOKEN` | `chat-api` | by hand. Only if the app is on EKS and its model isn't `mock` |
+| `HUB_APP_KEY` | `db-api`, `hub` | at random. These and the next, only with the data hub on EKS |
+| `HUB_DB_PASSWORD`, `AIRFLOW_DB_PASSWORD` | the hub, Airflow, and the job that makes their databases | at random |
+| `HUB_AIRFLOW_JWT_SECRET`, `HUB_AIRFLOW_PASSWORD` | Airflow | at random |
+| `INGESTION_DB_PASSWORD` | the job that makes the databases, and Terraform | at random |
 
 Each workload has a Kubernetes service account, tied by
 [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html) to a role that reads its own
@@ -81,7 +86,7 @@ make aws-secrets-check               # Which are there, never their values
 A value goes to the AWS CLI through standard input, so it's not in the arguments or your shell history. Which secrets are
 needed follows [the choice](#choose-what-runs-where), so make the choice first.
 
-A running service reads its secrets only when a pod starts: `make k8s-restart-db-api`, `-chat` or `-agents`. After a new
+A running service reads its secrets only when a pod starts: `make k8s-restart-db-api`, `-chat`, `-agents` or `-hub`. After a new
 `SERVICE_TOKEN` or agent key, restart both sides at once. A new database password also needs the database told:
 MongoDB keeps the password it was created with (easiest: `make aws-down`, `make aws-up`), and for Temporal's database raise
 `database_password_version` and apply.
@@ -103,6 +108,27 @@ make target-on t=aws     # The switch. While it's off, plan and apply refuse
 ```
 
 Change a choice from AWS back to Cloud Run only after `make aws-down`.
+
+### The data hub
+
+The [data hub](design-data-hub.md) is a third choice, and it has a switch of its own, off at first:
+
+```bash
+make runs-on t=aws ingestion=eks     # Then set aws.ingestion.enabled to true in deploy/targets.json
+```
+
+It's allowed with the app on EKS (agents either way), or alone, with the app and the agents both on Cloud Run. On AWS it is Kafka with a 5 GiB disk, Airflow's
+four parts and the hub's API as pods, and an RDS `db.t4g.micro` with one database for the hub and one for Airflow. Nothing of it is public. There are two nodes,
+or three at most (`node_desired_size`, `node_max_size` in `terraform.tfvars` change that). Run `make aws-down` as usual: it removes the hub's disk and database
+too.
+
+`make aws-tunnel` opens the hub's API at http://localhost:8010, also when it's alone on AWS. It asks for the key:
+
+```bash
+export HUB_URL=http://localhost:8010
+export HUB_APP_KEY="$(aws ssm get-parameter --name /carepath/demo/shared/HUB_APP_KEY --with-decryption --query Parameter.Value --output text)"
+make run-combined                    # The app on this computer, with the hub on AWS
+```
 
 For the in-cluster database, nothing more is needed. For an outside one, such as Atlas, add `"mongodb": "external"` to the
 `aws` deployment and put `MONGODB_URI` by hand.
@@ -200,6 +226,7 @@ after every `make aws-down`. Some things take a few minutes to go. Also look at 
 - **Pod in `Init:Error`:** `kubectl logs POD -c read-secrets -n carepath-demo` names the parameter. `AccessDeniedException`
   usually means the pod was made before its role reached the cluster: restart it.
 - **Temporal restarts at first:** expected until the `temporal-schema` job has finished.
+- **The hub or Airflow restarts at first:** expected until the `ingestion-db-init` and `airflow-migrate` jobs have finished.
 - **`make aws-down` can't delete the VPC or a subnet:** AWS removes CloudFront's and the network plugin's interfaces after a
   delay. Wait some minutes and run it again.
 - **Quota for instances:** set `node_capacity_type = "SPOT"` in `terraform.tfvars`.

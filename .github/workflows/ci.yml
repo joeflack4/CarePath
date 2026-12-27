@@ -53,6 +53,10 @@ jobs:
       # What the images install. If a hole has no fix yet: --ignore-vuln ID, with the reason and a date here
       - run: pipx run pip-audit==2.10.1 -r service_chat/requirements.txt -r service_chat/requirements-vector.txt -r service_chat/requirements-mcp.txt -r service_db_api/requirements.txt
       - run: pipx run pip-audit==2.10.1 -r service_agents/requirements.txt
+      # The data hub: its API and steps, dbt (an environment of its own in Airflow's image), and what it adds to Airflow's image
+      - run: pipx run pip-audit==2.10.1 -r service_hub/requirements.txt
+      - run: pipx run pip-audit==2.10.1 -r service_hub/requirements.txt -r service_hub/dbt/requirements.txt
+      - run: pipx run pip-audit==2.10.1 -r service_hub/airflow/requirements.txt
 
   frontend:
     name: Frontend lint and build
@@ -126,6 +130,34 @@ jobs:
           for service in db-api chat-api; do test "$(docker compose exec -T "$service" id -u)" != "0"; done
       - if: failure()
         run: docker compose logs
+
+  # The data hub for real: Kafka, Airflow, dbt, Postgres and its API, started with Docker and given sample files. On a pull
+  # request only when something that it's made of changed
+  data-hub:
+    name: Data hub (Kafka, Airflow, dbt, Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          FILES='^(service_hub/|service_db_api/|carepath_common/|features/(lab_feed|data_hub|patient_record)/|data/synthetic/|docker-compose\.hub|scripts/hub_check\.py|Dockerfile|\.dockerignore|config\.yaml|\.github/workflows/ci\.yml)'
+          if [ -z "$BASE" ] || git diff --name-only "$BASE...HEAD" | grep -E "$FILES"; then echo "hub=true" >> "$GITHUB_OUTPUT"
+          else echo "Nothing of the data hub changed" | tee -a "$GITHUB_STEP_SUMMARY"; fi
+      - name: Start it
+        if: steps.changed.outputs.hub == 'true'
+        run: docker compose -f docker-compose.hub.yml up --build --detach --wait
+      - name: Send it sample files and check what comes out
+        if: steps.changed.outputs.hub == 'true'
+        run: python3 scripts/hub_check.py  # The standard library is all it needs
+      - if: failure()
+        run: docker compose -f docker-compose.hub.yml logs --tail=200
 
   aws-terraform:
     name: AWS Terraform

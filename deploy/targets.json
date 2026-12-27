@@ -3,7 +3,8 @@
     "enabled": false,
     "runs_on": {
       "app": "eks",
-      "agents": "aws"
+      "agents": "aws",
+      "ingestion": "cloudrun"
     },
     "service": "carepath-demo-aws",
     "env": {
@@ -36,13 +37,24 @@
         "AGENTS_PASS_KEY": "carepath-demo-agents-pass-key:latest",
         "AGENTS_MODEL_API_KEY": "carepath-demo-hf-api-token:latest"
       }
+    },
+    "ingestion": {
+      "enabled": false,
+      "service": "carepath-demo-aws-hub",
+      "identity": "carepath-demo-hub-runtime",
+      "env": {},
+      "secrets": {
+        "HUB_DATABASE_URL": "carepath-demo-hub-database-url:latest",
+        "HUB_APP_KEY": "carepath-demo-hub-app-key:latest"
+      }
     }
   },
   "staging": {
     "enabled": true,
     "runs_on": {
       "app": "cloudrun",
-      "agents": "cloudrun"
+      "agents": "cloudrun",
+      "ingestion": "cloudrun"
     },
     "service": "carepath-staging",
     "env": {
@@ -71,13 +83,24 @@
         "AGENTS_RUNS_PER_MINUTE": "20",
         "AGENTS_MODEL_CALLS_PER_RUN": "12"
       }
+    },
+    "ingestion": {
+      "enabled": false,
+      "service": "carepath-staging-hub",
+      "identity": "carepath-staging-hub-runtime",
+      "env": {},
+      "secrets": {
+        "HUB_DATABASE_URL": "carepath-staging-hub-database-url:latest",
+        "HUB_APP_KEY": "carepath-staging-hub-app-key:latest"
+      }
     }
   },
   "uat": {
     "enabled": true,
     "runs_on": {
       "app": "cloudrun",
-      "agents": "cloudrun"
+      "agents": "cloudrun",
+      "ingestion": "cloudrun"
     },
     "service": "carepath-uat",
     "copy_from": "carepath-live-readonly-database-url",
@@ -116,13 +139,24 @@
         "AGENTS_HELP_DATABASE_URL": "carepath-uat-help-database-url:latest",
         "AGENTS_MODEL_API_KEY": "carepath-uat-hf-api-token:latest"
       }
+    },
+    "ingestion": {
+      "enabled": false,
+      "service": "carepath-uat-hub",
+      "identity": "carepath-uat-hub-runtime",
+      "env": {},
+      "secrets": {
+        "HUB_DATABASE_URL": "carepath-uat-hub-database-url:latest",
+        "HUB_APP_KEY": "carepath-uat-hub-app-key:latest"
+      }
     }
   },
   "cloudrun": {
     "enabled": true,
     "runs_on": {
       "app": "cloudrun",
-      "agents": "cloudrun"
+      "agents": "cloudrun",
+      "ingestion": "cloudrun"
     },
     "service": "carepath",
     "env": {
@@ -156,6 +190,16 @@
         "AGENTS_DATABASE_URL": "carepath-multipaas-database-url:latest",
         "AGENTS_HELP_DATABASE_URL": "carepath-help-database-url:latest",
         "AGENTS_MODEL_API_KEY": "carepath-hf-api-token:latest"
+      }
+    },
+    "ingestion": {
+      "enabled": false,
+      "service": "carepath-hub",
+      "identity": "carepath-hub-runtime",
+      "env": {},
+      "secrets": {
+        "HUB_DATABASE_URL": "carepath-hub-database-url:latest",
+        "HUB_APP_KEY": "carepath-hub-app-key:latest"
       }
     }
   }

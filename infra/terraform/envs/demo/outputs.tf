@@ -1,5 +1,5 @@
 output "runs_on" {
-  value = { app = local.app_runs_on, agents = local.agents_run_on }
+  value = { app = local.app_runs_on, agents = local.agents_run_on, ingestion = local.ingestion_runs_on }
 }
 
 output "url" {

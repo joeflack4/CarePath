@@ -183,6 +183,38 @@ run "each_workload_is_hardened_and_reads_only_its_own" {
   }
 }
 
+run "a_part_without_a_port_and_one_without_a_pod" {
+  command = plan
+
+  module {
+    source = "../../modules/workloads"
+  }
+
+  variables {
+    namespace    = "carepath-demo"
+    cluster_name = "test-cluster"
+    aws_region   = "us-east-1"
+    workloads = {
+      one   = { part = "app", image = "one:1", uid = 10001, probe_command = ["true"] }
+      job   = { part = "app", image = "job:1", uid = 10001, secrets = { A = "/carepath/demo/job/A" }, identity_only = true }
+      plain = { part = "app", image = "two:1", uid = 10001, port = 8002 }
+    }
+  }
+
+  assert {
+    condition     = keys(kubernetes_deployment_v1.workload) == ["one", "plain"] && keys(aws_iam_role.workload) == ["job"]
+    error_message = "A job's identity has a pod, or has no role"
+  }
+
+  assert {
+    condition = (kubernetes_deployment_v1.workload["one"].spec[0].template[0].spec[0].container[0].liveness_probe[0].exec[0].command == tolist(["true"]) &&
+      length(kubernetes_deployment_v1.workload["one"].spec[0].template[0].spec[0].container[0].liveness_probe[0].tcp_socket) == 0 &&
+      length(kubernetes_deployment_v1.workload["plain"].spec[0].template[0].spec[0].container[0].liveness_probe[0].tcp_socket) == 1 &&
+    kubernetes_deployment_v1.workload["plain"].spec[0].template[0].spec[0].container[0].liveness_probe[0].period_seconds == 20)
+    error_message = "A probe by command, or the usual one, is wrong"
+  }
+}
+
 run "a_secret_in_a_manifest_is_refused" {
   command = plan
 

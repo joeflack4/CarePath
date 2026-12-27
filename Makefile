@@ -1,4 +1,5 @@
 .PHONY: help targets target-on target-off runs-on require-aws-on install-dev install-features test test-e2e user-guide-media run-combined \
+hub-up hub-down hub-check hub-logs k8s-restart-hub \
 install-db-api install-chat install-chat-llm run-db-api run-chat generate-synthetic load-synthetic download-llm-model test-triage test-triage-cloud \
 test-triage-local mongo-local-install-macos mongo-local-start-macos docker-build-db-api docker-build-chat docker-build-agents docker-build-combined \
 docker-run-combined docker-build-all aws-login aws-secret aws-secrets aws-secrets-check aws-google-setup aws-secrets-remove aws-init aws-plan \
@@ -15,7 +16,7 @@ help:
 	@echo "  make targets             - Show which targets are on"
 	@echo "  make target-on t=TARGET  - Switch a target on (t=aws or t=cloudrun)"
 	@echo "  make target-off t=TARGET - Switch a target off"
-	@echo "  make runs-on t=aws app=eks agents=cloudrun - Choose what runs where (app: cloudrun|eks, agents: cloudrun|aws)"
+	@echo "  make runs-on t=aws app=eks agents=cloudrun ingestion=eks - Choose what runs where (app, ingestion: cloudrun|eks, agents: cloudrun|aws)"
 	@echo ""
 	@echo "AWS (docs/deploy.md). It costs money while it runs. yes=1 asks nothing:"
 	@echo "  make aws-budget limit=N email=X - A monthly budget with email alerts. Do this first"
@@ -38,6 +39,10 @@ help:
 	@echo "  make user-guide-media    - Take the user guide's screenshots and GIFs again (only=chat for some)"
 	@echo "  make run-combined        - Run everything as one service on port 8080, no MongoDB needed"
 	@echo "  make docker-run-combined - The same, in the Cloud Run container"
+	@echo "  make hub-up              - Start the data hub with Docker: Kafka, Airflow, Postgres, its API on port 8010"
+	@echo "  make hub-check           - Send it sample files and check what comes out"
+	@echo "  make hub-logs s=NAME     - Follow its logs (all services without s)"
+	@echo "  make hub-down            - Stop it (v=1 deletes its data too)"
 	@echo ""
 	@echo "Development:"
 	@echo "  make install-db-api      - Install dependencies for service_db_api"
@@ -59,7 +64,9 @@ help:
 	@echo "Kubernetes (AWS):"
 	@echo "  make k8s-config          - Configure kubectl for the cluster"
 	@echo "  make k8s-status          - Show deployments, pods and services"
-	@echo "  make k8s-logs s=SERVICE  - View logs (db-api, chat-api, agents-api, agents-worker, temporal)"
+	@echo "  make k8s-logs s=SERVICE  - View logs (db-api, chat-api, agents-api, agents-worker, temporal,"
+	@echo "                             hub, kafka, airflow-api-server, airflow-scheduler, airflow-dag-processor, airflow-triggerer)"
+	@echo "  make k8s-restart-hub     - Restart the hub and Airflow"
 	@echo "  make k8s-restart-db-api  - Restart pods (also -chat, -agents), for a new secret"
 	@echo "  make k8s-rollback-chat   - Go back one version (also -db-api)"
 	@echo ""
@@ -125,9 +132,10 @@ target-on target-off:
 
 # What of a deployment runs where. Take a part off AWS only after "make aws-down"
 runs-on:
-	@[ -n "$(t)" ] && [ -n "$(app)$(agents)" ] || { echo "Usage: make runs-on t=aws app=cloudrun|eks agents=cloudrun|aws"; exit 1; }
+	@[ -n "$(t)" ] && [ -n "$(app)$(agents)$(ingestion)" ] || { echo "Usage: make runs-on t=aws app=cloudrun|eks agents=cloudrun|aws ingestion=cloudrun|eks"; exit 1; }
 	@$(if $(app),python3 scripts/targets.py set $(t) app $(app) > /dev/null,true)
 	@$(if $(agents),python3 scripts/targets.py set $(t) agents $(agents) > /dev/null,true)
+	@$(if $(ingestion),python3 scripts/targets.py set $(t) ingestion $(ingestion) > /dev/null,true)
 	@python3 scripts/targets.py list
 
 require-aws-on:
@@ -172,6 +180,22 @@ run-combined:
 	@# Without a .env or a chosen model, use mock mode, which needs no accounts or keys
 	if [ -z "$$DEFAULT_LLM_MODE" ] && [ ! -f .env ]; then export DEFAULT_LLM_MODE=mock; fi; \
 	DATA_STORE=memory MLLP_PORT=$(MLLP_PORT) uvicorn service_combined.main:app --port $(PORT)
+
+# The data hub on this computer (docs/design-data-hub.md). HUB_URL and HUB_APP_KEY from .env, the shell or the command line
+# reach run-combined, as every such setting does
+HUB_COMPOSE := docker compose -f docker-compose.hub.yml
+
+hub-up:
+	$(HUB_COMPOSE) up --build --detach --wait
+
+hub-down:
+	$(HUB_COMPOSE) down --remove-orphans $(if $(filter 1,$(v)),--volumes)
+
+hub-check:
+	python scripts/hub_check.py
+
+hub-logs:
+	$(HUB_COMPOSE) logs --tail=100 --follow $(s)
 
 # Development targets
 install-db-api:
@@ -283,8 +307,8 @@ TF_VARS = -var aws_region=$(DEPLOY_AWS_REGION) $(ACCOUNT_VAR) -var image_tag=$(I
 	$(if $(AGENTS_ON_CLOUDRUN_URL),-var agent_service_url=$(AGENTS_ON_CLOUDRUN_URL))
 REDACT = sed -E 's/(^|[^0-9])[0-9]{12}([^0-9]|$$)/\1<account>\2/g'
 AUTO = $(if $(filter 1,$(yes)),-auto-approve -input=false)
-# "app agents", "app", "agents" or nothing: what of the aws deployment runs on AWS
-ON_AWS = $(shell python3 -c 'import json; r = json.load(open("$(TARGETS_FILE)"))["aws"]["runs_on"]; print(*[p for p, v in (("app", "eks"), ("agents", "aws")) if r[p] == v])')
+# Of "app agents ingestion", what of the aws deployment runs on AWS. The data hub only if it's switched on
+ON_AWS = $(shell python3 -c 'import json; t = json.load(open("$(TARGETS_FILE)"))["aws"]; r = t["runs_on"]; hub = t.get("ingestion", {}).get("enabled"); print(*[p for p, v in (("app", "eks"), ("agents", "aws"), ("ingestion", "eks")) if r.get(p) == v and (p != "ingestion" or hub)])')
 
 # Before anything is made or destroyed: say where, so that it can't be the wrong account. Neither value is printed
 require-aws-account:
@@ -324,7 +348,7 @@ aws-up: require-aws-on require-aws-account
 
 # The parts that the state holds, not the ones targets.json names now, which may have changed since. A part that was never
 # made is left out, so that its secrets aren't asked for
-DOWN_PARTS = $$(cd $(CURDIR) && $(TF) state list | python3 -c 'import sys; s = sys.stdin.read(); agents = "module.agents" in s; app = "module.app" in s or ("module.eks" in s and not agents); print("-var app_runs_on=%s -var agents_run_on=%s" % ("eks" if app else "cloudrun", "aws" if agents else "cloudrun"))')
+DOWN_PARTS = $$(cd $(CURDIR) && $(TF) state list | python3 -c 'import sys; s = sys.stdin.read(); agents = "module.agents" in s; hub = "module.ingestion" in s; app = "module.app" in s or ("module.eks" in s and not agents and not hub); print("-var app_runs_on=%s -var agents_run_on=%s -var ingestion_runs_on=%s -var ingestion_enabled=%s" % ("eks" if app else "cloudrun", "aws" if agents else "cloudrun", "eks" if hub else "cloudrun", "true" if hub else "false"))')
 
 # Also with the switch off. The address range is a placeholder: destroy doesn't use it
 aws-down: require-aws-account aws-init
@@ -385,7 +409,7 @@ k8s-status k8s-pods-list k8s-get-urls:
 	@kubectl get deployments,pods,services,jobs,hpa -n $(K8S_NAMESPACE) -o wide | $(REDACT)
 
 k8s-logs:
-	@[ -n "$(s)" ] || { echo "Usage: make k8s-logs s=db-api|chat-api|agents-api|agents-worker|temporal"; exit 1; }
+	@[ -n "$(s)" ] || { echo "Usage: make k8s-logs s=db-api|chat-api|agents-api|agents-worker|temporal|hub|kafka|airflow-api-server|airflow-scheduler|airflow-dag-processor|airflow-triggerer"; exit 1; }
 	kubectl logs -l app=$(s) -n $(K8S_NAMESPACE) --tail=100 -f
 
 k8s-restart-db-api k8s-restart-chat:
@@ -393,6 +417,9 @@ k8s-restart-db-api k8s-restart-chat:
 
 k8s-restart-agents:
 	kubectl rollout restart deployment/agents-api deployment/agents-worker -n $(K8S_NAMESPACE)
+
+k8s-restart-hub:
+	kubectl rollout restart $(addprefix deployment/,hub airflow-api-server airflow-scheduler airflow-dag-processor airflow-triggerer) -n $(K8S_NAMESPACE)
 
 k8s-rollback-db-api k8s-rollback-chat:
 	kubectl rollout undo deployment/$(if $(filter %-chat,$@),chat-api,db-api) -n $(K8S_NAMESPACE)

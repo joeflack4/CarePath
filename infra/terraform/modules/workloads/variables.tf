@@ -20,7 +20,7 @@ variable "secrets_init_image" {
 variable "workloads" {
   description = "The deployments to make, by name"
   type = map(object({
-    part         = string # "app" or "agents", as a label
+    part         = string # "app", "agents" or "ingestion", as a label
     image        = string
     uid          = number # The image's user. Never 0
     command      = optional(list(string))
@@ -39,6 +39,9 @@ variable "workloads" {
     memory       = optional(string, "256Mi")
     cpu_limit    = optional(string, "500m")
     memory_limit = optional(string, "512Mi")
+    # For a part without a port: a command in the container that fails when it's not well
+    probe_command = optional(list(string))
+    identity_only = optional(bool, false) # Only the service account and role, for a job. No deployment
   }))
 
   validation {

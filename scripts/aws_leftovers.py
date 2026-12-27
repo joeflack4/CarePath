@@ -43,6 +43,8 @@ KINDS = [
     Kind("Target groups", "elbv2 describe-target-groups", "TargetGroups", "TargetGroupArn", billable=False),
     Kind("RDS databases", "rds describe-db-instances", "DBInstances", "DBInstanceArn"),
     Kind("RDS snapshots", "rds describe-db-snapshots", "DBSnapshots", "DBSnapshotArn"),
+    Kind("RDS automated backups", "rds describe-db-instance-automated-backups", "DBInstanceAutomatedBackups", "DBInstanceAutomatedBackupsArn"),
+    Kind("RDS subnet groups", "rds describe-db-subnet-groups", "DBSubnetGroups", "DBSubnetGroupName", billable=False),
     Kind("ECR repositories", "ecr describe-repositories", "repositories", "repositoryArn"),
     Kind("CloudFront distributions", "cloudfront list-distributions", "DistributionList.Items", "ARN", everywhere=True),
     Kind("CloudFront VPC origins", "cloudfront list-vpc-origins", "VpcOriginList.Items", "Arn", billable=False, everywhere=True),

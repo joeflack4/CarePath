@@ -23,9 +23,15 @@ def script(file, *args):
 def test_the_committed_file():
     assert targets.problems(TARGETS) == []
     for name in ("staging", "uat", "cloudrun"):
-        assert TARGETS[name]["runs_on"] == {"app": "cloudrun", "agents": "cloudrun"}
+        assert TARGETS[name]["runs_on"] == {"app": "cloudrun", "agents": "cloudrun", "ingestion": "cloudrun"}
     aws = TARGETS["aws"]
-    assert aws["enabled"] is False and aws["runs_on"] == {"app": "eks", "agents": "aws"}
+    assert aws["enabled"] is False and aws["runs_on"] == {"app": "eks", "agents": "aws", "ingestion": "cloudrun"}
+    # The data hub is off everywhere, the aws deployment included, and its secrets are each deployment's own
+    assert not any(target["ingestion"]["enabled"] for target in TARGETS.values())
+    hubs = [target["ingestion"] for target in TARGETS.values()]
+    for key in ("service", "identity"):
+        assert len({hub[key] for hub in hubs}) == len(hubs) and all(6 <= len(hub[key]) <= 30 for hub in hubs)
+    assert len({ref for hub in hubs for ref in hub["secrets"].values()}) == 2 * len(hubs)
 
 
 def test_the_aws_deployment_has_what_its_cloud_run_side_needs():
@@ -48,7 +54,7 @@ def test_the_aws_deployment_takes_all_four(tmp_path, app, agents):
     for part, value in (("app", app), ("agents", agents)):
         done = script(file, "set", "aws", part, value)
         assert done.returncode == 0, done.stderr
-    assert json.loads(file.read_text())["aws"]["runs_on"] == {"app": app, "agents": agents}
+    assert json.loads(file.read_text())["aws"]["runs_on"] == {"app": app, "agents": agents, "ingestion": "cloudrun"}
 
 
 def test_setting_what_is_set_changes_nothing(tmp_path):
@@ -61,6 +67,7 @@ def test_setting_what_is_set_changes_nothing(tmp_path):
 @pytest.mark.parametrize("args, message", [
     (("set", "cloudrun", "app", "eks"), "only the aws deployment"), (("set", "staging", "app", "eks"), "only the aws deployment"),
     (("set", "aws", "app", "lambda"), "Usage"), (("set", "aws", "ingestion", "aws"), "Usage"),
+    (("set", "cloudrun", "ingestion", "eks"), "only the aws deployment"),
     (("set", "prod", "app", "eks"), "Unknown deployment"),
     (("set", "staging", "agents", "aws"), "AGENTS_APP_KEY")])  # It has no keys of its own to share
 def test_refused_changes(tmp_path, args, message):
@@ -81,4 +88,45 @@ def test_unknown_keys_and_values_are_refused(path, value, message):
     for key in path[:-1]:
         place = place[key]
     place[path[-1]] = value
+    assert any(message in problem for problem in targets.problems(changed))
+
+
+def placed(app, agents, ingestion, enabled=True):
+    changed = copy.deepcopy(TARGETS)
+    changed["aws"]["runs_on"] = {"app": app, "agents": agents, "ingestion": ingestion}
+    changed["aws"]["ingestion"]["enabled"] = enabled
+    return targets.problems(changed)
+
+
+@pytest.mark.parametrize("app, agents, ingestion", [
+    ("eks", "aws", "eks"), ("eks", "cloudrun", "eks"), ("cloudrun", "cloudrun", "eks"), ("cloudrun", "cloudrun", "cloudrun")])
+def test_where_the_data_hub_may_run(app, agents, ingestion):
+    assert placed(app, agents, ingestion) == []
+
+
+@pytest.mark.parametrize("app, agents, ingestion, message", [
+    ("cloudrun", "aws", "eks", "or alone"), ("eks", "aws", "cloudrun", "set ingestion to eks"),
+    ("eks", "cloudrun", "cloudrun", "set ingestion to eks")])
+def test_where_it_may_not(app, agents, ingestion, message):
+    assert any(message in problem for problem in placed(app, agents, ingestion))
+    assert placed(app, agents, ingestion, enabled=False) == []  # While it's off, its choice does nothing
+
+
+def test_make_can_put_the_data_hub_on_eks(tmp_path):
+    file = tmp_path / "targets.json"
+    shutil.copy(targets.FILE, file)
+    done = script(file, "set", "aws", "ingestion", "eks")
+    assert done.returncode == 0, done.stderr
+    assert json.loads(file.read_text())["aws"]["runs_on"] == {"app": "eks", "agents": "aws", "ingestion": "eks"}
+    assert "ingestion: eks (off)" in done.stdout
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"enabled": "no"}, "true or false"), ({"size": "x"}, "unknown key"), ({"service": ""}, "service is a name"),
+    ({"identity": None}, "identity is a name"), ({"env": {"HUB_KEEP_DAYS": 7}}, "text values"),
+    ({"env": {"HUB_APP_KEY": "written-here"}}, "are secrets"), ({"secrets": {"HUB_APP_KEY": "a value"}}, "secret-name:version"),
+    ({"enabled": True, "secrets": {}}, "names HUB_DATABASE_URL and HUB_APP_KEY")])
+def test_a_wrong_ingestion_block_is_refused(change, message):
+    changed = copy.deepcopy(TARGETS)
+    changed["cloudrun"]["ingestion"].update(change)
     assert any(message in problem for problem in targets.problems(changed))

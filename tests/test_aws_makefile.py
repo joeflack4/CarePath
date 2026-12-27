@@ -1,4 +1,5 @@
 """The Makefile's AWS targets with stand-ins for terraform, aws, kubectl and docker. No AWS."""
+import json
 import os
 import shutil
 import subprocess
@@ -20,7 +21,7 @@ echo "arn:aws:eks:us-east-1:{ACCOUNT}:cluster/x {ACCOUNT}.dkr.ecr.us-east-1.amaz
 
 @pytest.fixture
 def make(tmp_path):
-    for name in ("Makefile", "Makefile.load_tests", "deploy/targets.json"):
+    for name in ("Makefile", "Makefile.load_tests", "deploy/targets.json", "scripts/targets.py"):
         (tmp_path / name).parent.mkdir(exist_ok=True)
         shutil.copy(ROOT / name, tmp_path / name)
     for root in ("demo", "budget"):
@@ -75,3 +76,45 @@ def test_the_account_is_passed_and_not_shown(make):
     assert f"-var aws_account_id={ACCOUNT}" in calls
     echoed = [line for line in done.stdout.splitlines() if "terraform" in line]
     assert not echoed, "make shows the command, with the account in it"
+
+
+def test_the_hub_targets_use_its_compose_file(make):
+    for target, words in (("hub-up", "up --build --detach --wait"), ("hub-down", "down --remove-orphans"), ("hub-logs", "logs --tail=100 --follow")):
+        done, calls = make(target)
+        assert done.returncode == 0, done.stderr
+        assert f"docker compose -f docker-compose.hub.yml {words}" in calls
+    assert "--volumes" not in make("hub-down")[1] and "--volumes" in make("hub-down", "v=1")[1]
+
+
+def on_aws(make, tmp_path, enabled):
+    file = tmp_path / "deploy" / "targets.json"
+    targets = json.loads(file.read_text())
+    targets["aws"]["ingestion"]["enabled"] = enabled
+    file.write_text(json.dumps(targets))
+    (tmp_path / "say.mk").write_text("say:\n\t@echo $(ON_AWS)\n")
+    done, _ = make("-f", "Makefile", "-f", "say.mk", "say")
+    assert done.returncode == 0, done.stderr
+    return done.stdout.split()
+
+
+def test_the_data_hub_counts_as_on_aws_only_while_it_is_on(make, tmp_path):
+    done, _ = make("runs-on", "t=aws", "ingestion=eks")
+    assert done.returncode == 0, done.stderr
+    assert on_aws(make, tmp_path, False) == ["app", "agents"]
+    assert on_aws(make, tmp_path, True) == ["app", "agents", "ingestion"]
+
+
+@pytest.mark.parametrize("state, variables", [
+    ("module.eks[0].x\nmodule.app[0].x\nmodule.agents[0].x", ("eks", "aws", "cloudrun", "false")),
+    ("module.eks[0].x\nmodule.agents[0].x\nmodule.app[0].x\nmodule.ingestion[0].x", ("eks", "aws", "eks", "true")),
+    ("module.eks[0].x\nmodule.ingestion[0].x", ("cloudrun", "cloudrun", "eks", "true")),
+    ("module.eks[0].x", ("eks", "cloudrun", "cloudrun", "false"))])
+def test_down_destroys_what_the_state_holds(make, tmp_path, state, variables):
+    (tmp_path / "bin" / "terraform").write_text(f"""#!/bin/sh
+echo "terraform $*" >> "$CALLS"
+if [ "$1 $2" = "state list" ]; then printf '{state}\\n'; fi
+""")
+    done, calls = make("aws-down", "yes=1", dotenv=f"DEPLOY_AWS_REGION=us-east-1\nDEPLOY_AWS_PROFILE=someone\nDEPLOY_AWS_ACCOUNT_ID={ACCOUNT}\n")
+    assert done.returncode == 0, done.stderr
+    app, agents, hub, enabled = variables
+    assert f"-var app_runs_on={app} -var agents_run_on={agents} -var ingestion_runs_on={hub} -var ingestion_enabled={enabled}" in calls

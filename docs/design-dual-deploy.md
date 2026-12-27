@@ -45,7 +45,16 @@ changes them (`make runs-on t=aws app=eks agents=cloudrun`). Unknown keys and va
 On AWS, only what somebody outside needs is public ([which paths](../infra/terraform/README.md#how-requests-get-in)).
 
 `staging`, `uat` and `cloudrun` (the live site) may not use `eks` for the app. The `aws` deployment takes all four. A later
-part, such as data ingestion, gets a third key and a Terraform module of its own.
+The third choice is the [data hub](design-data-hub.md), `runs_on.ingestion`: `cloudrun` or `eks`. It does something only while the deployment's
+`ingestion.enabled` is true, which it is nowhere yet. `make runs-on t=aws ingestion=eks` sets it.
+
+| `ingestion` | With | How the app reaches the hub |
+|---|---|---|
+| `cloudrun` | the app on Cloud Run | The hub's Cloud Run address, which lets in only the app's Google identity |
+| `eks` | the app on EKS, agents either way | Inside the cluster |
+| `eks` | the app and the agents on Cloud Run | It doesn't: the hub is opened on one computer with `make aws-tunnel` |
+
+`targets.py` and Terraform refuse the rest. Only `aws` may use `eks`. A later part gets a key and a Terraform module of its own.
 
 CI ignores the switches. Both shapes are tested and built on every pull request, so the one that's off keeps working.
 

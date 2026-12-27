@@ -20,6 +20,14 @@ on:
         description: The same for the agent service
         type: string
         default: ""
+      hub_image:
+        description: The same for the data hub, if this copy has one
+        type: string
+        default: ""
+      airflow_image:
+        description: The data hub's Airflow image
+        type: string
+        default: ""
     outputs:
       image:
         description: The image that was deployed and tested
@@ -27,6 +35,12 @@ on:
       agents_image:
         description: The agent service's image, if this copy uses it
         value: ${{ jobs.copy.outputs.agents_image }}
+      hub_image:
+        description: The data hub's image, if this copy has one
+        value: ${{ jobs.copy.outputs.hub_image }}
+      airflow_image:
+        description: Its Airflow image
+        value: ${{ jobs.copy.outputs.airflow_image }}
 
 permissions:
   contents: read
@@ -43,6 +57,8 @@ jobs:
     outputs:
       image: ${{ steps.deploy.outputs.image }}
       agents_image: ${{ steps.agents.outputs.agents_image }}
+      hub_image: ${{ steps.hub.outputs.hub_image }}
+      airflow_image: ${{ steps.hub.outputs.airflow_image }}
     env:
       TARGET: ${{ inputs.target }}
       PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
@@ -81,6 +97,15 @@ jobs:
         id: data
         if: inputs.enabled && inputs.target == 'uat'
         run: scripts/uat_data.sh
+
+      # Does nothing unless this copy's ingestion is on in deploy/targets.json
+      - name: Deploy the data hub
+        id: hub
+        if: inputs.enabled
+        env:
+          IMAGE: ${{ inputs.hub_image }}
+          AIRFLOW_IMAGE: ${{ inputs.airflow_image }}
+        run: scripts/cloudrun.sh hub "$TARGET" "$IMAGE" "$AIRFLOW_IMAGE"
 
       - name: Deploy the agent service
         id: agents

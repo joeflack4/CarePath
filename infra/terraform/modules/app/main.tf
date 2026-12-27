@@ -4,7 +4,7 @@
 locals {
   in_cluster_mongo = var.mongodb == "in_cluster"
 
-  db_api_env = merge(var.app_env, {
+  db_api_env = merge(var.app_env, { for name, value in { HUB_URL = var.hub_url } : name => value if value != "" }, {
     DATA_STORE            = "mongo"
     MONGODB_DB_NAME       = "carepath"
     PAGE_IS_ELSEWHERE     = "false" # The page and the APIs share an address, so the session cookie reaches them

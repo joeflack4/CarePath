@@ -23,7 +23,11 @@ export const milliseconds = (ms: number): string => (ms < 1000 ? `${Math.round(m
 
 export const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
-export const modelName = (model: string): string => (model === 'scripted' ? 'a script standing in for a model' : model);
+const ON_BEDROCK = /^(?:(?:global|us|eu)\.)?(?:anthropic|amazon)\./; // Amazon Bedrock's names for its models
+
+/** What to call a case's model: "global.anthropic.claude-haiku-5-5" becomes "claude-haiku-5-5 on Amazon Bedrock" */
+export const modelName = (model: string): string =>
+  model === 'scripted' ? 'a script standing in for a model' : ON_BEDROCK.test(model) ? `${model.replace(ON_BEDROCK, '')} on Amazon Bedrock` : model;
 
 /** "replay_message" becomes "Replay message" */
 export function words(name: string): string {

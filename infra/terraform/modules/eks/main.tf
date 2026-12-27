@@ -44,6 +44,12 @@ resource "aws_security_group" "cluster" {
   }
 }
 
+# Made here, so that destroy removes it. Left to itself, EKS makes this group and nothing deletes it
+resource "aws_cloudwatch_log_group" "cluster" {
+  name              = "/aws/eks/${var.cluster_name}/cluster"
+  retention_in_days = var.log_retention_days
+}
+
 # EKS Cluster
 resource "aws_eks_cluster" "main" {
   name     = var.cluster_name
@@ -54,7 +60,19 @@ resource "aws_eks_cluster" "main" {
     subnet_ids              = concat(var.private_subnet_ids, var.public_subnet_ids)
     endpoint_private_access = true
     endpoint_public_access  = true
+    public_access_cidrs     = var.admin_cidrs # Only these may reach the API from the internet
     security_group_ids      = [aws_security_group.cluster.id]
+  }
+
+  # Access by access entries only. Whoever makes the cluster is its admin, which Terraform needs for the workloads
+  access_config {
+    authentication_mode                         = "API"
+    bootstrap_cluster_creator_admin_permissions = true
+  }
+
+  # Never extended support, which costs six times as much. At the end of standard support AWS upgrades the cluster
+  upgrade_policy {
+    support_type = "STANDARD"
   }
 
   # Only enable audit logs to reduce CloudWatch costs (~$5-10/month savings)
@@ -64,6 +82,7 @@ resource "aws_eks_cluster" "main" {
   depends_on = [
     aws_iam_role_policy_attachment.cluster_AmazonEKSClusterPolicy,
     aws_iam_role_policy_attachment.cluster_AmazonEKSVPCResourceController,
+    aws_cloudwatch_log_group.cluster,
   ]
 
   tags = {
@@ -135,6 +154,7 @@ resource "aws_eks_node_group" "main" {
   node_role_arn   = aws_iam_role.node_group.arn
   subnet_ids      = var.private_subnet_ids
 
+  ami_type       = "AL2023_x86_64_STANDARD"
   instance_types = var.node_instance_types
   capacity_type  = var.node_capacity_type
 
@@ -157,6 +177,7 @@ resource "aws_eks_node_group" "main" {
     aws_iam_role_policy_attachment.node_group_AmazonEKSWorkerNodePolicy,
     aws_iam_role_policy_attachment.node_group_AmazonEKS_CNI_Policy,
     aws_iam_role_policy_attachment.node_group_AmazonEC2ContainerRegistryReadOnly,
+    aws_eks_addon.vpc_cni, # So the first node already enforces network policies
   ]
 
   tags = {
@@ -182,9 +203,6 @@ resource "aws_iam_openid_connect_provider" "cluster" {
 #================================
 # EBS CSI Driver (for PersistentVolume support)
 #================================
-
-# Get AWS account ID for IAM policy
-data "aws_caller_identity" "current" {}
 
 # IAM Role for EBS CSI Driver (using IRSA - IAM Roles for Service Accounts)
 resource "aws_iam_role" "ebs_csi_driver" {
@@ -246,6 +264,31 @@ resource "aws_eks_addon" "ebs_csi_driver" {
 resource "aws_eks_addon" "pod_identity" {
   cluster_name = aws_eks_cluster.main.name
   addon_name   = "eks-pod-identity-agent"
+
+  resolve_conflicts_on_create = "OVERWRITE"
+  resolve_conflicts_on_update = "OVERWRITE"
+
+  depends_on = [aws_eks_node_group.main]
+}
+
+#================================
+# Networking and metrics
+#================================
+
+# The VPC CNI with network policy enforcement on. A DaemonSet, so it can be set up before there are nodes
+resource "aws_eks_addon" "vpc_cni" {
+  cluster_name         = aws_eks_cluster.main.name
+  addon_name           = "vpc-cni"
+  configuration_values = jsonencode({ enableNetworkPolicy = "true" })
+
+  resolve_conflicts_on_create = "OVERWRITE" # Takes over the copy that a new cluster starts with
+  resolve_conflicts_on_update = "OVERWRITE"
+}
+
+# The autoscalers need it
+resource "aws_eks_addon" "metrics_server" {
+  cluster_name = aws_eks_cluster.main.name
+  addon_name   = "metrics-server"
 
   resolve_conflicts_on_create = "OVERWRITE"
   resolve_conflicts_on_update = "OVERWRITE"

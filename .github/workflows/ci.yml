@@ -52,6 +52,7 @@ jobs:
           persist-credentials: false
       # What the images install. If a hole has no fix yet: --ignore-vuln ID, with the reason and a date here
       - run: pipx run pip-audit==2.10.1 -r service_chat/requirements.txt -r service_chat/requirements-vector.txt -r service_chat/requirements-mcp.txt -r service_db_api/requirements.txt
+      - run: pipx run pip-audit==2.10.1 -r service_agents/requirements.txt
 
   frontend:
     name: Frontend lint and build
@@ -80,6 +81,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - run: docker build --target agents -t carepath-agents .
       - run: docker compose up --build --detach
       - name: Check the features and access rules with MongoDB
         run: |
@@ -142,8 +144,14 @@ jobs:
       # No backend and no credentials: this never contacts AWS
       - run: terraform init -backend=false -input=false -lockfile=readonly
       - run: terraform validate
-      # What the secrets' resources and manifests would be, with mock providers
+      # What each choice of runs_on would make, with mock providers: nothing is created
       - run: terraform test
+      # The budget, a root of its own
+      - run: |
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform validate
+          terraform test
+        working-directory: infra/terraform/envs/budget
 
   cloudrun-image:
     name: Cloud Run image (single service, browser tests)

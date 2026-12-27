@@ -1,241 +1,166 @@
-# Demo Environment Variables
+# Demo Environment Variables. No secrets: see 'Secrets' in docs/deploy.md
+
+variable "aws_account_id" {
+  description = "The only account that this may change. No default: the Makefile gives DEPLOY_AWS_ACCOUNT_ID"
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9]{12}$", var.aws_account_id))
+    error_message = "An AWS account id has 12 digits."
+  }
+}
+
+variable "admin_cidrs" {
+  description = "Addresses that may reach the cluster's API from the internet, such as [\"203.0.113.7/32\"]. No default"
+  type        = list(string)
+
+  validation {
+    condition     = length(var.admin_cidrs) > 0 && alltrue([for cidr in var.admin_cidrs : can(cidrnetmask(cidr)) && try(tonumber(split("/", cidr)[1]) >= 8, false)])
+    error_message = "Give your own address, such as [\"203.0.113.7/32\"]. The whole internet (0.0.0.0/0) isn't accepted."
+  }
+}
+
+# The two choices. null: as the aws deployment's runs_on in deploy/targets.json, which is where to change them
+variable "app_runs_on" {
+  description = "cloudrun or eks"
+  type        = string
+  default     = null
+}
+
+variable "agents_run_on" {
+  description = "cloudrun or aws"
+  type        = string
+  default     = null
+}
+
+variable "mongodb" {
+  description = "in_cluster: a MongoDB pod with a disk. external: the cluster that MONGODB_URI names, such as Atlas. null: as targets.json"
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.mongodb == null || contains(["in_cluster", "external"], coalesce(var.mongodb, "-"))
+    error_message = "mongodb is in_cluster or external."
+  }
+}
+
+variable "app_tools_url" {
+  description = "For agents on AWS and the app on Cloud Run: the app's https address ending in /agent-tools"
+  type        = string
+  default     = ""
+}
+
+variable "agent_service_url" {
+  description = "For the app on EKS and agents on Cloud Run: the agent service's https address"
+  type        = string
+  default     = ""
+}
+
+variable "image_tag" {
+  description = "The images' tag. The Makefile gives the commit, so a new image starts new pods"
+  type        = string
+  default     = "latest"
+}
 
 variable "environment" {
-  description = "Environment name"
-  type        = string
-  default     = "demo"
+  type    = string
+  default = "demo"
 }
 
 variable "aws_region" {
-  description = "AWS region"
-  type        = string
-  default     = "us-east-1"
+  type    = string
+  default = "us-east-1"
 }
 
 variable "name_prefix" {
-  description = "Prefix for resource names"
+  description = "Prefix for resource names. Short: load balancer names have 32 characters at most"
   type        = string
   default     = "carepath-demo"
 }
 
-# Network Configuration
 variable "vpc_cidr" {
-  description = "CIDR block for VPC"
-  type        = string
-  default     = "10.0.0.0/16"
+  type    = string
+  default = "10.0.0.0/16"
 }
 
 variable "az_count" {
-  description = "Number of availability zones"
-  type        = number
-  default     = 2
+  type    = number
+  default = 2
 }
 
-# EKS Configuration
+variable "single_nat_gateway" {
+  type    = bool
+  default = true
+}
+
 variable "cluster_name" {
-  description = "Name of the EKS cluster"
-  type        = string
-  default     = "carepath-demo-cluster"
+  type    = string
+  default = "carepath-demo-cluster"
 }
 
 variable "cluster_version" {
-  description = "Kubernetes version"
+  description = "Kubernetes version. 1.36 has standard support until 2027-08-02"
   type        = string
-  default     = "1.29"
+  default     = "1.36"
 }
 
 variable "node_instance_types" {
-  description = "Instance types for EKS nodes"
-  type        = list(string)
-  default     = ["t3.medium"]
+  type    = list(string)
+  default = ["t3.large"]
 }
 
 variable "node_desired_size" {
-  description = "Desired number of worker nodes"
-  type        = number
-  default     = 1
+  type    = number
+  default = 1
 }
 
 variable "node_min_size" {
-  description = "Minimum number of worker nodes"
-  type        = number
-  default     = 1
+  type    = number
+  default = 1
 }
 
 variable "node_max_size" {
-  description = "Maximum number of worker nodes"
-  type        = number
-  default     = 3
+  type    = number
+  default = 2
 }
 
 variable "node_capacity_type" {
-  description = "Capacity type for worker nodes: ON_DEMAND or SPOT (SPOT is cheaper and uses different quota)"
+  description = "ON_DEMAND or SPOT (cheaper, and a different quota)"
   type        = string
   default     = "ON_DEMAND"
 }
 
-# MongoDB Configuration (using existing Atlas cluster)
-# Secrets are not variables: see 'Secrets' in docs/deploy.md
-variable "mongodb_database_name" {
-  description = "MongoDB database name"
-  type        = string
-  default     = "carepath"
-}
-
-# Application Configuration
 variable "app_namespace" {
-  description = "Kubernetes namespace"
+  type    = string
+  default = "carepath-demo"
+}
+
+variable "bedrock_model" {
+  description = "The agent's model: a global inference profile. As BEDROCK_MODEL in config.yaml"
   type        = string
-  default     = "carepath-demo"
+  default     = "global.amazon.nova-2-lite-v1:0"
 }
 
-variable "db_api_image" {
-  description = "Docker image for db-api"
+variable "bedrock_region" {
+  description = "Where Bedrock is called. null: aws_region"
   type        = string
-  default     = "REPLACE_WITH_ECR_URL:latest"
+  default     = null
 }
 
-variable "chat_api_image" {
-  description = "Docker image for chat-api"
-  type        = string
-  default     = "REPLACE_WITH_ECR_URL:latest"
-}
-
-variable "db_api_replicas" {
-  description = "Number of db-api replicas"
-  type        = number
-  default     = 1
-}
-
-variable "chat_api_replicas" {
-  description = "Number of chat-api replicas"
-  type        = number
-  default     = 1
-}
-
-# HPA Configuration
-variable "hpa_min_replicas" {
-  description = "Minimum replicas for HPA"
-  type        = number
-  default     = 1
-}
-
-variable "hpa_max_replicas" {
-  description = "Maximum replicas for HPA"
-  type        = number
-  default     = 3
-}
-
-variable "hpa_target_cpu_utilization" {
-  description = "Target CPU utilization for HPA"
-  type        = number
-  default     = 60
-}
-
-# Chat API Resource Configuration (for LLM deployment)
-variable "chat_api_cpu_request" {
-  description = "CPU request for chat-api pods"
-  type        = string
-  default     = "100m"
-}
-
-variable "chat_api_memory_request" {
-  description = "Memory request for chat-api pods"
-  type        = string
-  default     = "256Mi"
-}
-
-variable "chat_api_cpu_limit" {
-  description = "CPU limit for chat-api pods"
-  type        = string
-  default     = "500m"
-}
-
-variable "chat_api_memory_limit" {
-  description = "Memory limit for chat-api pods"
-  type        = string
-  default     = "512Mi"
-}
-
-# Application Settings
-variable "llm_mode" {
-  description = "LLM mode (mock, qwen, or Qwen3-4B-Thinking-2507)"
-  type        = string
-  default     = "mock"
-}
-
-variable "vector_mode" {
-  description = "Vector mode (mock or pinecone)"
-  type        = string
-  default     = "mock"
-}
-
-variable "log_level" {
-  description = "Application log level"
-  type        = string
-  default     = "INFO"
-}
-
-variable "expose_db_api" {
-  description = "Whether to expose db-api externally via LoadBalancer (true) or keep internal via ClusterIP (false)"
-  type        = bool
-  default     = true # Exposed for demo environment
-}
-
-# Frontend Configuration
-variable "expose_frontend" {
-  description = "Whether to deploy the frontend S3/CloudFront infrastructure"
-  type        = bool
-  default     = true
-}
-
-variable "frontend_bucket_name" {
-  description = "S3 bucket name for frontend static files"
-  type        = string
-  default     = "carepath-demo-frontend"
-}
-
-# LLM Model Cache Configuration
-variable "enable_model_cache_pvc" {
-  description = "Whether to create a PersistentVolumeClaim for LLM model caching"
+variable "deletion_protection" {
+  description = "Refuse to delete Temporal's database"
   type        = bool
   default     = false
 }
 
-variable "model_cache_storage_size" {
-  description = "Size of the model cache PVC (should be at least 10Gi for Qwen3-4B)"
+variable "google_to_bedrock_service_account_id" {
+  description = "Empty: off. A Google service account's numeric unique id: it may call the model with no stored AWS key"
   type        = string
-  default     = "15Gi"
+  default     = ""
 }
 
-# Hugging Face Inference API Configuration
-variable "hf_chat_model" {
-  description = "Hosted model with its provider, as in model:provider"
+variable "targets_file" {
+  description = "Only for \"terraform test\", which reads a copy with the switch on. null: deploy/targets.json"
   type        = string
-  default     = "deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai"
-}
-
-variable "hf_timeout_seconds" {
-  description = "HF API request timeout in seconds"
-  type        = number
-  default     = 30
-}
-
-variable "hf_max_new_tokens" {
-  description = "Max tokens to generate"
-  type        = number
-  default     = 256
-}
-
-variable "hf_temperature" {
-  description = "Sampling temperature"
-  type        = number
-  default     = 0.7
-}
-
-# Provider-level variables (used by providers.tf)
-variable "create_eks" {
-  description = "Whether to create EKS cluster"
-  type        = bool
-  default     = true
+  default     = null
 }

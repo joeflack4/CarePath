@@ -4,8 +4,10 @@ locals {
   azs = slice(data.aws_availability_zones.available.names, 0, var.az_count)
 }
 
+# CloudFront's private connection (the front door's VPC origin) doesn't reach these zones
 data "aws_availability_zones" "available" {
-  state = "available"
+  state            = "available"
+  exclude_zone_ids = ["use1-az3", "usw1-az2", "apne1-az3", "cac1-az3"]
 }
 
 # VPC
@@ -57,9 +59,9 @@ resource "aws_subnet" "private" {
   }
 }
 
-# Elastic IPs for NAT Gateways
+# Elastic IPs for NAT Gateways. One gateway serves every zone unless single_nat_gateway is off: each one costs money
 resource "aws_eip" "nat" {
-  count  = var.az_count
+  count  = var.single_nat_gateway ? 1 : var.az_count
   domain = "vpc"
 
   tags = {
@@ -71,7 +73,7 @@ resource "aws_eip" "nat" {
 
 # NAT Gateways
 resource "aws_nat_gateway" "main" {
-  count         = var.az_count
+  count         = var.single_nat_gateway ? 1 : var.az_count
   allocation_id = aws_eip.nat[count.index].id
   subnet_id     = aws_subnet.public[count.index].id
 
@@ -103,14 +105,14 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
-# Private Route Tables (one per AZ for NAT gateway)
+# Private Route Tables (one per zone)
 resource "aws_route_table" "private" {
   count  = var.az_count
   vpc_id = aws_vpc.main.id
 
   route {
     cidr_block     = "0.0.0.0/0"
-    nat_gateway_id = aws_nat_gateway.main[count.index].id
+    nat_gateway_id = aws_nat_gateway.main[var.single_nat_gateway ? 0 : count.index].id
   }
 
   tags = {

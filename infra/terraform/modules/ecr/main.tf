@@ -1,9 +1,11 @@
-# ECR Module - Container registries for CarePath services
+# ECR Module - one image registry for each image that this deployment runs
 
-resource "aws_ecr_repository" "db_api" {
-  name                 = "carepath-db-api"
+resource "aws_ecr_repository" "service" {
+  for_each = toset(var.names)
+
+  name                 = "carepath-${each.key}"
   image_tag_mutability = "MUTABLE"
-  force_delete         = true # Allow deletion even with images present
+  force_delete         = true # So that destroy works with images in it
 
   image_scanning_configuration {
     scan_on_push = true
@@ -14,69 +16,22 @@ resource "aws_ecr_repository" "db_api" {
   }
 
   tags = {
-    Name    = "carepath-db-api"
-    Service = "db-api"
+    Name    = "carepath-${each.key}"
+    Service = each.key
   }
 }
 
-resource "aws_ecr_repository" "chat_api" {
-  name                 = "carepath-chat-api"
-  image_tag_mutability = "MUTABLE"
-  force_delete         = true # Allow deletion even with images present
+resource "aws_ecr_lifecycle_policy" "service" {
+  for_each = aws_ecr_repository.service
 
-  image_scanning_configuration {
-    scan_on_push = true
-  }
-
-  encryption_configuration {
-    encryption_type = "AES256"
-  }
-
-  tags = {
-    Name    = "carepath-chat-api"
-    Service = "chat-api"
-  }
-}
-
-# Lifecycle policy to keep only last N images
-resource "aws_ecr_lifecycle_policy" "db_api" {
-  repository = aws_ecr_repository.db_api.name
+  repository = each.value.name
 
   policy = jsonencode({
-    rules = [
-      {
-        rulePriority = 1
-        description  = "Keep last 10 images"
-        selection = {
-          tagStatus   = "any"
-          countType   = "imageCountMoreThan"
-          countNumber = 10
-        }
-        action = {
-          type = "expire"
-        }
-      }
-    ]
-  })
-}
-
-resource "aws_ecr_lifecycle_policy" "chat_api" {
-  repository = aws_ecr_repository.chat_api.name
-
-  policy = jsonencode({
-    rules = [
-      {
-        rulePriority = 1
-        description  = "Keep last 10 images"
-        selection = {
-          tagStatus   = "any"
-          countType   = "imageCountMoreThan"
-          countNumber = 10
-        }
-        action = {
-          type = "expire"
-        }
-      }
-    ]
+    rules = [{
+      rulePriority = 1
+      description  = "Keep the last 10 images"
+      selection    = { tagStatus = "any", countType = "imageCountMoreThan", countNumber = 10 }
+      action       = { type = "expire" }
+    }]
   })
 }

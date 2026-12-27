@@ -1,6 +1,7 @@
 """The AWS services' secrets: deploy/aws-secrets.json, the script a person runs, and the one each pod runs. No AWS."""
 import json
 import os
+import re
 import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,10 +13,12 @@ import pytest
 from scripts import aws_secrets
 from service_chat.config import Settings as ChatSettings
 from service_db_api.config import Settings as DbSettings
+from features.agents import Settings as AgentSettings
+from service_agents.config import Settings as AgentServiceSettings
 
 ROOT = Path(__file__).parent.parent
 LISTED = json.loads(aws_secrets.SECRETS_FILE.read_text())
-FETCH = ROOT / "infra" / "terraform" / "modules" / "app" / "fetch_secrets.sh"
+FETCH = ROOT / "infra" / "terraform" / "modules" / "workloads" / "fetch_secrets.sh"
 MADE_UP = "made-up-value-for-tests"
 
 # Stands in for the AWS CLI: writes down how it was called, and what it was given
@@ -27,14 +30,19 @@ if os.environ.get("REFUSE"):
     sys.exit("An error occurred (" + os.environ["REFUSE"] + ") when calling PutParameter")
 if os.environ.get("FAIL"):
     sys.exit("An error occurred (AccessDeniedException): you sent " + os.environ["FAIL"])
-print(os.environ.get("ANSWER", ""))
+if "get-parameter" in sys.argv:
+    print(json.dumps({{"Parameter": {{"Value": "{made_up}"}}}}) if "text" not in sys.argv else os.environ.get("ANSWER", ""))
+elif "put-parameter" in sys.argv:
+    print('{{"Version": 1}}')
+else:
+    print(os.environ.get("ANSWER", ""))
 """
 
 
 @pytest.fixture
 def stub(tmp_path):
     program = tmp_path / "aws"
-    program.write_text(STUB.format(python=sys.executable))
+    program.write_text(STUB.format(python=sys.executable, made_up=MADE_UP))
     program.chmod(0o755)
     calls = tmp_path / "calls"
     env = {"PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}", "CALLS": str(calls), "DEPLOY_AWS_REGION": "us-east-1"}
@@ -46,33 +54,44 @@ def script(env, *args, stdin=""):
                           capture_output=True, text=True, timeout=60)
 
 
-def test_both_deployments_wait_for_their_pod_identity():
+def test_the_deployments_wait_for_their_pod_identity():
     # The order can't be asserted in "terraform test", so it's read here
-    module = ROOT / "infra" / "terraform" / "modules" / "app"
-    main = (module / "main.tf").read_text()
-    for name in ("db_api", "chat_api"):
-        deployment = main.split(f'resource "kubernetes_deployment" "{name}"')[1].split("\nresource ")[0]
-        assert "depends_on = [time_sleep.pod_identity, aws_iam_role_policy.read_secrets]" in deployment
-    wait = (module / "secrets.tf").read_text().split('resource "time_sleep" "pod_identity"')[1]
-    assert "aws_eks_pod_identity_association.service" in wait
+    module = (ROOT / "infra" / "terraform" / "modules" / "workloads" / "main.tf").read_text()
+    deployment = module.split('resource "kubernetes_deployment_v1" "workload"')[1]
+    assert "depends_on = [time_sleep.pod_identity, aws_iam_role_policy.read_secrets]" in deployment
+    wait = module.split('resource "time_sleep" "pod_identity"')[1].split("\nresource ")[0]
+    assert "aws_eks_pod_identity_association.workload" in wait
 
 
 def test_every_secret_is_a_setting_of_the_service_that_reads_it():
-    for service, cls in (("db-api", DbSettings), ("chat-api", ChatSettings)):
-        assert set(LISTED["services"][service]) <= set(cls.model_fields)
-        # A path says who reads it: the service's own folder, or the shared one
-        assert all(path in (f"{service}/{setting}", f"shared/{setting}") for setting, path in LISTED["services"][service].items())
+    # db-api also runs the features, which have the agent service's address and keys
+    settings = {"db-api": [DbSettings, AgentSettings], "chat-api": [ChatSettings], "agents-api": [AgentServiceSettings],
+                "agents-worker": [AgentServiceSettings]}
+    for service, classes in settings.items():
+        assert set(LISTED["services"][service]) <= {name for cls in classes for name in cls.model_fields}, service
+    # A path says who reads it: the service's own folder, or the shared one
+    for service, listed in LISTED["services"].items():
+        assert all(path.split("/")[0] in (service, "shared") for path in listed.values()), service
     assert set(LISTED["generated"]) <= set(aws_secrets.parameters())
 
 
-def test_terraform_cannot_hold_a_secret_value():
-    code = "".join(path.read_text() for path in (ROOT / "infra" / "terraform").rglob("*.tf") if "mongo_atlas" not in path.parts)
-    code = "\n".join(line for line in code.splitlines() if not line.strip().startswith("#"))
-    for banned in ("kubernetes_secret", '"aws_ssm_parameter', "secretsmanager", '"random_password"', "secret_key_ref",
-                   'variable "hf_api_token"', 'variable "mongodb_uri"', 'variable "service_token"'):
-        assert banned not in code
-    assert "modules/mongo_atlas" not in code, "that module takes a password, which would be in the state"
-    assert "TF_VAR_" not in (ROOT / "Makefile").read_text()
+def test_the_app_and_the_agent_service_read_the_same_keys():
+    names = aws_secrets.parameters()
+    assert names["AGENT_SERVICE_APP_KEY"] == names["AGENTS_APP_KEY"] and names["AGENT_SERVICE_PASS_KEY"] == names["AGENTS_PASS_KEY"]
+
+
+def target(app, agents, **more):
+    return {"runs_on": {"app": app, "agents": agents}, "env": {}, **more}
+
+
+def test_what_is_needed_follows_what_runs_on_aws():
+    both, app, agents = (set(aws_secrets.needed(target(*on))) for on in (("eks", "aws"), ("eks", "cloudrun"), ("cloudrun", "aws")))
+    assert not aws_secrets.needed(target("cloudrun", "cloudrun"))
+    assert app == {"SERVICE_TOKEN", "MONGODB_URI", "MONGODB_PASSWORD", "HF_API_TOKEN", "AGENT_SERVICE_APP_KEY", "AGENT_SERVICE_PASS_KEY"}
+    assert agents == {"AGENTS_APP_KEY", "AGENTS_PASS_KEY", "POSTGRES_PWD"} and both == app | agents
+    # A Hugging Face token only where something asks Hugging Face, a database password only for the database in the cluster
+    assert "HF_API_TOKEN" not in aws_secrets.needed(target("eks", "aws", env={"DEFAULT_LLM_MODE": "mock"}))
+    assert "MONGODB_PASSWORD" not in aws_secrets.needed(target("eks", "aws", mongodb="external"))
 
 
 @pytest.mark.parametrize("cls, setting", [(DbSettings, "MONGODB_URI"), (DbSettings, "SERVICE_TOKEN"),
@@ -101,7 +120,7 @@ def test_a_value_reaches_aws_through_standard_input_only(stub):
 
 def test_the_service_token_is_made_not_asked_for(stub):
     env, calls = stub
-    done = script({**env, "ANSWER": '{"Version": 1}'}, "put", "SERVICE_TOKEN")
+    done = script(env, "put", "SERVICE_TOKEN")
     assert done.returncode == 0, done.stderr
     value = calls()[0]["stdin"]
     assert len(value) == 64 and value not in done.stdout
@@ -122,26 +141,99 @@ def test_an_error_does_not_quote_the_value(stub):
     assert MADE_UP not in done.stdout + done.stderr
 
 
+def everything(**types):
+    return [{"Name": name, "Type": types.get(name.rsplit("/")[-1], "SecureString"), "Version": 1, "LastModifiedDate": "2026-01-01"}
+            for name in sorted(set(aws_secrets.parameters().values()))]
+
+
 def test_check_says_what_is_missing_and_asks_for_no_value(stub):
     env, calls = stub
-    there = [{"Name": name, "Type": "SecureString", "Version": 1, "LastModifiedDate": "2026-01-01"}
-             for name in aws_secrets.parameters().values()]
+    there = everything()
     assert script({**env, "ANSWER": json.dumps({"Parameters": there})}, "check").returncode == 0
-    done = script({**env, "ANSWER": json.dumps({"Parameters": there[1:]})}, "check")
+    done = script({**env, "ANSWER": json.dumps({"Parameters": [e for e in there if not e["Name"].endswith("SERVICE_TOKEN")]})}, "check")
     assert done.returncode != 0 and "MISSING" in done.stdout
     assert all(call["args"][:2] == ["ssm", "describe-parameters"] and "--with-decryption" not in call["args"] for call in calls())
 
 
 def test_an_unencrypted_parameter_has_to_be_deleted_first(stub):
     env, _ = stub
-    there = [{"Name": name, "Type": "String" if name.endswith("HF_API_TOKEN") else "SecureString", "Version": 1,
-              "LastModifiedDate": "2026-01-01"} for name in aws_secrets.parameters().values()]
+    there = everything(HF_API_TOKEN="String")
     done = script({**env, "ANSWER": json.dumps({"Parameters": there})}, "check")
     assert done.returncode != 0 and "NOT ENCRYPTED" in done.stdout and "exposed" in done.stdout
     assert "aws ssm delete-parameter --name /carepath/demo/chat-api/HF_API_TOKEN --region us-east-1" in done.stdout
     # Writing over it is refused by AWS, and the script then says the same
     done = script({**env, "REFUSE": "HierarchyTypeMismatchException"}, "put", "HF_API_TOKEN", stdin=MADE_UP)
     assert done.returncode != 0 and "delete-parameter" in done.stderr and MADE_UP not in done.stdout + done.stderr
+
+
+def test_put_all_generated_makes_only_what_is_missing(stub):
+    env, calls = stub
+    there = [entry for entry in everything() if entry["Name"].endswith(("SERVICE_TOKEN", "HF_API_TOKEN"))]
+    done = script({**env, "ANSWER": json.dumps({"Parameters": there})}, "put-all-generated")
+    assert done.returncode == 0, done.stderr
+    saved = {call["args"][3]: call["stdin"] for call in calls() if call["args"][1] == "put-parameter"}
+    names = aws_secrets.parameters()
+    assert set(saved) == {names[s] for s in ("AGENTS_APP_KEY", "AGENTS_PASS_KEY", "MONGODB_PASSWORD", "MONGODB_URI", "POSTGRES_PWD")}
+    # The database's address is made from its password, and no value is in an argument or printed
+    assert saved[names["MONGODB_URI"]] == aws_secrets.MONGO_URI.format(password=MADE_UP)
+    said = done.stdout + done.stderr + " ".join(" ".join(call["args"]) for call in calls())
+    assert not any(value in said for value in saved.values())
+
+
+# Stands in for gcloud: keeps the secrets' values, and writes down how it was called
+GOOGLE = """#!{python}
+import json, os, sys
+from pathlib import Path
+args, folder = sys.argv[1:], Path(os.environ["CALLS"]).parent / "google"
+folder.mkdir(exist_ok=True)
+stdin = sys.stdin.read() if "--data-file=-" in args else ""
+with open(folder / "calls", "a") as calls:
+    calls.write(json.dumps({{"args": args, "stdin": stdin}}) + "\\n")
+if args[:2] == ["iam", "service-accounts"]:
+    if args[2] == "create": (folder / "account").touch()
+    sys.exit(0 if args[2] == "create" or (folder / "account").exists() else 1)
+if args[:3] == ["secrets", "versions", "access"]:
+    kept = folder / args[args.index("--secret") + 1]
+    if not kept.exists() or not kept.read_text(): sys.exit(1)
+    print(kept.read_text(), end="")
+elif args[:3] == ["secrets", "versions", "add"]: (folder / args[3]).write_text(stdin)
+elif args[:2] == ["secrets", "create"]: (folder / args[2]).touch()
+elif args[:2] == ["secrets", "describe"]: sys.exit(0 if (folder / args[2]).exists() else 1)
+"""
+
+
+def test_google_is_set_up_once_and_values_go_through_standard_input(stub, tmp_path):
+    env, calls = stub
+    google = tmp_path / "gcloud"
+    google.write_text(GOOGLE.format(python=sys.executable))
+    google.chmod(0o755)
+    env = {**env, "PROJECT_ID": "p", "RUNTIME_SA": "app@p"}
+    said, token = "", "made-up-hugging-face-token"
+    for _ in range(2):
+        done = script(env, "google-setup", stdin=token + "\n")
+        assert done.returncode == 0, done.stderr
+        said += done.stdout + done.stderr
+    asked = [json.loads(line) for line in (tmp_path / "google" / "calls").read_text().splitlines()]
+    added = [call["args"][3] for call in asked if call["args"][:3] == ["secrets", "versions", "add"]]
+    # Three secrets, each made and filled once, though it ran twice
+    assert added == ["carepath-demo-agents-app-key", "carepath-demo-agents-pass-key", "carepath-demo-hf-api-token"]
+    assert len([call for call in asked if call["args"][:3] == ["iam", "service-accounts", "create"]]) == 1
+    readers = {(call["args"][2], call["args"][call["args"].index("--member") + 1]) for call in asked if "add-iam-policy-binding" in call["args"]}
+    assert readers == {(secret, f"serviceAccount:{who}") for secret in added
+                       for who in ("carepath-demo-agents-runtime@p.iam.gserviceaccount.com", "app@p")}
+    everything_shown = said + " ".join(" ".join(call["args"]) for call in [*asked, *calls()])
+    assert MADE_UP not in everything_shown and token not in everything_shown
+    assert (tmp_path / "google" / "carepath-demo-hf-api-token").read_text() == token
+
+
+def test_remove_all_asks_and_deletes_only_what_is_listed(stub):
+    env, calls = stub
+    env = {**env, "ANSWER": json.dumps({"Parameters": everything()})}
+    assert script(env, "remove-all", stdin="no\n").returncode != 0
+    assert not [call for call in calls() if call["args"][1] == "delete-parameter"]
+    assert script(env, "remove-all", stdin="remove\n").returncode == 0
+    deleted = {call["args"][3] for call in calls() if call["args"][1] == "delete-parameter"}
+    assert deleted == set(aws_secrets.parameters().values())
 
 
 def test_a_pod_writes_each_value_to_a_file_of_its_owner(stub, tmp_path):
@@ -205,6 +297,8 @@ def test_the_real_aws_cli_understands_both_scripts(tmp_path):
             done = script(env, "put", setting, stdin=MADE_UP)
             assert done.returncode == 0, done.stderr
         assert {name: sent["Type"] for name, sent in stored.items()} == {name: "SecureString" for name in aws_secrets.parameters().values()}
+        done = script(env, "put-all-generated")
+        assert done.returncode == 0, done.stdout + done.stderr
         assert stored[aws_secrets.parameters()["HF_API_TOKEN"]]["Value"] == MADE_UP
         done = script(env, "check")
         assert done.returncode == 0, done.stdout + done.stderr

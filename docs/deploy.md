@@ -1,819 +1,202 @@
-# Deployment Guide (AWS EKS)
+# Deployment Guide (AWS)
 
-> **AWS is switched off.** The live demo runs on Cloud Run: see [deploy-cloudrun.md](deploy-cloudrun.md).
->
-> **Before switching it on:**
-> 1. Do [Secrets: before switching AWS on](#before-switching-aws-on).
-> 2. Update the Kubernetes version ([#29](https://github.com/joeflack4/CarePath/issues/29)).
-> 3. Check that the MongoDB cluster still exists.
->
-> Then, to deploy, run these. `make aws-up` does [Steps 3 to 7](#step-by-step-deployment) and the frontend, but neither
-> signs in nor initializes Terraform:
-> ```bash
-> make target-on t=aws
-> make aws-login
-> make tf-init
-> make aws-up
-> ```
-> `make aws-down` removes what Terraform made. The MongoDB cluster and the secrets' parameters stay.
+> **AWS is switched off, and nothing described here has been run against AWS yet.** The Terraform and the scripts are checked
+> with mock providers only. The live demo runs on Cloud Run: see [deploy-cloudrun.md](deploy-cloudrun.md).
 
-This guide walks through deploying CarePath to AWS EKS with MongoDB Atlas.
-
-## Table of Contents
+Terraform makes all of the AWS parts, from nothing, and `make aws-down` removes them.
 
 1. [Prerequisites](#prerequisites)
-2. [Environment Setup](#environment-setup)
+2. [Budget first](#budget-first)
 3. [Secrets](#secrets)
-4. [Configuration](#configuration)
-5. [Step-by-Step Deployment](#step-by-step-deployment)
-6. [Finding Service URLs](#finding-service-urls)
-7. [Frontend Deployment](#frontend-deployment)
-8. [Verification](#verification)
-9. [Operations & Contingencies](#operations--contingencies)
-   - [Scaling Up/Down](#i-scaling-updown)
-   - [Rolling Out Updates](#ii-rolling-out-updates)
-   - [Rollbacks](#iii-rollbacks)
-10. [Troubleshooting](#troubleshooting)
-
----
+4. [Choose what runs where](#choose-what-runs-where)
+5. [Up](#up)
+6. [Check](#check)
+7. [Down](#down)
+8. [Leftovers](#leftovers)
+9. [When something fails](#when-something-fails)
 
 ## Prerequisites
 
-- AWS CLI configured with SSO profile
-- Terraform >= 1.0
-- Docker
-- kubectl
-- Node.js 18+ and npm (for frontend)
-- MongoDB Atlas account with organization ID
-
----
-
-## Environment Setup
-
-### 1. Configure Environment Variables
-
-Copy `.env.example` to `.env` and configure:
+- AWS CLI v2 with an SSO profile that may make these things, Terraform 1.11 or newer, Docker, kubectl, Node.js 24, Python 3.11.
+- In `.env` (from `.env.example`):
 
 ```bash
-cp .env.example .env
-```
-
-Key variables for deployment:
-```bash
-# AWS Configuration
 DEPLOY_AWS_REGION=us-east-1
 DEPLOY_AWS_PROFILE=your-sso-profile
-DEPLOY_AWS_ACCOUNT_ID=123456789012
-
-# Terraform State (can reuse existing backend from other projects)
-DEPLOY_TF_STATE_BUCKET_NAME=your-terraform-state-bucket
-DEPLOY_TF_DYNAMO_DB_TABLE=your-terraform-state-locks
+DEPLOY_AWS_ACCOUNT_ID=             # The one account that may be changed. Never commit it
+DEPLOY_ADMIN_CIDR=203.0.113.7/32   # Your address (curl -s https://checkip.amazonaws.com). Only it reaches the cluster's API
 ```
 
-The deployed services' secrets don't come from `.env`: see [Secrets](#secrets).
+  `make aws-up`, `aws-plan`, `aws-down` and `aws-budget` stop without a profile and an account id, and Terraform refuses any
+  other account. The shell and the command line win over `.env`: `make aws-up DEPLOY_AWS_REGION=us-east-1`. Terraform's own
+  plans and Docker's pushes show the account id on screen; `make aws-status` hides it.
+- With the agents on AWS in another region than `us-east-1`, put that region's
+  [RDS root certificates](https://truststore.pki.rds.amazonaws.com) into `infra/terraform/modules/agents/` first.
+  `DEPLOY_ADMIN_CIDR` can be `admin_cidrs` in `terraform.tfvars` instead. It has no default, and `0.0.0.0/0` is refused.
+- The Terraform state's S3 bucket: copy `infra/terraform/envs/demo/backend.hcl.example` to `backend.hcl` and fill it in.
+- Amazon Bedrock: the deployment uses Amazon Nova 2 Lite (`global.amazon.nova-2-lite-v1:0`), which needs no Marketplace
+  subscription. Claude Haiku 5.5 (`bedrock_model` in `terraform.tfvars`) needs one, and an AWS account whose registration is
+  finished.
+- Sign in: `make aws-login`.
 
-### 2. Configure Terraform Backend
+## Budget first
 
-Create the backend configuration file:
+A monthly budget for the whole account, with email at 25, 50, 80 and 100% spent and at 100% forecast. Apply it once and leave
+it. It alerts and stops nothing. Its state is a local file, and the email address is never committed.
 
 ```bash
-cp infra/terraform/envs/demo/backend.hcl.example infra/terraform/envs/demo/backend.hcl
+make aws-budget limit=50 email=you@example.com
 ```
 
-Edit `backend.hcl` with your values:
-```hcl
-bucket         = "your-terraform-state-bucket"    # e.g., genonaut-terraform-state
-key            = "carepath/demo/terraform.tfstate"
-region         = "us-east-1"
-dynamodb_table = "your-terraform-state-locks"     # e.g., genonaut-terraform-state-locks
-encrypt        = true
-```
-
-**Note:** You can safely reuse an existing Terraform state backend from other projects. Each project uses a unique `key`
-path, so state files don't interfere with each other.
-
-### 3. Configure Terraform Variables
-
-Create the variables file:
-
-```bash
-cp infra/terraform/envs/demo/terraform.tfvars.example infra/terraform/envs/demo/terraform.tfvars
-```
-
-Edit `terraform.tfvars`:
-```hcl
-environment           = "demo"
-aws_region            = "us-east-1"
-mongodb_database_name = "carepath"
-```
-
-No secrets go in this file. Terraform doesn't create the MongoDB cluster: use an existing one.
-
----
+While everything is up, expect about $0.27 an hour ($200 a month) in `us-east-1`, plus the model and traffic: the EKS control
+plane ($0.10), one t3.large node, one NAT gateway, the load balancer, the database and public addresses. These are estimates:
+check the pricing pages.
 
 ## Secrets
 
-The services' secrets are `SecureString` parameters in **SSM Parameter Store**, standard tier, encrypted with the
-account's own `aws/ssm` key. That costs nothing to keep. (Secrets Manager charges $0.40 a secret a month.)
+The services' secrets are `SecureString` parameters in **SSM Parameter Store**, standard tier, encrypted with the account's
+own `aws/ssm` key. That costs nothing to keep. The list is [`deploy/aws-secrets.json`](../deploy/aws-secrets.json): names
+only, never values.
 
-| Secret | Parameter | Read by |
+| Secret | Read by | How it's made |
 |---|---|---|
-| `SERVICE_TOKEN`, how the DB API knows the chat service | `/carepath/demo/shared/SERVICE_TOKEN` | `db-api`, `chat-api` |
-| `MONGODB_URI` | `/carepath/demo/db-api/MONGODB_URI` | `db-api` |
-| `HF_API_TOKEN` | `/carepath/demo/chat-api/HF_API_TOKEN` | `chat-api` |
+| `SERVICE_TOKEN` | `db-api`, `chat-api` | at random |
+| `AGENTS_APP_KEY`, `AGENTS_PASS_KEY` (the app calls them `AGENT_SERVICE_...`) | `db-api`, `agents-api`, `agents-worker` | at random |
+| `MONGODB_PASSWORD` | the MongoDB pod | at random |
+| `MONGODB_URI` | `db-api` | from the password; by hand for an outside database |
+| `POSTGRES_PWD` | Temporal, and Terraform to make the database | at random |
+| `HF_API_TOKEN` | `chat-api` | by hand. Only if the app is on EKS and its model isn't `mock` |
 
-The list is [`deploy/aws-secrets.json`](../deploy/aws-secrets.json): names only, never values.
-
-**How a service gets them.** Each has a Kubernetes service account, tied by
-[EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html) to an IAM role that can read its
-own parameters and no others. No key is stored anywhere. Before the app starts, an init container
-([`fetch_secrets.sh`](../infra/terraform/modules/app/fetch_secrets.sh)) reads them into files in memory, and the app takes
-its settings from those files (`SECRETS_DIR`). No value is in a manifest, a Kubernetes Secret or Terraform's state.
-
-### Add or change a secret
-
-You need to be signed in (`make aws-login`), with `DEPLOY_AWS_REGION` in `.env` the same as `aws_region` in
-`terraform.tfvars`. This works while AWS is switched off.
+Each workload has a Kubernetes service account, tied by
+[EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html) to a role that reads its own
+parameters and no others. Before it starts, an init container reads them into files in memory. No value is in a manifest, a
+Kubernetes Secret or Terraform's state.
 
 ```bash
-make aws-secret name=HF_API_TOKEN    # Asks for it, without showing it
-make aws-secret name=MONGODB_URI     # The string for drivers, with its password filled in
-make aws-secret name=SERVICE_TOKEN   # Made at random. Nobody sees it
+make aws-secrets                     # Makes the random ones that are missing. make aws-up does it too
+make aws-secret name=HF_API_TOKEN    # Asks for it, without showing it. Also to change one
+make aws-secrets-check               # Which are there, never their values
 ```
 
-The value goes to the AWS CLI through standard input, so it's not in the command's arguments or your shell history.
-Don't use `aws ssm put-parameter --value ...`, which puts it in both. (If you've turned on the CLI's
-`cli_history`, turn it off first: it records requests.)
+A value goes to the AWS CLI through standard input, so it's not in the arguments or your shell history. Which secrets are
+needed follows [the choice](#choose-what-runs-where), so make the choice first.
 
-A running service reads its secrets only when a pod starts. After a change:
+A running service reads its secrets only when a pod starts: `make k8s-restart-db-api`, `-chat` or `-agents`. After a new
+`SERVICE_TOKEN` or agent key, restart both sides at once. A new database password also needs the database told:
+MongoDB keeps the password it was created with (easiest: `make aws-down`, `make aws-up`), and for Temporal's database raise
+`database_password_version` and apply.
+
+## Choose what runs where
+
+Two independent choices, in `deploy/targets.json` (`aws.runs_on`):
+
+| `app` | `agents` | On AWS |
+|---|---|---|
+| `eks` | `aws` | Everything: page, APIs, MongoDB, Temporal, the agent (as committed) |
+| `eks` | `cloudrun` | Page, APIs, MongoDB. The agent service is on Cloud Run |
+| `cloudrun` | `aws` | Temporal and the agent. The app is on Cloud Run |
+| `cloudrun` | `cloudrun` | Nothing |
 
 ```bash
-make k8s-restart-chat      # after HF_API_TOKEN
-make k8s-restart-db-api    # after MONGODB_URI
+make runs-on t=aws app=eks agents=aws
+make target-on t=aws     # The switch. While it's off, plan and apply refuse
 ```
 
-**After a new `SERVICE_TOKEN`, restart both at once:** run both commands, one right after the other, without waiting.
-Any pod that starts later, also one that the autoscaler or a crash starts, reads the new token, and the two services
-refuse each other until both have it. Chats aren't saved in between.
+Change a choice from AWS back to Cloud Run only after `make aws-down`.
 
-**Replacing a value doesn't end the old one.** Revoke the old token at Hugging Face, and change or delete the old
-database user in Atlas. Do it after the restart.
+For the in-cluster database, nothing more is needed. For an outside one, such as Atlas, add `"mongodb": "external"` to the
+`aws` deployment and put `MONGODB_URI` by hand.
 
-**A new secret:** add the setting's name and parameter under its service in `deploy/aws-secrets.json` (under `generated`
-too if it can be random), put the value with `make aws-secret`, then `make tf-apply` and restart the service. The setting
-must be a field of that service's `Settings` class.
+### The mixed choices
 
-### Check the secrets
+The Cloud Run side of the `aws` deployment (`carepath-demo-aws`, `carepath-demo-aws-agents`) is deployed by hand with
+`scripts/cloudrun.sh`, which needs `PROJECT_ID`, `PROJECT_NUMBER`, `REGION`, `RUNTIME_SA` and `BUILDER_SA`
+([deploy-cloudrun.md](deploy-cloudrun.md)). In Google it needs, besides what is there for the live site:
+
+| What | Read by |
+|---|---|
+| Service account `carepath-demo-agents-runtime` (the agent service runs as it) | |
+| Secret `carepath-demo-agents-app-key` | agent service, app |
+| Secret `carepath-demo-agents-pass-key` | agent service, app |
+| Secret `carepath-demo-hf-api-token` | agent service, app |
 
 ```bash
-make aws-secrets-check
+make aws-secrets                                       # The keys are made on AWS
+PROJECT_ID=... RUNTIME_SA=... make aws-google-setup    # Safe to run again
 ```
 
-It shows each parameter's name, version and date, and what's missing or not encrypted. It never reads a value.
-A parameter that was made as a plain `String` can't be written over: the check says how to delete it first. `make aws-up`,
-`make tf-apply` and the `make deploy-...` targets run it first, and stop if anything is missing.
+It makes what's missing, copies the two keys through standard input, asks for the Hugging Face token if Google doesn't have
+it, and lets the two service accounts read the three secrets. The agent service runs without a database, so this copy has no
+help assistant, and its cases are lost when it restarts.
 
-### Before switching AWS on
+A Cloud Run service's address is known before it exists: `https://SERVICE-PROJECT_NUMBER.REGION.run.app`.
 
-1. Make new values rather than reuse old ones: a new Hugging Face token that can only call Inference Providers, and a
-   new database password.
-2. Put all three in place (above), and run `make aws-secrets-check`.
-3. Take old secrets out of your local files: `mongodb_uri` in `terraform.tfvars` is no longer used.
-4. If AWS was deployed before this change, Terraform's state held these values. The bucket of the state keeps old
-   versions if versioning is on: delete those of `carepath/demo/terraform.tfstate`, and replace the old token and password.
+- **App on Cloud Run, agents on AWS:** set `APP_ON_CLOUDRUN_URL=https://carepath-demo-aws-...run.app` in `.env`,
+  `make aws-up`, then `AWS_AGENTS_URL=<the aws_agents_url output> scripts/cloudrun.sh deploy aws`.
+- **App on EKS, agents on Cloud Run:** set `AGENTS_ON_CLOUDRUN_URL=https://carepath-demo-aws-agents-...run.app` in `.env`,
+  `make aws-up`, then `APP_ON_AWS_URL=<the app_on_aws_url output> scripts/cloudrun.sh agents aws`.
 
-### Remove them
+For a live or UAT target with `agents: aws`, set the repository variable `AWS_AGENTS_URL` for the Deploy workflow.
 
-`make aws-down` leaves the parameters, which cost nothing, for the next time. To delete one:
-`aws ssm delete-parameter --name /carepath/demo/chat-api/HF_API_TOKEN` (with your `--profile` and `--region`).
+To let the Cloud Run side call Bedrock with no stored AWS key, set `google_to_bedrock_service_account_id` (the Google
+account's numeric unique id) in `terraform.tfvars`, and give the role in the output to the service as `BEDROCK_ROLE_ARN`.
 
----
-
-## Configuration
-
-### EC2 Node Capacity Type
-
-EKS worker nodes can run as either **On-Demand** or **Spot** instances. This setting affects AWS quota usage and cost.
-
-| Type | Description | When to Use |
-|------|-------------|-------------|
-| `ON_DEMAND` | Standard EC2 instances | Production, stable workloads |
-| `SPOT` | Discounted instances (can be interrupted) | Development, demos, cost savings |
-
-**Why SPOT exists:** New AWS accounts have restrictive quotas on On-Demand EC2 "Fleet Requests." If you hit quota limits during deployment, switching to SPOT instances uses a different quota pool and often resolves the issue. SPOT instances are also 60-90% cheaper.
-
-**Check current setting:**
-```bash
-make ec2-config-status
-```
-
-**Switch to SPOT instances:**
-```bash
-make ec2-config-set-as-spot
-```
-
-**Switch to On-Demand (standard) instances:**
-```bash
-make ec2-config-set-as-nodes
-```
-
-**Note:** After changing this setting, you must delete any existing/failed node group and run `make tf-apply` for changes to take effect. See [Troubleshooting](#troubleshooting) for details.
-
-### DB API External Access
-
-By default in the demo environment, the db-api is exposed externally via a LoadBalancer so you can query it directly (useful for demos and frontend development). In production, you'd typically keep it internal-only.
-
-| Setting | Service Type | Access |
-|---------|--------------|--------|
-| `expose_db_api = true` | LoadBalancer | Publicly accessible via ELB URL |
-| `expose_db_api = false` | ClusterIP | Internal only (within cluster) |
-
-**Check current setting:**
-```bash
-kubectl get svc db-api-service -n carepath-demo -o jsonpath='{.spec.type}'
-```
-
-**To change:** Edit `infra/terraform/envs/demo/variables.tf`:
-```hcl
-variable "expose_db_api" {
-  ...
-  default = true   # true = external, false = internal only
-}
-```
-
-Then run `make tf-apply`.
-
-**Security Note:** When `expose_db_api = true`, anyone can query your database API. This is fine for demos but for production you should:
-- Keep it internal (`expose_db_api = false`)
-- Or add authentication/API keys
-- Or use an API Gateway with auth
-
-### AWS Region
-
-Infrastructure can be deployed to different AWS regions. This is useful if you hit quota limits in one region but have approved quotas in another.
-
-| Region | Location | Notes |
-|--------|----------|-------|
-| `us-east-1` | N. Virginia | Default, most services available |
-| `us-east-2` | Ohio | Alternative if us-east-1 quotas are exhausted |
-
-**Check current region:**
-```bash
-make region-status
-```
-
-**Switch to us-east-2 (Ohio):**
-```bash
-make region-set-us-east-2
-```
-
-**Switch to us-east-1 (N. Virginia):**
-```bash
-make region-set-us-east-1
-```
-
-**Important:** Changing regions is a destructive operation. You must:
-
-1. **Destroy existing infrastructure first:**
-   ```bash
-   make tf-destroy
-   ```
-
-2. **Run the region switch command** (it will prompt for confirmation)
-
-3. **Deploy to the new region:**
-   ```bash
-   make tf-apply
-   ```
-
-**Note:** The Terraform state bucket (in `backend.hcl`) stays in us-east-1 regardless of where you deploy. S3 buckets are globally accessible, so you don't need to change it or run bootstrap commands again.
-
----
-
-## Step-by-Step Deployment
-
-### Step 1: AWS Login
+## Up
 
 ```bash
-make aws-login
+make aws-up          # Asks before it starts, and Terraform asks before each apply
+make aws-up yes=1    # Asks nothing
 ```
 
-This authenticates via AWS SSO and verifies your credentials.
+It initializes Terraform, makes the random secrets, checks them, makes the image registries, builds and pushes the images
+(tagged with the commit), applies everything, uploads the page and shows the status. Run it again to roll out a change.
+Allow 30 to 45 minutes the first time: the cluster, the database and CloudFront are slow.
 
-### Step 2: Initialize Terraform
+## Check
 
 ```bash
-make tf-init
+make aws-status                 # The address (url) and the pods
+curl https://ADDRESS/api/health          # With the app on AWS
+curl https://ADDRESS/agents-service/api/ready   # With the agents on AWS and the app on Cloud Run
 ```
 
-This initializes Terraform with your backend configuration.
+Then open the address, sign in and run a case. To see Temporal's page, which has no address of its own:
+`kubectl port-forward -n carepath-demo svc/temporal-ui 8080`.
 
-### Step 3: Review Infrastructure Plan
+## Down
 
 ```bash
-make tf-plan
+make aws-down         # or: make aws-down yes=1
 ```
 
-Review the planned changes carefully. This will show you what resources will be created:
-- VPC with public/private subnets
-- EKS cluster with managed node group
-- ECR repositories for Docker images
-- IAM roles and Pod Identity associations, so that each service can read its secrets
-- Kubernetes namespace, deployments, and services
-
-The MongoDB cluster isn't one of them: it must exist already.
-
-### Step 4: Apply Infrastructure
+It works with the switch off. It removes everything that Terraform made, **with both databases and their data** (there are no
+backups, by design). Do it before removing the secrets: Terraform reads the database password while it works. Then:
 
 ```bash
-make tf-apply
+make aws-secrets-remove   # Optional: the parameters cost nothing
 ```
 
-This creates all the infrastructure. **This may take 15-20 minutes** (EKS cluster creation is slow).
+The budget and the state bucket stay.
 
-**Note:** If you encounter errors during this step, see the [Troubleshooting](#troubleshooting) section for common issues and solutions.
-
-### Step 5: Configure kubectl
-
-After Terraform completes, configure kubectl to connect to your EKS cluster:
+## Leftovers
 
 ```bash
-make k8s-config
+make aws-leftovers
 ```
 
-### Step 6: Build and Push Docker Images
-
-```bash
-# Build both images
-make docker-build-db-api
-make docker-build-chat
-
-# Push both to ECR
-make docker-push-db-api
-make docker-push-chat
-```
-
-### Step 7: Deploy Services to Kubernetes
-
-```bash
-# Deploy both services
-make deploy-all
-```
-
-Or deploy individually:
-```bash
-make deploy-db-api
-make deploy-chat
-```
-
----
-
-## Finding Service URLs
-
-After deployment, get the service URLs:
-
-```bash
-make k8s-get-urls
-```
-
-This shows:
-- **Chat API URL**: External LoadBalancer URL (publicly accessible)
-- **DB API URL**: External LoadBalancer URL if `expose_db_api = true` (default for demo), otherwise internal ClusterIP
-
-**Note:** LoadBalancer URLs may take 2-3 minutes to provision after deployment.
-
-You can also check all resources:
-
-```bash
-make k8s-status
-```
-
----
-
-## Frontend Deployment
-
-The CarePath frontend is a React app hosted on AWS S3 with CloudFront CDN. This provides a simple web UI for chatting with the CarePath AI and viewing chat history.
-
-### Prerequisites
-
-- Node.js 18+ and npm
-- Backend APIs already deployed (db-api and chat-api)
-- Terraform frontend infrastructure created (`make tf-apply`)
-
-### Configuration
-
-**NEW**: As of 2024-11-24, the frontend build now automatically fetches API URLs from Terraform outputs. You no longer need to manually configure `.env` for deployments!
-
-The `.env` file in `frontend_chat/` is now only used for local development. For production deployments, `make frontend-deploy` automatically:
-1. Fetches current load balancer URLs from Terraform
-2. Builds the frontend with those URLs
-3. Deploys to S3
-
-If you want to override this behavior for local development, create a `.env` file:
-
-```bash
-cd frontend_chat
-cp .env.example .env
-```
-
-Edit `.env` with your API URLs:
-```bash
-VITE_DB_API_URL=http://your-db-api-loadbalancer.elb.amazonaws.com
-VITE_CHAT_API_URL=http://your-chat-api-loadbalancer.elb.amazonaws.com
-```
-
-### Deploy Frontend
-
-```bash
-# Install dependencies (first time only)
-make frontend-install
-
-# Build and deploy to S3/CloudFront
-# This automatically uses current Terraform outputs for API URLs
-make frontend-deploy
-```
-
-This will:
-1. Fetch current API load balancer URLs from Terraform outputs
-2. Build the React app for production with those URLs
-3. Sync the build output to S3
-4. Invalidate the CloudFront cache (if CloudFront enabled)
-5. Print the frontend URL
-
-**Note**: When you run `make deploy-chat`, the frontend is automatically redeployed with updated API URLs. This ensures the frontend always points to the correct backend services.
-
-### Local Development
-
-To run the frontend locally:
-
-```bash
-make frontend-dev
-```
-
-The dev server starts at `http://localhost:5173` with hot reload.
-
-### Frontend Makefile Commands
-
-| Command | Description |
-|---------|-------------|
-| `make frontend-install` | Install npm dependencies |
-| `make frontend-dev` | Run local dev server |
-| `make frontend-build` | Build for production |
-| `make frontend-deploy` | Build and deploy to S3/CloudFront |
-| `make frontend-invalidate-cache` | Invalidate CloudFront cache |
-
-### Frontend Configuration Variables
-
-The following Terraform variables control frontend deployment:
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `expose_frontend` | `true` | Whether to create S3/CloudFront resources |
-| `frontend_bucket_name` | `carepath-demo-frontend` | S3 bucket name for static files |
-
----
-
-## Verification
-
-### 1. Check Deployment Status
-
-```bash
-make k8s-status
-```
-
-All pods should show `Running` status with `1/1` ready.
-
-### 2. Check Pod Logs
-
-```bash
-# View db-api logs
-make k8s-logs s=db-api
-
-# View chat-api logs
-make k8s-logs s=chat-api
-```
-
-### 3. Test Health Endpoints
-
-Get the Chat API URL first:
-```bash
-make k8s-get-urls
-```
-
-Then test:
-```bash
-# Replace with your actual LoadBalancer URL
-CHAT_URL="http://your-loadbalancer-url.elb.amazonaws.com"
-
-# Test chat-api health
-curl $CHAT_URL/health
-
-# Test db-api health (via chat-api, since db-api is internal)
-# The chat-api calls db-api internally, so if triage works, both are healthy
-```
-
-### 4. Test the Triage Endpoint
-
-```bash
-# Set AUTH first: see "Signing in" in docs/api-chat.md
-curl -X POST $CHAT_URL/triage -H "$AUTH" \
-  -H "Content-Type: application/json" \
-  -d '{"patient_mrn": "P000123", "query": "What are my current medications?"}'
-```
-
-Expected response includes `response`, `trace_id`, `conversation_id`, etc.
-
----
-
-## Operations & Contingencies
-
-### (i) Scaling Up/Down
-
-The deployments have HPA (Horizontal Pod Autoscaler) configured, but you can manually scale:
-
-**Scale Up:**
-```bash
-# Scale db-api to 3 replicas
-make k8s-scale-up s=db-api r=3
-
-# Scale chat-api to 3 replicas
-make k8s-scale-up s=chat-api r=3
-```
-
-**Scale Down:**
-```bash
-# Scale db-api to 1 replica
-make k8s-scale-down s=db-api r=1
-
-# Scale chat-api to 1 replica
-make k8s-scale-down s=chat-api r=1
-```
-
-**Check current scale:**
-```bash
-make k8s-status
-```
-
-### (ii) Rolling Out Updates
-
-When you make code changes and want to deploy:
-
-**Option A: Deploy a single service**
-```bash
-# This builds, pushes, and deploys in one command
-make deploy-db-api   # or
-make deploy-chat
-```
-
-**Option B: Deploy all services**
-```bash
-make deploy-all
-```
-
-**Option C: Just restart pods (same image)**
-```bash
-make k8s-restart-db-api
-make k8s-restart-chat
-```
-
-**View rollout history:**
-```bash
-make k8s-history
-```
-
-For more deployment strategies (canary, blue-green, etc.), see [Rollout Options](deploy-rollout-options.md).
-
-### (iii) Rollbacks
-
-If something goes wrong after a deployment, rollback to the previous version:
-
-**Rollback a single service:**
-```bash
-# Rollback db-api
-make k8s-rollback-db-api
-
-# Rollback chat-api
-make k8s-rollback-chat
-```
-
-**Rollback all services:**
-```bash
-make k8s-rollback-all
-```
-
-**View rollout history (to see available revisions):**
-```bash
-make k8s-history
-```
-
-**Rollback to a specific revision (manual):**
-```bash
-kubectl rollout undo deployment/chat-api -n carepath-demo --to-revision=2
-```
-
-### (iv) Emergency Procedures
-
-**If pods are crashing:**
-1. Check logs: `make k8s-logs s=chat-api`
-2. Check events: `kubectl describe pod <pod-name> -n carepath-demo`
-3. Rollback: `make k8s-rollback-chat`
-
-**If LoadBalancer is unreachable:**
-1. Check service: `kubectl get svc -n carepath-demo`
-2. Check pod readiness: `make k8s-pods`
-3. Restart pods: `make k8s-restart-chat`
-
-**If you need to completely redeploy:**
-```bash
-# Delete and recreate the deployment
-kubectl delete deployment chat-api -n carepath-demo
-make deploy-chat
-```
-
----
-
-## Makefile Command Reference
-
-| Command | Description |
-|---------|-------------|
-| `make k8s-config` | Configure kubectl for EKS |
-| `make k8s-status` | Show all deployments, pods, services, HPA |
-| `make k8s-get-urls` | Get service URLs |
-| `make k8s-pods` | List all pods with details |
-| `make k8s-logs s=SERVICE` | Stream logs (s=db-api or chat-api) |
-| `make k8s-scale-up s=SERVICE r=N` | Scale up to N replicas |
-| `make k8s-scale-down s=SERVICE r=N` | Scale down to N replicas |
-| `make k8s-rollback-db-api` | Rollback db-api |
-| `make k8s-rollback-chat` | Rollback chat-api |
-| `make k8s-rollback-all` | Rollback both services |
-| `make k8s-restart-db-api` | Rolling restart db-api |
-| `make k8s-restart-chat` | Rolling restart chat-api |
-| `make k8s-history` | View rollout history |
-| `make deploy-db-api` | Build, push, deploy db-api |
-| `make deploy-chat` | Build, push, deploy chat-api |
-| `make deploy-all` | Deploy all services |
-| `make ec2-config-status` | Show current EC2 capacity type |
-| `make ec2-config-set-as-nodes` | Use On-Demand EC2 instances |
-| `make ec2-config-set-as-spot` | Use SPOT instances (different quota) |
-| `make region-status` | Show current AWS region |
-| `make region-set-us-east-1` | Switch to us-east-1 (N. Virginia) |
-| `make region-set-us-east-2` | Switch to us-east-2 (Ohio) |
-| `make frontend-install` | Install frontend dependencies |
-| `make frontend-dev` | Run frontend dev server |
-| `make frontend-build` | Build frontend for production |
-| `make frontend-deploy` | Deploy frontend to S3/CloudFront |
-| `make frontend-invalidate-cache` | Invalidate CloudFront cache |
-
----
-
-## Troubleshooting
-
-### EKS Node Group creation fails with quota error
-
-**Error message:**
-```
-Error: waiting for EKS Node Group create: unexpected state 'CREATE_FAILED', wanted target 'ACTIVE'.
-last error: AsgInstanceLaunchFailures: You've reached your quota for maximum Fleet Requests for this account.
-```
-
-**Cause:** Your AWS account has a quota limit on EC2 instances. New accounts often have low default limits.
-
-**Solution:**
-
-1. **Delete the failed node group** (it's stuck in a failed state and blocks new attempts):
-   ```bash
-   aws eks delete-nodegroup \
-     --cluster-name carepath-demo-cluster \
-     --nodegroup-name carepath-demo-cluster-node-group \
-     --profile $DEPLOY_AWS_PROFILE \
-     --region $DEPLOY_AWS_REGION
-   ```
-
-2. **Wait for deletion** (~2 minutes). Check status:
-   ```bash
-   aws eks list-nodegroups \
-     --cluster-name carepath-demo-cluster \
-     --profile $DEPLOY_AWS_PROFILE \
-     --region $DEPLOY_AWS_REGION
-   ```
-   When it returns `{"nodegroups": []}`, proceed.
-
-3. **Choose one of these options to resolve:**
-
-   **Option A: Switch to SPOT instances** (recommended - quick fix)
-
-   SPOT instances use a different AWS quota pool:
-   ```bash
-   make ec2-config-set-as-spot
-   ```
-
-   **Option B: Reduce node count** (if you want to stay on On-Demand)
-
-   Edit `infra/terraform/envs/demo/variables.tf`:
-   ```hcl
-   node_desired_size = 1
-   node_min_size     = 1
-   node_max_size     = 3
-   ```
-
-   **Option C: Request quota increase** (takes time - hours to days)
-
-   Go to [AWS Service Quotas](https://console.aws.amazon.com/servicequotas/home/services/ec2/quotas) and request an increase for "Running On-Demand Standard instances". For 3 t3.medium nodes, request at least 6 vCPUs.
-
-   **Option D: Switch to a different region** (if you have quota approved elsewhere)
-
-   If you have quota approved in another region (e.g., us-east-2), you can switch regions. This requires destroying existing infrastructure first. See [Configuration > AWS Region](#aws-region) for details.
-   ```bash
-   make tf-destroy
-   make region-set-us-east-2
-   make tf-apply
-   ```
-
-4. **Re-run Terraform:**
-   ```bash
-   make tf-apply
-   ```
-
-See [Configuration > EC2 Node Capacity Type](#ec2-node-capacity-type) for more details on SPOT vs On-Demand instances.
-
-### Terraform init fails
-- Verify `backend.hcl` exists: `ls infra/terraform/envs/demo/backend.hcl`
-- Check AWS credentials: `make aws-login`
-
-### EKS authentication issues
-- Reconfigure kubectl: `make k8s-config`
-- Verify IAM permissions
-
-### Pod stuck in `Init:Error` or `Init:CrashLoopBackOff`
-The service couldn't read a secret. `kubectl logs <pod-name> -c read-secrets -n carepath-demo` names the parameter.
-- `ParameterNotFound`: `make aws-secrets-check`, and check that the region is the cluster's
-- `AccessDeniedException` or `Unable to locate credentials`: most likely the pod was made before its Pod Identity
-  association had reached the cluster. A pod is only given its role when it's made, so it never gets one. Make new pods:
-  `make k8s-restart-db-api` or `make k8s-restart-chat`. If `make tf-apply` had failed, run it again afterwards
-- Still the same: run `make tf-apply`, in case the role or the association is missing, and check that the agent runs,
-  `kubectl get pods -n kube-system | grep pod-identity`
-
-### Pod not starting
-- Check logs: `make k8s-logs s=chat-api`
-- Check events: `kubectl describe pod <pod-name> -n carepath-demo`
-- Check image exists: `aws ecr describe-images --repository-name carepath-chat-api`
-
-### MongoDB connection issues
-- Verify your Atlas cluster allows connections from EKS node IPs (or has 0.0.0.0/0 for demo)
-- Run `make aws-secrets-check`, then put the string again if in doubt: `make aws-secret name=MONGODB_URI`
-
-### LoadBalancer URL not available
-- Wait 2-3 minutes after deployment
-- Check service: `kubectl get svc chat-api-service -n carepath-demo`
-- Check AWS console for ELB status
-
-### Terraform state lock error
-
-**Error message:**
-```
-Error: Error acquiring the state lock
-Lock Info:
-  ID:        6811ddc7-7e48-ed54-a727-...
-  Operation: OperationTypeApply
-```
-
-**Cause:** A previous Terraform operation was interrupted (Ctrl+C, terminal closed, session timeout) before it could release the state lock. Terraform uses DynamoDB to prevent concurrent modifications.
-
-**Solution:**
-
-1. **Verify no other Terraform is running** - check for other terminals/processes
-2. **Force-unlock the state** using the Lock ID from the error:
-   ```bash
-   cd infra/terraform/envs/demo
-   source .env
-   AWS_PROFILE=$DEPLOY_AWS_PROFILE AWS_REGION=$DEPLOY_AWS_REGION \
-     terraform force-unlock -force <LOCK_ID>
-   ```
-3. **Retry your command:**
-   ```bash
-   make tf-apply
-   ```
-
-**Prevention:** Let Terraform operations complete fully. If you need to cancel, use Ctrl+C once and wait for graceful shutdown rather than force-killing.
-
----
-
-## Teardown
-
-To destroy all infrastructure:
-
-```bash
-make tf-destroy
-```
-
-**Warning:** This deletes everything that Terraform made. The MongoDB cluster, with its data, isn't part of that and stays,
-as do the [secrets' parameters](#remove-them).
-
----
-
-## Related Documentation
-
-- [Infrastructure Operations](infra.md) - Day-to-day operations (logs, scaling, rollbacks) for deployed infrastructure
-- [Rollout Options](deploy-rollout-options.md) - Deployment strategies (rolling, canary, blue-green)
-- [Model Management](models.md) - LLM configuration
-- [Infrastructure Guide](../infra/terraform/README.md) - Terraform details
+It lists what is left in the region by service, marks what carries CarePath's tags or name, hides account ids, writes
+`infra/terraform/leftovers.txt` and fails if something of CarePath's that costs money is left, or if it couldn't check. Run it
+after every `make aws-down`. Some things take a few minutes to go. Also look at the next day's bill.
+
+## When something fails
+
+- **Pod in `Init:Error`:** `kubectl logs POD -c read-secrets -n carepath-demo` names the parameter. `AccessDeniedException`
+  usually means the pod was made before its role reached the cluster: restart it.
+- **Temporal restarts at first:** expected until the `temporal-schema` job has finished.
+- **`make aws-down` can't delete the VPC or a subnet:** AWS removes CloudFront's and the network plugin's interfaces after a
+  delay. Wait some minutes and run it again.
+- **Quota for instances:** set `node_capacity_type = "SPOT"` in `terraform.tfvars`.
+- **State lock left behind:** `terraform force-unlock LOCK_ID` in `infra/terraform/envs/demo`.
+
+See also [Infrastructure Operations](infra.md), [Infrastructure Guide](../infra/terraform/README.md) and
+[the agent on AWS](design-agent-on-aws.md).

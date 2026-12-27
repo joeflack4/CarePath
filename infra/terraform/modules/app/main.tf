@@ -1,605 +1,216 @@
-# App Module - Kubernetes resources for CarePath services
+# App Module: the pages' APIs on EKS. The database API, the chat API, and MongoDB unless it's an outside one.
+# The page itself is on S3 (modules/front_door), at the same address as the APIs.
 
-# Namespace
-resource "kubernetes_namespace" "carepath" {
-  metadata {
-    name = var.namespace
-    labels = {
-      name        = var.namespace
-      environment = var.environment
+locals {
+  in_cluster_mongo = var.mongodb == "in_cluster"
+
+  db_api_env = merge(var.app_env, {
+    DATA_STORE            = "mongo"
+    MONGODB_DB_NAME       = "carepath"
+    PAGE_IS_ELSEWHERE     = "false" # The page and the APIs share an address, so the session cookie reaches them
+    TRUST_X_FORWARDED_FOR = "true"  # CloudFront adds the caller's address last (modules/front_door)
+    CORS_ORIGINS          = ""
+    API_PORT_DB_API       = "8001"
+    LOG_LEVEL             = var.log_level
+    AGENT_SERVICE_URL     = var.agent_service_url
+    MONGODB_SEED_IF_EMPTY = tostring(local.in_cluster_mongo)
+    MONGODB_CHAT_LOG_DAYS = "7"
+    MONGODB_REFRESH_DAYS  = local.in_cluster_mongo ? "1" : "0"
+  })
+
+  chat_api_env = merge(var.app_env, {
+    DB_API_BASE_URL       = "http://db-api-service.${var.namespace}.svc.cluster.local:8001"
+    TRUST_X_FORWARDED_FOR = "true"
+    CORS_ORIGINS          = ""
+    CHAT_API_PORT         = "8002"
+    LOG_LEVEL             = var.log_level
+  })
+
+  workloads = { for name, workload in {
+    "db-api" = {
+      part = "app", image = var.db_api_image, uid = 10001, port = 8001, health_path = "/health"
+      env  = local.db_api_env, secrets = lookup(var.secrets, "db-api", {})
     }
-  }
+    "chat-api" = {
+      part = "app", image = var.chat_api_image, uid = 10001, port = 8002, health_path = "/health", ready_path = "/ready"
+      env  = local.chat_api_env, secrets = lookup(var.secrets, "chat-api", {})
+    }
+    "mongo" = {
+      part         = "app", image = "mongo:7@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208", uid = 999, port = 27017, recreate = true
+      env          = { MONGO_INITDB_ROOT_USERNAME = "carepath", MONGO_INITDB_ROOT_PASSWORD_FILE = "/run/secrets/carepath/MONGODB_PASSWORD" }
+      secrets      = lookup(var.secrets, "mongo", {})
+      claim        = { name = "mongo-data", path = "/data/db" }
+      cpu_limit    = "1"
+      memory_limit = "1Gi"
+    }
+  } : name => workload if name != "mongo" || local.in_cluster_mongo }
+
+  # What the front door reaches, on fixed ports of the nodes
+  public = { "db-api" = { port = 8001, node_port = 30001 }, "chat-api" = { port = 8002, node_port = 30002 } }
 }
 
-# ConfigMap for shared configuration
-resource "kubernetes_config_map" "app_config" {
-  metadata {
-    name      = "app-config"
-    namespace = kubernetes_namespace.carepath.metadata[0].name
-  }
+module "workloads" {
+  source = "../workloads"
 
-  data = {
-    MONGODB_DB_NAME = var.mongodb_db_name
-    # When expose_db_api=true, the service uses port 80; otherwise port 8001
-    DB_API_BASE_URL  = var.expose_db_api ? "http://db-api-service.${var.namespace}.svc.cluster.local:80" : "http://db-api-service.${var.namespace}.svc.cluster.local:8001"
-    DEFAULT_LLM_MODE = var.llm_mode
-    VECTOR_MODE      = var.vector_mode
-    LOG_LEVEL        = var.log_level
+  namespace    = var.namespace
+  cluster_name = var.cluster_name
+  aws_region   = var.aws_region
+  workloads    = local.workloads
 
-    # Hugging Face Inference API settings
-    HF_CHAT_MODEL      = var.hf_chat_model
-    HF_TIMEOUT_SECONDS = tostring(var.hf_timeout_seconds)
-    HF_MAX_NEW_TOKENS  = tostring(var.hf_max_new_tokens)
-    HF_TEMPERATURE     = tostring(var.hf_temperature)
-  }
+  depends_on = [kubernetes_persistent_volume_claim_v1.mongo]
 }
 
-#================================
-# DB API Deployment and Service
-#================================
+# Never "LoadBalancer": Kubernetes would make one that Terraform doesn't know of
+resource "kubernetes_service_v1" "public" {
+  for_each = local.public
 
-resource "kubernetes_deployment" "db_api" {
   metadata {
-    name      = "db-api"
-    namespace = kubernetes_namespace.carepath.metadata[0].name
-    labels = {
-      app     = "db-api"
-      service = "db-api"
-    }
+    name      = "${each.key}-service"
+    namespace = var.namespace
   }
 
   spec {
-    replicas = var.db_api_replicas
-
-    selector {
-      match_labels = {
-        app = "db-api"
-      }
-    }
-
-    template {
-      metadata {
-        labels = {
-          app = "db-api"
-        }
-      }
-
-      spec {
-        service_account_name            = kubernetes_service_account.service["db-api"].metadata[0].name
-        automount_service_account_token = false
-
-        # Reads this service's secrets into files, before it starts (secrets.tf)
-        init_container {
-          name    = "read-secrets"
-          image   = var.secrets_init_image
-          command = ["/bin/sh", "-c", file("${path.module}/fetch_secrets.sh")]
-
-          dynamic "env" {
-            for_each = local.secrets_init_env["db-api"]
-            content {
-              name  = env.key
-              value = env.value
-            }
-          }
-
-          volume_mount {
-            name       = "secrets"
-            mount_path = local.secrets_dir
-          }
-
-          resources {
-            requests = {
-              cpu    = "50m"
-              memory = "128Mi"
-            }
-            limits = {
-              cpu    = "500m"
-              memory = "256Mi"
-            }
-          }
-
-          security_context {
-            run_as_user                = 10001 # The app's user, which is who reads the files
-            run_as_non_root            = true
-            allow_privilege_escalation = false
-          }
-        }
-
-        volume {
-          name = "secrets"
-          empty_dir {
-            medium     = "Memory"
-            size_limit = "1Mi"
-          }
-        }
-
-        container {
-          name  = "db-api"
-          image = var.db_api_image
-
-          port {
-            container_port = 8001
-            name           = "http"
-          }
-
-          env {
-            name = "MONGODB_DB_NAME"
-            value_from {
-              config_map_key_ref {
-                name = kubernetes_config_map.app_config.metadata[0].name
-                key  = "MONGODB_DB_NAME"
-              }
-            }
-          }
-
-          # The page is on S3, so the session cookie doesn't reach this API and the page sends the session itself
-          env {
-            name  = "PAGE_IS_ELSEWHERE"
-            value = "true"
-          }
-
-          env {
-            name  = "API_PORT_DB_API"
-            value = "8001"
-          }
-
-          env {
-            name = "LOG_LEVEL"
-            value_from {
-              config_map_key_ref {
-                name = kubernetes_config_map.app_config.metadata[0].name
-                key  = "LOG_LEVEL"
-              }
-            }
-          }
-
-          env {
-            name  = "SECRETS_DIR"
-            value = local.secrets_dir
-          }
-
-          volume_mount {
-            name       = "secrets"
-            mount_path = local.secrets_dir
-            read_only  = true
-          }
-
-          resources {
-            requests = {
-              cpu    = var.db_api_cpu_request
-              memory = var.db_api_memory_request
-            }
-            limits = {
-              cpu    = var.db_api_cpu_limit
-              memory = var.db_api_memory_limit
-            }
-          }
-
-          liveness_probe {
-            http_get {
-              path = "/health"
-              port = 8001
-            }
-            initial_delay_seconds = 30
-            period_seconds        = 10
-            timeout_seconds       = 5
-            failure_threshold     = 3
-          }
-
-          readiness_probe {
-            http_get {
-              path = "/health"
-              port = 8001
-            }
-            initial_delay_seconds = 10
-            period_seconds        = 5
-            timeout_seconds       = 3
-            failure_threshold     = 3
-          }
-        }
-      }
-    }
-  }
-
-  depends_on = [time_sleep.pod_identity, aws_iam_role_policy.read_secrets]
-}
-
-resource "kubernetes_service" "db_api" {
-  metadata {
-    name      = "db-api-service"
-    namespace = kubernetes_namespace.carepath.metadata[0].name
-    labels = {
-      app = "db-api"
-    }
-  }
-
-  spec {
-    type = var.expose_db_api ? "LoadBalancer" : "ClusterIP"
-
-    selector = {
-      app = "db-api"
-    }
+    type     = "NodePort"
+    selector = { app = each.key }
 
     port {
-      name        = "http"
-      port        = var.expose_db_api ? 80 : 8001
-      target_port = 8001
-      protocol    = "TCP"
+      port        = each.value.port
+      target_port = each.value.port
+      node_port   = each.value.node_port
     }
   }
 }
 
-#================================
-# Model Cache PersistentVolumeClaim (for LLM)
-#================================
-
-resource "kubernetes_persistent_volume_claim" "model_cache" {
-  count = var.enable_model_cache_pvc ? 1 : 0
-
-  # Don't wait for binding - PVC uses WaitForFirstConsumer and binds when pod starts
-  wait_until_bound = false
+resource "kubernetes_horizontal_pod_autoscaler_v2" "public" {
+  for_each = local.public
 
   metadata {
-    name      = "chat-api-model-cache"
-    namespace = kubernetes_namespace.carepath.metadata[0].name
+    name      = each.key
+    namespace = var.namespace
+  }
+
+  spec {
+    min_replicas = 1
+    max_replicas = var.max_replicas
+
+    scale_target_ref {
+      api_version = "apps/v1"
+      kind        = "Deployment"
+      name        = each.key
+    }
+
+    metric {
+      type = "Resource"
+      resource {
+        name = "cpu"
+        target {
+          type                = "Utilization"
+          average_utilization = 60
+        }
+      }
+    }
+  }
+
+  depends_on = [module.workloads]
+}
+
+#================================
+# MongoDB in the cluster
+#================================
+
+# "Delete": the disk goes when its claim goes, so destroy leaves none behind
+resource "kubernetes_storage_class_v1" "gp3" {
+  count = local.in_cluster_mongo ? 1 : 0
+
+  metadata {
+    name = "carepath-gp3"
+  }
+
+  storage_provisioner = "ebs.csi.aws.com"
+  reclaim_policy      = "Delete"
+  volume_binding_mode = "WaitForFirstConsumer"
+
+  parameters = merge(
+    { type = "gp3", encrypted = "true" },
+    # So that "make aws-leftovers" knows a disk that was left behind
+    { for index, key in sort(keys(var.disk_tags)) : "tagSpecification_${index + 1}" => "${key}=${var.disk_tags[key]}" },
+  )
+}
+
+# At destroy, the driver gets time to delete the disk before it goes away with the cluster
+resource "time_sleep" "disk_cleanup" {
+  count = local.in_cluster_mongo ? 1 : 0
+
+  destroy_duration = "60s"
+
+  depends_on = [kubernetes_storage_class_v1.gp3]
+}
+
+resource "kubernetes_persistent_volume_claim_v1" "mongo" {
+  count = local.in_cluster_mongo ? 1 : 0
+
+  wait_until_bound = false # It's bound when the pod starts
+
+  metadata {
+    name      = "mongo-data"
+    namespace = var.namespace
   }
 
   spec {
     access_modes       = ["ReadWriteOnce"]
-    storage_class_name = "gp2"
+    storage_class_name = kubernetes_storage_class_v1.gp3[0].metadata[0].name
 
     resources {
-      requests = {
-        storage = var.model_cache_storage_size
-      }
+      requests = { storage = "5Gi" }
     }
   }
+
+  depends_on = [time_sleep.disk_cleanup]
 }
 
-#================================
-# Chat API Deployment and Service
-#================================
+resource "kubernetes_service_v1" "mongo" {
+  count = local.in_cluster_mongo ? 1 : 0
 
-resource "kubernetes_deployment" "chat_api" {
   metadata {
-    name      = "chat-api"
-    namespace = kubernetes_namespace.carepath.metadata[0].name
-    labels = {
-      app     = "chat-api"
-      service = "chat-api"
-    }
+    name      = "mongo"
+    namespace = var.namespace
   }
 
   spec {
-    replicas = var.chat_api_replicas
-
-    selector {
-      match_labels = {
-        app = "chat-api"
-      }
-    }
-
-    template {
-      metadata {
-        labels = {
-          app = "chat-api"
-        }
-      }
-
-      spec {
-        # The image runs as a non-root user, which needs write access to the model cache volume
-        security_context {
-          fs_group = 10001
-        }
-
-        service_account_name            = kubernetes_service_account.service["chat-api"].metadata[0].name
-        automount_service_account_token = false
-
-        # Reads this service's secrets into files, before it starts (secrets.tf)
-        init_container {
-          name    = "read-secrets"
-          image   = var.secrets_init_image
-          command = ["/bin/sh", "-c", file("${path.module}/fetch_secrets.sh")]
-
-          dynamic "env" {
-            for_each = local.secrets_init_env["chat-api"]
-            content {
-              name  = env.key
-              value = env.value
-            }
-          }
-
-          volume_mount {
-            name       = "secrets"
-            mount_path = local.secrets_dir
-          }
-
-          resources {
-            requests = {
-              cpu    = "50m"
-              memory = "128Mi"
-            }
-            limits = {
-              cpu    = "500m"
-              memory = "256Mi"
-            }
-          }
-
-          security_context {
-            run_as_user                = 10001 # The app's user, which is who reads the files
-            run_as_non_root            = true
-            allow_privilege_escalation = false
-          }
-        }
-
-        volume {
-          name = "secrets"
-          empty_dir {
-            medium     = "Memory"
-            size_limit = "1Mi"
-          }
-        }
-
-        container {
-          name  = "chat-api"
-          image = var.chat_api_image
-
-          port {
-            container_port = 8002
-            name           = "http"
-          }
-
-          env {
-            name = "DB_API_BASE_URL"
-            value_from {
-              config_map_key_ref {
-                name = kubernetes_config_map.app_config.metadata[0].name
-                key  = "DB_API_BASE_URL"
-              }
-            }
-          }
-
-          env {
-            name = "DEFAULT_LLM_MODE"
-            value_from {
-              config_map_key_ref {
-                name = kubernetes_config_map.app_config.metadata[0].name
-                key  = "DEFAULT_LLM_MODE"
-              }
-            }
-          }
-
-          env {
-            name = "VECTOR_MODE"
-            value_from {
-              config_map_key_ref {
-                name = kubernetes_config_map.app_config.metadata[0].name
-                key  = "VECTOR_MODE"
-              }
-            }
-          }
-
-          env {
-            name  = "CHAT_API_PORT"
-            value = "8002"
-          }
-
-          env {
-            name = "LOG_LEVEL"
-            value_from {
-              config_map_key_ref {
-                name = kubernetes_config_map.app_config.metadata[0].name
-                key  = "LOG_LEVEL"
-              }
-            }
-          }
-
-          # Hugging Face API settings
-          env {
-            name = "HF_CHAT_MODEL"
-            value_from {
-              config_map_key_ref {
-                name = kubernetes_config_map.app_config.metadata[0].name
-                key  = "HF_CHAT_MODEL"
-              }
-            }
-          }
-
-          env {
-            name = "HF_TIMEOUT_SECONDS"
-            value_from {
-              config_map_key_ref {
-                name = kubernetes_config_map.app_config.metadata[0].name
-                key  = "HF_TIMEOUT_SECONDS"
-              }
-            }
-          }
-
-          env {
-            name = "HF_MAX_NEW_TOKENS"
-            value_from {
-              config_map_key_ref {
-                name = kubernetes_config_map.app_config.metadata[0].name
-                key  = "HF_MAX_NEW_TOKENS"
-              }
-            }
-          }
-
-          env {
-            name = "HF_TEMPERATURE"
-            value_from {
-              config_map_key_ref {
-                name = kubernetes_config_map.app_config.metadata[0].name
-                key  = "HF_TEMPERATURE"
-              }
-            }
-          }
-
-          env {
-            name  = "SECRETS_DIR"
-            value = local.secrets_dir
-          }
-
-          volume_mount {
-            name       = "secrets"
-            mount_path = local.secrets_dir
-            read_only  = true
-          }
-
-          resources {
-            requests = {
-              cpu    = var.chat_api_cpu_request
-              memory = var.chat_api_memory_request
-            }
-            limits = {
-              cpu    = var.chat_api_cpu_limit
-              memory = var.chat_api_memory_limit
-            }
-          }
-
-          # LLM model is now loaded eagerly at startup via FastAPI lifespan handler.
-          # The /ready endpoint returns 503 until model is loaded, then 200.
-          # This means pod won't receive traffic until model is fully ready.
-          #
-          # Probes tuned for slow CPU inference (GGUF on r5.large):
-          # - Inference runs in background thread, so health checks stay responsive
-          # - Very conservative timeouts to handle worst-case scenarios
-          liveness_probe {
-            http_get {
-              path = "/health"
-              port = 8002
-            }
-            initial_delay_seconds = 180 # Wait 3 min for model to load before checking liveness
-            period_seconds        = 120 # Check every 2 minutes (reduced log spam)
-            timeout_seconds       = 180 # 3 min timeout per check (very conservative)
-            failure_threshold     = 20  # 20 failures = 40 min grace period (120s × 20)
-          }
-
-          readiness_probe {
-            http_get {
-              path = "/ready"
-              port = 8002
-            }
-            initial_delay_seconds = 5   # Start checking quickly
-            period_seconds        = 120 # Check every 2 minutes (reduced log spam)
-            timeout_seconds       = 30  # 30s timeout (endpoint is lightweight)
-            failure_threshold     = 120 # Allow 120 failures (120 × 120s = 4 hours for model load)
-          }
-
-          # Mount model cache PVC if enabled
-          dynamic "volume_mount" {
-            for_each = var.enable_model_cache_pvc ? [1] : []
-            content {
-              name       = "model-cache"
-              mount_path = "/app/models"
-            }
-          }
-        }
-
-        # Volume for model cache PVC
-        dynamic "volume" {
-          for_each = var.enable_model_cache_pvc ? [1] : []
-          content {
-            name = "model-cache"
-            persistent_volume_claim {
-              claim_name = kubernetes_persistent_volume_claim.model_cache[0].metadata[0].name
-            }
-          }
-        }
-      }
-    }
-  }
-
-  depends_on = [time_sleep.pod_identity, aws_iam_role_policy.read_secrets]
-}
-
-resource "kubernetes_service" "chat_api" {
-  metadata {
-    name      = "chat-api-service"
-    namespace = kubernetes_namespace.carepath.metadata[0].name
-    labels = {
-      app = "chat-api"
-    }
-    # ELB annotations for long-running LLM inference requests
-    annotations = {
-      # Increase idle timeout to 600s (10 min) for slow CPU inference
-      "service.beta.kubernetes.io/aws-load-balancer-connection-idle-timeout" = "600"
-    }
-  }
-
-  spec {
-    type = "LoadBalancer"
-
-    selector = {
-      app = "chat-api"
-    }
+    type     = "ClusterIP"
+    selector = { app = "mongo" }
 
     port {
-      name        = "http"
-      port        = 80
-      target_port = 8002
-      protocol    = "TCP"
+      port        = 27017
+      target_port = 27017
     }
   }
 }
 
-#================================
-# Horizontal Pod Autoscalers
-#================================
+# Only the database API may connect to it
+resource "kubernetes_network_policy_v1" "mongo" {
+  count = local.in_cluster_mongo ? 1 : 0
 
-resource "kubernetes_horizontal_pod_autoscaler_v2" "db_api" {
   metadata {
-    name      = "db-api-hpa"
-    namespace = kubernetes_namespace.carepath.metadata[0].name
+    name      = "mongo"
+    namespace = var.namespace
   }
 
   spec {
-    min_replicas = var.hpa_min_replicas
-    max_replicas = var.hpa_max_replicas
-
-    scale_target_ref {
-      api_version = "apps/v1"
-      kind        = "Deployment"
-      name        = kubernetes_deployment.db_api.metadata[0].name
+    pod_selector {
+      match_labels = { app = "mongo" }
     }
+    policy_types = ["Ingress"]
 
-    metric {
-      type = "Resource"
-      resource {
-        name = "cpu"
-        target {
-          type                = "Utilization"
-          average_utilization = var.hpa_target_cpu_utilization
+    ingress {
+      from {
+        pod_selector {
+          match_labels = { app = "db-api" }
         }
       }
-    }
-  }
-}
-
-resource "kubernetes_horizontal_pod_autoscaler_v2" "chat_api" {
-  metadata {
-    name      = "chat-api-hpa"
-    namespace = kubernetes_namespace.carepath.metadata[0].name
-  }
-
-  spec {
-    min_replicas = var.hpa_min_replicas
-    max_replicas = var.hpa_max_replicas
-
-    scale_target_ref {
-      api_version = "apps/v1"
-      kind        = "Deployment"
-      name        = kubernetes_deployment.chat_api.metadata[0].name
-    }
-
-    metric {
-      type = "Resource"
-      resource {
-        name = "cpu"
-        target {
-          type                = "Utilization"
-          average_utilization = var.hpa_target_cpu_utilization
-        }
+      ports {
+        port     = "27017"
+        protocol = "TCP"
       }
     }
   }

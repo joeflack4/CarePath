@@ -1,97 +1,42 @@
-# Demo Environment Outputs
-
-# Network Outputs
-output "vpc_id" {
-  description = "VPC ID"
-  value       = module.network.vpc_id
+output "runs_on" {
+  value = { app = local.app_runs_on, agents = local.agents_run_on }
 }
 
-output "private_subnet_ids" {
-  description = "Private subnet IDs"
-  value       = module.network.private_subnet_ids
+output "url" {
+  description = "The deployment's address on AWS. Empty if nothing is there"
+  value       = try(module.front_door[0].url, "")
 }
 
-output "public_subnet_ids" {
-  description = "Public subnet IDs"
-  value       = module.network.public_subnet_ids
+output "app_on_aws_url" {
+  description = "The app's address, if it's on EKS. For APP_ON_AWS_URL (scripts/cloudrun.sh)"
+  value       = local.app_on_aws ? try(module.front_door[0].url, "") : ""
 }
 
-# ECR Outputs
-output "db_api_repo_url" {
-  description = "ECR repository URL for db-api"
-  value       = module.ecr.db_api_repo_url
+output "aws_agents_url" {
+  description = "For AWS_AGENTS_URL, with the app on Cloud Run and the agents on AWS"
+  value       = local.agents_on_aws && !local.app_on_aws ? try("${module.front_door[0].url}/agents-service", "") : ""
 }
 
-output "chat_api_repo_url" {
-  description = "ECR repository URL for chat-api"
-  value       = module.ecr.chat_api_repo_url
+output "page_bucket" {
+  value = try(module.front_door[0].page_bucket, "")
 }
 
-# EKS Outputs
+output "distribution_id" {
+  value = try(module.front_door[0].distribution_id, "")
+}
+
+output "repo_urls" {
+  value = try(module.ecr[0].repo_urls, {})
+}
+
 output "eks_cluster_name" {
-  description = "Name of the EKS cluster"
-  value       = module.eks.cluster_name
+  value = try(module.eks[0].cluster_name, "")
 }
 
-output "eks_cluster_endpoint" {
-  description = "Endpoint for EKS control plane"
-  value       = module.eks.cluster_endpoint
-}
-
-output "eks_cluster_id" {
-  description = "EKS cluster ID"
-  value       = module.eks.cluster_id
-}
-
-# App Outputs
 output "app_namespace" {
-  description = "Kubernetes namespace"
-  value       = module.app.namespace
+  value = var.app_namespace
 }
 
-output "chat_api_load_balancer_hostname" {
-  description = "Load balancer hostname for chat-api"
-  value       = module.app.chat_api_load_balancer_hostname
-}
-
-output "chat_api_load_balancer_ip" {
-  description = "Load balancer IP for chat-api"
-  value       = module.app.chat_api_load_balancer_ip
-}
-
-output "db_api_load_balancer_hostname" {
-  description = "Load balancer hostname for db-api (when expose_db_api=true)"
-  value       = module.app.db_api_load_balancer_hostname
-}
-
-output "db_api_load_balancer_ip" {
-  description = "Load balancer IP for db-api (when expose_db_api=true)"
-  value       = module.app.db_api_load_balancer_ip
-}
-
-# kubectl configuration command
-output "kubectl_config_command" {
-  description = "Command to configure kubectl"
-  value       = "aws eks update-kubeconfig --region ${var.aws_region} --name ${module.eks.cluster_name}"
-}
-
-# Frontend Outputs
-output "frontend_bucket_name" {
-  description = "S3 bucket name for frontend"
-  value       = var.expose_frontend ? module.frontend[0].bucket_name : ""
-}
-
-output "frontend_url" {
-  description = "Frontend URL (CloudFront if enabled, otherwise S3 website)"
-  value       = var.expose_frontend ? module.frontend[0].frontend_url : ""
-}
-
-output "frontend_cloudfront_url" {
-  description = "CloudFront URL for frontend (HTTPS) - empty if CloudFront disabled"
-  value       = var.expose_frontend ? module.frontend[0].cloudfront_url : ""
-}
-
-output "frontend_cloudfront_distribution_id" {
-  description = "CloudFront distribution ID (for cache invalidation) - empty if CloudFront disabled"
-  value       = var.expose_frontend ? module.frontend[0].cloudfront_distribution_id : ""
+output "google_to_bedrock_role_arn" {
+  value = try(module.google_to_bedrock[0].role_arn, "")
 }

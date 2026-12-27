@@ -1,0 +1,7 @@
+{
+  "aws": {
+    "enabled": true,
+    "runs_on": { "app": "eks", "agents": "aws" },
+    "env": { "DEFAULT_LLM_MODE": "hosted", "TRIAGE_MAX_PER_DAY": "50", "DATA_STORE": "memory" }
+  }
+}

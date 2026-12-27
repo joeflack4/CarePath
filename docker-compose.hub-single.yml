@@ -1,0 +1,83 @@
+# The data hub as Cloud Run runs it (deploy/hub-service.jq): one "instance", where everything is in one network and reaches
+# the rest at localhost. One Kafka, one Postgres, Airflow in one container (`all`) and the hub. Nothing is kept: Kafka and
+# Airflow's tables start empty. It takes the same ports as docker-compose.hub.yml, so run one of the two.
+#   docker compose -f docker-compose.hub-single.yml up --build --detach --wait
+name: carepath-hub-single
+
+x-in-the-instance: &in-the-instance
+  network_mode: service:kafka
+  restart: on-failure
+
+x-hub-env: &hub-env
+  HUB_DATABASE_URL: postgresql://hub:local-only-not-a-secret@localhost:5432/hub?sslmode=disable
+  HUB_KAFKA: localhost:9092
+
+services:
+  kafka:  # Owns the instance's network, so the ports are here
+    extends: {file: docker-compose.hub.yml, service: kafka}
+    mem_limit: 640m
+    environment:
+      KAFKA_LISTENERS: PLAINTEXT://localhost:9092,CONTROLLER://localhost:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_LOG_DIRS: /tmp/kafka-logs
+    volumes: !reset []
+    ports: !override
+      - "127.0.0.1:${HUB_PORT:-8010}:8010"
+      - "127.0.0.1:${HUB_AIRFLOW_UI_PORT:-8011}:8080"
+
+  postgres:
+    <<: *in-the-instance
+    image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+    mem_limit: 256m
+    environment: {POSTGRES_USER: hub, POSTGRES_PASSWORD: local-only-not-a-secret, POSTGRES_DB: hub}
+    configs: [{source: airflow-database, target: /docker-entrypoint-initdb.d/airflow.sql}]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "hub", "-d", "airflow", "-h", "127.0.0.1"]
+      interval: 1s
+      retries: 90
+
+  airflow:
+    <<: *in-the-instance
+    build: {context: ., target: hub-airflow}
+    image: carepath-hub-airflow:local
+    mem_limit: 2560m
+    command: ["all"]
+    stop_grace_period: 30s
+    environment:
+      <<: *hub-env
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://hub:local-only-not-a-secret@localhost:5432/airflow
+      HUB_AIRFLOW_PASSWORD: ${HUB_AIRFLOW_PASSWORD:-local-only-not-a-secret}
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 10s
+      retries: 30
+      start_period: 90s
+      start_interval: 1s
+
+  hub:
+    <<: *in-the-instance
+    build: {context: ., target: hub}
+    image: carepath-hub:local
+    mem_limit: 512m
+    environment:
+      <<: *hub-env
+      HUB_APP_KEY: ${HUB_APP_KEY:-local-only-not-a-secret-0123456789}
+      HUB_AIRFLOW_URL: http://localhost:8080
+      HUB_KAFKA_KEEPS: "false"
+      HUB_MLLP_PORT: "0"
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8010/api/health', timeout=3)"]
+      interval: 5s
+      retries: 30
+      start_period: 30s
+      start_interval: 1s
+
+configs:
+  airflow-database:
+    content: CREATE DATABASE airflow;

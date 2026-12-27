@@ -1,0 +1,3 @@
+# What the hub adds to Airflow's own image, at the versions of Airflow's constraints file for 3.4.1 and Python 3.12
+apache-airflow-providers-apache-kafka==3.1.0
+apache-airflow-providers-postgres==7.1.2  # With the drivers for Airflow's own database

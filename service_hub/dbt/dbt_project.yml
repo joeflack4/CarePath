@@ -1,0 +1,25 @@
+# The data hub's typed views, tables and tests over the FHIR resources (docs/design-data-hub.md)
+name: carepath_hub
+version: "1.0.0"
+profile: carepath_hub
+require-dbt-version: ">=1.12.0,<2.0.0"
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+flags:
+  send_anonymous_usage_stats: false
+  use_colors: false
+
+models:
+  carepath_hub:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
+
+# Every test keeps the rows that failed it, so that their records can be rejected
+data_tests:
+  +store_failures: true
+  +schema: hub_dbt_failures

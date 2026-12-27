@@ -1,0 +1,4 @@
+# The data hub's API, MLLP listener and Airflow steps. What features/ imports comes from service_db_api/requirements.txt
+-r ../service_db_api/requirements.txt
+confluent-kafka==2.16.2
+asyncpg==0.32.0

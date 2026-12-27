@@ -4,3 +4,4 @@
 -r service_agents/requirements.txt
 pytest==9.2.0
 PyYAML==6.0.3  # For agent-metrics.yaml
+-r service_hub/requirements.txt

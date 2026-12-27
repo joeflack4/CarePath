@@ -46,6 +46,10 @@ It's a service of its own, `service_hub/`, beside today's [lab feed](patient-rec
 | Eligibility | Payer, member id and start of coverage | `duplicate` | An update: the newer one counts |
 | Claim | Payer and claim number (CLM01) | `duplicate` | Rejected, unless CLM05-3 is 7 (replaces it) or 8 (voids it) |
 
+A 7 or an 8 for a claim that isn't loaded is rejected. A record whose key a newer one took (an update or a replacement) stays `loaded`, with `record_key`
+null and `replaced_by`. If the newer one is rejected, it gets its key back, and its resources. A resource is what the loaded records that gave it say, in
+the order they were loaded, so it can be made again without any one of them.
+
 ## Statuses
 
 `received` (stored) ▶ `queued` (in Kafka) ▶ `consumed` ▶ `valid` ▶ `mapped` ▶ `loaded`. Or it ends as `rejected`, `duplicate`, `replayed` (a newer attempt took its place), or `dismissed`
@@ -67,7 +71,10 @@ Kind is `hl7`, `eligibility` or `claim`. Topics: `intake.hl7`, `intake.eligibili
 | `map --kind K` | `valid` to `mapped`, with `resources` (FHIR R4 JSON) |
 | `load --kind K` | `mapped` to `loaded`, `duplicate` or `rejected`. Writes `hub.fhir_resources`, one transaction for each record |
 | `quarantine` | Reads dbt's `run_results.json` and failure tables. Rejects the records in them, and takes out their resources. Saves `hub.checks` |
-| `finish [--kind K]` | Closes the row in `hub.runs` |
+| `finish [--kind K] [--failed]` | Closes the row in `hub.runs`. After a `dbt test`, it also keeps that round's `hub.checks` |
+
+`validate`, `map` and `load` take every record of the kind that waits for them, also what an earlier run left. `--dag NAME` names the DAG in `hub.runs`,
+which otherwise follows from the kind (`data_checks` without one). A `quarantine` that comes after `dbt test` saves round 2.
 
 **HTTP API of the hub.** `Authorization: Bearer <HUB_APP_KEY>`, `X-Workspace` (32 to 64 letters or digits), `X-User` (shown in the history). Errors are `{"detail": "words fit to show"}`.
 
@@ -84,6 +91,10 @@ Kind is `hl7`, `eligibility` or `claim`. Topics: `intake.hl7`, `intake.eligibili
 | `POST /v1/records/{id}/dismiss` `{"note"?}` | 200. 409 as above |
 | `GET /v1/topics/{name}/messages?limit=` | `{"messages": [{"partition", "offset", "at", "key", "record_id", "raw"}]}`: the newest of this workspace, read from Kafka itself |
 
+A file has at most `HUB_MAX_RECORDS_PER_FILE` records of 50,000 characters (413), and an HL7 value has at most 1,000. A workspace that is full of records still
+waiting answers 429. `limit` of `/v1/records` is 1 to 200. A topic's `messages` and `waiting` count the whole topic, and runs and checks are of all workspaces.
+CSV `status` is `active` or `cancelled`.
+
 - `Record`: `{"id", "kind", "status", "summary", "file_name", "line", "reasons": [{"where", "text"}], "warnings": [{"where", "text"}], "rejected_by", "attempt", "replay_of", "replaced_by", "run_id",
   "topic", "partition", "offset", "received_at", "updated_at"}`
 - `Run`: `{"id", "dag", "kind", "status": "running" | "success" | "failed", "started_at", "finished_at", "counts": {...}, "step"}`
@@ -93,8 +104,10 @@ Kind is `hl7`, `eligibility` or `claim`. Topics: `intake.hl7`, `intake.eligibili
 workspace (the visitor's hash) and its own limits. Without `HUB_URL`, `available` is false and the page's tab isn't there.
 
 **Settings of the hub:** `HUB_DATABASE_URL`, `HUB_APP_KEY` (32 characters or more), `HUB_KAFKA` (bootstrap servers), `HUB_MLLP_PORT` (0: off), `HUB_KAFKA_KEEPS` (false: Kafka starts empty, so what was queued is
-queued again at a start), `HUB_AIRFLOW_URL`, `HUB_MAX_FILE_BYTES` (200000), `HUB_MAX_RECORDS_PER_FILE` (200), `HUB_MAX_RECORDS_PER_WORKSPACE` (1000), `HUB_KEEP_DAYS` (7).
-A secret may come from a file in `SECRETS_DIR`, as for the other services. **Settings of the app:** `HUB_URL`, `HUB_APP_KEY`, and the limits in `config.yaml`.
+queued again at a start, with what was consumed, valid or mapped; false is the default), `HUB_DBT_TARGET` (dbt's `target` folder, for `quarantine`), `HUB_AIRFLOW_URL`, `HUB_MAX_FILE_BYTES` (200000), `HUB_MAX_RECORDS_PER_FILE` (200), `HUB_MAX_RECORDS_PER_WORKSPACE` (1000), `HUB_KEEP_DAYS` (7).
+A secret may come from a file in `SECRETS_DIR`, as for the other services.
+Only the API needs `HUB_APP_KEY`. A database with its own certificate authority (RDS) names it with `sslrootcert` in the URL. The API runs as
+`uvicorn service_hub.main:app`. MLLP listens on 127.0.0.1 only, as the lab feed's does. **Settings of the app:** `HUB_URL`, `HUB_APP_KEY`, and the limits in `config.yaml`.
 
 ## Where it runs
 

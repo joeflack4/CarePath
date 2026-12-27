@@ -1,6 +1,6 @@
 # Design: the data hub
 
-**Tracks:** the "health data pipeline" demo. **Status:** being built. Off by default: the live site doesn't use it until its switch is on.
+**Tracks:** the "health data pipeline" demo. **Status:** built, and tested locally ([evidence](evidence/data-hub-local-2026-12-27.txt)). Off by default: the live site doesn't use it until its switch is on.
 
 The data hub takes in health data from outside: HL7 v2 lab messages, CSV eligibility files, and X12-style claims (a part of the 837P format, not all of it).
 Every record goes through Kafka. Airflow runs the steps that check it, map it to FHIR and load it into PostgreSQL, and dbt tests what was loaded. A person fixes
@@ -9,6 +9,25 @@ and replays what was rejected, on a page of CarePath. All data is synthetic.
 It's a service of its own, `service_hub/`, beside today's [lab feed](patient-record.md), which stays as it is. The hub uses the lab feed's HL7 reader and its rules.
 
 ## The way of a record
+
+```mermaid
+flowchart LR
+    page["Data hub page<br/>React"] --> app["CarePath<br/>FastAPI"] --> hub["Hub API<br/>FastAPI"]
+    lab["Lab system"] -- MLLP --> hub
+    hub -- "1. keeps the record" --> pg[("PostgreSQL")]
+    hub -- "2. publishes it" --> k{{"Kafka<br/>intake.hl7<br/>intake.eligibility<br/>intake.claims"}}
+    k -- "starts a run" --> d1
+    subgraph airflow["Airflow"]
+        d1["consume"] --> d2["validate"] --> d3["map_to_fhir"] --> d4["load"]
+        d4 -- "something was loaded" --> c1["dbt build"] --> c2["quarantine"] --> c3["dbt test"]
+    end
+    d4 -- "FHIR resources" --> pg
+    d2 -. rejected .-> person(["A person fixes it"])
+    c2 -. rejected .-> person
+    person -- replay --> hub
+```
+
+In more detail:
 
 ```
  page (React) ─▶ app: features/data_hub ─▶ hub API ──▶ Kafka: intake.hl7, intake.eligibility, intake.claims

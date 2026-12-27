@@ -1,0 +1,44 @@
+# scripts/hub_check.py against the local stack (docker-compose.hub.yml), 2026-12-27
+PASS  The hub, its database, Kafka and Airflow are ready
+      {"database": true, "kafka": true, "airflow": true}
+PASS  eligibility-good.csv: told to be eligibility, 7 records loaded in 10.7 s
+      7 loaded
+PASS  Each of them was in the Kafka topic intake.eligibility
+      partition:offset 1:1, 2:1, 0:5, 1:2, 2:2, 0:6, 1:3
+PASS  The DAG eligibility ran them to the end
+      eligibility:asset_triggered__2026-12-27T08:01:23.054818+00:00_8CjVtoo5 success {'valid': 7, 'loaded': 7, 'mapped': 7, 'consumed': 7}
+PASS  data_checks ran after the eligibility load
+      data_checks:asset_triggered__2026-12-27T08:01:32.141867+00:00_MESn8Zt2 {}
+PASS  claim-good.x12: told to be claim, 3 records loaded in 8.1 s
+      3 loaded
+PASS  Each of them was in the Kafka topic intake.claims
+      partition:offset 1:1, 0:2, 1:2
+PASS  The DAG claims ran them to the end
+      claims:asset_triggered__2026-12-27T08:01:43.099120+00:00_ZuZfBEkU success {'valid': 3, 'loaded': 3, 'mapped': 3, 'consumed': 3}
+PASS  data_checks ran after the claim load
+      data_checks:asset_triggered__2026-12-27T08:01:50.064652+00:00_SaZ4lD3C {}
+PASS  hl7-good.hl7: told to be hl7, 3 records loaded in 8.1 s
+      3 loaded
+PASS  Each of them was in the Kafka topic intake.hl7
+      partition:offset 2:0, 1:0, 0:0
+PASS  The DAG hl7_results ran them to the end
+      hl7_results:asset_triggered__2026-12-27T08:02:01.169353+00:00_Ej8Ek2G4 success {'valid': 3, 'loaded': 3, 'mapped': 3, 'consumed': 3}
+PASS  data_checks ran after the hl7 load
+      data_checks:asset_triggered__2026-12-27T08:02:08.627418+00:00_GwSAEBSR {}
+PASS  A dbt test failed on a claim with an unknown patient, and the claim was taken out
+      Claim CLM-A1ECFD84-3, 147.50: rejected_by dbt, ['Every claim has a known patient']
+PASS  After the quarantine the tests passed, and that run succeeded
+      data_checks:asset_triggered__2026-12-27T08:02:26.950282+00:00_wc0nKrQC: {'rejected': 1}
+PASS  The file's other claims weren't touched by dbt
+      loaded; rejected validate; rejected validate
+PASS  The rejected claim's text has the typo MRN1OO3
+PASS  Replayed with the right number, it's loaded, and stays loaded after the tests
+      old: replayed; new: loaded, attempt 2, history ['edited', 'received', 'queued', 'consumed', 'valid', 'mapped', 'loaded']
+PASS  eligibility-good.csv sent a second time is not stored twice
+      7 duplicate; loaded records 15 before, 15 after
+PASS  claim-good.x12 sent a second time is not stored twice
+      3 duplicate; loaded records 15 before, 15 after
+PASS  hl7-good.hl7 sent a second time is not stored twice
+      3 duplicate; loaded records 15 before, 15 after
+
+All checks passed

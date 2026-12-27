@@ -72,7 +72,7 @@ export default function Pipeline({ overview, wake }: { overview: Overview; wake:
           <>
             {overview.checks.at && <p className="mb-2 text-sm text-gray-600">Last run {formatTime(overview.checks.at)}, on everyone’s records. A record that fails is taken out and rejected, and then the tests run again.</p>}
             <ul className="divide-y divide-gray-100 text-sm">
-              {overview.checks.tests.map((test) => (
+              {[...overview.checks.tests].sort((a, b) => weight(b) - weight(a)).map((test) => (
                 <li key={test.name} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                   <Badge tone={CHECK[test.status].tone}>{CHECK[test.status].label}</Badge>
                   <span className="min-w-0 flex-1 basis-48 text-gray-900">{test.words}</span>
@@ -88,6 +88,9 @@ export default function Pipeline({ overview, wake }: { overview: Overview; wake:
     </>
   );
 }
+
+// What found something goes first
+const weight = (test: Check) => (test.status === 'fail' ? 3 : test.status === 'warn' ? 2 : test.found ? 1 : 0);
 
 function Messages({ topic, wake, busy }: { topic: string; wake: number; busy: boolean }) {
   const { data, error } = usePoll<{ messages: Message[] }>(hubUrl(`/topics/${topic}/messages`, { limit: 5 }), () => busy, wake);

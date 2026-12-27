@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-27T00:06:10+00:00",
+  "at": "2026-12-27T00:36:18+00:00",
   "cases": 37,
   "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai",
   "prompt": "3",
@@ -62,7 +62,7 @@
     },
     {
       "name": "Expected facts present",
-      "value": 0.9545,
+      "value": 1.0,
       "of": 22,
       "about": "The answer holds the expected facts",
       "unit": "share"
@@ -83,14 +83,14 @@
     },
     {
       "name": "Cost",
-      "value": 0.00904464,
+      "value": 0.01274059,
       "of": 37,
       "about": "All answers and the judging together",
       "unit": "usd"
     },
     {
       "name": "Median time",
-      "value": 2.63,
+      "value": 2.453,
       "of": 37,
       "about": "For one answer",
       "unit": "seconds"

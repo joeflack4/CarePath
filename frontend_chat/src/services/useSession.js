@@ -1,5 +1,6 @@
 // Who is signed in, kept in step with the server and with this browser's other tabs.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { forgetOthersChat } from '../help/elements';
 import { fetchMe, forgetSession, signIn, signOut, whenRefused } from './api';
 
 const ENDED = 'Your session has ended. Please sign in again.';
@@ -19,6 +20,7 @@ export default function useSession() {
 
   const show = useCallback((me, note = null) => {
     now.current = me;
+    forgetOthersChat(identity(me)); // Before the page is drawn, so the robot never starts with somebody else's chat
     setState({ me, note, failed: false });
   }, []);
 

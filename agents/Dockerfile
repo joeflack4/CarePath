@@ -4,3 +4,7 @@
 # To take a newer version, see "Newer version of the service" in docs/deploy-cloudrun.md.
 FROM us-central1-docker.pkg.dev/portfolio-demos-517703/cloud-run-source-deploy/carepath-agents-base:multipaas-e7d5151@sha256:4e93ea607f3db9c455856af8122636b6ca4d0be59988411789b8379b437d3bf4
 COPY agents.json /app/agents.json
+# The help assistant: what it's about. It's off without this setting, and where there is no database for it (docs/help-assistant.md).
+# It needs a version of MultiPaaS that has the help part. An older one takes no notice
+COPY help.json help-evaluation.json /app/
+ENV AGENTS_HELP_FILE=/app/help.json

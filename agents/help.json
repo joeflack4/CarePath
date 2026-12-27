@@ -1,0 +1,18 @@
+{
+  "app": "AI Powered Health Record App",
+  "about": "Questions about using the AI Powered Health Record App: signing in and out, the pages (Home, Chat, Labs, Charts, Inbox, Help), the chat assistant, lab results and lab messages, growth charts, inbox messages, what only the admin can do, the Agents pages, the limits on questions, and that the app is a demo in which every patient is made up.",
+  "not_about": "Questions about a patient's own results, health, growth, visits or medicines, and medical advice. Those belong on the Chat page, which answers from the patient's record.",
+  "refusal": "I can only help with using the app. For a question about your results or your health, use the Chat page. This is a demo, so for real health matters, talk to a doctor.",
+  "greeting": "Hi! Ask me how to use the app.",
+  "suggestions": ["How do I see my lab results?", "Why was my chat blocked?", "How do I sign in as someone else?", "Who can see my chat questions?"],
+  "public_url": "https://carepath-358109219573.us-central1.run.app",
+  "reply": {"sign_off": "The AI Powered Health Record App team", "tone": "Warm, plain and short."},
+  "samples": [
+    {"title": "Blocked from the chat", "message": "Hello, the chat says I've asked too many questions and I can't ask any more. How long do I have to wait, and can someone undo it?"},
+    {"title": "Finding a child's growth chart", "message": "Hi, where do I find my daughter's growth chart, and can I see the numbers behind it as a table?"},
+    {"title": "Who sees my questions", "message": "Before I type anything: who else can read what I ask the assistant? Is any of this real patient data?"},
+    {"title": "A message about new results", "message": "I saw a number beside Inbox. What is it, and how do I mark the message as read?"},
+    {"title": "Booking an appointment", "message": "Can I book or cancel an appointment with my doctor in the app? I couldn't find a button for it."}
+  ],
+  "evaluation": "help-evaluation.json"
+}

@@ -26,6 +26,9 @@ COPY data/synthetic ./data/synthetic
 COPY features ./features
 COPY config.yaml agent-metrics.yaml ./
 COPY evals/results ./evals/results
+# The user guide, which the help assistant is given, and its pictures. Its videos stay on GitHub (docs/help-assistant.md)
+COPY docs/user-guide ./docs/user-guide
+COPY docs/media/user-guide/*.png ./docs/media/user-guide/
 COPY service_db_api ./service_db_api
 USER carepath
 EXPOSE 8001
@@ -75,6 +78,9 @@ COPY evals/results ./evals/results
 COPY service_db_api ./service_db_api
 COPY service_chat ./service_chat
 COPY service_combined ./service_combined
+# The user guide, which the help assistant is given, and its pictures. Its videos stay on GitHub (docs/help-assistant.md)
+COPY docs/user-guide ./docs/user-guide
+COPY docs/media/user-guide/*.png ./docs/media/user-guide/
 # VECTOR_SEARCH=true adds the libraries and the embedding model for search by meaning (docs/design-search.md)
 ARG VECTOR_SEARCH=false
 RUN if [ "$VECTOR_SEARCH" = "true" ]; then \

@@ -110,7 +110,7 @@ def test_agent_services_have_their_own_keys_and_low_limits():
         target, agents = TARGETS[name], TARGETS[name]["agents"]
         assert type(agents["enabled"]) is bool and agents["env"]["AGENTS_CLIENT"] == "carepath"
         assert re.fullmatch(r"[a-z][a-z0-9-]{4,28}[a-z0-9]", agents["identity"])  # Google allows 6 to 30 characters
-        assert set(agents["secrets"]) == {"AGENTS_APP_KEY", "AGENTS_PASS_KEY", "AGENTS_DATABASE_URL", "AGENTS_MODEL_API_KEY"}
+        assert set(agents["secrets"]) == {"AGENTS_APP_KEY", "AGENTS_PASS_KEY", "AGENTS_DATABASE_URL", "AGENTS_HELP_DATABASE_URL", "AGENTS_MODEL_API_KEY"}
         assert all(re.fullmatch(r"[\w-]+:(latest|\d+)", ref) for ref in agents["secrets"].values())
         assert agents["secrets"]["AGENTS_DATABASE_URL"] != target["secrets"]["AGENTS_DATABASE_URL"]
         assert not set(agents["secrets"].values()) & seen, "UAT and the live site share a secret"

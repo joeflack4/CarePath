@@ -23,6 +23,7 @@ Every patient is made up, and nothing in the app is medical advice. Please don't
 | [Charts](docs/user-guide/charts.md) | A child's height, weight and BMI on a large growth chart |
 | [Inbox](docs/user-guide/inbox.md) | Messages about new results, inside the app only |
 | [Agents](docs/user-guide/agents.md) | Admin only: an AI agent finds missing lab results, and the record shows whether it really did |
+| [Help](docs/user-guide/help.md) | A robot that answers questions about using the app, and this guide inside the app |
 
 **Patient or admin?** A patient sees only their own record. The admin can open any patient's, with
 [the patient dropdown](docs/user-guide/admin.md#choosing-a-patient) at the right of the tabs. Everything that only the admin has is
@@ -42,6 +43,7 @@ CarePath AI is a multi-service healthcare demo built with Python and FastAPI, de
 - **Search by meaning** in documents and visit notes, with Postgres and pgvector, and a small model run locally. Built, and off ([design](docs/design-search.md))
 - **Tools over MCP** that let the model look up what the prompt leaves out, such as older results and visit notes. Built, and off ([design](docs/design-tools.md))
 - **Demo sign-in** as a synthetic patient or the admin, with access checked on the server for every request
+- **A help assistant** that answers questions about using the app from the user guide, with links to its sources, and helps the admin draft replies ([design](docs/help-assistant.md))
 - **Tracing with OpenTelemetry**: the steps of each question and how long they took, without what identifies a patient
 - **Logs without patient details:** record numbers, contact details, questions and answers stay out of them. It's a demo, not a claim of HIPAA compliance
 
@@ -221,6 +223,7 @@ Full API documentation with request/response examples:
 - **[Agent operations](docs/agent-ops.md)** - What we decided about running agents, and what's still open
 - **[Limits in the chat](docs/design-rate-limits.md)** - How many questions an account may ask, and what happens beyond that
 - **[Design: agents](docs/design-agents.md)** - What agents may do, how their work is checked, and what isn't built yet
+- **[The help assistant](docs/help-assistant.md)** - The robot that answers from the user guide: how the guide gets there, limits, cost, privacy
 - **[Design: experiments](docs/design-experiments.md)** - Tests of the chat on the live site: what a run is, how it's judged, its limits, and the API
 - **[Search by meaning](docs/design-search.md)** - What it searches, how to turn it on, and what was measured
 - **[Tools over MCP](docs/design-tools.md)** - What the model may look up, how one patient stays apart, limits, and what was measured

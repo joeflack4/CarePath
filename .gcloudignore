@@ -2,7 +2,13 @@
 .git
 .github
 .claude
-docs
+# Of docs, only the user guide and its pictures, which the help assistant needs
+docs/*
+!docs/user-guide
+!docs/media
+docs/media/*
+!docs/media/user-guide
+docs/media/user-guide/*.gif
 env
 infra
 notes

@@ -2,7 +2,7 @@
 
 [User guide](README.md) · Previous: [Charts](charts.md)
 
-The admin uses the same four pages as a patient, but can open every patient's record. There are two more pages, [Agents](agents.md) and [Limits](#blocked-and-paused-accounts). Choose **Sign in as admin** on the
+The admin uses the same four pages as a patient, but can open every patient's record. There are more pages: [Agents](agents.md), [Limits](#blocked-and-paused-accounts) and the [Help desk](#help-desk). Choose **Sign in as admin** on the
 [first page](signing-in.md) to try it.
 
 ![Home as the admin, with the patient dropdown at the right of the tabs](../media/user-guide/admin-full.png)
@@ -50,6 +50,17 @@ themselves.
 
 ![The Limits page, with one paused and two blocked accounts](../media/user-guide/admin-limits.png)
 
+## Help desk
+
+For the person who answers users. It's there where the [help assistant](help.md) is switched on.
+
+- **Draft a reply:** paste a customer's message, or try one of the made-up ones, and get a draft from this guide. Edit it, then
+  say whether you used it or discarded it. **Nothing is ever sent by the app.** Don't paste a real person's message.
+- **Do the drafts help:** how many were used, edited or discarded, and how much of their text stayed.
+- **What no page answers:** questions that the guide doesn't cover, similar ones together. Write the missing page, or close them.
+
+Because anyone can sign in as the admin in this demo, anyone can see the questions there.
+
 ## Everything only the admin has
 
 | Page | What's extra |
@@ -58,5 +69,6 @@ themselves.
 | [Chat](chat.md#if-youre-the-admin) | Ask about any patient, read everyone's chat history, choose the AI model, and see technical details of an answer |
 | [Labs](labs.md#everyones-messages-admin-only) | Everyone's messages together, and links from a message to its patient |
 | [Limits](#blocked-and-paused-accounts) | The whole page: who the chat's limit has stopped, and a button to unblock them |
+| [Help desk](#help-desk) | The whole page: drafting replies, whether the drafts help, and questions the guide doesn't answer |
 | [Agents](agents.md) | The whole page: an AI agent that looks for missing lab results, and how well it does |
 | [Charts](charts.md#open-an-outside-record-admin-only) | Open a patient's growth chart from an outside test site |

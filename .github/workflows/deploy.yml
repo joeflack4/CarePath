@@ -19,6 +19,9 @@ on:
       - carepath_common/**
       - data/synthetic/**
       - deploy/**
+      # The help assistant is given the user guide, so a change of it has to reach the site
+      - docs/media/user-guide/**
+      - docs/user-guide/**
       - features/**
       - frontend_chat/**
       - scripts/**

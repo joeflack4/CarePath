@@ -58,8 +58,10 @@ agents_with_own_keys() {
   PASS="$(openssl rand -hex 32)"
   if [ -n "${GITHUB_ACTIONS:-}" ]; then printf '::add-mask::%s\n' "$KEY" "$PASS"; fi
   # The model is the app's own scripted one, so nothing is paid (features/agents/service_model.py)
+  # It has no database, so it can't have the help assistant either: the empty AGENTS_HELP_FILE switches that off
   jq --arg t "$TARGET" --arg url "$URL" '.[$t].agents.env + {AGENTS_TOOLS_URL: "\($url)/agent-tools", AGENTS_MODEL: "scripted",
-    AGENTS_MODEL_URL: "\($url)/agent-model", AGENTS_MODEL_API_KEY: env.KEY, AGENTS_APP_KEY: env.KEY, AGENTS_PASS_KEY: env.PASS}' \
+    AGENTS_MODEL_URL: "\($url)/agent-model", AGENTS_MODEL_API_KEY: env.KEY, AGENTS_APP_KEY: env.KEY, AGENTS_PASS_KEY: env.PASS,
+    AGENTS_HELP_FILE: ""}' \
     deploy/targets.json > "$ENV_FILE"
   IDENTITY="$RUNTIME_SA"
   SECRET_ARGS=(--clear-secrets)

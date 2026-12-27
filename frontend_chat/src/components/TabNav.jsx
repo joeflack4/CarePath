@@ -1,9 +1,21 @@
 // Tab Navigation Component
+import { useEffect, useRef } from 'react';
 
 export default function TabNav({ tabs, activeTab, onTabChange, children }) {
+  const bar = useRef(null);
+
+  // Where the tabs don't all fit, the open one is brought into the bar. Only the bar scrolls, never the page
+  useEffect(() => {
+    const open = bar.current.querySelector('[aria-current]');
+    if (!open) return;
+    const { left, right } = open.getBoundingClientRect();
+    const box = bar.current.getBoundingClientRect();
+    bar.current.scrollLeft += Math.max(0, right - box.right) - Math.max(0, box.left - left);
+  }, [activeTab, tabs.length]);
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-gray-200">
-      <nav aria-label="Pages" className="-mb-px flex max-w-full gap-x-1.5 overflow-x-auto min-[440px]:gap-x-3 sm:gap-x-8">
+      <nav ref={bar} aria-label="Pages" className="-mb-px flex max-w-full gap-x-1.5 overflow-x-auto min-[440px]:gap-x-3 sm:gap-x-8">
         {tabs.map((tab) => (
           <button
             key={tab.id}

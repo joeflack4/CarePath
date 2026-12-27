@@ -116,9 +116,13 @@ def write_messages(question: str, passages: List[Dict[str, Any]], draft: str = "
 
 
 def says_nothing(draft: str) -> bool:
-    """A draft whose only sentence is that the passages don't say, in the model's own words and not with the marker."""
+    """A draft that opens with the passages not saying it, in the model's own words and not with the marker, and then at most
+    tells what they are about ("They only describe...")."""
     found, rest = sentences(draft)
-    return bool(re.search(r"\b(?:passages?|documents?)\b[^.]{0,40}\b(?:do|does)(?: not|n't)\b", draft, re.IGNORECASE)) and len(found) + bool(rest) <= 1
+    texts = [t for part in [*(s.text for s in found), rest] for t in re.split(r"(?<=[.!?])\s+", part) if t]
+    missing = r"\b(?:passages?|documents?)\b[^.]{0,40}\b(?:do|does)(?: not|n't)\b"
+    about = r"\s*(?:they|it|(?:the|these|those) (?:passages?|documents?))\b"
+    return bool(texts and re.search(missing, texts[0], re.IGNORECASE)) and all(re.match(about, t, re.IGNORECASE) for t in texts[1:])
 
 
 def _decide_tools() -> List[Dict[str, Any]]:

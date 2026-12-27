@@ -529,6 +529,9 @@ def test_a_database_that_is_down_says_only_that(caplog):
 
 @pytest.mark.parametrize("draft, nothing", [
     ("The passages do not answer how often to screen [2].", True), ("The documents don't say.", True),
+    ("The passages do not state any dollar amount that Medicare pays [1]. They only describe when Medicare covers it [1, 3].", True),
+    ("The passages do not give a price [1]. Medicare covers it for 12 weeks [1].", False),
+    ("The passages do not give a price. Medicare covers it for 12 weeks [1].", False),
     ("Medicare covers it for 12 weeks [1]. The passages do not give a price [1].", False), ("Medicare does not cover it [1].", False)])
 def test_a_draft_that_only_says_it_is_not_there_is_no_answer(draft, nothing):
     assert says_nothing(draft) is nothing

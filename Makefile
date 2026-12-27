@@ -1,15 +1,11 @@
-.PHONY: aws-secret aws-secrets-check targets target-on target-off require-aws-on install-dev install-features test test-e2e user-guide-media run-combined docker-build-combined docker-run-combined \
-docker-build-all aws-up aws-down help install-db-api install-chat run-db-api run-chat load-synthetic generate-synthetic download-llm-model \
-install-chat-llm test-triage docker-build-db-api docker-build-chat docker-push-db-api docker-push-chat ecr-login \
-aws-login tf-login tf-init tf-plan tf-apply tf-destroy tf-destroy-nuclear shutdown-nodes shutdown-all shutdown-all-nuclear spinup-all deploy-db-api deploy-chat deploy-all mongo-local-start-macos \
-mongo-local-install-macos k8s-config k8s-status k8s-get-urls k8s-logs k8s-logs-chat k8s-logs-db \
-k8s-logs-chat-errors k8s-logs-db-errors k8s-logs-all-errors k8s-pods-list k8s-scale-up k8s-scale-down \
-k8s-rollback-db-api k8s-rollback-chat k8s-rollback-all k8s-restart-db-api k8s-restart-chat k8s-history \
-ec2-config-set-as-nodes ec2-config-set-as-spot ec2-config-status region-set-us-east-1 region-set-us-east-2 \
-region-status docker-push-all test-triage-cloud test-triage-local \
-frontend-install frontend-build frontend-deploy frontend-dev frontend-dev-local frontend-dev-cloud frontend-invalidate-cache \
-install-load-tests load-test-db-api load-test-chat load-test-db-api-10rps load-test-db-api-100rps load-test-db-api-1000rps \
-load-test-chat-10rps load-test-chat-100rps load-test-chat-1000rps load-test-web-db-api load-test-web-chat load-test-results
+.PHONY: help targets target-on target-off runs-on require-aws-on install-dev install-features test test-e2e user-guide-media run-combined \
+install-db-api install-chat install-chat-llm run-db-api run-chat generate-synthetic load-synthetic download-llm-model test-triage test-triage-cloud \
+test-triage-local mongo-local-install-macos mongo-local-start-macos docker-build-db-api docker-build-chat docker-build-agents docker-build-combined \
+docker-run-combined docker-build-all aws-login aws-secret aws-secrets aws-secrets-check aws-google-setup aws-secrets-remove aws-init aws-plan \
+aws-up aws-apply aws-down aws-budget require-aws-account aws-images aws-page aws-status aws-leftovers ecr-login tf-init tf-plan tf-apply tf-destroy deploy-db-api deploy-chat \
+deploy-all docker-push-all docker-push-db-api docker-push-chat k8s-config k8s-status k8s-get-urls k8s-pods-list k8s-logs k8s-restart-db-api \
+k8s-restart-chat k8s-restart-agents k8s-history k8s-rollback-db-api k8s-rollback-chat frontend-install frontend-build frontend-deploy \
+frontend-dev frontend-dev-local frontend-dev-cloud
 
 # Default target
 help:
@@ -19,10 +15,20 @@ help:
 	@echo "  make targets             - Show which targets are on"
 	@echo "  make target-on t=TARGET  - Switch a target on (t=aws or t=cloudrun)"
 	@echo "  make target-off t=TARGET - Switch a target off"
-	@echo "  make aws-up              - Create and deploy everything on AWS (needs aws on)"
-	@echo "  make aws-down            - Destroy everything on AWS"
-	@echo "  make aws-secret name=X   - Add or change one AWS secret (asks for it, hidden)"
-	@echo "  make aws-secrets-check   - Show which AWS secrets are there (never their values)"
+	@echo "  make runs-on t=aws app=eks agents=cloudrun - Choose what runs where (app: cloudrun|eks, agents: cloudrun|aws)"
+	@echo ""
+	@echo "AWS (docs/deploy.md). It costs money while it runs. yes=1 asks nothing:"
+	@echo "  make aws-budget limit=N email=X - A monthly budget with email alerts. Do this first"
+	@echo "  make aws-secrets         - Make the generated secrets that are missing"
+	@echo "  make aws-secret name=X   - Add or change one secret (asks for it, hidden)"
+	@echo "  make aws-secrets-check   - Show which secrets are there (never their values)"
+	@echo "  make aws-google-setup    - For the mixed choices: the Cloud Run side's account and secrets"
+	@echo "  make aws-secrets-remove  - Delete the parameters (asks first)"
+	@echo "  make aws-plan            - Show what would change"
+	@echo "  make aws-up              - Create and deploy everything that runs on AWS (needs aws on)"
+	@echo "  make aws-status          - Addresses and pods"
+	@echo "  make aws-down            - Destroy it all (also works with aws off)"
+	@echo "  make aws-leftovers       - List what is left that costs money"
 	@echo ""
 	@echo "Tests and the single-service app:"
 	@echo "  make install-dev         - Install what the tests need"
@@ -47,66 +53,19 @@ help:
 	@echo "Docker / Build:"
 	@echo "  make docker-build-db-api - Build Docker image for db-api"
 	@echo "  make docker-build-chat   - Build Docker image for chat-api"
-	@echo "  make ecr-login           - Log in to AWS ECR"
-	@echo "  make docker-push-db-api  - Push db-api image to ECR"
-	@echo "  make docker-push-chat    - Push chat-api image to ECR"
+	@echo "  make docker-build-agents - Build Docker image for the agent service on AWS"
 	@echo ""
-	@echo "Infrastructure:"
-	@echo "  make tf-init             - Initialize Terraform"
-	@echo "  make tf-plan             - Plan Terraform changes"
-	@echo "  make tf-apply            - Apply Terraform changes"
-	@echo "  make tf-destroy          - Destroy Terraform resources"
-	@echo "  make tf-destroy-nuclear  - Destroy resources AND delete state file (cannot undo!)"
-	@echo ""
-	@echo "Shutdown / Cost Savings:"
-	@echo "  make shutdown-nodes         - Scale EKS nodes to 0 (partial savings, keeps infra)"
-	@echo "  make shutdown-all           - Destroy all infrastructure (keeps state, can spinup)"
-	@echo "  make shutdown-all-nuclear   - Destroy everything including state (cannot spinup!)"
-	@echo "  make spinup-all             - Rebuild infrastructure from scratch"
-	@echo ""
-	@echo "Deployment:"
-	@echo "  make deploy-db-api       - Deploy db-api service"
-	@echo "  make deploy-chat         - Deploy chat service"
-	@echo "  make deploy-all          - Deploy all services"
-	@echo ""
-	@echo "Kubernetes Operations:"
-	@echo "  make k8s-config          - Configure kubectl for EKS cluster"
-	@echo "  make k8s-status          - Show deployment status"
-	@echo "  make k8s-get-urls        - Get service URLs"
-	@echo "  make k8s-pods-list            - List all pods"
-	@echo "  make k8s-logs s=SERVICE  - View logs (s=db-api or s=chat-api)"
-	@echo "  make k8s-logs-chat       - Stream chat-api logs"
-	@echo "  make k8s-logs-db         - Stream db-api logs"
-	@echo "  make k8s-logs-all-errors - Show errors from all services"
-	@echo ""
-	@echo "Scaling:"
-	@echo "  make k8s-scale-up s=SERVICE r=N   - Scale up (s=db-api|chat-api, r=replicas)"
-	@echo "  make k8s-scale-down s=SERVICE r=N - Scale down"
-	@echo ""
-	@echo "Rollback:"
-	@echo "  make k8s-rollback-db-api - Rollback db-api to previous version"
-	@echo "  make k8s-rollback-chat   - Rollback chat-api to previous version"
-	@echo "  make k8s-restart-db-api  - Restart db-api pods"
-	@echo "  make k8s-restart-chat    - Restart chat-api pods"
-	@echo "  make k8s-history         - View rollout history for all services"
-	@echo ""
-	@echo "EC2 Configuration:"
-	@echo "  make ec2-config-status       - Show current EC2 node capacity type"
-	@echo "  make ec2-config-set-as-nodes - Use ON_DEMAND (standard) EC2 instances"
-	@echo "  make ec2-config-set-as-spot  - Use SPOT instances (cheaper, different quota)"
-	@echo ""
-	@echo "Region Configuration:"
-	@echo "  make region-status           - Show current AWS region"
-	@echo "  make region-set-us-east-1    - Switch to us-east-1 (N. Virginia)"
-	@echo "  make region-set-us-east-2    - Switch to us-east-2 (Ohio)"
+	@echo "Kubernetes (AWS):"
+	@echo "  make k8s-config          - Configure kubectl for the cluster"
+	@echo "  make k8s-status          - Show deployments, pods and services"
+	@echo "  make k8s-logs s=SERVICE  - View logs (db-api, chat-api, agents-api, agents-worker, temporal)"
+	@echo "  make k8s-restart-db-api  - Restart pods (also -chat, -agents), for a new secret"
+	@echo "  make k8s-rollback-chat   - Go back one version (also -db-api)"
 	@echo ""
 	@echo "Frontend:"
 	@echo "  make frontend-install        - Install frontend dependencies"
 	@echo "  make frontend-dev-local      - Run frontend dev server (local APIs)"
-	@echo "  make frontend-dev-cloud      - Run frontend dev server (cloud APIs)"
-	@echo "  make frontend-build          - Build frontend for production"
-	@echo "  make frontend-deploy         - Deploy frontend to S3/CloudFront"
-	@echo "  make frontend-invalidate-cache - Invalidate CloudFront cache"
+	@echo "  make frontend-dev-cloud      - Run frontend dev server (APIs on AWS)"
 	@echo ""
 	@echo "Load Testing:"
 	@echo "  make install-load-tests      - Install Locust load testing dependencies"
@@ -122,15 +81,21 @@ help:
 	@echo "  make load-test-web-chat      - Start Locust web UI for Chat API"
 	@echo "  make load-test-results       - Display results from last load test"
 
+# What the shell or the command line says about a deployment wins over .env, such as: make aws-up DEPLOY_AWS_REGION=us-east-1
+FROM_SHELL := DEPLOY_AWS_REGION DEPLOY_AWS_PROFILE DEPLOY_AWS_ACCOUNT_ID DEPLOY_ADMIN_CIDR APP_ON_CLOUDRUN_URL AGENTS_ON_CLOUDRUN_URL
+$(foreach name,$(FROM_SHELL),$(if $(filter environment,$(origin $(name))),$(eval SHELL_$(name) := $$($(name)))))
+
 ifneq (,$(wildcard .env))
 include .env
 export  # export included vars to child processes
 endif
 
+$(foreach name,$(FROM_SHELL),$(if $(filter undefined,$(origin SHELL_$(name))),,$(eval $(name) := $$(SHELL_$(name)))))
+
 # Include load testing targets
 include Makefile.load_tests
 
-# The live Cloud Run service. For AWS, pass the address from `make k8s-get-urls`.
+# The live Cloud Run service. For AWS, pass the address from `make aws-status`.
 DEMO_CHAT_SERVICE_URL ?= https://carepath-358109219573.us-central1.run.app/api
 
 # Local ports. Override them to run several copies side by side, e.g. `make run-combined PORT=8090`
@@ -147,20 +112,22 @@ FRONTEND_PORT ?= 5173
 TARGETS_FILE := deploy/targets.json
 
 targets:
-	@python3 -c 'import json; [print(f"{name:10}", "on" if t["enabled"] else "off") for name, t in json.load(open("$(TARGETS_FILE)")).items()]'
+	@python3 scripts/targets.py list
 
 target-on target-off:
-	@python3 -c 'import json, sys; \
-		p = "$(TARGETS_FILE)"; d = json.load(open(p)); \
-		"$(t)" in d or sys.exit("Usage: make $@ t=TARGET (" + " or ".join(d) + ")"); \
-		d["$(t)"]["enabled"] = "$@" == "target-on"; \
-		open(p, "w").write(json.dumps(d, indent=2) + "\n")'
-	@$(MAKE) --no-print-directory targets
+	@python3 scripts/targets.py $(subst target-,,$@) "$(t)"
 	@case "$(t)-$@" in \
-		cloudrun-*|staging-*|uat-*) echo "Merge this change to main to apply it.";; \
+		cloudrun-*|staging-*|uat-*) echo "Merge this change to main, then run the Deploy workflow, to apply it.";; \
 		aws-target-on) echo "Run 'make aws-up' to deploy. This costs money while it runs.";; \
 		aws-target-off) echo "If AWS is running, run 'make aws-down' to take it down.";; \
 	esac
+
+# What of a deployment runs where. Take a part off AWS only after "make aws-down"
+runs-on:
+	@[ -n "$(t)" ] && [ -n "$(app)$(agents)" ] || { echo "Usage: make runs-on t=aws app=cloudrun|eks agents=cloudrun|aws"; exit 1; }
+	@$(if $(app),python3 scripts/targets.py set $(t) app $(app) > /dev/null,true)
+	@$(if $(agents),python3 scripts/targets.py set $(t) agents $(agents) > /dev/null,true)
+	@python3 scripts/targets.py list
 
 require-aws-on:
 	@python3 -c 'import json, sys; json.load(open("$(TARGETS_FILE)"))["aws"]["enabled"] or sys.exit("AWS is switched off in $(TARGETS_FILE). To switch it on: make target-on t=aws")'
@@ -169,8 +136,17 @@ require-aws-on:
 aws-secret:
 	@python3 scripts/aws_secrets.py put $(name)
 
+aws-secrets:
+	@python3 scripts/aws_secrets.py put-all-generated
+
 aws-secrets-check:
 	@python3 scripts/aws_secrets.py check
+
+aws-google-setup:
+	@python3 scripts/aws_secrets.py google-setup
+
+aws-secrets-remove:
+	@python3 scripts/aws_secrets.py remove-all $(if $(filter 1,$(yes)),--yes)
 
 # Tests and the single-service app
 install-dev:
@@ -267,12 +243,6 @@ mongo-local-start-macos:
 	brew services start mongodb-community@7.0
 
 # Docker / Build targets
-# Get ECR URLs from Terraform outputs
-ECR_DB_API_URL = $(shell cd infra/terraform/envs/demo && AWS_PROFILE=$(DEPLOY_AWS_PROFILE) terraform output -raw db_api_repo_url 2>/dev/null || echo "")
-ECR_CHAT_API_URL = $(shell cd infra/terraform/envs/demo && AWS_PROFILE=$(DEPLOY_AWS_PROFILE) terraform output -raw chat_api_repo_url 2>/dev/null || echo "")
-AWS_ACCOUNT_ID := $(DEPLOY_AWS_ACCOUNT_ID)
-AWS_REGION := $(DEPLOY_AWS_REGION)
-
 docker-build-db-api:
 	@echo "Building Docker image for db-api (linux/amd64)..."
 	docker build --platform linux/amd64 --target db-api -t carepath-db-api:latest .
@@ -284,6 +254,10 @@ docker-build-chat:
 	@echo "Building Docker image for chat-api (linux/amd64)..."
 	docker build --platform linux/amd64 --target chat-api --build-arg LOCAL_LLM=$(LOCAL_LLM) -t carepath-chat-api:latest .
 
+docker-build-agents:
+	@echo "Building Docker image for the agent service (linux/amd64)..."
+	docker build --platform linux/amd64 --target agents -t carepath-agents:latest .
+
 docker-build-combined:
 	docker build -t carepath:latest .
 
@@ -292,599 +266,150 @@ docker-run-combined: docker-build-combined
 
 docker-build-all: docker-build-db-api docker-build-chat docker-build-combined
 
-ecr-login:
-	@echo "Logging into ECR..."
-	aws ecr get-login-password --region $(AWS_REGION) --profile $(DEPLOY_AWS_PROFILE) | \
-		docker login --username AWS --password-stdin $(AWS_ACCOUNT_ID).dkr.ecr.$(AWS_REGION).amazonaws.com
+# AWS: Terraform, images and the page. Region and profile come from .env (DEPLOY_AWS_REGION, DEPLOY_AWS_PROFILE)
+TF_DIR := infra/terraform/envs/demo
+AWS_ENV = $(if $(DEPLOY_AWS_PROFILE),AWS_PROFILE=$(DEPLOY_AWS_PROFILE)) AWS_REGION=$(DEPLOY_AWS_REGION)
+PROFILE = $(if $(DEPLOY_AWS_PROFILE),--profile $(DEPLOY_AWS_PROFILE))
+TF = cd $(TF_DIR) && $(AWS_ENV) terraform
+# The images' tag: the commit, so a new image starts new pods. With uncommitted changes, also a mark of what changed
+IMAGE_TAG ?= $(shell git rev-parse --short HEAD 2>/dev/null)$(shell git status --porcelain 2>/dev/null | grep -q . && { git status --porcelain; git diff HEAD; } | git hash-object --stdin | cut -c1-8 | sed 's/^/-/')
+# admin_cidrs is in terraform.tfvars, or DEPLOY_ADMIN_CIDR in .env. The two addresses are for the mixed choices
+ACCOUNT_VAR = -var aws_account_id=$(DEPLOY_AWS_ACCOUNT_ID)
+TF_VARS = -var aws_region=$(DEPLOY_AWS_REGION) $(ACCOUNT_VAR) -var image_tag=$(IMAGE_TAG) \
+	$(if $(DEPLOY_ADMIN_CIDR),-var 'admin_cidrs=["$(DEPLOY_ADMIN_CIDR)"]') \
+	$(if $(APP_ON_CLOUDRUN_URL),-var app_tools_url=$(APP_ON_CLOUDRUN_URL)/agent-tools) \
+	$(if $(AGENTS_ON_CLOUDRUN_URL),-var agent_service_url=$(AGENTS_ON_CLOUDRUN_URL))
+REDACT = sed -E 's/(^|[^0-9])[0-9]{12}([^0-9]|$$)/\1<account>\2/g'
+AUTO = $(if $(filter 1,$(yes)),-auto-approve -input=false)
+# "app agents", "app", "agents" or nothing: what of the aws deployment runs on AWS
+ON_AWS = $(shell python3 -c 'import json; r = json.load(open("$(TARGETS_FILE)"))["aws"]["runs_on"]; print(*[p for p, v in (("app", "eks"), ("agents", "aws")) if r[p] == v])')
 
-docker-push-db-api: ecr-login
-	@echo "Tagging and pushing db-api image to ECR..."
-	@if [ -z "$(ECR_DB_API_URL)" ]; then \
-		echo "Error: ECR URL not found. Run 'make tf-apply' first."; \
-		exit 1; \
-	fi
-	docker tag carepath-db-api:latest $(ECR_DB_API_URL):latest
-	docker push $(ECR_DB_API_URL):latest
-	@echo "✅ db-api image pushed to $(ECR_DB_API_URL):latest"
+# Before anything is made or destroyed: say where, so that it can't be the wrong account. Neither value is printed
+require-aws-account:
+	@[ -n "$(DEPLOY_AWS_PROFILE)" ] || { echo "Set DEPLOY_AWS_PROFILE (.env): without it, whichever account is the default would be used."; exit 1; }
+	@[ -n "$(DEPLOY_AWS_ACCOUNT_ID)" ] || { echo "Set DEPLOY_AWS_ACCOUNT_ID (.env): the one account that may be changed."; exit 1; }
+	@[ -n "$(DEPLOY_AWS_REGION)" ] || { echo "Set DEPLOY_AWS_REGION (.env)."; exit 1; }
 
-docker-push-chat: ecr-login
-	@echo "Tagging and pushing chat-api image to ECR..."
-	@if [ -z "$(ECR_CHAT_API_URL)" ]; then \
-		echo "Error: ECR URL not found. Run 'make tf-apply' first."; \
-		exit 1; \
-	fi
-	docker tag carepath-chat-api:latest $(ECR_CHAT_API_URL):latest
-	docker push $(ECR_CHAT_API_URL):latest
-	@echo "✅ chat-api image pushed to $(ECR_CHAT_API_URL):latest"
+aws-budget: require-aws-account
+	@[ -n "$(limit)" ] && [ -n "$(email)" ] || { echo "Usage: make aws-budget limit=50 email=you@example.com"; exit 1; }
+	@cd infra/terraform/envs/budget && $(AWS_ENV) terraform init -input=false && \
+		$(AWS_ENV) terraform apply $(ACCOUNT_VAR) -var monthly_limit_usd=$(limit) -var email=$(email) $(AUTO)
 
-docker-push-all: docker-push-db-api docker-push-chat
-
-# Infrastructure targets (to be implemented)
-# Login
-# This goal is used to make sure your local CLI session is authenticated
-# with AWS via SSO before running Terraform or other AWS CLI commands.
-# `aws sts get-caller-identity` is a diagnostic command — it prints
-# the current authenticated AWS account ID, user ARN, and user ID.
-# If this succeeds, Terraform will also have valid credentials.
 aws-login:
-#	@echo ">>> Logging in with AWS SSO for profile: $(DEPLOY_AWS_PROFILE)"
-#	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) AWS_SDK_LOAD_CONFIG=1 \
-#		aws sso login
-	@echo ">>> Verifying AWS identity..."
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) AWS_SDK_LOAD_CONFIG=1 \
-		aws sso login --profile $(DEPLOY_AWS_PROFILE)
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) AWS_SDK_LOAD_CONFIG=1 \
-		aws sts get-caller-identity  --profile $(DEPLOY_AWS_PROFILE)
-	@echo "✅ Login complete — credentials are valid."
+	@aws sso login $(PROFILE)
+	@aws sts get-caller-identity $(PROFILE)
 
-tf-login: aws-login
+aws-init tf-init:
+	@$(TF) init -input=false -backend-config=backend.hcl
 
-tf-init:
-	@echo "Initializing Terraform..."
-	cd infra/terraform/envs/demo && \
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-	terraform init -backend-config=backend.hcl
+aws-plan tf-plan: require-aws-on require-aws-account
+	@$(TF) plan $(TF_VARS)
 
-tf-plan: require-aws-on
-	@echo "Planning Terraform changes..."
-	cd infra/terraform/envs/demo && \
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-	terraform plan
+aws-apply tf-apply: require-aws-on require-aws-account aws-secrets-check
+	@$(TF) apply $(TF_VARS) $(AUTO)
 
-tf-apply: require-aws-on aws-secrets-check
-	@echo "Applying Terraform changes..."
-	cd infra/terraform/envs/demo && \
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-	terraform apply
+# From nothing to running, for whatever runs_on says. Also the way to roll out a change
+aws-up: require-aws-on require-aws-account
+	@[ -n "$(ON_AWS)" ] || { echo "Nothing of the aws deployment runs on AWS (make runs-on). If it still runs there: make aws-down"; exit 1; }
+	@echo "On AWS: $(ON_AWS). This costs money until 'make aws-down' (docs/deploy.md)."
+	@[ "$(yes)" = "1" ] || { read -p "Continue? [y/N] " confirm; [ "$$confirm" = "y" ] || { echo "Aborted."; exit 1; }; }
+	@$(MAKE) --no-print-directory aws-init aws-secrets aws-secrets-check
+	@echo "Image registries first: the pods can't start without their images"
+	@$(TF) apply $(TF_VARS) -target=module.ecr $(AUTO)
+	@$(MAKE) --no-print-directory aws-images IMAGE_TAG=$(IMAGE_TAG)
+	@$(MAKE) --no-print-directory aws-apply IMAGE_TAG=$(IMAGE_TAG)
+	@$(MAKE) --no-print-directory aws-page aws-status
 
-tf-destroy:
-	@echo "Destroying Terraform resources..."
-	cd infra/terraform/envs/demo && \
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-	terraform destroy
+# The parts that the state holds, not the ones targets.json names now, which may have changed since. A part that was never
+# made is left out, so that its secrets aren't asked for
+DOWN_PARTS = $$(cd $(CURDIR) && $(TF) state list | python3 -c 'import sys; s = sys.stdin.read(); agents = "module.agents" in s; app = "module.app" in s or ("module.eks" in s and not agents); print("-var app_runs_on=%s -var agents_run_on=%s" % ("eks" if app else "cloudrun", "aws" if agents else "cloudrun"))')
 
-tf-destroy-nuclear:
-	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-	@echo "☢️  NUCLEAR DESTROY: Destroying infrastructure AND state"
-	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-	@echo ""
-	@echo "⚠️  DANGER: This will delete the Terraform state file"
-	@echo "⚠️  You will NOT be able to manage these resources with Terraform again"
-	@echo ""
-	@read -p "Type 'nuclear' to confirm: " confirm; \
-	if [ "$$confirm" != "nuclear" ]; then \
-		echo "Aborted."; \
-		exit 1; \
-	fi
-	@echo ""
-	@echo "Step 1/2: Destroying Terraform resources..."
-	cd infra/terraform/envs/demo && \
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-	terraform destroy -auto-approve
-	@echo ""
-	@echo "Step 2/2: Deleting Terraform state file..."
-	@aws s3 rm s3://genonaut-terraform-state/carepath/demo/terraform.tfstate --profile $(DEPLOY_AWS_PROFILE) --region us-east-1 2>/dev/null || echo "  (state file already deleted or doesn't exist)"
-	@echo ""
-	@echo "☢️  NUCLEAR DESTROY COMPLETE - State file deleted"
+# Also with the switch off. The address range is a placeholder: destroy doesn't use it
+aws-down: require-aws-account aws-init
+	@echo "This destroys everything that Terraform made for CarePath on AWS, the databases and their data included."
+	@$(TF) destroy -var aws_region=$(DEPLOY_AWS_REGION) $(ACCOUNT_VAR) $(DOWN_PARTS) \
+		-var 'admin_cidrs=["192.0.2.1/32"]' $(AUTO)
+	@echo "Now check that nothing is left: make aws-leftovers. The secrets stay, and cost nothing (make aws-secrets-remove)."
 
-# Shutdown / Cost Savings Commands
-shutdown-nodes: k8s-config
-	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-	@echo "⚠️  PARTIAL SHUTDOWN: Scaling EKS node group to 0"
-	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-	@echo ""
-	@echo "This will:"
-	@echo "  ✓ Stop all EC2 instances (saves EC2 costs)"
-	@echo "  ✓ Stop all running pods"
-	@echo "  ✗ Keep EKS control plane (still incurs costs)"
-	@echo "  ✗ Keep NAT Gateway (still incurs costs)"
-	@echo "  ✗ Keep Load Balancers (still incurs costs)"
-	@echo ""
-	@echo "To spin back up: Run 'kubectl scale' manually or redeploy"
-	@echo "To save MORE: Use 'make shutdown-all' instead"
-	@echo ""
-	@read -p "Continue? [y/N] " confirm; \
-	if [ "$$confirm" != "y" ] && [ "$$confirm" != "Y" ]; then \
-		echo "Aborted."; \
-		exit 1; \
-	fi
-	@echo ""
-	@echo "Scaling node group to 0..."
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-		aws eks update-nodegroup-config \
-		--cluster-name carepath-demo-cluster \
-		--nodegroup-name carepath-demo-cluster-node-group \
-		--scaling-config minSize=0,maxSize=0,desiredSize=0
-	@echo ""
-	@echo "✅ Node group scaled to 0"
-	@echo "💰 EC2 costs stopped, but EKS/NAT/LB costs remain"
+tf-destroy: aws-down
 
-shutdown-all:
-	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-	@echo "🛑  FULL SHUTDOWN: Destroying ALL infrastructure"
-	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-	@echo ""
-	@echo "This will DESTROY:"
-	@echo "  • EKS cluster and all pods"
-	@echo "  • EC2 instances (node group)"
-	@echo "  • NAT Gateway and Elastic IPs"
-	@echo "  • Load Balancers"
-	@echo "  • VPC, subnets, route tables"
-	@echo "  • Security groups"
-	@echo "  • S3 frontend bucket (will be emptied first)"
-	@echo "  • ECR Docker images (will be deleted)"
-	@echo ""
-	@echo "This will KEEP:"
-	@echo "  ✓ CloudFront distribution"
-	@echo "  ✓ Terraform state (S3 backend)"
-	@echo ""
-	@echo "To spin back up: Run 'make aws-up' (~10-15 min)"
-	@echo ""
-	@echo "⚠️  WARNING: This cannot be easily undone!"
-	@echo ""
-	@read -p "Type 'destroy' to confirm: " confirm; \
-	if [ "$$confirm" != "destroy" ]; then \
-		echo "Aborted."; \
-		exit 1; \
-	fi
-	@echo ""
-	@echo "Step 1/3: Emptying S3 frontend bucket..."
-	@aws s3 rm s3://carepath-demo-frontend --recursive --profile $(DEPLOY_AWS_PROFILE) --region $(DEPLOY_AWS_REGION) 2>/dev/null || echo "  (bucket already empty or doesn't exist)"
-	@echo ""
-	@echo "Step 2/3: Applying force_delete to ECR repositories..."
-	cd infra/terraform/envs/demo && \
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-	terraform apply -target=module.ecr.aws_ecr_repository.chat_api -target=module.ecr.aws_ecr_repository.db_api -auto-approve
-	@echo ""
-	@echo "Step 3/3: Running terraform destroy..."
-	cd infra/terraform/envs/demo && \
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-	terraform destroy -auto-approve
-	@echo ""
-	@echo "✅ All infrastructure destroyed"
-	@echo "💰 Costs reduced to minimal S3 storage fees"
+ecr-login:
+	@aws ecr get-login-password --region $(DEPLOY_AWS_REGION) $(PROFILE) | \
+		docker login --username AWS --password-stdin $$($(TF) output -json repo_urls | python3 -c 'import json, sys; print(next(iter(json.load(sys.stdin).values())).split("/")[0])')
 
-shutdown-all-nuclear:
-	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-	@echo "☢️  NUCLEAR SHUTDOWN: Destroying EVERYTHING including state"
-	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-	@echo ""
-	@echo "This will DESTROY:"
-	@echo "  • EKS cluster and all pods"
-	@echo "  • EC2 instances (node group)"
-	@echo "  • NAT Gateway and Elastic IPs"
-	@echo "  • Load Balancers"
-	@echo "  • VPC, subnets, route tables"
-	@echo "  • Security groups"
-	@echo "  • S3 frontend bucket"
-	@echo "  • ECR Docker images"
-	@echo "  • Terraform state file (cannot spin back up easily!)"
-	@echo ""
-	@echo "This will KEEP:"
-	@echo "  ✓ CloudFront distribution"
-	@echo "  ✓ Shared Genonaut S3 state bucket (only CarePath state file deleted)"
-	@echo ""
-	@echo "⚠️  DANGER: Without state, you CANNOT use 'make spinup-all'"
-	@echo "⚠️  You would need to re-run 'terraform import' for all resources"
-	@echo "⚠️  Or start completely fresh with new infrastructure"
-	@echo ""
-	@read -p "Type 'nuclear' to confirm PERMANENT deletion: " confirm; \
-	if [ "$$confirm" != "nuclear" ]; then \
-		echo "Aborted."; \
-		exit 1; \
-	fi
-	@echo ""
-	@echo "Step 1/4: Emptying S3 frontend bucket..."
-	@aws s3 rm s3://carepath-demo-frontend --recursive --profile $(DEPLOY_AWS_PROFILE) --region $(DEPLOY_AWS_REGION) 2>/dev/null || echo "  (bucket already empty or doesn't exist)"
-	@echo ""
-	@echo "Step 2/4: Applying force_delete to ECR repositories..."
-	cd infra/terraform/envs/demo && \
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-	terraform apply -target=module.ecr.aws_ecr_repository.chat_api -target=module.ecr.aws_ecr_repository.db_api -auto-approve
-	@echo ""
-	@echo "Step 3/4: Running terraform destroy..."
-	cd infra/terraform/envs/demo && \
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-	terraform destroy -auto-approve
-	@echo ""
-	@echo "Step 4/4: Deleting Terraform state file from S3..."
-	@aws s3 rm s3://genonaut-terraform-state/carepath/demo/terraform.tfstate --profile $(DEPLOY_AWS_PROFILE) --region us-east-1 2>/dev/null || echo "  (state file already deleted or doesn't exist)"
-	@echo ""
-	@echo "☢️  NUCLEAR SHUTDOWN COMPLETE"
-	@echo "💰 Costs reduced to near-zero (only CloudFront if still active)"
-	@echo ""
-	@echo "⚠️  State destroyed - cannot easily spin back up"
+# Builds and pushes each image that has a registry, so only those of what runs on AWS
+aws-images docker-push-all: require-aws-on ecr-login
+	@set -e; repos=$$($(TF) output -json repo_urls | python3 -c 'import json, sys; [print(f"{n}={u}") for n, u in json.load(sys.stdin).items()]'); \
+	cd $(CURDIR); for repo in $$repos; do \
+		docker build --platform linux/amd64 --target $${repo%%=*} -t $${repo#*=}:$(IMAGE_TAG) .; \
+		docker push $${repo#*=}:$(IMAGE_TAG); \
+	done
 
-spinup-all: aws-up
-aws-down: shutdown-all
+# The page to S3, if the app is on AWS. The APIs share its address, under /api
+aws-page frontend-deploy: require-aws-on
+	@case " $(ON_AWS) " in \
+		*" app "*) $(MAKE) --no-print-directory frontend-build aws-page-upload;; \
+		*) echo "The app isn't on AWS, so there's no page to upload.";; \
+	esac
 
-aws-up: require-aws-on aws-secrets-check
-	@echo "This creates an EKS cluster, EC2 nodes, a NAT gateway and load balancers (10-15 min)."
-	@echo "They cost money until you run 'make aws-down'."
-	@read -p "Continue? [y/N] " confirm; [ "$$confirm" = "y" ] || [ "$$confirm" = "Y" ] || { echo "Aborted."; exit 1; }
-	@echo "Step 1/4: Image registries and images (the services can't start without them)..."
-	cd infra/terraform/envs/demo && \
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-	terraform apply -target=module.ecr
-	@$(MAKE) docker-build-db-api docker-build-chat docker-push-all
-	@echo "Step 2/4: Infrastructure and services..."
-	@$(MAKE) tf-apply
-	@echo "Step 3/4: Frontend..."
-	@$(MAKE) frontend-deploy
-	@echo "Step 4/4: Status..."
-	@$(MAKE) k8s-config k8s-status k8s-get-urls
+.PHONY: aws-page-upload
+aws-page-upload:
+	@set -e; bucket=$$($(TF) output -raw page_bucket); id=$$($(TF) output -raw distribution_id); cd $(CURDIR); \
+	$(AWS_ENV) aws s3 sync $(FRONTEND_DIR)/dist/ s3://$$bucket/ --delete; \
+	$(AWS_ENV) aws cloudfront create-invalidation --distribution-id $$id --paths "/*" > /dev/null
 
-# Deployment targets
-deploy-db-api: require-aws-on aws-secrets-check docker-build-db-api docker-push-db-api
-	@echo "Deploying db-api..."
-	@echo "Updating Terraform with new image..."
-	cd infra/terraform/envs/demo && \
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-	terraform apply -target=module.app.kubernetes_deployment.db_api -auto-approve
-	@echo "✅ db-api deployed successfully"
+aws-status:
+	@{ ($(TF) output); $(MAKE) --no-print-directory k8s-config k8s-status; } 2>&1 | $(REDACT)
 
-deploy-chat: require-aws-on aws-secrets-check docker-build-chat docker-push-chat
-	@echo "Deploying chat-api..."
-	@echo "Updating Terraform with new image..."
-	cd infra/terraform/envs/demo && \
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-	terraform apply -target=module.app.kubernetes_deployment.chat_api -auto-approve
-	@echo "✅ chat-api deployed successfully"
-	@echo ""
-	@echo "Updating frontend with new API URLs..."
-	@$(MAKE) frontend-deploy
-	@echo "✅ Frontend updated with latest API endpoints"
+# Reads only. Exits 1 if something of CarePath's that costs money is left
+aws-leftovers:
+	@python3 scripts/aws_leftovers.py
 
-deploy-all: require-aws-on aws-secrets-check docker-build-db-api docker-build-chat docker-push-db-api docker-push-chat
-	@echo "Deploying all services..."
-	@echo "Running full Terraform apply..."
-	cd infra/terraform/envs/demo && \
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-	terraform apply
-	@echo "✅ All services deployed successfully"
+# Older names, which do the whole roll-out
+deploy-all deploy-db-api deploy-chat docker-push-db-api docker-push-chat: aws-up
 
-## One-time deploy commands
-DEPLOY_TF_BOOTSTRAP_DIR := infra/bootstrap
-
-tf-bootstrap-init:
-	cd $(DEPLOY_TF_BOOTSTRAP_DIR) && \
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-	terraform init
-
-tf-bootstrap-apply:
-	cd $(DEPLOY_TF_BOOTSTRAP_DIR) && \
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-	terraform apply -auto-approve \
-	  -var="state_bucket_name=$(DEPLOY_TF_STATE_BUCKET_NAME)" \
-	  -var="dynamodb_table_name=$(DEPLOY_TF_DYNAMO_DB_TABLE)" \
-	  -var="region=$(DEPLOY_AWS_REGION)"
-
-tf-bootstrap-destroy:
-	cd $(DEPLOY_TF_BOOTSTRAP_DIR) && \
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) AWS_REGION=$(DEPLOY_AWS_REGION) \
-	terraform destroy -auto-approve \
-	  -var="state_bucket_name=$(DEPLOY_TF_STATE_BUCKET_NAME)" \
-	  -var="dynamodb_table_name=$(DEPLOY_TF_DYNAMO_DB_TABLE)" \
-	  -var="region=$(DEPLOY_AWS_REGION)"
-
-# Kubernetes Operations
+# Kubernetes (AWS)
 K8S_NAMESPACE := carepath-demo
 K8S_CLUSTER_NAME := carepath-demo-cluster
 
 k8s-config:
-	@echo "Configuring kubectl for EKS cluster..."
-	aws eks update-kubeconfig --region $(DEPLOY_AWS_REGION) --name $(K8S_CLUSTER_NAME) --profile $(DEPLOY_AWS_PROFILE)
-	@echo "✅ kubectl configured for $(K8S_CLUSTER_NAME)"
+	@aws eks update-kubeconfig --region $(DEPLOY_AWS_REGION) --name $(K8S_CLUSTER_NAME) $(PROFILE) 2>&1 | $(REDACT)
 
-k8s-status:
-	@echo "=== Deployments ==="
-	kubectl get deployments -n $(K8S_NAMESPACE)
-	@echo ""
-	@echo "=== Pods ==="
-	kubectl get pods -n $(K8S_NAMESPACE)
-	@echo ""
-	@echo "=== Services ==="
-	kubectl get services -n $(K8S_NAMESPACE)
-	@echo ""
-	@echo "=== HPA ==="
-	kubectl get hpa -n $(K8S_NAMESPACE)
-
-k8s-get-urls:
-	@echo "=== Service URLs ==="
-	@echo ""
-	@echo "Chat API (External LoadBalancer):"
-	@kubectl get svc chat-api-service -n $(K8S_NAMESPACE) -o jsonpath='  URL: http://{.status.loadBalancer.ingress[0].hostname}{"\n"}' 2>/dev/null || echo "  (not yet available - LoadBalancer provisioning)"
-	@echo ""
-	@DB_TYPE=$$(kubectl get svc db-api-service -n $(K8S_NAMESPACE) -o jsonpath='{.spec.type}' 2>/dev/null); \
-	if [ "$$DB_TYPE" = "LoadBalancer" ]; then \
-		echo "DB API (External LoadBalancer):"; \
-		kubectl get svc db-api-service -n $(K8S_NAMESPACE) -o jsonpath='  URL: http://{.status.loadBalancer.ingress[0].hostname}{"\n"}' 2>/dev/null || echo "  (LoadBalancer provisioning...)"; \
-	else \
-		echo "DB API (Internal ClusterIP - not externally accessible):"; \
-		kubectl get svc db-api-service -n $(K8S_NAMESPACE) -o jsonpath='  Internal: {.spec.clusterIP}:{.spec.ports[0].port}{"\n"}' 2>/dev/null || echo "  (not available)"; \
-	fi
-
-k8s-pods-list:
-	kubectl get pods -n $(K8S_NAMESPACE) -o wide
+k8s-status k8s-pods-list k8s-get-urls:
+	@kubectl get deployments,pods,services,jobs,hpa -n $(K8S_NAMESPACE) -o wide | $(REDACT)
 
 k8s-logs:
-	@if [ -z "$(s)" ]; then \
-		echo "Usage: make k8s-logs s=SERVICE"; \
-		echo "  SERVICE: db-api or chat-api"; \
-		exit 1; \
-	fi
+	@[ -n "$(s)" ] || { echo "Usage: make k8s-logs s=db-api|chat-api|agents-api|agents-worker|temporal"; exit 1; }
 	kubectl logs -l app=$(s) -n $(K8S_NAMESPACE) --tail=100 -f
 
-# Convenience log shortcuts
-k8s-logs-chat:
-	@echo "=== Chat API Logs (last 100 lines, streaming) ==="
-	kubectl logs -l app=chat-api -n $(K8S_NAMESPACE) --tail=100 -f
+k8s-restart-db-api k8s-restart-chat:
+	kubectl rollout restart deployment/$(if $(filter %-chat,$@),chat-api,db-api) -n $(K8S_NAMESPACE)
 
-k8s-logs-db:
-	@echo "=== DB API Logs (last 100 lines, streaming) ==="
-	kubectl logs -l app=db-api -n $(K8S_NAMESPACE) --tail=100 -f
+k8s-restart-agents:
+	kubectl rollout restart deployment/agents-api deployment/agents-worker -n $(K8S_NAMESPACE)
 
-k8s-logs-chat-errors:
-	@echo "=== Chat API Errors (last 200 lines) ==="
-	kubectl logs -l app=chat-api -n $(K8S_NAMESPACE) --tail=200 | grep -iE "(error|exception|traceback|500|failed)" || echo "No errors found"
+k8s-rollback-db-api k8s-rollback-chat:
+	kubectl rollout undo deployment/$(if $(filter %-chat,$@),chat-api,db-api) -n $(K8S_NAMESPACE)
 
-k8s-logs-db-errors:
-	@echo "=== DB API Errors (last 200 lines) ==="
-	kubectl logs -l app=db-api -n $(K8S_NAMESPACE) --tail=200 | grep -iE "(error|exception|traceback|500|failed)" || echo "No errors found"
-
-k8s-logs-all-errors:
-	@echo "=== All Service Errors ==="
-	@echo ""
-	@echo "--- Chat API ---"
-	@kubectl logs -l app=chat-api -n $(K8S_NAMESPACE) --tail=200 2>/dev/null | grep -iE "(error|exception|traceback|500|failed)" || echo "No errors found"
-	@echo ""
-	@echo "--- DB API ---"
-	@kubectl logs -l app=db-api -n $(K8S_NAMESPACE) --tail=200 2>/dev/null | grep -iE "(error|exception|traceback|500|failed)" || echo "No errors found"
-
-# Scaling commands
-k8s-scale-up:
-	@if [ -z "$(s)" ] || [ -z "$(r)" ]; then \
-		echo "Usage: make k8s-scale-up s=SERVICE r=REPLICAS"; \
-		echo "  SERVICE: db-api or chat-api"; \
-		echo "  REPLICAS: number of replicas (e.g., 3)"; \
-		exit 1; \
-	fi
-	@echo "Scaling $(s) to $(r) replicas..."
-	kubectl scale deployment $(s) -n $(K8S_NAMESPACE) --replicas=$(r)
-	@echo "✅ Scaled $(s) to $(r) replicas"
-	kubectl get deployment $(s) -n $(K8S_NAMESPACE)
-
-k8s-scale-down:
-	@if [ -z "$(s)" ] || [ -z "$(r)" ]; then \
-		echo "Usage: make k8s-scale-down s=SERVICE r=REPLICAS"; \
-		echo "  SERVICE: db-api or chat-api"; \
-		echo "  REPLICAS: number of replicas (e.g., 1)"; \
-		exit 1; \
-	fi
-	@echo "Scaling $(s) down to $(r) replicas..."
-	kubectl scale deployment $(s) -n $(K8S_NAMESPACE) --replicas=$(r)
-	@echo "✅ Scaled $(s) to $(r) replicas"
-	kubectl get deployment $(s) -n $(K8S_NAMESPACE)
-
-# Rollback commands
-k8s-rollback-db-api:
-	@echo "Rolling back db-api to previous version..."
-	kubectl rollout undo deployment/db-api -n $(K8S_NAMESPACE)
-	@echo "Waiting for rollout to complete..."
-	kubectl rollout status deployment/db-api -n $(K8S_NAMESPACE)
-	@echo "✅ db-api rolled back successfully"
-
-k8s-rollback-chat:
-	@echo "Rolling back chat-api to previous version..."
-	kubectl rollout undo deployment/chat-api -n $(K8S_NAMESPACE)
-	@echo "Waiting for rollout to complete..."
-	kubectl rollout status deployment/chat-api -n $(K8S_NAMESPACE)
-	@echo "✅ chat-api rolled back successfully"
-
-k8s-rollback-all: k8s-rollback-db-api k8s-rollback-chat
-
-# Restart commands (rolling restart without changing image)
-k8s-restart-db-api:
-	@echo "Restarting db-api pods..."
-	kubectl rollout restart deployment/db-api -n $(K8S_NAMESPACE)
-	kubectl rollout status deployment/db-api -n $(K8S_NAMESPACE)
-	@echo "✅ db-api restarted"
-
-k8s-restart-chat:
-	@echo "Restarting chat-api pods..."
-	kubectl rollout restart deployment/chat-api -n $(K8S_NAMESPACE)
-	kubectl rollout status deployment/chat-api -n $(K8S_NAMESPACE)
-	@echo "✅ chat-api restarted"
-
-# Rollout history
 k8s-history:
-	@echo "=== db-api rollout history ==="
-	kubectl rollout history deployment/db-api -n $(K8S_NAMESPACE)
-	@echo ""
-	@echo "=== chat-api rollout history ==="
-	kubectl rollout history deployment/chat-api -n $(K8S_NAMESPACE)
+	kubectl rollout history deployment -n $(K8S_NAMESPACE)
 
-# EC2 Node Configuration
-# These commands toggle between ON_DEMAND (standard) and SPOT instances
-# SPOT instances use a different AWS quota pool and are useful when On-Demand quota is exhausted
-TFVARS_FILE := infra/terraform/envs/demo/terraform.tfvars
-
-ec2-config-set-as-nodes:
-	@echo "Setting EC2 capacity type to ON_DEMAND (standard nodes)..."
-	@sed -i.bak 's/^node_capacity_type = "SPOT"/node_capacity_type = "ON_DEMAND"/' $(TFVARS_FILE)
-	@rm -f $(TFVARS_FILE).bak
-	@echo "✅ EC2 capacity type set to ON_DEMAND"
-	@echo "   Run 'make tf-apply' to apply changes (delete existing node group first if needed)"
-
-ec2-config-set-as-spot:
-	@echo "Setting EC2 capacity type to SPOT..."
-	@sed -i.bak 's/^node_capacity_type = "ON_DEMAND"/node_capacity_type = "SPOT"/' $(TFVARS_FILE)
-	@rm -f $(TFVARS_FILE).bak
-	@echo "✅ EC2 capacity type set to SPOT"
-	@echo "   Run 'make tf-apply' to apply changes (delete existing node group first if needed)"
-
-ec2-config-status:
-	@echo "=== EC2 Node Configuration ==="
-	@grep -E "^node_capacity_type" $(TFVARS_FILE) || echo "node_capacity_type not set (default: ON_DEMAND)"
-	@echo ""
-	@echo "Options:"
-	@echo "  ON_DEMAND - Standard EC2 instances (stable, uses On-Demand quota)"
-	@echo "  SPOT      - Spot instances (cheaper, uses Spot quota, can be interrupted)"
-
-# AWS Region Configuration
-# These commands switch deployment between us-east-1 and us-east-2
-# IMPORTANT: Changing regions requires destroying existing infrastructure first
-ENV_FILE := .env
-BACKEND_HCL := infra/terraform/envs/demo/backend.hcl
-TF_DIR := infra/terraform/envs/demo
-
-region-status:
-	@echo "=== AWS Region Configuration ==="
-	@echo ""
-	@echo "Current settings:"
-	@echo -n "  .env:            "; grep -E "^DEPLOY_AWS_REGION=" $(ENV_FILE) | cut -d= -f2 || echo "(not set)"
-	@echo -n "  terraform.tfvars: "; grep -E "^aws_region" $(TFVARS_FILE) | sed 's/.*= *"//' | sed 's/"//' || echo "(not set)"
-	@echo -n "  backend.hcl:      "; grep -E "^region" $(BACKEND_HCL) | sed 's/.*= *"//' | sed 's/"//' || echo "(not set)"
-	@echo ""
-	@echo "Available regions:"
-	@echo "  us-east-1 - N. Virginia"
-	@echo "  us-east-2 - Ohio"
-
-region-set-us-east-1:
-	@echo "⚠️  IMPORTANT: Changing regions requires these steps:"
-	@echo ""
-	@echo "1. First, DESTROY existing infrastructure in the current region:"
-	@echo "   make tf-destroy"
-	@echo ""
-	@echo "2. Then run this command again to update config files"
-	@echo ""
-	@echo "3. Deploy to the new region:"
-	@echo "   make tf-apply"
-	@echo ""
-	@read -p "Have you destroyed existing infrastructure? (y/N) " confirm; \
-	if [ "$$confirm" = "y" ] || [ "$$confirm" = "Y" ]; then \
-		echo "Updating region to us-east-1..."; \
-		sed -i.bak 's/^DEPLOY_AWS_REGION=.*/DEPLOY_AWS_REGION=us-east-1/' $(ENV_FILE); \
-		sed -i.bak 's/^aws_region.*/aws_region  = "us-east-1"/' $(TFVARS_FILE); \
-		rm -f $(ENV_FILE).bak $(TFVARS_FILE).bak; \
-		echo "✅ Region set to us-east-1 (N. Virginia)"; \
-		echo ""; \
-		echo "Next step: make tf-apply"; \
-	else \
-		echo "❌ Aborted. Run 'make tf-destroy' first, then try again."; \
-	fi
-
-region-set-us-east-2:
-	@echo "⚠️  IMPORTANT: Changing regions requires these steps:"
-	@echo ""
-	@echo "1. First, DESTROY existing infrastructure in the current region:"
-	@echo "   make tf-destroy"
-	@echo ""
-	@echo "2. Then run this command again to update config files"
-	@echo ""
-	@echo "3. Deploy to the new region:"
-	@echo "   make tf-apply"
-	@echo ""
-	@read -p "Have you destroyed existing infrastructure? (y/N) " confirm; \
-	if [ "$$confirm" = "y" ] || [ "$$confirm" = "Y" ]; then \
-		echo "Updating region to us-east-2..."; \
-		sed -i.bak 's/^DEPLOY_AWS_REGION=.*/DEPLOY_AWS_REGION=us-east-2/' $(ENV_FILE); \
-		sed -i.bak 's/^aws_region.*/aws_region  = "us-east-2"/' $(TFVARS_FILE); \
-		rm -f $(ENV_FILE).bak $(TFVARS_FILE).bak; \
-		echo "✅ Region set to us-east-2 (Ohio)"; \
-		echo ""; \
-		echo "Next step: make tf-apply"; \
-	else \
-		echo "❌ Aborted. Run 'make tf-destroy' first, then try again."; \
-	fi
-
-# Frontend targets
+# Frontend
 FRONTEND_DIR := frontend_chat
-FRONTEND_S3_BUCKET = $(shell cd infra/terraform/envs/demo && AWS_PROFILE=$(DEPLOY_AWS_PROFILE) terraform output -raw frontend_bucket_name 2>/dev/null || echo "")
-FRONTEND_CF_DIST_ID = $(shell cd infra/terraform/envs/demo && AWS_PROFILE=$(DEPLOY_AWS_PROFILE) terraform output -raw frontend_cloudfront_distribution_id 2>/dev/null || echo "")
 
 frontend-install:
-	@echo "Installing frontend dependencies..."
 	cd $(FRONTEND_DIR) && npm install
-	@echo "✅ Frontend dependencies installed"
 
 frontend-dev-local:
-	@echo "Starting frontend dev server with LOCAL APIs..."
 	@echo "Make sure db-api (port $(DB_PORT)) and chat-api (port $(CHAT_PORT)) are running locally"
 	cd $(FRONTEND_DIR) && VITE_DB_API_URL=http://localhost:$(DB_PORT) VITE_CHAT_API_URL=http://localhost:$(CHAT_PORT) npm run dev -- --port $(FRONTEND_PORT)
 
 frontend-dev-cloud:
-	@[ -n "$(DEMO_DB_API_URL)" ] || { echo "Usage: make frontend-dev-cloud DEMO_DB_API_URL=... DEMO_CHAT_SERVICE_URL=... (AWS addresses, from make k8s-get-urls)"; exit 1; }
-	@echo "Starting frontend dev server with CLOUD APIs..."
+	@[ -n "$(DEMO_DB_API_URL)" ] || { echo "Usage: make frontend-dev-cloud DEMO_DB_API_URL=https://ADDRESS/api DEMO_CHAT_SERVICE_URL=https://ADDRESS/api"; exit 1; }
 	cd $(FRONTEND_DIR) && VITE_DB_API_URL=$(DEMO_DB_API_URL) VITE_CHAT_API_URL=$(DEMO_CHAT_SERVICE_URL) npm run dev
 
-# Alias for backward compatibility
 frontend-dev: frontend-dev-local
 
-frontend-live:
-	open http://carepath-demo-frontend.s3-website.us-east-2.amazonaws.com/
-
+# For AWS and for the single service alike: the APIs are at the page's address, under /api
 frontend-build:
-	@echo "Building frontend for production..."
-	@echo "Fetching API URLs from Terraform outputs..."
-	@DB_API_LB=$$(cd infra/terraform/envs/demo && AWS_PROFILE=$(DEPLOY_AWS_PROFILE) terraform output -raw db_api_load_balancer_hostname 2>/dev/null); \
-	CHAT_API_LB=$$(cd infra/terraform/envs/demo && AWS_PROFILE=$(DEPLOY_AWS_PROFILE) terraform output -raw chat_api_load_balancer_hostname 2>/dev/null); \
-	if [ -n "$$DB_API_LB" ] && [ -n "$$CHAT_API_LB" ]; then \
-		echo "Using API URLs from Terraform:"; \
-		echo "  DB API: http://$$DB_API_LB"; \
-		echo "  Chat API: http://$$CHAT_API_LB"; \
-		cd $(FRONTEND_DIR) && VITE_DB_API_URL="http://$$DB_API_LB" VITE_CHAT_API_URL="http://$$CHAT_API_LB" npm run build; \
-	else \
-		echo "⚠️  Warning: Could not fetch Terraform outputs, using .env file values"; \
-		cd $(FRONTEND_DIR) && npm run build; \
-	fi
-	@echo "✅ Frontend built to $(FRONTEND_DIR)/dist/"
-
-frontend-deploy: require-aws-on frontend-build
-	@echo "Deploying frontend to S3..."
-	@if [ -z "$(FRONTEND_S3_BUCKET)" ]; then \
-		echo "Error: S3 bucket not found. Run 'make tf-apply' first to create frontend infrastructure."; \
-		exit 1; \
-	fi
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) aws s3 sync $(FRONTEND_DIR)/dist/ s3://$(FRONTEND_S3_BUCKET)/ --delete
-	@echo "✅ Frontend deployed to s3://$(FRONTEND_S3_BUCKET)/"
-	@echo ""
-	@echo "Invalidating CloudFront cache..."
-	@if [ -n "$(FRONTEND_CF_DIST_ID)" ]; then \
-		AWS_PROFILE=$(DEPLOY_AWS_PROFILE) aws cloudfront create-invalidation --distribution-id $(FRONTEND_CF_DIST_ID) --paths "/*" > /dev/null; \
-		echo "✅ CloudFront cache invalidated"; \
-	else \
-		echo "⚠️  CloudFront distribution ID not found, skipping cache invalidation"; \
-	fi
-	@echo ""
-	@echo "Frontend URL:"
-	@cd infra/terraform/envs/demo && AWS_PROFILE=$(DEPLOY_AWS_PROFILE) terraform output frontend_url
-
-frontend-invalidate-cache:
-	@echo "Invalidating CloudFront cache..."
-	@if [ -z "$(FRONTEND_CF_DIST_ID)" ]; then \
-		echo "Error: CloudFront distribution ID not found. Run 'make tf-apply' first."; \
-		exit 1; \
-	fi
-	AWS_PROFILE=$(DEPLOY_AWS_PROFILE) aws cloudfront create-invalidation --distribution-id $(FRONTEND_CF_DIST_ID) --paths "/*"
-	@echo "✅ CloudFront cache invalidation requested"
+	cd $(FRONTEND_DIR) && npm ci && VITE_DB_API_URL=/api VITE_CHAT_API_URL=/api npm run build

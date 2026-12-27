@@ -31,7 +31,7 @@ services:
       retries: 60
 
   schema:  # Runs once, before the server. temporalio/auto-setup, which did both, is deprecated
-    image: temporalio/admin-tools:1.32.4
+    image: temporalio/admin-tools:1.32.4@sha256:23566c9013ff7d89f9e6cb30c92361e2f34110ebb52d0236a56b75fe8bd4fc08
     depends_on:
       postgres: {condition: service_healthy}
     environment: {POSTGRES_SEEDS: postgres, POSTGRES_USER: temporal, POSTGRES_PWD: *password}
@@ -39,7 +39,7 @@ services:
     entrypoint: ["/bin/sh", "/setup-schema.sh"]
 
   temporal:
-    image: temporalio/server:1.32.4
+    image: temporalio/server:1.32.4@sha256:2626fe0b9d50c6db7337f079442c9ac2ea2b141306d16ba4ed1645e73b8e2139
     restart: on-failure
     depends_on:
       schema: {condition: service_completed_successfully}
@@ -55,7 +55,7 @@ services:
     ports: ["127.0.0.1:${TEMPORAL_PORT:-7233}:7233"]
 
   temporal-ui:
-    image: temporalio/ui:2.61.0
+    image: temporalio/ui:2.61.0@sha256:182cf87609221e4629beb63e81642c04933b4527681f2ac0a669188e4cd2901a
     depends_on: [temporal]
     environment: {TEMPORAL_ADDRESS: temporal:7233, TEMPORAL_DEFAULT_NAMESPACE: carepath}
     ports: ["127.0.0.1:${TEMPORAL_UI_PORT:-8233}:8080"]

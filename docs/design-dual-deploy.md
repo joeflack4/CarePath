@@ -6,11 +6,11 @@ CarePath runs in two shapes from the same code:
 
 | | GCP Cloud Run | AWS EKS |
 |---|---|---|
-| Shape | One service: frontend, chat API and DB API together | Separate chat and DB services, frontend on S3 (CloudFront optional) |
+| Shape | One service: frontend, chat API and DB API together | Separate chat and DB services, page on S3, all behind one CloudFront address |
 | Entry point | `service_combined.main:app` | `service_chat.main:app`, `service_db_api.main:app` |
 | Chat to DB API | In process | HTTP inside the cluster |
-| Data | In-memory, loaded from `data/synthetic/` at startup | MongoDB |
-| Cost when idle | About zero (scales to 0) | Always on; see [costs.md](../notes/notes/costs/costs.md) |
+| Data | In-memory, loaded from `data/synthetic/` at startup | MongoDB, in the cluster or outside |
+| Cost when idle | About zero (scales to 0) | Always on; see [Budget first](deploy.md#budget-first) |
 | Now | **On** | **Off** |
 
 ## The switches
@@ -21,7 +21,7 @@ CarePath runs in two shapes from the same code:
 |---|---|
 | `cloudrun.enabled: true`, merged to `main`, then `gh workflow run deploy.yml` | GitHub Actions tests, deploys and opens the service to the internet |
 | `cloudrun.enabled: false`, merged to `main`, then `gh workflow run deploy.yml` | GitHub Actions closes the service to internet traffic. Nothing is deleted, so switching back on is one merge and one deploy |
-| `aws.enabled: true` | `make aws-up` is allowed. It creates the infrastructure, pushes images and deploys |
+| `aws.enabled: true` | `make aws-up` is allowed. It creates what `runs_on` says, pushes images and deploys |
 | `aws.enabled: false` | `make aws-up`, `terraform plan` and `terraform apply` refuse to run. `make aws-down` still works |
 
 The AWS switch **permits** a deployment; it doesn't start or stop one. There is no GitHub-to-AWS sign-in yet
@@ -29,6 +29,23 @@ The AWS switch **permits** a deployment; it doesn't start or stop one. There is 
 deliberate command. To take a running AWS deployment down, run `make aws-down` as well as changing the switch.
 
 `staging.enabled` and `uat.enabled` work like `cloudrun.enabled` for [the closed copies](deploy-cloudrun.md#staging).
+
+## The two toggles
+
+Beside its switch, each deployment has `runs_on`, with two independent choices. `scripts/targets.py` checks the file and
+changes them (`make runs-on t=aws app=eks agents=cloudrun`). Unknown keys and values are refused.
+
+| `runs_on.app` | `runs_on.agents` | App (page, APIs, data) | Agent's cases | How the two reach each other |
+|---|---|---|---|---|
+| `cloudrun` | `cloudrun` | Cloud Run | Agent service on Cloud Run | Cloud Run addresses |
+| `cloudrun` | `aws` | Cloud Run | Temporal and Bedrock on EKS | `AWS_AGENTS_URL`, and the app's address as Terraform's `app_tools_url` |
+| `eks` | `cloudrun` | EKS | Agent service on Cloud Run | `agent_service_url`, and `APP_ON_AWS_URL` |
+| `eks` | `aws` | EKS | Temporal and Bedrock on EKS | Inside the cluster |
+
+On AWS, only what somebody outside needs is public ([which paths](../infra/terraform/README.md#how-requests-get-in)).
+
+`staging`, `uat` and `cloudrun` (the live site) may not use `eks` for the app. The `aws` deployment takes all four. A later
+part, such as data ingestion, gets a third key and a Terraform module of its own.
 
 CI ignores the switches. Both shapes are tested and built on every pull request, so the one that's off keeps working.
 
@@ -64,7 +81,7 @@ default model is hosted.
 
 **Terraform**
 
-`infra/terraform/` is AWS only. Cloud Run has no Terraform: the service is one `gcloud run deploy` command in
+`infra/terraform/` is AWS only, and makes all of the AWS parts ([its guide](../infra/terraform/README.md)). Cloud Run has no Terraform: the service is one `gcloud run deploy` command in
 `.github/workflows/deploy.yml`, using Google-side setup that is shared between projects. Terraform would add a state
 bucket and wider permissions to manage a single resource.
 
@@ -95,5 +112,5 @@ This doesn't settle who may be the admin. See [#13](https://github.com/joeflack4
 | A new service | Its own `create_app()`, a Docker target, Kubernetes resources, and a router include in `service_combined/app.py` |
 | A limit, model or timeout, for every copy | `config.yaml` |
 | A setting that differs for Cloud Run | `cloudrun.env` in `deploy/targets.json` |
-| A setting for AWS | The config map in `infra/terraform/modules/app/main.tf` |
+| A setting for AWS | `aws.env` in `deploy/targets.json`, or the env maps in `infra/terraform/modules/app` and `modules/agents` |
 | A secret for AWS | `deploy/aws-secrets.json`, then [Secrets](deploy.md#secrets) |

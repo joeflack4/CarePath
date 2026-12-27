@@ -4,6 +4,9 @@
 #   scripts/cloudrun.sh agents TARGET [IMAGE]   deploys its copy of the agent service, from agents/. Before the app
 #   scripts/cloudrun.sh off TARGET              closes both to the internet. Nothing is deleted
 #   scripts/cloudrun.sh previous TARGET         prints the image that worked before the one it runs now
+# runs_on of the target says which of the two parts are on Cloud Run (both, unless it says otherwise):
+#   agents "aws": no agent service here, and the app gets AGENT_SERVICE_URL from AWS_AGENTS_URL
+#   app "eks": no app here ("deploy" refuses), and the agent service calls the app at APP_ON_AWS_URL
 # Needs PROJECT_ID, PROJECT_NUMBER, REGION, RUNTIME_SA and BUILDER_SA. In GitHub Actions it sets the outputs
 # "url" and "image", or "agents_image". Used by the workflows deploy.yml, deploy-copy.yml and rollback.yml.
 set -euo pipefail
@@ -13,6 +16,14 @@ TARGET="$2"
 IMAGE="${3:-}"
 SERVICE="$(jq -er --arg t "$TARGET" '.[$t].service' deploy/targets.json)"
 WHERE=(--project "$PROJECT_ID" --region "$REGION")
+
+# A target without runs_on has both parts here
+APP_ON="$(jq -r --arg t "$TARGET" '.[$t].runs_on.app // "cloudrun"' deploy/targets.json)"
+AGENTS_ON="$(jq -r --arg t "$TARGET" '.[$t].runs_on.agents // "cloudrun"' deploy/targets.json)"
+# Nothing runs the aws deployment's workflow for it, so its switch is checked here
+if [ "$TARGET" = "aws" ] && [ "$ACTION" != "off" ] && [ "$(jq -r .aws.enabled deploy/targets.json)" != "true" ]; then
+  echo "::error::The aws deployment is switched off in deploy/targets.json"; exit 1
+fi
 
 # Empty unless this target's agents run in the agent service. Without it, the app uses its own loop
 AGENTS="$(jq -r --arg t "$TARGET" '.[$t].agents | select(.enabled) | .service' deploy/targets.json)"
@@ -44,7 +55,19 @@ if [ "$ACTION" = "previous" ]; then
   exit 0
 fi
 
+if [ "$ACTION" = "deploy" ] && [ "$APP_ON" = "eks" ]; then
+  echo "::error::The app of $TARGET runs on EKS (make aws-up), not on Cloud Run"; exit 1
+fi
+if [ "$ACTION" = "agents" ] && [ "$AGENTS_ON" = "aws" ]; then
+  echo "The agents of $TARGET run on AWS: no agent service on Cloud Run"; exit 0
+fi
+
 URL="https://$SERVICE-$PROJECT_NUMBER.$REGION.run.app"
+# The app's address, which the agent service calls its tools at
+if [ "$APP_ON" = "eks" ]; then
+  if [ -z "${APP_ON_AWS_URL:-}" ]; then echo "::error::Set APP_ON_AWS_URL to the address of the app on AWS (make aws-status)"; exit 1; fi
+  URL="${APP_ON_AWS_URL%/}"
+fi
 ENV_FILE="$(mktemp)"
 trap 'rm -f "$ENV_FILE" "$ENV_FILE.new" "$ENV_FILE.both"' EXIT
 
@@ -98,8 +121,16 @@ fi
 # APP_URL is the service's own address, for things like sign-in redirects. JSON is valid YAML.
 jq --arg t "$TARGET" --arg url "$URL" '.[$t].env + {APP_URL: $url}' deploy/targets.json > "$ENV_FILE"
 SECRETS="$(jq -r --arg t "$TARGET" '.[$t].secrets | to_entries | map("\(.key)=\(.value)") | join(",")' deploy/targets.json)"
+if [ "$AGENTS_ON" = "aws" ]; then
+  if [ -z "$AGENTS" ] || [ -n "$OWN_KEYS" ]; then echo "::error::With agents on AWS, $TARGET needs agents.secrets for their keys"; exit 1; fi
+  # Not "${VAR:?}": with the trap above, the bash on a Mac would still exit 0
+  if [ -z "${AWS_AGENTS_URL:-}" ]; then echo "::error::Set AWS_AGENTS_URL to the address of the agents on AWS (make aws-status)"; exit 1; fi
+  AGENTS_URL="$AWS_AGENTS_URL"
+elif [ -n "$AGENTS" ]; then
+  AGENTS_URL="https://$AGENTS-$PROJECT_NUMBER.$REGION.run.app"
+fi
 if [ -n "$AGENTS" ]; then
-  jq --arg url "https://$AGENTS-$PROJECT_NUMBER.$REGION.run.app" '. + {AGENT_SERVICE_URL: $url}' "$ENV_FILE" > "$ENV_FILE.new"
+  jq --arg url "${AGENTS_URL%/}" '. + {AGENT_SERVICE_URL: $url}' "$ENV_FILE" > "$ENV_FILE.new"
   mv "$ENV_FILE.new" "$ENV_FILE"
 fi
 if [ -n "$OWN_KEYS" ]; then

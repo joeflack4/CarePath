@@ -1,18 +1,16 @@
-# Example Terraform variables for demo environment
-# Copy this file to terraform.tfvars and fill in your actual values
+# Copy to terraform.tfvars, which git ignores. No secrets: see 'Secrets' in docs/deploy.md.
+# What runs on AWS is set in deploy/targets.json (make runs-on), not here.
 
-environment = "demo"
-aws_region  = "us-east-1"
+# The account is not here: the Makefile passes DEPLOY_AWS_ACCOUNT_ID from .env, so that no file of Terraform holds it
 
-# =============================================================================
-# MongoDB Configuration (using existing Atlas cluster)
-# No secrets in this file. The connection string and tokens go in SSM Parameter Store: 'Secrets' in docs/deploy.md
-# =============================================================================
-mongodb_database_name = "carepath"
+# Your own address: curl -s https://checkip.amazonaws.com
+admin_cidrs = ["203.0.113.7/32"]
 
-# =============================================================================
-# Docker Images (update after building and pushing to ECR)
-# =============================================================================
-# These will be auto-populated after first terraform apply creates ECR repos
-# db_api_image   = "123456789012.dkr.ecr.us-east-1.amazonaws.com/carepath-db-api:latest"
-# chat_api_image = "123456789012.dkr.ecr.us-east-1.amazonaws.com/carepath-chat-api:latest"
+aws_region = "us-east-1"
+
+# Only for the mixed choices:
+# app_tools_url     = "https://carepath-demo-aws-PROJECT_NUMBER.REGION.run.app/agent-tools" # app on Cloud Run, agents on AWS
+# agent_service_url = "https://carepath-demo-aws-agents-PROJECT_NUMBER.REGION.run.app"      # app on EKS, agents on Cloud Run
+
+# node_capacity_type = "SPOT"
+# mongodb            = "external" # Atlas: then add MONGODB_URI by hand

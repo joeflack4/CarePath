@@ -21,3 +21,9 @@ variable "cluster_name" {
   description = "Name of the EKS cluster (for subnet tagging)"
   type        = string
 }
+
+variable "single_nat_gateway" {
+  description = "One NAT gateway for all zones. Cheaper, and enough for a demo"
+  type        = bool
+  default     = true
+}

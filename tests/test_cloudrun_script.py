@@ -32,15 +32,36 @@ def run(tmp_path):
         (tmp_path / "bin" / name).write_text(text)
         (tmp_path / "bin" / name).chmod(0o755)
 
-    def run(action, target, image="", service=None):
-        done = subprocess.run(["bash", "scripts/cloudrun.sh", action, target, image], cwd=ROOT, capture_output=True, text=True, timeout=30, env={
+    def call(action, target, image="", cwd=ROOT, **extra):
+        return subprocess.run(["bash", "scripts/cloudrun.sh", action, target, image], cwd=cwd, capture_output=True, text=True, timeout=30, env={
             **os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "KEPT": str(tmp_path), "PROJECT_ID": "p", "PROJECT_NUMBER": "1",
-            "REGION": "r", "RUNTIME_SA": "app@p", "BUILDER_SA": "builder@p", "GITHUB_ACTIONS": "true", "GITHUB_OUTPUT": str(tmp_path / "output")})
+            "REGION": "r", "RUNTIME_SA": "app@p", "BUILDER_SA": "builder@p", "GITHUB_ACTIONS": "true", "GITHUB_OUTPUT": str(tmp_path / "output"),
+            "AWS_AGENTS_URL": "", "APP_ON_AWS_URL": "", **extra})
+
+    def run(action, target, image="", service=None, **extra):
+        done = call(action, target, image, **extra)
         assert done.returncode == 0, done.stderr
         name = service or TARGETS[target]["service"]
         shutil.move(tmp_path / "last.env", tmp_path / f"{name}.env")
         return done.stdout, (tmp_path / f"{name}.args").read_text().splitlines(), json.loads((tmp_path / f"{name}.env").read_text())
+    run.call, run.folder = call, tmp_path
     return run
+
+
+@pytest.fixture
+def copy_of(tmp_path):
+    """A copy of the script and its files, with the aws deployment switched on and each part where the test says."""
+    def make(app, agents, enabled=True):
+        root = tmp_path / f"copy-{app}-{agents}"
+        for name in ("scripts/cloudrun.sh", "config.yaml"):
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / name, root / name)
+        changed = json.loads(json.dumps(TARGETS))
+        changed["aws"].update(enabled=enabled, runs_on={"app": app, "agents": agents})
+        (root / "deploy").mkdir(exist_ok=True)
+        (root / "deploy" / "targets.json").write_text(json.dumps(changed))
+        return root
+    return make
 
 
 def after(args, flag):
@@ -79,3 +100,66 @@ def test_the_others_get_their_keys_from_secret_manager(run, target):
     assert f"AGENT_SERVICE_APP_KEY={agents['secrets']['AGENTS_APP_KEY']}" in after(args, "--set-secrets")
     assert f"AGENT_SERVICE_PASS_KEY={agents['secrets']['AGENTS_PASS_KEY']}" in after(args, "--set-secrets")
     assert "AGENT_SERVICE_URL" in env and not {"AGENT_SERVICE_APP_KEY", "AGENT_SERVICE_PASS_KEY"} & set(env)
+
+
+AGENTS = TARGETS["aws"]["agents"]
+APP, KEYS = TARGETS["aws"]["service"], ("AGENTS_APP_KEY", "AGENTS_PASS_KEY")
+ON_AWS = "https://d111.cloudfront.net"
+
+
+def test_aws_both_on_cloud_run(run, copy_of):
+    root = copy_of("cloudrun", "cloudrun")
+    _, _, env = run("agents", "aws", "", AGENTS["service"], cwd=root)
+    assert env["AGENTS_TOOLS_URL"] == f"https://{APP}-1.r.run.app/agent-tools"
+    _, args, env = run("deploy", "aws", cwd=root)
+    assert env["AGENT_SERVICE_URL"] == f"https://{AGENTS['service']}-1.r.run.app"
+    assert f"AGENT_SERVICE_APP_KEY={AGENTS['secrets']['AGENTS_APP_KEY']}" in after(args, "--set-secrets")
+
+
+def test_aws_app_on_cloud_run_agents_on_aws(run, copy_of):
+    root = copy_of("cloudrun", "aws")
+    done = run.call("agents", "aws", cwd=root)
+    assert done.returncode == 0 and "run on AWS" in done.stdout and not list(run.folder.glob("*.args"))
+    done = run.call("deploy", "aws", cwd=root)
+    assert done.returncode != 0 and "AWS_AGENTS_URL" in done.stdout and not list(run.folder.glob("*.args"))
+    _, args, env = run("deploy", "aws", cwd=root, AWS_AGENTS_URL=f"{ON_AWS}/agents-service")
+    assert env["AGENT_SERVICE_URL"] == f"{ON_AWS}/agents-service"
+    for setting, name in zip(("AGENT_SERVICE_APP_KEY", "AGENT_SERVICE_PASS_KEY"), KEYS):
+        assert f"{setting}={AGENTS['secrets'][name]}" in after(args, "--set-secrets")
+
+
+def test_aws_app_on_eks_agents_on_cloud_run(run, copy_of):
+    root = copy_of("eks", "cloudrun")
+    done = run.call("deploy", "aws", cwd=root, APP_ON_AWS_URL=ON_AWS)
+    assert done.returncode != 0 and "EKS" in done.stdout + done.stderr and not list(run.folder.glob("*.args"))
+    done = run.call("agents", "aws", cwd=root)
+    assert done.returncode != 0 and "APP_ON_AWS_URL" in done.stdout
+    _, args, env = run("agents", "aws", "", AGENTS["service"], cwd=root, APP_ON_AWS_URL=ON_AWS)
+    assert env["AGENTS_TOOLS_URL"] == f"{ON_AWS}/agent-tools"
+    assert after(args, "--set-secrets") == ",".join(f"{name}={ref}" for name, ref in AGENTS["secrets"].items())
+
+
+def test_aws_both_on_aws_deploys_nothing_here(run, copy_of):
+    root = copy_of("eks", "aws")
+    assert run.call("agents", "aws", cwd=root).returncode == 0
+    assert run.call("deploy", "aws", cwd=root).returncode != 0
+    assert not list(run.folder.glob("*.args"))
+
+
+@pytest.mark.parametrize("action", ["agents", "deploy"])
+def test_aws_switched_off_deploys_nothing(run, copy_of, action):
+    done = run.call(action, "aws", cwd=copy_of("cloudrun", "cloudrun", enabled=False))
+    assert done.returncode != 0 and "switched off" in done.stdout + done.stderr and not list(run.folder.glob("*.args"))
+
+
+@pytest.mark.parametrize("target", ["staging", "uat", "cloudrun"])
+def test_the_addresses_on_aws_change_nothing_for_the_others(run, target):
+    """With everything on Cloud Run, what is deployed is the same as before runs_on: the two new variables aren't read."""
+    name = TARGETS[target]["agents"]["service"]
+    def deployed(**extra):
+        agents, app = run("agents", target, "", name, **extra), run("deploy", target, **extra)
+        hidden = ("AGENTS_APP_KEY", "AGENTS_PASS_KEY", "AGENTS_MODEL_API_KEY", "AGENT_SERVICE_APP_KEY", "AGENT_SERVICE_PASS_KEY")
+        return [(args[args.index("deploy"):][:2], {k: v for k, v in env.items() if k not in hidden},
+                 [a for a in args if "tmp" not in a]) for _, args, env in (agents, app)]
+    before = deployed()
+    assert deployed(AWS_AGENTS_URL="https://other", APP_ON_AWS_URL="https://other") == before

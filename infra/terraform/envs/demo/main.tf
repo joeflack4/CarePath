@@ -1,4 +1,10 @@
-# Demo Environment Configuration for CarePath
+# Demo Environment: what of CarePath runs on AWS.
+#
+# The `aws` deployment in deploy/targets.json has two independent choices (runs_on):
+#   app    cloudrun | eks    the pages, chat and data
+#   agents cloudrun | aws    what runs the agent's cases
+# The network, the cluster and the front door are made if either one is on AWS. Neither: nothing is made.
+# Before a choice is taken off AWS while it runs, take it all down ("make aws-down").
 
 terraform {
   backend "s3" {
@@ -7,42 +13,106 @@ terraform {
   }
 }
 
+locals {
+  root       = "${path.module}/../../../.."
+  deployment = "aws"
+  target     = jsondecode(file(coalesce(var.targets_file, "${local.root}/deploy/targets.json")))[local.deployment]
+
+  app_runs_on   = coalesce(var.app_runs_on, try(local.target.runs_on.app, "cloudrun"))
+  agents_run_on = coalesce(var.agents_run_on, try(local.target.runs_on.agents, "cloudrun"))
+  mongodb       = coalesce(var.mongodb, try(local.target.mongodb, "in_cluster"))
+
+  app_on_aws    = local.app_runs_on == "eks"
+  agents_on_aws = local.agents_run_on == "aws"
+  on_aws        = local.app_on_aws || local.agents_on_aws
+
+  # The APIs get the deployment's settings, such as its limits. Where the data lives is set by the module
+  app_env = { for name, value in try(local.target.env, {}) : name => value if !contains(["DATA_STORE", "ENVIRONMENT"], name) }
+  # As scripts/aws_secrets.py: the chat needs a Hugging Face token unless its model is the mock
+  chat_uses_hugging_face = try(local.target.env.DEFAULT_LLM_MODE, "hosted") != "mock"
+
+  # Names only, never values
+  secret_list = jsondecode(file("${local.root}/deploy/aws-secrets.json"))
+  secrets = {
+    for service, settings in local.secret_list.services : service => {
+      for setting, path in settings : setting => "${local.secret_list.prefix}/${path}"
+      if !(setting == "HF_API_TOKEN" && !local.chat_uses_hugging_face)
+    }
+  }
+
+  images = concat(local.app_on_aws ? ["db-api", "chat-api"] : [], local.agents_on_aws ? ["agents"] : [])
+
+  # Inside the cluster if both are on AWS, else through the other side's public address
+  agent_service_url = local.agents_on_aws ? "http://agents-api.${var.app_namespace}.svc.cluster.local:8003" : var.agent_service_url
+  tools_url         = local.app_on_aws ? "http://db-api-service.${var.app_namespace}.svc.cluster.local:8001/agent-tools" : var.app_tools_url
+
+  # What the front door reaches, each on a fixed port of the nodes
+  services = { for name, service in {
+    "db-api"   = { port = 8001, node_port = 30001, health_path = "/health", on = local.app_on_aws }
+    "chat-api" = { port = 8002, node_port = 30002, health_path = "/health", on = local.app_on_aws }
+    # Public only for an app on Cloud Run. With the app on EKS, its database API calls it inside the cluster
+    "agents-api" = { port = 8003, node_port = 30003, health_path = "/api/health", on = local.agents_on_aws && !local.app_on_aws }
+  } : name => { port = service.port, node_port = service.node_port, health_path = service.health_path } if service.on }
+}
+
 # The on/off switch for this deployment is in deploy/targets.json.
 # While it's off, plan and apply fail here before anything changes. Destroy still works.
 # Runs with -target skip this check, so the Makefile checks the switch too.
 resource "terraform_data" "aws_switch" {
+  count = local.on_aws || var.google_to_bedrock_service_account_id != "" ? 1 : 0
+
   lifecycle {
     precondition {
-      condition     = jsondecode(file("${path.module}/../../../../deploy/targets.json")).aws.enabled
+      condition     = local.target.enabled
       error_message = "AWS is switched off in deploy/targets.json."
+    }
+    precondition {
+      condition     = contains(["cloudrun", "eks"], local.app_runs_on) && contains(["cloudrun", "aws"], local.agents_run_on)
+      error_message = "runs_on.app is cloudrun or eks, and runs_on.agents is cloudrun or aws."
+    }
+    precondition {
+      condition     = !local.agents_on_aws || fileexists("${local.root}/infra/terraform/modules/agents/${var.aws_region}-bundle.pem")
+      error_message = "No RDS root certificates for ${var.aws_region}. Put https://truststore.pki.rds.amazonaws.com/${var.aws_region}/${var.aws_region}-bundle.pem into infra/terraform/modules/agents/."
+    }
+    precondition {
+      condition     = !local.agents_on_aws || local.app_on_aws || startswith(var.app_tools_url, "https://")
+      error_message = "With the app on Cloud Run and the agents on AWS, set app_tools_url to the app's https address ending in /agent-tools."
+    }
+    precondition {
+      condition     = !local.app_on_aws || local.agents_on_aws || startswith(var.agent_service_url, "https://")
+      error_message = "With the app on EKS and the agents on Cloud Run, set agent_service_url to the agent service's https address."
     }
   }
 }
 
-# Network Module
 module "network" {
   source = "../../modules/network"
+  count  = local.on_aws ? 1 : 0
 
-  name_prefix  = var.name_prefix
-  vpc_cidr     = var.vpc_cidr
-  az_count     = var.az_count
-  cluster_name = var.cluster_name
+  name_prefix        = var.name_prefix
+  vpc_cidr           = var.vpc_cidr
+  az_count           = var.az_count
+  cluster_name       = var.cluster_name
+  single_nat_gateway = var.single_nat_gateway
 }
 
-# ECR Module
 module "ecr" {
   source = "../../modules/ecr"
+  count  = local.on_aws ? 1 : 0
+
+  names = local.images
 }
 
-# EKS Module
 module "eks" {
   source = "../../modules/eks"
+  count  = local.on_aws ? 1 : 0
 
   cluster_name       = var.cluster_name
   cluster_version    = var.cluster_version
-  vpc_id             = module.network.vpc_id
-  private_subnet_ids = module.network.private_subnet_ids
-  public_subnet_ids  = module.network.public_subnet_ids
+  vpc_id             = module.network[0].vpc_id
+  private_subnet_ids = module.network[0].private_subnet_ids
+  public_subnet_ids  = module.network[0].public_subnet_ids
+  admin_cidrs        = var.admin_cidrs
 
   node_instance_types = var.node_instance_types
   node_desired_size   = var.node_desired_size
@@ -53,68 +123,82 @@ module "eks" {
   depends_on = [module.network]
 }
 
-# MongoDB: an existing Atlas cluster, whose connection string is a parameter in SSM (modules/app/secrets.tf)
-# No Terraform-managed Atlas resources needed
+resource "kubernetes_namespace_v1" "carepath" {
+  count = local.on_aws ? 1 : 0
 
-# App Module (Kubernetes Resources)
-module "app" {
-  source = "../../modules/app"
-
-  namespace   = var.app_namespace
-  environment = var.environment
-
-  # For the roles that let each service read its own secrets
-  cluster_name = var.cluster_name
-  aws_region   = var.aws_region
-
-  # MongoDB Configuration (uses existing Atlas cluster)
-  mongodb_db_name = var.mongodb_database_name
-
-  # Docker Images - use ECR repository URLs with :latest tag
-  db_api_image   = "${module.ecr.db_api_repo_url}:latest"
-  chat_api_image = "${module.ecr.chat_api_repo_url}:latest"
-
-  # Replica Configuration
-  db_api_replicas   = var.db_api_replicas
-  chat_api_replicas = var.chat_api_replicas
-
-  # Chat API Resource Limits (for LLM deployment)
-  chat_api_cpu_request    = var.chat_api_cpu_request
-  chat_api_memory_request = var.chat_api_memory_request
-  chat_api_cpu_limit      = var.chat_api_cpu_limit
-  chat_api_memory_limit   = var.chat_api_memory_limit
-
-  # HPA Configuration
-  hpa_min_replicas           = var.hpa_min_replicas
-  hpa_max_replicas           = var.hpa_max_replicas
-  hpa_target_cpu_utilization = var.hpa_target_cpu_utilization
-
-  # Application Configuration
-  llm_mode    = var.llm_mode
-  vector_mode = var.vector_mode
-  log_level   = var.log_level
-
-  # Service Exposure
-  expose_db_api = var.expose_db_api
-
-  # LLM Model Cache PVC
-  enable_model_cache_pvc   = var.enable_model_cache_pvc
-  model_cache_storage_size = var.model_cache_storage_size
-
-  # Hugging Face Inference API Configuration
-  hf_chat_model      = var.hf_chat_model
-  hf_timeout_seconds = var.hf_timeout_seconds
-  hf_max_new_tokens  = var.hf_max_new_tokens
-  hf_temperature     = var.hf_temperature
+  metadata {
+    name   = var.app_namespace
+    labels = { name = var.app_namespace, environment = var.environment }
+  }
 
   depends_on = [module.eks]
 }
 
-# Frontend Module (S3 + CloudFront)
-module "frontend" {
-  source = "../../modules/frontend"
-  count  = var.expose_frontend ? 1 : 0
+module "app" {
+  source = "../../modules/app"
+  count  = local.app_on_aws ? 1 : 0
 
-  bucket_name = var.frontend_bucket_name
-  environment = var.environment
+  namespace    = kubernetes_namespace_v1.carepath[0].metadata[0].name
+  cluster_name = module.eks[0].ready_cluster_name
+  aws_region   = var.aws_region
+
+  db_api_image   = "${module.ecr[0].repo_urls["db-api"]}:${var.image_tag}"
+  chat_api_image = "${module.ecr[0].repo_urls["chat-api"]}:${var.image_tag}"
+  secrets        = local.secrets
+  # The load balancer hides that callers use HTTPS, so the app is told its address: the session cookie is then Secure
+  app_env           = merge(local.app_env, { APP_URL = module.front_door[0].url })
+  mongodb           = local.mongodb
+  agent_service_url = local.agent_service_url
+  disk_tags         = { Project = "CarePath", Deployment = local.deployment }
+}
+
+module "agents" {
+  source = "../../modules/agents"
+  count  = local.agents_on_aws ? 1 : 0
+
+  providers = { aws = aws, aws.parameters = aws.parameters, kubernetes = kubernetes }
+
+  name_prefix            = var.name_prefix
+  namespace              = kubernetes_namespace_v1.carepath[0].metadata[0].name
+  cluster_name           = module.eks[0].ready_cluster_name
+  aws_region             = var.aws_region
+  vpc_id                 = module.network[0].vpc_id
+  vpc_cidr               = var.vpc_cidr
+  private_subnet_ids     = module.network[0].private_subnet_ids
+  node_security_group_id = module.eks[0].node_security_group_id
+
+  agents_image        = "${module.ecr[0].repo_urls["agents"]}:${var.image_tag}"
+  public              = !local.app_on_aws
+  secrets             = local.secrets
+  tools_url           = local.tools_url
+  bedrock_model       = var.bedrock_model
+  bedrock_region      = coalesce(var.bedrock_region, var.aws_region)
+  deletion_protection = var.deletion_protection
+}
+
+module "front_door" {
+  source = "../../modules/front_door"
+  count  = local.on_aws ? 1 : 0
+
+  name_prefix            = var.name_prefix
+  services               = local.services
+  frontend               = local.app_on_aws
+  agent_callbacks        = local.app_on_aws && !local.agents_on_aws # The agent service on Cloud Run calls back
+  vpc_id                 = module.network[0].vpc_id
+  private_subnet_ids     = module.network[0].private_subnet_ids
+  node_security_group_id = module.eks[0].node_security_group_id
+  node_autoscaling_group = module.eks[0].node_autoscaling_group
+
+  depends_on = [module.network]
+}
+
+# Optional: a role for the Cloud Run side to call Bedrock without stored keys. Free, and needs no cluster
+module "google_to_bedrock" {
+  source = "../../modules/google_to_bedrock"
+  count  = var.google_to_bedrock_service_account_id != "" ? 1 : 0
+
+  name_prefix               = var.name_prefix
+  google_service_account_id = var.google_to_bedrock_service_account_id
+  bedrock_model             = var.bedrock_model
+  bedrock_region            = coalesce(var.bedrock_region, var.aws_region)
 }

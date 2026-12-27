@@ -1,9 +1,49 @@
 {
   "aws": {
-    "enabled": false
+    "enabled": false,
+    "runs_on": {
+      "app": "eks",
+      "agents": "aws"
+    },
+    "service": "carepath-demo-aws",
+    "env": {
+      "DATA_STORE": "memory",
+      "DEFAULT_LLM_MODE": "hosted",
+      "TRUST_X_FORWARDED_FOR": "true",
+      "TRIAGE_MAX_PER_MINUTE": "10",
+      "TRIAGE_MAX_PER_DAY": "50",
+      "AGENT_CASES_PER_DAY": "20",
+      "AGENT_REVIEWS_PER_DAY": "20"
+    },
+    "secrets": {
+      "HF_API_TOKEN": "carepath-demo-hf-api-token:latest"
+    },
+    "agents": {
+      "enabled": true,
+      "service": "carepath-demo-aws-agents",
+      "identity": "carepath-demo-agents-runtime",
+      "env": {
+        "AGENTS_CLIENT": "carepath",
+        "AGENTS_USD_PER_RUN": "0.01",
+        "AGENTS_USD_PER_DAY": "0.10",
+        "AGENTS_USD_PER_DAY_PER_COMPANY": "0.10",
+        "AGENTS_RUNS_PER_MINUTE": "10",
+        "AGENTS_MODEL_CALLS_PER_RUN": "12",
+        "AGENTS_HELP_FILE": ""
+      },
+      "secrets": {
+        "AGENTS_APP_KEY": "carepath-demo-agents-app-key:latest",
+        "AGENTS_PASS_KEY": "carepath-demo-agents-pass-key:latest",
+        "AGENTS_MODEL_API_KEY": "carepath-demo-hf-api-token:latest"
+      }
+    }
   },
   "staging": {
     "enabled": true,
+    "runs_on": {
+      "app": "cloudrun",
+      "agents": "cloudrun"
+    },
     "service": "carepath-staging",
     "env": {
       "ENVIRONMENT": "staging",
@@ -35,6 +75,10 @@
   },
   "uat": {
     "enabled": true,
+    "runs_on": {
+      "app": "cloudrun",
+      "agents": "cloudrun"
+    },
     "service": "carepath-uat",
     "copy_from": "carepath-live-readonly-database-url",
     "env": {
@@ -76,6 +120,10 @@
   },
   "cloudrun": {
     "enabled": true,
+    "runs_on": {
+      "app": "cloudrun",
+      "agents": "cloudrun"
+    },
     "service": "carepath",
     "env": {
       "DATA_STORE": "memory",

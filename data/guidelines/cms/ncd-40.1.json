@@ -1,0 +1,21 @@
+{
+ "id": "ncd-40.1",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "40.1",
+ "title": "Diabetes Outpatient Self-Management Training",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=251&ncdver=1",
+ "published": "2001-02-27",
+ "version": "Version 1",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Diabetes Outpatient Self-Management Training"
+  },
+  {
+   "heading": "Indications and Limitations of Coverage",
+   "text": "Please refer to 42 CFR 410.140 - 410.146 for conditions that must be met for Medicare coverage."
+  }
+ ]
+}

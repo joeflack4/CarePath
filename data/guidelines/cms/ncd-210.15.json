@@ -1,0 +1,33 @@
+{
+ "id": "ncd-210.15",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "210.15",
+ "title": "Pre-Exposure Prophylaxis (PrEP) for Human Immunodeficiency Virus (HIV) Prevention",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=377&ncdver=1",
+ "published": "2024-09-30",
+ "version": "Version 1",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Additional Preventive Services"
+  },
+  {
+   "heading": "Item/Service Description: A. General",
+   "text": "Pre-exposure prophylaxis (PrEP) involves the use of antiretroviral drugs to decrease the risk of acquiring human immunodeficiency virus (HIV). Under § 1861(ddd)(1) of the Social Security Act (the Act), the Centers for Medicare & Medicaid Services (CMS) has the authority to add coverage of “additional preventive services” through the Medicare national coverage determination (NCD) process if certain statutory requirements are met: (1) reasonable and necessary for the prevention or early detection of illness or disability, (2) recommended with a grade of A or B by the United States Preventive Services Task Force (USPSTF), and (3) appropriate for individuals entitled to benefits under Part A or enrolled under Part B."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage",
+   "text": "B. Nationally Covered Indications\n\nEffective for claims with dates of service on or after September 30, 2024, CMS covers PrEP using antiretroviral drugs approved by the U.S. Food and Drug Administration (FDA) to prevent HIV in individuals at increased risk of HIV acquisition. The determination of whether an individual is at increased risk for HIV is made by the physician or health care practitioner who assesses the individual’s history. CMS also covers furnishing HIV PrEP using antiretroviral drugs, including the supplying or dispensing of these drugs and the administration of injectable PrEP.\n\nFor individuals being assessed for or using PrEP to prevent HIV, CMS covers all the following as an additional preventive service:\n\na) Up to eight individual counseling visits, every 12 months, that include HIV risk assessment (initial or continued assessment of risk), HIV risk reduction, and medication adherence. Counseling must be furnished by a physician or other health care practitioner. Individuals must be competent and alert at the time that counseling is provided.\n\nb) Up to eight HIV screening tests every 12 months.\n\nc) A single screening for hepatitis B virus (HBV).\n\nThese screening tests are covered when the appropriate FDA-approved laboratory tests and point of care tests are used consistent with FDA-approved labeling and in compliance with the Clinical Laboratory Improvement Amendments of 1988 (CLIA) regulations."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: C. Nationally Non-Covered Indications",
+   "text": "Preventive services are non-covered by Medicare unless specifically covered in this NCD, any other NCD, in statute, or regulations."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: D. Other",
+   "text": "Medicare Part B coinsurance and deductible are waived for this preventive service."
+  }
+ ]
+}

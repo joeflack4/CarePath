@@ -1,0 +1,49 @@
+{
+ "id": "uspstf-sexually-transmitted-infections-behavioral-counseling",
+ "collection": "guideline",
+ "source": "USPSTF",
+ "number": null,
+ "title": "Sexually Transmitted Infections: Behavioral Counseling",
+ "url": "https://uspstf.ahrq.gov/uspstf/recommendation/sexually-transmitted-infections-behavioral-counseling",
+ "published": "2020-08-18",
+ "version": "2020",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Recommendation Summary",
+   "text": "Population | Recommendation | Grade\nSexually active adolescents and adults at increased risk | The USPSTF recommends behavioral counseling for all sexually active adolescents and for adults who are at increased risk for sexually transmitted infections (STIs). See the Practice Considerations section for more information on populations at increased risk for acquiring STIs. | B"
+  },
+  {
+   "heading": "Clinician Summary",
+   "text": "What does the USPSTF recommend? | For sexually active adolescents and for adults at increased risk: Provide behavioral counseling to prevent sexually transmitted infections (STIs). Grade: B\nTo whom does this recommendation apply? | All sexually active adolescents and adults at increased risk for STIs\nWhat’s new? | This recommendation is consistent with the 2014 USPSTF recommendation. The current recommendation offers a broader range of effective counseling approaches, including those involving less than 30 minutes of counseling.\nHow to implement this recommendation? | - Assess whether adolescents are sexually active and, for adults, assess risk for STIs. Factors that put a person at increased risk include: - Being diagnosed with an STI within the past year - Not consistently using condoms - Having multiple sex partners or having a partner(s) at high risk for STIs - Belonging to a population that has a high STI prevalence (such as persons seeking STI testing or attending an STI clinic, sexual and gender minorities, persons living with HIV, persons with injection drug use, persons who exchange sex for money or drugs, persons who have recently been in a correctional facility, and some racial/ethnic minority groups) - Provide behavioral counseling to sexually active adolescents and to adults at increased risk: - Deliver counseling in person, refer patients to outside counseling services, or inform patients about media-based interventions - Interventions that include group counseling, involve more than 120 minutes of counseling, and are delivered over several sessions have the strongest effect in preventing STIs - Counseling interventions shorter than 30 minutes delivered in a single session may also be effective - Provide information on common STIs and STI transmission; aim to increase motivation or commitment to safer sex practices; and provide training in condom use, communication about safer sex, problem solving, and other pertinent skills.\nWhat are other relevant USPSTF recommendations? | The USPSTF has issued relevant recommendations on the following: - Screening for chlamydia and gonorrhea - Screening for syphilis in nonpregnant persons and pregnant persons - Screening for HIV - Preexposure prophylaxis for HIV - Screening for intimate partner violence\nWhere to read the full recommendation statement? | Visit the USPSTF Web site to read the full recommendation statement. This includes more details on the rationale of the recommendation, including benefits and harms; supporting evidence; and recommendations of others."
+  },
+  {
+   "heading": "Importance",
+   "text": "Bacterial and viral sexually transmitted infections (STIs) are common in the US. Approximately 20 million new cases of bacterial or viral STIs occur each year in the US, and about one-half of these cases occur in persons aged 15 to 24 years. Rates of chlamydial, gonococcal, and syphilis infection continue to increase in all regions. Sexually transmitted infections are frequently asymptomatic, which may delay diagnosis and treatment and lead persons to unknowingly transmit STIs to others. Serious consequences of STIs include pelvic inflammatory disease, infertility, cancer, and AIDS. Untreated STIs that present during pregnancy or birth may cause harms to the mother and infant, including perinatal infection, serious physical and developmental disabilities, and death."
+  },
+  {
+   "heading": "USPSTF Assessment of Magnitude of Net Benefit",
+   "text": "The US Preventive Services Task Force (USPSTF) concludes with moderate certainty that behavioral counseling interventions reduce the likelihood of acquiring STIs in sexually active adolescents and in adults at increased risk, resulting in a moderate net benefit.\n\nSee Table 1 for more information on the USPSTF recommendation rationale and assessment. For more details on the methods the USPSTF uses to determine the net benefit, see the USPSTF Procedure Manual."
+  },
+  {
+   "heading": "Practice Considerations: Patient Population Under Consideration",
+   "text": "This recommendation applies to all sexually active adolescents and to adults at increased risk for STIs."
+  },
+  {
+   "heading": "Practice Considerations: Definition of STIs",
+   "text": "Sexually transmitted infections are transmitted through sexual activity and intimate physical contact. In the US, common STIs with significant clinical and public health effects include HIV, herpes simplex virus, human papillomavirus (HPV), hepatitis B virus (HBV), Chlamydia trachomatis, Neisseria gonorrhea, Treponema pallidum (syphilis), and Trichomonas vaginalis."
+  },
+  {
+   "heading": "Practice Considerations: Assessment of Risk",
+   "text": "All sexually active adolescents are at increased risk for STIs because of the high rates of STIs in this age group and should receive behavioral counseling interventions. Adults at increased risk for STIs include those who currently have an STI or were diagnosed with one within the past year, do not consistently use condoms, have multiple sex partners, or have sex partners within populations with a high prevalence of STIs. Populations with a high prevalence of STIs include persons who seek STI testing or attend STI clinics; sexual and gender minorities; persons who are living with HIV, inject drugs, have exchanged sex for money or drugs, or have entered correctional facilities; and some racial/ethnic minority groups. Difference in STI rates among racial/ethnic groups may reflect differences in social determinants of health. To determine which adolescents are sexually active, and which adults might engage in activities that may increase their risk for STIs, clinicians should routinely ask their patients for pertinent information about their sexual history."
+  },
+  {
+   "heading": "Practice Considerations: Behavioral Counseling Interventions",
+   "text": "Intervention approaches include in-person counseling, videos, websites, written materials, telephone support, and text messages. Most successful approaches provide information on common STIs and STI transmission; assess the person’s risk for acquiring STIs; aim to increase motivation or commitment to safer sex practices; and provide training in condom use, communication about safer sex, problem solving, and other pertinent skills. Interventions that include group counseling and involve high total contact times (defined in the evidence review as more than 120 minutes), often delivered over multiple sessions, are associated with larger STI prevention effects. However, some less intensive interventions have been shown to reduce STI acquisition, increase condom use, or decrease number of sex partners. Interventions shorter than 30 minutes tended to be delivered in a single session. There is not enough evidence to determine whether several intervention characteristics were independently related to effectiveness, including degree of cultural tailoring, counselor characteristics, or setting."
+  },
+  {
+   "heading": "Practice Considerations: Implementation",
+   "text": "Primary care clinicians can deliver in-person behavioral counseling interventions, refer patients to behavioral counseling interventions in other settings, or inform patients about media-based interventions. For more information about risk assessment methods and behavioral counseling interventions, see the Additional Tools and Resources section and Table 2."
+  }
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "id": "ncd-260.3",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "260.3",
+ "title": "Pancreas Transplants",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=107&ncdver=3",
+ "published": "2006-04-26",
+ "version": "Version 3",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Inpatient Hospital Services"
+  },
+  {
+   "heading": "Item/Service Description: A. General",
+   "text": "Pancreas transplantation is performed to induce an insulin-independent, euglycemic state in diabetic patients. The procedure is generally limited to those patients with severe secondary complications of diabetes, including kidney failure. However, pancreas transplantation is sometimes performed on patients with labile diabetes and hypoglycemic unawareness."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: B. Nationally Covered Indications",
+   "text": "Effective for services performed on or after July 1, 1999, whole organ pancreas transplantation is nationally covered by Medicare when performed simultaneous with or after a kidney transplant. If the pancreas transplant occurs after the kidney transplant, immunosuppressive therapy begins with the date of discharge from the inpatient stay for the pancreas transplant.\n\nEffective for services performed on or after April 26, 2006, pancreas transplants alone (PA) are reasonable and necessary for Medicare beneficiaries in the following limited circumstances:\n\n- PA will be limited to those facilities that are Medicare-approved for kidney transplantation. (Approved centers can be found at http://www.cms.gov/ESRDGeneralInformation/02_Data.asp#TopOfPage\n- Patients must have a diagnosis of type I diabetes:\n- Patient with diabetes must be beta cell autoantibody positive; or\n- Patient must demonstrate insulinopenia defined as a fasting C-peptide level that is less than or equal to 110% of the lower limit of normal of the laboratory's measurement method. Fasting C-peptide levels will only be considered valid with a concurrently obtained fasting glucose ≤ 225 mg/dL;\n- Patients must have a history of medically-uncontrollable labile (brittle) insulin-dependent diabetes mellitus with documented recurrent, severe, acutely life-threatening metabolic complications that require hospitalization. Aforementioned complications include frequent hypoglycemia unawareness or recurring severe ketoacidosis, or recurring severe hypoglycemic attacks;\n- Patients must have been optimally and intensively managed by an endocrinologist for at least 12 months with the most medically-recognized advanced insulin formulations and delivery systems;\n- Patients must have the emotional and mental capacity to understand the significant risks associated with surgery and to effectively manage the lifelong need for immunosuppression; and,\n- Patients must otherwise be a suitable candidate for transplantation."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: C. Nationally Non-Covered Indications",
+   "text": "The following procedure is not considered reasonable and necessary within the meaning of section 1862(a)(1)(A) of the Social Security Act:\n\n- Transplantation of partial pancreatic tissue or islet cells (except in the context of a clinical trial (see section 260.3.1 of the National Coverage Determinations Manual )."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: D. Other",
+   "text": "Not applicable.\n\n(This NCD last reviewed April 2006.)"
+  }
+ ]
+}

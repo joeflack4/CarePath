@@ -1,0 +1,29 @@
+{
+ "id": "ncd-180.1",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "180.1",
+ "title": "Medical Nutrition Therapy",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=252&ncdver=2",
+ "published": "2022-01-01",
+ "version": "Version 2",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Medical Nutrition Therapy Services"
+  },
+  {
+   "heading": "Item/Service Description: A. General",
+   "text": "Section 1861(s)(2)(V) of the Social Security Act authorizes Medicare part B coverage of medical nutrition therapy services (MNT) for certain beneficiaries who have diabetes or a renal disease. Regulations for MNT were established on January 2, 2002, at 42 CFR 410.130 - 410.134. This national coverage determination (NCD) establishes the duration and frequency limits for the MNT benefit and coordinates MNT and diabetes outpatient self-management training (DSMT) as an NCD."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: B. Nationally Covered",
+   "text": "Effective January 1, 2022, basic coverage of MNT, for the first year a beneficiary receives MNT, with either a diagnosis of renal disease or diabetes as defined at 42 CFR 410.130 is three hours of administration. Basic coverage in subsequent years for renal disease or diabetes is two hours. The dietitian/nutritionist may choose how many units are administered per day as long as all of the other requirements in this NCD and 42 CFR 410.130-410.134 are met. Pursuant to the exception at 42 4CFR 410.132(b)(5), additional hours are considered to be medically necessary and covered if the physician determines that there is a change in medical condition, diagnosis, or treatment regimen that requires a change in MNT and orders additional hours during that episode of care.\n\nIf the physician determines that receipt of both MNT and DSMT is medically necessary in the same episode of care, Medicare will cover both DSMT and MNT initial and subsequent years without decreasing either benefit as long as DSMT and MNT are not provided on the same date of service. The dietitian/nutritionist may choose how many units are performed per day as long as all of the other requirements in the NCD and 42 CFR 410.130-410.134 are met. Pursuant to the exception at 42 CFR 410.132(b)(5), additional hours are considered to be medically necessary and covered if the physician determines that there is a change in medical condition, diagnosis, or treatment regimen that requires a change in MNT and orders additional hours during that episode of care."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: D. Other",
+   "text": "N/A\n\n(This NCD last reviewed December 2021.)"
+  }
+ ]
+}

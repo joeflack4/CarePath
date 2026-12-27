@@ -1,0 +1,33 @@
+{
+ "id": "ncd-20.31.2",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "20.31.2",
+ "title": "Ornish Program for Reversing Heart Disease",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=341&ncdver=1",
+ "published": "2010-08-12",
+ "version": "Version 1",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Intensive Cardiac Rehabilitation Program"
+  },
+  {
+   "heading": "Item/Service Description: A. General",
+   "text": "The Ornish Program for Reversing Heart Disease (also known as the Multisite Cardiac Lifestyle Intervention Program, the Multicenter Cardiac Lifestyle Intervention Program, and the Lifestyle Heart Trial Program) was initially described in the 1970s and incorporates comprehensive lifestyle modifications including exercise, a low-fat diet, smoking cessation, stress management training, and group support sessions. Over the years, the Ornish Program has been refined but continues to focus on these specific risk factors."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: B. Nationally Covered Indications",
+   "text": "Effective for claims with dates of service on and after August 12, 2010, the Ornish Program for Reversing Heart Disease meets the Intensive Cardiac Rehabilitation (ICR) program requirements set forth by Congress in §1861(eee)(4)(A) of the Social Security Act, and in regulations at 42 C.F.R. §410.49(c) and, as such, has been included on the list of approved ICR programs available at http://www.cms.gov/Medicare/Medicare-General-Information/MedicareApprovedFacilitie/."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: C. Nationally Non-Covered Indications",
+   "text": "Effective August 12, 2010, if a specific ICR program is not included on the list as a Medicare- approved ICR program, it is non-covered."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: D. Other",
+   "text": "N/A\n\n(This NCD last reviewed August 2010.)"
+  }
+ ]
+}

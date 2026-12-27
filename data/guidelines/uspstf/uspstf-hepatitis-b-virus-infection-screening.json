@@ -1,0 +1,53 @@
+{
+ "id": "uspstf-hepatitis-b-virus-infection-screening",
+ "collection": "guideline",
+ "source": "USPSTF",
+ "number": null,
+ "title": "Hepatitis B Virus Infection in Adolescents and Adults: Screening",
+ "url": "https://uspstf.ahrq.gov/uspstf/recommendation/hepatitis-b-virus-infection-screening",
+ "published": "2020-12-15",
+ "version": "2020",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Recommendation Summary",
+   "text": "Population | Recommendation | Grade\nAdolescents and adults at increased risk for infection | The USPSTF recommends screening for hepatitis B virus (HBV) infection in adolescents and adults at increased risk for infection. See the Practice Considerations section for a description of adolescents and adults at increased risk for infection. | B"
+  },
+  {
+   "heading": "Clinician Summary",
+   "text": "What does the USPSTF recommend? | For adolescents and adults: Screen adolescents and adults at increased risk for hepatitis B virus (HBV) infection. Grade B\nTo whom does this recommendation apply? | All asymptomatic, nonpregnant adolescents and adults at increased risk for HBV infection, including those who were vaccinated before being screened for HBV infection.\nWhat's new? | This recommendation is consistent with the 2014 USPSTF recommendation. It is strengthened by new evidence that treatment of HBV infection consistently leads to better health outcomes.\nHow to implement this recommendation? | Screen. Screen adolescents and adults at increased risk using hepatitis B surface antigen (HbsAg) tests followed by a confirmatory test for initially reactive results. Important risk groups for HBV infection with a prevalence of ≥2% that should be screened include: - Persons born in countries and regions with a high prevalence of HBV infection (≥2%), such as Asia, Africa, the Pacific Islands, and parts of South America - US-born persons not vaccinated as infants whose parents were born in regions with a very high prevalence of HBV infection (≥8%) - HIV-positive persons - Persons with injection drug use - Men who have sex with men - Household contacts or sexual partners of persons with HBV infection For more information on countries and regions with a high prevalence of HBV infection, visit: https://wwwnc.cdc.gov/travel/yellowbook/2020/travel-related-infectious-diseases/hepatitis-b#5182\nHow often? | Periodically screen persons with continued risk for HBV infection (eg, persons with current injection drug use, men who have sex with men).\nWhat are other relevant USPSTF recommendations? | The USPSTF has made recommendations on screening for HBV infection in pregnant persons, hepatitis C virus infection in adolescents and adults, and HIV infection. These recommendations are available at uspstf.ahrq.gov/.\nWhere to read the full recommendation statement? | Visit the USPSTF website to read the full recommendation statement. This includes more details on the rationale of the recommendation, including benefits and harms; supporting evidence; and recommendations of others."
+  },
+  {
+   "heading": "Importance",
+   "text": "An estimated 862,000 persons in the US are living with chronic infection with hepatitis B virus (HBV). Persons born in regions with a prevalence of HBV infection of 2% or greater, such as countries in Africa and Asia, the Pacific Islands, and parts of South America, often become infected at birth and account for up to 95% of newly reported chronic infections in the US. Other high-prevalence populations include persons who inject drugs; men who have sex with men; persons with HIV infection; and sex partners, needle-sharing contacts, and household contacts of persons with chronic HBV infection.\n\nAccording to the Centers for Disease Control and Prevention (CDC), an estimated 68% of people with chronic hepatitis B are unaware of their infection, and many remain asymptomatic until onset of cirrhosis or end-stage liver disease. This contributes to delays in medical evaluation and treatment and ongoing transmission to sex partners and persons who share objects contaminated with blood or other bodily fluids that contain HBV. From 15% to 40% of persons with chronic infection develop cirrhosis, hepatocellular carcinoma, or liver failure, which lead to substantial morbidity and mortality."
+  },
+  {
+   "heading": "USPSTF Assessment of Magnitude of Net Benefit",
+   "text": "The USPSTF concludes with moderate certainty that screening for HBV infection in adolescents and adults at increased risk for infection has moderate net benefit.\n\nSee Table 1 for more information on the USPSTF recommendation rationale and assessment.\n\nFor more details on the methods the USPSTF uses to determine the net benefit, see the USPSTF Procedure Manual."
+  },
+  {
+   "heading": "Practice Considerations: Patient Population Under Consideration",
+   "text": "This recommendation applies to asymptomatic, nonpregnant adolescents and adults at increased risk for HBV infection, including those who were vaccinated before being screened for HBV infection. The USPSTF has made a separate recommendation on screening in pregnant women."
+  },
+  {
+   "heading": "Practice Considerations: Assessment of Risk",
+   "text": "The risk for HBV infection varies substantially by country of origin in non–US-born persons living in the US. Persons born in countries with a prevalence of hepatitis B surface antigen (HBsAg) of 2% or greater (Table 2, Figure) account for the majority of cases of new chronic HBV infection in the US; most persons in these countries acquired HBV infection from perinatal transmission. Persons born in the US with parents from regions with higher prevalence are also at increased risk of HBV infection during birth or early childhood, particularly if they do not receive appropriate passive and active immunoprophylaxis (and antiviral therapy for pregnant women with a high viral load) (Figure). The CDC classifies HBV endemicity levels by prevalence of positive HBsAg (high [8%], moderate [2%-7%], or low [<2%]) (Figure). The estimated prevalence of HBV infection in the general US population is 0.3% to 0.5%, which makes it reasonable to screen adolescents and adults born in countries or regions with an HBsAg prevalence of 2% or greater (regardless of vaccination history in their country of origin) and adolescents and adults born in the US who did not receive the HBV vaccine as infants and whose parents were born in regions with an HBsAg prevalence of 8% or greater (regardless of their biological mother’s HBsAg status).\n\nHBV screening should also be offered to other risk groups defined by clinical and behavioral characteristics in which prevalence of positive HBsAg is 2% or greater. Persons from such risk groups include persons who have injected drugs in the past or currently; men who have sex with men; persons with HIV; and sex partners, needle-sharing contacts, and household contacts of persons known to be HBsAg positive (Table 3). Some persons with combinations of risk factors who are not members of risk factor groups listed above may also be at increased risk for HBV infection. Clinicians should therefore consider the populations they serve when making screening decisions."
+  },
+  {
+   "heading": "Practice Considerations: Screening Tests",
+   "text": "Screening for hepatitis B should be performed with HBsAg tests approved by the US Food and Drug Administration, followed by a confirmatory test for initially reactive results.\n\nA positive HBsAg result indicates chronic or acute infection. Serologic panels performed concurrently with or after HBsAg screening allow for diagnosis and to determine further management. (See the Additional Tools and Resources section for serologic test interpretation.)"
+  },
+  {
+   "heading": "Practice Considerations: Screening Intervals",
+   "text": "For patients with negative HBsAg results who have not received the HBV vaccine series, periodic screening may be useful for those who report continued risk for acquiring HBV transmission, such as persons who continue to inject drugs and men who have sex with men. Clinical judgment should be used to determine screening frequency. The USPSTF found no evidence to determine optimal screening intervals."
+  },
+  {
+   "heading": "Practice Considerations: Treatment",
+   "text": "Persons with testing results indicative of acute or chronic HBV infection generally receive education about reducing the risk of transmission to others (eg, during childbirth or with sex and needle-sharing partners and household contacts). Between 20% and 40% of patients with chronic HBV infection will require treatment (see the Additional Tools and Resources section for information on treatment). Several antiviral medications are approved by the US Food and Drug Administration for treatment of chronic HBV infection."
+  },
+  {
+   "heading": "Practice Considerations: Implementation",
+   "text": "Many persons at risk for HBV infection are not screened or vaccinated. For example, approximately 11% to 67% of non–US-born persons and 28% to 52% of men who have sex with men have undergone HBV screening. Low uptake of screening may be related to several barriers, including language, lack of awareness about HBV, limited access to health care, inability to access affordable treatment, stigmatization, concerns about suspension from jobs and other communal activities, and patients’ concerns about reporting and follow-up of screening results by public health authorities that may involve notification of close contacts. When offering screening, clinicians should understand the positive and negative implications of reporting (as required by most US jurisdictions), case investigations, and contact notification."
+  }
+ ]
+}

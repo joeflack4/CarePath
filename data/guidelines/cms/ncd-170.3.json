@@ -1,0 +1,29 @@
+{
+ "id": "ncd-170.3",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "170.3",
+ "title": "Speech-Language Pathology Services for the Treatment of Dysphagia",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=192&ncdver=2",
+ "published": "2006-10-01",
+ "version": "Version 2",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Outpatient Speech Language Pathology Services"
+  },
+  {
+   "heading": "Item/Service Description",
+   "text": "Dysphagia is a swallowing disorder that may be due to various neurological, structural, and cognitive deficits. Dysphagia may be the result of head trauma, cerebrovascular accident, neuromuscular degenerative diseases, head and neck cancer, and encephalopathies. While dysphagia can afflict any age group, it most often appears among the elderly.\n\nPatients who are motivated, moderately alert, and have some degree of deglutition and swallowing functions are appropriate candidates for dysphagia therapy. Elements of the therapy program can include thermal stimulation to heighten the sensitivity of the swallowing reflex, exercises to improve oral-motor control, training in laryngeal adduction and compensatory swallowing techniques, and positioning and dietary modifications. Design all programs to ensure swallowing safety of the patient during oral feedings and maintain adequate nutrition."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage",
+   "text": "Speech-language pathology services are covered under Medicare for the treatment of dysphagia, regardless of the presence of a communication disability."
+  },
+  {
+   "heading": "Cross Reference",
+   "text": "The Medicare Benefit Policy Manual, Chapter 15, \"Covered Medical and Other Health Services,\" §§220 and 230.3."
+  }
+ ]
+}

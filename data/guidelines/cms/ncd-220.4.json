@@ -1,0 +1,29 @@
+{
+ "id": "ncd-220.4",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "220.4",
+ "title": "Mammograms",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=186&ncdver=1",
+ "published": "1978-05-15",
+ "version": "Version 1",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Diagnostic Tests (other), Screening Mammography"
+  },
+  {
+   "heading": "Item/Service Description",
+   "text": "A diagnostic mammography is a radiologic procedure furnished to a man or woman with signs and symptoms of breast disease, or a personal history of breast cancer, or a personal history of biopsy - proven benign breast disease, and includes a physician's interpretation of the results of the procedure.\n\nA screening mammography is a radiologic procedure furnished to a woman without signs or symptoms of breast disease, for the purpose of early detection of breast cancer, and includes a physician’s interpretation of the results of the procedure. A screening mammography has limitations as it must be, at a minimum a two-view exposure (cranio-caudal and a medial lateral oblique view) of each breast."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage",
+   "text": "A diagnostic mammography is a covered service if it is ordered by a doctor of medicine or osteopathy as defined in §1861(r)(1) of the Act.\n\nPayment may not be made for a screening mammography performed on a woman under age 35. Payment may be made for only one screening mammography performed on a woman over age 34, but under age 40. For an asymptomatic woman over age 39, payment may be made for a screening mammography performed after at least 11 months have passed following the month in which the last screening mammography was performed.\n\nA radiological mammogram is a covered diagnostic test under the following conditions:\n\n- A patient has distinct signs and symptoms for which a mammogram is indicated;\n- A patient has a history of breast cancer; or\n- A patient is asymptomatic but, on the basis of the patient’s history and other factors the physician considers significant, the physician's judgment is that a mammogram is appropriate.\n\nUse of mammograms in routine screening of: (1) asymptomatic women aged 50 and over, and (2) asymptomatic women aged 40 or over whose mothers or sisters have had the disease, is considered medically appropriate, but would not be covered for Medicare purposes."
+  },
+  {
+   "heading": "Cross Reference",
+   "text": "See the Medicare Benefit Policy Manual, Chapter 1, §50 and Chapter 15, §80."
+  }
+ ]
+}

@@ -1,0 +1,25 @@
+{
+ "id": "ncd-140.2",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "140.2",
+ "title": "Breast Reconstruction Following Mastectomy",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=64&ncdver=1",
+ "published": "1997-01-01",
+ "version": "Version 1",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Physicians' Services"
+  },
+  {
+   "heading": "Item/Service Description",
+   "text": "During recent years, there has been a considerable change in the treatment of diseases of the breast such as fibrocystic disease and cancer. While extirpation of the disease remains of primary importance, the quality of life following initial treatment is increasingly recognized as of great concern. The increased use of breast reconstruction procedures is due to several factors:\n\n- A change in epidemiology of breast cancer, including an apparent increase in incidence;\n- Improved surgical skills and techniques;\n- The continuing development of better prostheses; and\n- Increasing awareness by physicians of the importance of postsurgical psychological adjustment."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage",
+   "text": "Reconstruction of the affected and the contralateral unaffected breast following a medically necessary mastectomy is considered a relatively safe and effective noncosmetic procedure. Accordingly, program payment may be made for breast reconstruction surgery following removal of a breast for any medical reason.\n\nProgram payment may not be made for breast reconstruction for cosmetic reasons. (Cosmetic surgery is excluded from coverage under §l862(a)(l0) of the Act.)"
+  }
+ ]
+}

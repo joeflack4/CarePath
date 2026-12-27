@@ -1,0 +1,21 @@
+{
+ "id": "ncd-230.18",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "230.18",
+ "title": "Sacral Nerve Stimulation For Urinary Incontinence",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=249&ncdver=1",
+ "published": "2002-01-01",
+ "version": "Version 1",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Prosthetic Devices"
+  },
+  {
+   "heading": "Indications and Limitations of Coverage",
+   "text": "Effective January 1, 2002, sacral nerve stimulation is covered for the treatment of urinary urge incontinence, urgency-frequency syndrome, and urinary retention. Sacral nerve stimulation involves both a temporary test stimulation to determine if an implantable stimulator would be effective and a permanent implantation in appropriate candidates. Both the test and the permanent implantation are covered.\n\nThe following limitations for coverage apply to all three indications:\n\n- Patient must be refractory to conventional therapy (documented behavioral, pharmacologic and/or surgical corrective therapy) and be an appropriate surgical candidate such that implantation with anesthesia can occur.\n- Patients with stress incontinence, urinary obstruction, and specific neurologic diseases (e.g., diabetes with peripheral nerve involvement) which are associated with secondary manifestations of the above three indications are excluded.\n- Patient must have had a successful test stimulation in order to support subsequent implantation. Before a patient is eligible for permanent implantation, he/she must demonstrate a 50% or greater improvement through test stimulation. Improvement is measured through voiding diaries.\n- Patient must be able to demonstrate adequate ability to record voiding diary data such that clinical results of the implant procedure can be properly evaluated."
+  }
+ ]
+}

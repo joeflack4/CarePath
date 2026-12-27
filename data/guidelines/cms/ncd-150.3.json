@@ -1,0 +1,25 @@
+{
+ "id": "ncd-150.3",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "150.3",
+ "title": "Bone (Mineral) Density Studies",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=256&ncdver=2",
+ "published": "2007-01-01",
+ "version": "Version 2",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Bone Mass Measurement"
+  },
+  {
+   "heading": "Item/Service Description",
+   "text": "Conditions for coverage of BMMs are now contained in chapter 15, section 80.5 of Pub. 100-02, Medicare Benefit Policy Manual."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage",
+   "text": "Conditions for coverage of bone mass measurements are now contained in chapter 15, section 80.5 of Pub. 100-02, Medicare Benefit Policy Manual. Claims processing instructions can be found in chapter 13, section 140 of Pub. 100-04, Medicare Claims Processing Manual."
+  }
+ ]
+}

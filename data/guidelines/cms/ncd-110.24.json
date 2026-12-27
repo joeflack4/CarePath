@@ -1,0 +1,33 @@
+{
+ "id": "ncd-110.24",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "110.24",
+ "title": "Chimeric Antigen Receptor (CAR) T-cell Therapy",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=374&ncdver=1",
+ "published": "2019-08-07",
+ "version": "Version 1",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Drugs and Biologicals, Inpatient Hospital Services"
+  },
+  {
+   "heading": "Item/Service Description: A. General",
+   "text": "Cancer is a collection of related diseases of dividing cells that can start almost anywhere in or on the body, evade the immune system, and invade nearby tissues. Categories of cancer are typically organized by the location in the body and specific type of cell. These categories may include carcinoma, sarcoma, leukemia, lymphoma, multiple myeloma, melanoma, and brain and spinal cord tumors. There are also changes to these cells that are not considered cancer. These changes include hyperplasia—when a cell divides faster than normal—and dysplasia—a buildup of extra cells with abnormal shape and disorganization.\n\nA person’s immune system contains cells to help fight substances that are foreign to the body, including cancer. These cells are called white blood cells, most of which are lymphocytes. The two main types of lymphocytes are B lymphocytes (B-cells) and T lymphocytes (T-cells). B-cells generate and release antibodies to fight infection, especially bacterial infections, while T-cells employ a number of other mechanisms to fight abnormal cells such as cancer. One type of therapy that leverages the immune system—immunotherapy—is Chimeric Antigen Receptor (CAR) T-cell therapy.\n\nCAR T-cells have been genetically altered in order to improve the ability of the T-cells to fight cancer. The genetic modification creating a CAR can enhance the ability of the T-cell to recognize and attach to a specific protein, called an antigen, on the surface of a cancer cell."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: B. Nationally Covered Indications",
+   "text": "Effective for services performed on or after August 7, 2019, the Centers for Medicare & Medicaid Services (CMS) covers autologous treatment for cancer with T-cells expressing at least one chimeric antigen receptor (CAR) when administered at healthcare facilities enrolled in the FDA risk evaluation and mitigation strategies (REMS) and used for a medically accepted indication as defined at Social Security Act section 1861(t)(2) -i.e., is used for either an FDA-approved indication (according to the FDA-approved label for that product), or for other uses when the product has been FDA-approved and the use is supported in one or more CMS-approved compendia."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: C. Nationally Non-Covered",
+   "text": "Effective for services performed on or after August 7, 2019, the use of non-FDA-approved autologous T-cells expressing at least one CAR is non-covered. Autologous treatment for cancer with T-cells expressing at least one CAR is non-covered when the requirements in Section A are not met."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage: D. Other",
+   "text": "Effective for services performed on or after August 7, 2019, routine costs in clinical trials that use CAR T-cell therapy as an investigational agent that meet the requirements listed in NCD 310.1 will be covered.\n\n(This NCD last reviewed August 2019.)"
+  }
+ ]
+}

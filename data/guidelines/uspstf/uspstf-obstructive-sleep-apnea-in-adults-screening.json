@@ -1,0 +1,65 @@
+{
+ "id": "uspstf-obstructive-sleep-apnea-in-adults-screening",
+ "collection": "guideline",
+ "source": "USPSTF",
+ "number": null,
+ "title": "Obstructive Sleep Apnea in Adults: Screening",
+ "url": "https://uspstf.ahrq.gov/uspstf/recommendation/obstructive-sleep-apnea-in-adults-screening",
+ "published": "2022-11-15",
+ "version": "2022",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Recommendation Summary",
+   "text": "Population | Recommendation | Grade\nGeneral adult population | The USPSTF concludes that the current evidence is insufficient to assess the balance of benefits and harms of screening for obstructive sleep apnea in the general adult population. See the Practice Considerations section for additional information regarding the I statement. | I"
+  },
+  {
+   "heading": "Clinician Summary",
+   "text": "What does the USPSTF recommend? | For adults 18 years or older who do not have signs or symptoms of obstructive sleep apnea (OSA): The USPSTF found that the current evidence is insufficient to assess the balance of benefits and harms of screening for OSA. Grade: I statement\nTo whom does this recommendation apply? | - This recommendation applies to adults 18 years or older without signs or symptoms of OSA. - It also applies to adults with unrecognized symptoms of OSA. - Signs and symptoms of sleep apnea include snoring, witnessed apnea, excessive daytime sleepiness, impaired cognition, mood changes, or gasping or choking while asleep. - This recommendation includes persons who are not aware of their symptoms or do not report symptoms as being a concern to their clinician. - This recommendation does not apply to children, adolescents, or pregnant persons. It also does not apply to persons being evaluated in occupational settings (eg, during a workplace fitness-for-duty evaluation) or persons who have acute conditions that could trigger the onset of OSA (eg, stroke).\nWhat’s new? | - This updated recommendation is consistent with the 2017 USPSTF recommendation on screening for OSA.\nHow to implement this recommendation? | - There is insufficient evidence to recommend for or against screening for OSA in the general adult population. The USPSTF is calling for more research on the benefits and harms of screening for OSA, as well as screening tools that can accurately detect persons in the general adult population at increased risk of OSA. - Clinicians should use their clinical judgment regarding whether to screen and how to screen for OSA.\nWhat additional information should clinicians know about this recommendation? | - Individuals at increased risk for sleep apnea include men, postmenopausal persons, older adults (aged 40 to 70 years), persons with a higher body mass index, and persons with a physical irregularity that could affect their upper airway and breathing. - In addition, Black, Native American/Alaska Native, and Hispanic/Latino persons have higher rates of sleep apnea compared with White persons. - The USPSTF found inadequate evidence on the accuracy of screening questionnaires and multistep screening approaches to identify adults at increased risk for OSA. - Treatment with continuous positive airway pressure or mandibular advancement devices can improve intermediate outcomes (ie, apnea-hypopnea index, Epworth Sleepiness Scale score, and blood pressure) in populations referred for treatment. However, the applicability of this evidence to screen-detected populations is limited.\nWhy is this recommendation and topic important? | Adverse health outcomes associated with untreated OSA include cardiovascular disease and cerebrovascular events, type 2 diabetes, cognitive impairment, decreased quality of life, and motor vehicle crashes. Severe OSA is associated with increased all-cause mortality.\nWhere to read the full recommendation statement? | Visit the USPSTF website (https://uspstf.ahrq.gov/uspstf/) or the JAMA website (https://jamanetwork.com/collections/44068/united-states-preventive-services-task-force) to read the full recommendation statement. This includes more details on the rationale of the recommendation, including benefits and harms; supporting evidence; and recommendations of others.\n\nThe USPSTF recognizes that clinical decisions involve more considerations than evidence alone. Clinicians should understand the evidence but individualize decision making to the specific patient or situation."
+  },
+  {
+   "heading": "Importance",
+   "text": "The current prevalence of obstructive sleep apnea (OSA) in the US is not well established. Based on cohort and survey data from 2007-2010, the estimated prevalence of at least mild OSA (defined as an apnea-hypoxia index [AHI] ≥5) plus symptoms of daytime sleepiness among adults aged 30 to 70 years was 14% for men and 5% for women, and the estimated prevalence of moderate to severe OSA (defined as AHI ≥15) was 13% for men and 6% for women. Severe OSA is associated with increased all-cause mortality. Other adverse health outcomes associated with untreated OSA include cardiovascular disease and cerebrovascular events, type 2 diabetes, cognitive impairment, decreased quality of life, and motor vehicle crashes."
+  },
+  {
+   "heading": "USPSTF Assessment of Magnitude of Net Benefit",
+   "text": "The US Preventive Services Task Force (USPSTF) concludes that the current evidence is insufficient to assess the balance of benefits and harms of screening for OSA in the general adult population.\n\nSee the Table for more information on the USPSTF recommendation rationale and assessment. For more details on the methods the USPSTF uses to determine the net benefit, see the USPSTF Procedure Manual."
+  },
+  {
+   "heading": "Practice Considerations: Patient Population Under Consideration",
+   "text": "This recommendation applies to asymptomatic adults (18 years or older). It also applies to adults with unrecognized symptoms of OSA (eg, snoring, witnessed apnea, excessive daytime sleepiness, impaired cognition, mood changes, or gasping or choking while asleep). This includes persons who are not aware of their symptoms or do not report symptoms as being a concern to their clinician.\n\nThis recommendation does not apply to persons presenting with symptoms or concerns about OSA, persons who have been referred for evaluation or treatment of suspected OSA, or persons who have acute conditions that could trigger the onset of OSA (eg, stroke). Care of these persons should be managed as clinically appropriate. This recommendation also does not apply to children, adolescents, or pregnant persons."
+  },
+  {
+   "heading": "Practice Considerations: Definitions",
+   "text": "Obstructive sleep apnea is a sleep disorder characterized by episodes of narrowing and obstruction of the pharyngeal airway during sleep, resulting in reductions or cessations in airflow despite ventilatory effort. Total airway obstruction for more than 10 seconds is defined as apnea, whereas hypopnea is a partial airway obstruction with at least a 3% reduction in blood oxygen saturation or sleep arousals. Obstructive sleep apnea is defined as more than 5 apneic, hypoxic, or sleep arousal events per hour despite efforts to breathe. The AHI is used to define the severity of OSA. In general, mild OSA is defined as 5 to 15 events per hour, moderate OSA as 16 to 30 events per hour, and severe OSA as more than 30 events per hour. Common clinical signs and symptoms of OSA include excessive daytime sleepiness, unrefreshing sleep despite length of sleep, loud or irregular snoring, and choking or gasping while asleep."
+  },
+  {
+   "heading": "Practice Considerations: Risk Factors",
+   "text": "Risk factors associated with OSA include male sex, older age (40-70 years), postmenopausal status, higher body mass index (BMI), and craniofacial and upper airway abnormalities (eg, enlarged tonsils or long upper airway). Black, Hispanic/Latino, and Native American/Alaska Native persons have a higher prevalence of OSA compared with White persons; some evidence suggests that these differences are partially explained by higher rates of obesity, asthma, and tobacco use among these groups."
+  },
+  {
+   "heading": "Practice Considerations: Screening Tests",
+   "text": "There are several screening questionnaires and clinical prediction tools that attempt to identify persons at higher risk of OSA. Many combine questions about clinical findings (eg, BMI and neck circumference) with questions about symptoms associated with OSA. Potential screening questionnaires and clinical prediction tools include the Epworth Sleepiness Scale (ESS), STOP questionnaire (snoring, tiredness, observed apnea, high blood pressure), STOP-BANG questionnaire (STOP questionnaire plus BMI, age, neck circumference, and gender), Berlin Questionnaire, Wisconsin Sleep Questionnaire, and the Multivariable Apnea Prediction tool. However, none of these instruments have been adequately validated in general populations enrolled from primary care settings.\n\nPersons with suspected OSA are usually diagnosed using polysomnography, which combines several measurements, including an electroencephalogram, electro-oculogram, chin electromyelogram, airflow monitor, oxygen saturation, respiratory effort, and electrocardiogram or heart rate. Additional recommended measurements include body position and leg movements. The resultant AHI measured during polysomnography is representative of the frequency of events and used to describe the severity of disease or condition."
+  },
+  {
+   "heading": "Practice Considerations: Treatment",
+   "text": "A positive airway pressure device, which uses compressed air to maintain the airway, is the primary treatment for OSA. For patients with overweight and obesity, weight loss is also recommended. Mandibular advancement devices (MADs) are an alternative therapy to positive airway pressure for patients with OSA who prefer them or for those with adverse effects associated with positive airway pressure. Surgical interventions for OSA are available, but they generally are not considered first-line treatments."
+  },
+  {
+   "heading": "Practice Considerations: Suggestions for Practice Regarding the I Statement: Potential Preventable Burden",
+   "text": "The exact prevalence of OSA in unknown; however, the estimated prevalence of OSA in the US population has increased in the past few decades. For example, the diagnosis of OSA in the National Ambulatory Medical Care Survey rose by 442% between 1999 and 2010. This is primarily attributed to the increase in prevalence of obesity. Obstructive sleep apnea is associated with multiple adverse health outcomes such as cognitive impairment, motor vehicle crashes, lost work days, work disability, impaired work performance, and decreased quality of life. Obstructive sleep apnea has also been associated with cardiovascular disease (eg, coronary heart disease, stroke, or hypertension), type 2 diabetes, and metabolic syndrome. While OSA is associated with increased all-cause mortality, its role independent of other risk factors (older age, higher BMI, and other cardiovascular risk factors), as well as the role of progression rates of OSA from mild to severe disease, is less clear."
+  },
+  {
+   "heading": "Practice Considerations: Suggestions for Practice Regarding the I Statement: Potential Harms",
+   "text": "Commonly reported harms of treatment with positive airway pressure include oral or nasal dryness, eye or skin irritation, rash, and pain. Reported harms of treatment with MADs include oral mucosal, dental, or jaw symptoms, such as mucosal or dental pain, discomfort or tenderness, mucosal erosions, and jaw or temporomandibular joint pain or discomfort. In general, the adverse events related to positive airway pressure and MAD therapy resolve with discontinuation of treatment."
+  },
+  {
+   "heading": "Practice Considerations: Suggestions for Practice Regarding the I Statement: Current Practice",
+   "text": "Most primary care clinicians do not routinely screen for OSA, and most patients do not discuss sleep-related symptoms with their primary care clinicians. One study found that only 20% of patients with sleep-related symptoms spontaneously reported them to their primary care clinicians. For persons with suspected OSA, current practice is usually referral to a specialist for appropriate diagnostic testing and treatment."
+  },
+  {
+   "heading": "Practice Considerations: Update of Previous USPSTF Recommendation",
+   "text": "This recommendation replaces the 2017 USPSTF recommendation on screening for OSA. In 2017, the USPSTF found insufficient evidence to assess the balance of benefits and harms of screening for OSA in asymptomatic adults (I statement). This recommendation statement is consistent with the I statement from 2017."
+  }
+ ]
+}

@@ -1,0 +1,25 @@
+{
+ "id": "ncd-20.10.1",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "20.10.1",
+ "title": "Cardiac Rehabilitation Programs for Chronic Heart Failure",
+ "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=359&ncdver=1",
+ "published": "2014-02-18",
+ "version": "Version 1",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Benefit Category",
+   "text": "Cardiac Rehabilitation Programs"
+  },
+  {
+   "heading": "Item/Service Description",
+   "text": "A. General\n\nAs per sections 1861(s)(2)(CC) and 1861(eee)(1) of the Social Security Act, items and services furnished under a Cardiac Rehabilitation (CR) program may be covered under Medicare Part B. Among other things, Medicare regulations at 42CFR410.49 define key terms, address the components of a CR program, establish the standards for physician supervision, and limit the maximum number of program sessions that may be furnished. The regulations also describe the cardiac conditions that would enable a beneficiary to obtain CR services.\n\nEffective for dates of service on and after January 1, 2010, coverage is permitted for beneficiaries who have experienced one or more of the following:\n\n- Acute myocardial infarction within the preceding 12 months\n- Coronary artery bypasses surgery\n- Current stable angina pectoris\n- Heart valve repair or replacement\n- Percutaneous transluminal coronary angioplasty (PTCA) or coronary stenting\n- A heart or heart-lung transplant\n\nThe Centers for Medicare & Medicaid Services (CMS) may add “other cardiac conditions as specified through a national coverage determination” (See 42 CFR §410.49(b)(1)(vii))."
+  },
+  {
+   "heading": "Indications and Limitations of Coverage",
+   "text": "B. Nationally Covered Indications\n\nEffective for dates of service on and after February 18, 2014, CMS has determined that the evidence is sufficient to expand coverage for cardiac rehabilitation services under 42 CFR §410.49(b)(1)(vii) to beneficiaries with stable, chronic heart failure, defined as patients with left ventricular ejection fraction of 35% or less and New York Heart Association (NYHA) class II to IV symptoms despite being on optimal heart failure therapy for at least six weeks. Stable patients are defined as patients who have not had recent (≤ 6 weeks) or planned (≤ 6 months) major cardiovascular hospitalizations or procedures. (See section A above for other indications covered under 42 CFR §410.49(b)(1)(vii)).\n\nC. Nationally Non-Covered Indications\n\nAny cardiac indication not specifically identified in 42 CFR §410.49(b)(1)(vii) or identified as covered in this NCD or any other NCD in relation to cardiac rehabilitation services is considered non-covered.\n\nD. Other\n\nNA\n\n(This NCD last reviewed February 2014.)"
+  }
+ ]
+}

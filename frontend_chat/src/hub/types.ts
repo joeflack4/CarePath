@@ -41,7 +41,7 @@ export interface Run {
   id: string; dag: string; kind: Kind | null; status: 'running' | 'success' | 'failed';
   started_at: string; finished_at: string | null; counts: Record<string, unknown>; step: string;
 }
-export interface Check { name: string; words: string; status: 'pass' | 'warn' | 'fail'; failures: number }
+export interface Check { name: string; words: string; status: 'pass' | 'warn' | 'fail'; failures: number; found?: number }
 
 export interface Overview {
   ready: { database: boolean; kafka: boolean; airflow: boolean };

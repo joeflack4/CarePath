@@ -219,6 +219,9 @@ async def run_step(
         counts = await map_records(pool, run, kind)
     elif step == "load":
         counts = await load(pool, run, kind)
+        if not counts["loaded"]:  # A try before this one may have stored something and died: data_checks still has to hear of it
+            counts["loaded"] = await pool.fetchval("SELECT count(*) FROM hub.records WHERE run_id = $1 AND status = 'loaded'", run)
+        counts = +counts
     elif step == "quarantine":
         counts = await quarantine.quarantine(pool, run, settings.HUB_DBT_TARGET)
     else:

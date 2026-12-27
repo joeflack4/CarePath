@@ -98,7 +98,7 @@ CSV `status` is `active` or `cancelled`.
 - `Record`: `{"id", "kind", "status", "summary", "file_name", "line", "reasons": [{"where", "text"}], "warnings": [{"where", "text"}], "rejected_by", "attempt", "replay_of", "replaced_by", "run_id",
   "topic", "partition", "offset", "received_at", "updated_at"}`
 - `Run`: `{"id", "dag", "kind", "status": "running" | "success" | "failed", "started_at", "finished_at", "counts": {...}, "step"}`
-- `Check`: `{"name", "words", "status": "pass" | "warn" | "fail", "failures"}`. `words` is a sentence for people, such as "Every claim has a known patient".
+- `Check`: `{"name", "words", "status": "pass" | "warn" | "fail", "failures", "found"}`. `found` is how many rows failed it before the quarantine. `words` is a sentence for people, such as "Every claim has a known patient".
 
 **The app** serves the same calls to a signed-in admin at `/data-hub/...` (`/api/data-hub/...` on Cloud Run), without `/v1`, and `GET /data-hub/status`: `{"available": bool}`. It adds the key, the
 workspace (the visitor's hash) and its own limits. Without `HUB_URL`, `available` is false and the page's tab isn't there.

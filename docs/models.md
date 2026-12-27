@@ -95,7 +95,7 @@ Provides unified interface for generating responses across different LLM modes.
 ### Prerequisites
 
 1. Python 3.11+
-2. Virtual environment activated (see `CLAUDE.md`)
+2. Virtual environment activated (see `AGENTS.md`)
 3. At least 10GB free disk space for model download
 4. Optional: Hugging Face account and token (if model requires authentication)
 

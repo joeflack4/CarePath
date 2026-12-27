@@ -1,0 +1,74 @@
+# Design: the agent on AWS
+
+**Tracks:** [#80](https://github.com/joeflack4/CarePath/issues/80). **Status:** see [What was deployed](#what-was-deployed).
+
+The clinic service agent ([design-agents.md](design-agents.md)) can run on AWS as well: Amazon Bedrock is a second provider of its model, and a
+Temporal workflow runs each case, so a case that waits for a person survives a restart. Terraform sets it all up. It's off by default, and the
+live site doesn't use it.
+
+## Two independent choices
+
+Each deployment in [`deploy/targets.json`](../deploy/targets.json) has a `runs_on` with two settings:
+
+| Setting | `cloudrun` (simple) | The other choice |
+|---|---|---|
+| `runs_on.app`: the pages, chat and data | One Cloud Run service, with Neon | `eks`: separate services on AWS EKS, with MongoDB |
+| `runs_on.agents`: what runs the agent's cases | The agent service on Cloud Run, with a Hugging Face model | `aws`: Temporal on EKS, with a Bedrock model |
+
+All four combinations are accepted. Terraform makes the network and the cluster if at least one of the two is on AWS, and only the parts that were chosen.
+A later service, such as data ingestion, gets a third key beside these two and a Terraform module of its own.
+
+## How the choice stays small
+
+The app already hands its cases to an agent service over HTTP (`features/agents/service_client.py`): it starts a run, reads it, passes on a decision,
+and stops it. The service calls the app's tools back with signed passes. `service_agents/` is a second service with **the same API**. So the app doesn't
+know which of the two it talks to, and the choice is an address and two keys.
+
+```
+              app (Cloud Run or EKS)                             agents on AWS (EKS)
+ ┌──────────────────────────────────────────┐     ┌──────────────────────────────────────────┐
+ │ page, chat, data, switches, approvals    │     │ agents-api ── start, signal ──▶ Temporal │
+ │ ServiceRunner ───── POST /v1/runs ───────┼────▶│     ▲                          │  │      │
+ │ /agent-tools ◀──── signed pass ──────────┼─────┼── agents-worker ◀── tasks ─────┘  ▼      │
+ └──────────────────────────────────────────┘     │     │                     Postgres (RDS) │
+                                                  │     └── Converse ──▶ Amazon Bedrock      │
+                                                  └──────────────────────────────────────────┘
+```
+
+## The workflow
+
+One workflow for each case: ask the model, apply the rules, use a tool, and again. A step that needs a person waits inside the workflow, with a time limit.
+
+- **What survives:** Temporal keeps every step in Postgres. If the worker stops, the case stays where it is. When a worker is back, it goes on from there.
+- **An approval is a signal.** It names the exact action. One for another action, or a second one, changes nothing.
+- **Repeats are safe.** Temporal may run a step twice. Each change carries a key made of the run and the change, and the app makes each change of a case once.
+- **Rules run outside the model,** as in the other loops: switched-off tools, evidence before a person is asked, and the record is checked before "fixed" is accepted.
+
+## Bedrock
+
+- **Model:** Claude Haiku 5.5 (`global.anthropic.claude-haiku-5-5`), at $0.10 for a million tokens in and $0.50 out (AWS price list, 2026-12-26). It supports tools and can be
+  made to use one. Amazon Nova 2 Lite ($0.30 and $2.50) is the other one tried in code: it needs no Marketplace subscription.
+- **No stored AWS keys.** On EKS the worker's pod has a role that may call this one model. From Cloud Run, the service's Google identity is exchanged for a role for an hour.
+- **`AGENT_MODEL_PROVIDER`** (`huggingface` or `bedrock`) is the switch, for every loop.
+
+## Why not AgentCore
+
+AgentCore hosts agents and gives them sessions, memory, a gateway for tools, and identity. We left it out:
+
+- What this agent needs is to wait for a person, for days if it must, and then go on with one exact change. Temporal keeps every step of that. AgentCore Runtime hosts the process that runs an
+  agent: by default it stops an idle session after 15 minutes and any after 8 hours, and saving where a case was would still be our work.
+- Its tools already have signed passes, a check of the patient and a rule for each. A gateway would be a second place for the same rules.
+- It would be a third way to run one agent, to build, test and pay for, and nothing else here would use it.
+
+It would be worth another look for an agent that isn't a fixed loop, such as one that runs code or browses, or if many agents had to share tools.
+
+## Network and secrets
+
+- **One address with HTTPS:** CloudFront. It reaches the services through a private load balancer, so nothing in the cluster has a public address. The page and the APIs share the address, so
+  sign-in works with a cookie, as on Cloud Run.
+- **Temporal** has no public address and can be reached only by the agent's own pods.
+- **Secrets** are in SSM Parameter Store, and each service's role reads only its own ([deploy.md](deploy.md#secrets)). None is in Terraform's state.
+
+## What was deployed
+
+*Filled in after the deployment.*

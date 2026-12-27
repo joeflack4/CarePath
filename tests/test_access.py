@@ -327,3 +327,12 @@ def test_the_public_service_accepts_no_service_token(combined_client):
     combined_client.cookies.clear()
     headers = {"X-Service-Token": os.environ["SERVICE_TOKEN"]}
     assert combined_client.get(f"/api/patients/{MINE}", headers=headers).status_code == 401
+
+
+@pytest.mark.parametrize("method, path", [
+    ("GET", "/status"), ("GET", "/search?q=cpap"), ("GET", "/documents"), ("GET", "/documents/ncd-240.4"),
+    ("POST", "/ask"), ("POST", "/keys"),
+])
+def test_the_guideline_search_is_not_for_patients(patient, method, path):
+    send = patient.db if method == "GET" else patient.send
+    assert send(f"/guidelines{path}").status_code == 403

@@ -9,6 +9,7 @@ import { linkButton, plainButton, primaryButton } from './components/patient/Pan
 import HelpElement from './help/HelpElement';
 import Settings from './help/Settings';
 import { useHelpAvailable, useRobotSetting } from './help/useHelp';
+import useGuidelinesAvailable from './guidelines/useGuidelines';
 import useHubAvailable from './hub/useHub';
 import useUnread from './inbox/useUnread';
 import { PAGES } from './pages';
@@ -97,10 +98,13 @@ function SignedIn({ me, takeFocus, onSignOut }) {
   const [robot, setRobot] = useRobotSetting(identity(me));
   const [hidNow, setHidNow] = useState(false); // With the robot's own button, just now
   const hub = useHubAvailable(admin);
-  // Where there is no help assistant or data hub, their pages lead home
+  const guidelines = useGuidelinesAvailable(admin);
+  // Where there is no help assistant, data hub or guideline search, their pages lead home
   const wantedPage = PAGES.find((p) => p.id === wantedAddress.page);
   const typed = (help === false && wantedPage?.needsHelp) || (hub === false && wantedPage?.needsHub)
-    ? { ...wantedAddress, page: 'home' } : wantedAddress;
+    || (guidelines === false && wantedPage?.needsGuidelines) ? { ...wantedAddress, page: 'home' } : wantedAddress;
+  // Whether a page is there, which for some is only known once the server has answered
+  const there = (p) => (help || !p.needsHelp) && (hub || !p.needsHub) && (guidelines || !p.needsGuidelines);
   const { patients, failed, retry } = usePatients(admin, typed.mrn);
   // With no patient in the address, the admin starts on the first one in the list
   const address = { ...typed, mrn: typed.mrn || patients[0]?.mrn || null };
@@ -134,7 +138,7 @@ function SignedIn({ me, takeFocus, onSignOut }) {
   const page = PAGES.find((p) => p.id === address.page);
   const { unread, refresh } = useUnread(!admin, page.id);
   const tabs = (admin ? PAGES : PAGES.filter((p) => !p.adminOnly))
-    .filter((p) => (help || !p.needsHelp) && (hub || !p.needsHub))
+    .filter(there)
     .map((p) => (p.id === 'inbox' && unread > 0 ? { ...p, count: unread, countWords: `${unread} unread` } : p));
 
   function openTab(id) {
@@ -204,7 +208,7 @@ function SignedIn({ me, takeFocus, onSignOut }) {
               The patient list could not be loaded. <button type="button" className={linkButton} onClick={retry}>Try again</button>
             </p>
           )}
-          {(address.mrn || page.noPatient) && (help || !page.needsHelp) && (hub || !page.needsHub) && page.render?.({ ...address, admin, patient: patient || { mrn: address.mrn }, onAsk: handleAsk, unread, onRead: refresh })}
+          {(address.mrn || page.noPatient) && there(page) && page.render?.({ ...address, admin, patient: patient || { mrn: address.mrn }, onAsk: handleAsk, unread, onRead: refresh })}
           {/* Hidden, not removed, so an answer under way survives a look at another tab */}
           {chatOpened && (
             <div hidden={page.id !== 'chat'}>

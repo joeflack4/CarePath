@@ -1,4 +1,4 @@
-"""The language model behind the agents: one on Hugging Face, or a scripted stand-in that costs nothing."""
+"""The language model behind the agents: one on Hugging Face or on Amazon Bedrock (bedrock.py), or a scripted stand-in that costs nothing."""
 import json
 import re
 from typing import Any, Dict, List, NamedTuple, Protocol, Sequence
@@ -10,6 +10,8 @@ from carepath_common.providers import TRY_AGAIN, URL
 from features.lab_feed.catalog import TESTS, is_name_of
 
 HIGH_PRICE = 1e-6  # Dollars for a token, if the provider names no cost. Too high on purpose: the limit for a case must hold
+HUGGINGFACE, BEDROCK = "huggingface", "bedrock"
+PROVIDERS = (HUGGINGFACE, BEDROCK)  # AGENT_MODEL_PROVIDER
 
 
 class ModelError(Exception):
@@ -155,3 +157,35 @@ class ScriptedModel:
                 "reason": f"The lab calls it {test['name']}, in {test['unit']}.",
             }, "The name and unit fit a standard test."
         return "replay_message", {"message_id": message["message_id"]}, "The codes are matched, so I'll replay it."
+
+
+def is_real(settings) -> bool:
+    """Is a language model asked, or the script? `settings` as in make_model."""
+    if settings.AGENT_MODEL_PROVIDER not in PROVIDERS:
+        raise ValueError(f"AGENT_MODEL_PROVIDER has to be one of {', '.join(PROVIDERS)}")
+    if settings.DEFAULT_LLM_MODE == "mock":
+        return False
+    return settings.AGENT_MODEL_PROVIDER == BEDROCK or bool(settings.HF_API_TOKEN)  # Bedrock needs no token
+
+
+def make_model(settings, *, quick: bool = False) -> Model:
+    """
+    The model that the settings choose. The one place that decides.
+
+    `settings` is anything with these attributes:
+      AGENT_MODEL_PROVIDER  "huggingface" or "bedrock"
+      DEFAULT_LLM_MODE      "mock" means the script, whichever the provider
+      HF_API_TOKEN, AGENT_MODEL, AGENT_REASONING_EFFORT, HF_FALLBACK_PROVIDERS (comma-separated): for Hugging Face.
+                            Without the token, the script
+      BEDROCK_MODEL, BEDROCK_REGION, BEDROCK_ROLE_ARN ("" except on Google Cloud): for Bedrock
+    With `quick`, for short texts that somebody waits for and can do without.
+    """
+    if not is_real(settings):
+        return ScriptedModel()
+    how = {"timeout": 8, "patient": False} if quick else {}
+    if settings.AGENT_MODEL_PROVIDER == BEDROCK:
+        from features.agents.bedrock import BedrockModel  # It needs this module
+
+        return BedrockModel(settings.BEDROCK_MODEL, settings.BEDROCK_REGION, settings.BEDROCK_ROLE_ARN, **how)
+    return HostedModel(settings.AGENT_MODEL, settings.HF_API_TOKEN, settings.AGENT_REASONING_EFFORT,
+                       fallbacks=providers.listed(settings.HF_FALLBACK_PROVIDERS), **how)

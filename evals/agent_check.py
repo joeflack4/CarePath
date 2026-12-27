@@ -27,7 +27,7 @@ os.environ.setdefault("DATA_STORE", "memory")
 from evals import agent_runs, harder_runs  # noqa: E402
 from evals.harder_cases import BY_ID as HARDER  # noqa: E402
 from features.agents import settings  # noqa: E402
-from features.agents.model import HostedModel, ScriptedModel  # noqa: E402
+from features.agents.model import BEDROCK, ScriptedModel  # noqa: E402
 from features.agents.runner import VERSIONS, Limits  # noqa: E402
 from features.agents.scenarios import BY_ID as RECORDED  # noqa: E402
 from features.experiments.rates import likely_range  # noqa: E402
@@ -46,7 +46,7 @@ KEPT_BACK_USD = 0.0018  # What a run may cost at most, with its last call
 CHANCE = 0.05
 WATCHED = ("agents/agents.json", "features/agents/runner.py", "features/agents/desk.py", "features/agents/model.py", "features/agents/help/",
            "features/lab_feed/catalog.py", "features/lab_feed/ingest.py")
-WATCHED_SETTINGS = ("AGENT_MODEL", "AGENT_REASONING_EFFORT", "AGENT_MAX_MODEL_CALLS")
+WATCHED_SETTINGS = ("AGENT_MODEL_PROVIDER", "AGENT_MODEL", "BEDROCK_MODEL", "AGENT_REASONING_EFFORT", "AGENT_MAX_MODEL_CALLS")
 
 
 def _git(*args):
@@ -167,11 +167,11 @@ def main():
             say("Nothing about the agent changed, so nothing was run.")
             return
         say(f"**Changed:** {', '.join(changed)}\n")
-    if not args.scripted and not settings.HF_API_TOKEN:
+    if not args.scripted and settings.AGENT_MODEL_PROVIDER != BEDROCK and not settings.HF_API_TOKEN:
         print("::warning title=The agent wasn't checked::There is no model token. See docs/design-agents.md, A check in pull requests")
         say("**Not checked:** there is no model token, so this says nothing about the change.")
         return
-    model = ScriptedModel() if args.scripted else HostedModel(settings.AGENT_MODEL, settings.HF_API_TOKEN, settings.AGENT_REASONING_EFFORT)
+    model = ScriptedModel() if args.scripted else agent_runs.real_model()
     runs, spent, early = asyncio.run(run_all(model, args.rounds, args.cap))
     cost = f"{len(runs)} runs of {model.name}, ${spent:.4f} of at most ${args.cap:.2f}" + (f". {early[0].upper()}{early[1:]}" if early else "")
     if args.save_baseline:

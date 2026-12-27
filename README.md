@@ -172,6 +172,9 @@ Raising a limit or a money cap can cost money: **ask Joe first.**
 | `AGENT_CASES_PER_DAY` | `100` | Agent cases a day. UAT has 20 |
 | `AGENT_REVIEWS_PER_DAY` | `200` | New lab results a day that a model explains. UAT has 20 |
 | `HF_CHAT_MODEL` | `deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai` | The model that answers the chat |
+| `AGENT_MODEL_PROVIDER` | `huggingface` | Who runs the agents' model: `huggingface`, or `bedrock` (Amazon), which needs an AWS identity and no token |
+| `BEDROCK_MODEL` | `global.anthropic.claude-haiku-5-5` | The agents' model with `bedrock` |
+| `BEDROCK_REGION` | `us-east-1` | Where Bedrock is asked |
 
 #### Changing a setting
 
@@ -188,7 +191,7 @@ These depend on where a copy runs, or decide who gets in. Each is an environment
 
 | For | Settings |
 |---|---|
-| Model and search | `DEFAULT_LLM_MODE`, `ALLOWED_LLM_MODES`, `LLM_BACKEND`, `MODEL_CACHE_DIR`, `GGUF_N_THREADS`, `ENABLE_VECTOR_CONTEXT` (off everywhere; `VECTOR_TOP_K` and `VECTOR_TIMEOUT_SECONDS` are in `config.yaml`), `ENABLE_CHAT_TOOLS` (off everywhere; `CHAT_TOOL_MAX_STEPS`, `CHAT_TOOL_MAX_CALLS`, `CHAT_TOOL_SECONDS`, `CHAT_TOOL_ATTEMPT_SECONDS`, `CHAT_TOOL_RESULT_CHARACTERS` and `CHAT_TOOL_MAX_COST_USD` are in `config.yaml`) |
+| Model and search | `BEDROCK_ROLE_ARN` (only for Bedrock from Cloud Run: the AWS role that the service's Google identity is exchanged for), `DEFAULT_LLM_MODE`, `ALLOWED_LLM_MODES`, `LLM_BACKEND`, `MODEL_CACHE_DIR`, `GGUF_N_THREADS`, `ENABLE_VECTOR_CONTEXT` (off everywhere; `VECTOR_TOP_K` and `VECTOR_TIMEOUT_SECONDS` are in `config.yaml`), `ENABLE_CHAT_TOOLS` (off everywhere; `CHAT_TOOL_MAX_STEPS`, `CHAT_TOOL_MAX_CALLS`, `CHAT_TOOL_SECONDS`, `CHAT_TOOL_ATTEMPT_SECONDS`, `CHAT_TOOL_RESULT_CHARACTERS` and `CHAT_TOOL_MAX_COST_USD` are in `config.yaml`) |
 | Data | `DATA_STORE`, `SYNTHETIC_DATA_DIR`, `MONGODB_DB_NAME`, `MONGODB_SEED_IF_EMPTY`, `MONGODB_REFRESH_DAYS`, `MONGODB_CHAT_LOG_DAYS`, `FALL_BACK_TO_MEMORY` |
 | Addresses and ports | `APP_URL`, `AGENT_SERVICE_URL`, `DB_API_BASE_URL`, `CORS_ORIGINS`, `CHAT_API_PORT`, `API_PORT_DB_API`, `MLLP_PORT`, `FRONTEND_DIST` |
 | Access | `ENVIRONMENT`, `TRUST_X_FORWARDED_FOR`, `PAGE_IS_ELSEWHERE`, `EXPERIMENT_WORKFLOWS`, `EXPERIMENT_OPEN`, `MATCH_CHECK_WORKFLOWS` |

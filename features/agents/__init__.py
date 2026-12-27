@@ -16,8 +16,7 @@ from carepath_common.limits import RateLimiter, client_address
 from carepath_common.settings import AppSettings
 from features.agents import audit, messages, recheck, saved_tests
 from features.agents.desk import ACTIONS, FAULTS, TOOLS
-from carepath_common.providers import listed
-from features.agents.model import HostedModel, ScriptedModel
+from features.agents.model import is_real, make_model
 from features.agents.results import find_run, live, public, recorded, results
 from features.agents.review import Reviewer, check_words, control_id_of
 from features.agents.review_cases import BY_ID as REVIEW_BY_ID
@@ -51,7 +50,11 @@ CHECK_AUDIENCE = "carepath-match-check"  # What the token of the workflow that c
 class Settings(AppSettings):
     DEFAULT_LLM_MODE: str = "hosted"  # The chat's setting. With "mock" the agents are scripted too
     HF_API_TOKEN: str = ""  # Without it, the agents are scripted
+    AGENT_MODEL_PROVIDER: Literal["huggingface", "bedrock"]  # Another name, and the app doesn't start
     AGENT_MODEL: str
+    BEDROCK_MODEL: str
+    BEDROCK_REGION: str
+    BEDROCK_ROLE_ARN: str = ""  # Only on Google Cloud: the AWS role that the app's Google identity is exchanged for
     HF_FALLBACK_PROVIDERS: str  # The chat's
     USE_SECOND_MODEL: bool  # carepath_common/settings.py puts it in the first one's place
     SECOND_MODEL: str
@@ -563,12 +566,10 @@ async def _open_store(app_store: DataStore):
 
 @asynccontextmanager
 async def lifespan(app):
-    real = settings.HF_API_TOKEN and settings.DEFAULT_LLM_MODE != "mock"
-    about = (settings.AGENT_MODEL, settings.HF_API_TOKEN, settings.AGENT_REASONING_EFFORT)
-    fallbacks = listed(settings.HF_FALLBACK_PROVIDERS)
-    model = HostedModel(*about, fallbacks=fallbacks) if real else ScriptedModel()
+    real = is_real(settings)
+    model = make_model(settings)
     # For short texts that somebody waits for, and can do without
-    quick = HostedModel(*about, timeout=8, patient=False, fallbacks=fallbacks) if real else model
+    quick = make_model(settings, quick=True) if real else model
     app.state.match_check_workflows = GitHubWorkflows(
         [w.strip() for w in settings.MATCH_CHECK_WORKFLOWS.split(",") if w.strip()], CHECK_AUDIENCE)
     app.state.agent_limiter = RateLimiter("Too many cases. Please wait a minute and try again.")

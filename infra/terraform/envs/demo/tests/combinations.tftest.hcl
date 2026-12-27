@@ -41,9 +41,10 @@ mock_provider "time" {}
 mock_provider "tls" {}
 
 variables {
-  aws_account_id = "123456789012"
-  admin_cidrs    = ["203.0.113.7/32"]
-  targets_file   = "./tests/fixtures/targets.json" # A copy with the switch on
+  google_to_bedrock_service_account_id = "" # Whatever is in this computer's terraform.tfvars
+  aws_account_id                       = "123456789012"
+  admin_cidrs                          = ["203.0.113.7/32"]
+  targets_file                         = "./tests/fixtures/targets.json" # A copy with the switch on
 }
 
 # Mock providers can't stand in for an ephemeral resource, so the module that reads the password is stood in for

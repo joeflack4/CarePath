@@ -86,4 +86,26 @@ It would be worth another look for an agent that isn't a fixed loop, such as one
 
 ## What was deployed
 
-*Filled in after the deployment.*
+On 2026-12-27, for a few hours, with synthetic data only. **It isn't running now.** The live site was not changed.
+
+| App | Agents | |
+|---|---|---|
+| Cloud Run | Cloud Run | The live site, as before |
+| EKS | AWS | **Deployed and tested**, then taken down |
+| Cloud Run | AWS | Not deployed. Terraform's plan for it is tested with stand-ins |
+| EKS | Cloud Run | Not deployed. The same |
+
+The two mixed ones need a public address on AWS, so that the parts can reach each other. AWS refused CloudFront to the account we used, until its support team
+verifies it. So the app on EKS was opened through a private tunnel (`make aws-up public=0`, `make aws-tunnel`), and CloudFront is the one part of the setup that has never run.
+
+**What was checked, for real:**
+
+- The app's pages, the chat, and cases run by Temporal with Nova 2 Lite on Bedrock.
+- The restart: [the log](evidence/restart-test-eks-2026-12-27.txt). The worker was taken away while a case waited, and then the worker, Temporal and the API together. The case went on waiting,
+  and after the approval the change was made once. It also works if the approval comes while no worker runs.
+- The load balancer reaches the app, and has no public address. The chat's pod can't reach Temporal, MongoDB or the agents. The secrets aren't in Terraform's state.
+- From Cloud Run, with no stored AWS key: a separate, closed copy of the app fixed a case with the model on Bedrock, by its Google identity.
+- From nothing to running with one command, and back to nothing with another: see [the evidence](evidence/aws-up-and-down-2026-12-27.md).
+
+**What the first deployment found** that `validate`, the plans and the tests had not: AWS refuses an apostrophe in a security group's description; a log group of an earlier CarePath
+had the name that Terraform wanted; and a `depends_on` on a whole module put off reading CloudFront's policies, which broke its plan. All three are fixed.

@@ -11,6 +11,7 @@ CarePath uses two databases, each for what suits it. Both are optional: without 
 | Agents: cases, approvals, actions, queue, inbox, switches | Postgres | Strict rules, such as "one approval counts once", and an audit trail |
 | [Experiments](design-experiments.md): runs, conversations, what each day has cost | Postgres | They must survive a restart, and so must the limit for a day |
 | [The help assistant](help-assistant.md): the user guide in pages, sections, links and passages, in the schema `help` | Postgres with pgvector | The agent service searches it by words and by meaning. Its user can use only that schema. It's filled again from the guide at any time |
+| [The guideline search](design-guidelines.md): public documents in sections and passages, and each day's cost, in the schema `guidelines` | Postgres with pgvector | Searched by meaning and by words in one place. Its user can use only that schema. The documents are in this repository, so it can be filled again |
 | [Search by meaning](design-search.md), which is off: passages and their vectors | Postgres with pgvector | One query can search and keep to one patient. It has its own table and `VECTOR_DATABASE_URL`, and no memory or MongoDB version |
 
 **To be fair to both:** either could do all of it. MongoDB also has unique indexes and changes a document in a single step. The agents went to Postgres mainly

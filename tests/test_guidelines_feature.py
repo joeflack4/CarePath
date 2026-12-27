@@ -196,3 +196,12 @@ def test_a_first_call_may_take_longer():
 
     first, second = asyncio.run(go())
     assert 59 < first <= 60 and 49 < second <= 50
+
+
+def test_a_new_cookie_is_no_new_visitor(service, target):
+    seen = set()
+    for cookie in ("one", "two"):
+        target.browser.cookies.set("carepath_visitor", cookie)
+        target.db("/guidelines/documents")
+        seen.add(service.state.calls[-1][2]["x-visitor"])
+    assert len(seen) == 1 and "testclient" not in seen.pop()

@@ -1,5 +1,5 @@
 .PHONY: help targets target-on target-off runs-on require-aws-on install-dev install-features test test-e2e user-guide-media run-combined \
-hub-up hub-down hub-check hub-logs k8s-restart-hub \
+guidelines-load run-guidelines hub-up hub-down hub-check hub-logs k8s-restart-hub \
 install-db-api install-chat install-chat-llm run-db-api run-chat generate-synthetic load-synthetic download-llm-model test-triage test-triage-cloud \
 test-triage-local mongo-local-install-macos mongo-local-start-macos docker-build-db-api docker-build-chat docker-build-agents docker-build-combined \
 docker-run-combined docker-build-all aws-login aws-secret aws-secrets aws-secrets-check aws-google-setup aws-secrets-remove aws-init aws-plan \
@@ -39,6 +39,8 @@ help:
 	@echo "  make user-guide-media    - Take the user guide's screenshots and GIFs again (only=chat for some)"
 	@echo "  make run-combined        - Run everything as one service on port 8080, no MongoDB needed"
 	@echo "  make docker-run-combined - The same, in the Cloud Run container"
+	@echo "  make guidelines-load     - Fill the guideline search's database from data/guidelines"
+	@echo "  make run-guidelines      - Start the guideline search on port 8020"
 	@echo "  make hub-up              - Start the data hub with Docker: Kafka, Airflow, Postgres, its API on port 8010"
 	@echo "  make hub-check           - Send it sample files and check what comes out"
 	@echo "  make hub-logs s=NAME     - Follow its logs (all services without s)"
@@ -196,6 +198,13 @@ hub-check:
 
 hub-logs:
 	$(HUB_COMPOSE) logs --tail=100 --follow $(s)
+
+# The guideline search on this computer (docs/design-guidelines.md). GUIDE_DATABASE_URL and GUIDE_APP_KEY from the shell or .env
+guidelines-load:
+	python scripts/load_guidelines.py
+
+run-guidelines:
+	uvicorn service_guidelines.main:app --port 8020 --no-server-header
 
 # Development targets
 install-db-api:

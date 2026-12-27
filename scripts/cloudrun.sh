@@ -40,9 +40,10 @@ if [ -n "$INGESTION" ] && [ "$INGESTION_ON" = "cloudrun" ]; then HUB="$INGESTION
 
 # The guideline search's service, empty unless this target's guidelines are on
 GUIDELINES="$(jq -r --arg t "$TARGET" '.[$t].guidelines | select(.enabled) | .service' deploy/targets.json)"
+GUIDELINES_NAME="$(jq -r --arg t "$TARGET" '.[$t].guidelines.service // empty' deploy/targets.json)"  # Also while it's switched off
 
 if [ "$ACTION" = "off" ]; then
-  for NAME in "$SERVICE" $(jq -r --arg t "$TARGET" '.[$t].agents.service // empty' deploy/targets.json) $INGESTION $GUIDELINES; do
+  for NAME in "$SERVICE" $(jq -r --arg t "$TARGET" '.[$t].agents.service // empty' deploy/targets.json) $INGESTION $GUIDELINES_NAME; do
     FOUND="$(gcloud run services list "${WHERE[@]}" --filter "metadata.name=$NAME" --format 'value(metadata.name)')"
     if [ -z "$FOUND" ]; then echo "$NAME isn't deployed"; continue; fi
     gcloud run services update "$NAME" "${WHERE[@]}" --ingress internal --quiet
@@ -104,7 +105,14 @@ fi
 # The guideline search: one small container that stops when idle. It's open to the internet, for MCP clients, and checks a key on every
 # route but its health. It can read no patient data: it has its own identity, and a database user that can use only its own schema
 if [ "$ACTION" = "guidelines" ]; then
-  if [ -z "$GUIDELINES" ]; then echo "$TARGET has no guideline search: guidelines is off"; exit 0; fi
+  if [ -z "$GUIDELINES" ]; then
+    echo "$TARGET has no guideline search: guidelines is off"
+    # What an earlier deploy left is closed, or personal keys would go on working
+    if [ -n "$GUIDELINES_NAME" ] && [ -n "$(gcloud run services list "${WHERE[@]}" --filter "metadata.name=$GUIDELINES_NAME" --format 'value(metadata.name)')" ]; then
+      gcloud run services update "$GUIDELINES_NAME" "${WHERE[@]}" --ingress internal --quiet
+    fi
+    exit 0
+  fi
   if [ -z "$IMAGE" ]; then
     IMAGE="$REGION-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/carepath-guidelines:${GITHUB_SHA:-$(git rev-parse HEAD)}"
     gcloud builds submit . --config deploy/cloudbuild-guidelines.yaml --substitutions "_IMAGE=$IMAGE" \

@@ -19,6 +19,8 @@ In order, the most worthwhile first. Each is based on what the data store holds.
 | 3 | **Questions about the structured record** | Lab results, visits, claims as passages | No. Code already puts them into the prompt completely or says what is left out, and a search can miss one of several results |
 | 4 | **Finding similar patients** | Records of all patients | No. It crosses the line that each search is for one patient, nobody has asked for it, and there are six made-up patients |
 
+A search over public guidelines and Medicare's coverage decisions is a separate thing, and is on: [design-guidelines.md](design-guidelines.md).
+
 ## How each kind of record is split and embedded
 
 | Kind | Indexed | How |

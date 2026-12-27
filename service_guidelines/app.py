@@ -36,6 +36,7 @@ VISITOR = re.compile(rb"[A-Za-z0-9_-]{8,128}")
 HEADERS = [(b"cache-control", b"no-store"), (b"x-content-type-options", b"nosniff"), (b"x-frame-options", b"DENY"),
            (b"referrer-policy", b"no-referrer"), (b"content-security-policy", b"default-src 'none'; frame-ancestors 'none'"),
            (b"strict-transport-security", b"max-age=31536000")]
+HEALTH_SECONDS, BODY_SECONDS = 30, 10  # The second: how long a request may take to arrive, as each holds one of the instance's places
 BAD_KEYS_PER_MINUTE, MCP_REQUESTS_PER_MINUTE = 30, 90
 PASSAGE_KEYS = ("n", "id", "document_id", "collection", "source", "number", "title", "section", "text", "url", "published", "version",
                 "retrieved", "score")
@@ -61,7 +62,9 @@ class Service:
         self.mcp_requests = RateLimiter("Too many requests. Please wait a minute and try again.")
         self.bad_keys = RateLimiter("Too many tries with a wrong key. Please wait a minute.")
         self.new_keys = RateLimiter()
-        self._day, self._asked = None, {}  # Each visitor's questions today
+        self._day, self._today = None, {}  # What each visitor had today: questions and keys
+        self._health = (float("-inf"), {})
+        self._documents: Dict[str, Any] = {}  # Of one revision, which they are kept for
         self._loading: Optional[asyncio.Task] = None
         self.mcp = None  # The MCP session manager, made at each start
 
@@ -90,15 +93,46 @@ class Service:
             await self.ready()
         return await tools.run(self.store, name, arguments)
 
-    def _count(self, visitor: str) -> None:
+    async def state(self) -> Dict[str, Any]:
+        """The revision and the counts, asked at most every 30 seconds: health is open to anyone."""
+        at, known = self._health
+        if time.monotonic() - at > HEALTH_SECONDS:
+            known = await asyncio.wait_for(self.store.state(), 8)
+            self._health = (time.monotonic(), known)
+        return known
+
+    async def documents(self, visitor: str, document_id: Optional[str] = None) -> Any:
+        """All documents, or one with its text. Kept in memory, since they're large and change only with a load."""
+        self.searches.check(visitor, self.settings.GUIDE_SEARCHES_PER_MINUTE, self.settings.GUIDE_SEARCHES_PER_DAY)
+        revision = (await self.state())["revision"]
+        if self._documents.get("revision") != revision:
+            self._documents = {"revision": revision}
+        kept, key = self._documents, f"id:{document_id}" if document_id else "all"
+        if key not in kept:
+            found = await (self.store.document(document_id) if document_id else self.store.documents())
+            if found is None:
+                return None  # Not kept, or made-up ids would fill the memory
+            kept[key] = found
+        return kept[key]
+
+    def _share(self, what: str, visitor: str, most: int) -> None:
+        """Count one of a visitor's questions or keys today, or answer 429."""
         today = datetime.now(timezone.utc).date()
         if today != self._day:
-            self._day, self._asked = today, {}
-        most = self.settings.GUIDE_ASKS_PER_DAY_PER_VISITOR
-        if most and self._asked.get(visitor, 0) >= most:
-            raise HTTPException(429, "You have reached today's limit of questions. Please try again tomorrow.")
+            self._day, self._today = today, {}
+        had = self._today.get((what, visitor), 0)
+        if most and had >= most:
+            raise HTTPException(429, f"You have reached today's limit of {what}. Please try again tomorrow.")
+        self._today[(what, visitor)] = had + 1
+
+    def _count(self, visitor: str) -> None:
         self.asks.check(visitor, self.settings.GUIDE_ASKS_PER_MINUTE, 0)
-        self._asked[visitor] = self._asked.get(visitor, 0) + 1
+        self._share("questions", visitor, self.settings.GUIDE_ASKS_PER_DAY_PER_VISITOR)
+
+    def new_key(self, visitor: str) -> tuple:
+        self._share("keys", visitor, self.settings.GUIDE_KEYS_PER_DAY_PER_VISITOR)
+        self.new_keys.check("keys", 0, self.settings.GUIDE_KEYS_PER_DAY)
+        return keys.make(visitor, self.settings.GUIDE_KEY_DAYS, self.settings.GUIDE_APP_KEY)
 
     async def ask(self, question: str, visitor: str) -> Dict[str, Any]:
         began, settings = time.monotonic(), self.settings
@@ -177,14 +211,18 @@ class Guard:
                     if not VISITOR.fullmatch(headers.get(b"x-visitor", b"")):
                         return await answer(400, "The X-Visitor header must be 8 to 128 letters or digits")
                 body, more = bytearray(), True
-                while more:
-                    message = await receive()
-                    if message["type"] == "http.disconnect":
-                        return
-                    body += message.get("body", b"")
-                    more = message.get("more_body", False)
-                    if len(body) > mcp_server.MAX_BODY:
-                        return await answer(413, "That's too large")
+                try:
+                    async with asyncio.timeout(BODY_SECONDS):
+                        while more:
+                            message = await receive()
+                            if message["type"] == "http.disconnect":
+                                return
+                            body += message.get("body", b"")
+                            more = message.get("more_body", False)
+                            if len(body) > mcp_server.MAX_BODY:
+                                return await answer(413, "That's too large")
+                except TimeoutError:
+                    return await answer(408, "The request took too long to arrive", {"Connection": "close"})
                 sent, after = False, receive
 
                 async def again():
@@ -258,7 +296,7 @@ def create_app(settings: Optional[Settings] = None, embedder: Any = None, model:
     @app.get("/api/health")
     async def health():
         try:
-            state = await asyncio.wait_for(store.state(), 8)
+            state = await service.state()
         except Exception as error:
             logger.error("Health: %s", type(error).__name__)
             raise HTTPException(503, "The database can't be reached") from None
@@ -274,22 +312,21 @@ def create_app(settings: Optional[Settings] = None, embedder: Any = None, model:
         return {"passages": await service.search(q, collection, limit, request.headers["x-visitor"])}
 
     @app.get("/v1/documents")
-    async def documents():
-        state = await store.state()
-        return {"documents": await store.documents(), "revision": state["revision"],
+    async def documents(request: Request):
+        found, state = await service.documents(request.headers["x-visitor"]), await service.state()
+        return {"documents": found, "revision": state["revision"],
                 "counts": {"documents": state["documents"], "passages": state["passages"]}}
 
     @app.get("/v1/documents/{document_id}")
-    async def document(document_id: str):
-        found = await store.document(document_id)
+    async def document(document_id: str, request: Request):
+        found = await service.documents(request.headers["x-visitor"], document_id)
         if not found:
             raise HTTPException(404, "There is no such document")
         return found
 
     @app.post("/v1/keys")
     async def new_key(request: Request):
-        service.new_keys.check("keys", 0, settings.GUIDE_KEYS_PER_DAY)
-        key, expires = keys.make(request.headers["x-visitor"], settings.GUIDE_KEY_DAYS, settings.GUIDE_APP_KEY)
+        key, expires = service.new_key(request.headers["x-visitor"])
         return {"key": key, "expires_at": datetime.fromtimestamp(expires, timezone.utc).isoformat().replace("+00:00", "Z"),
                 "url": settings.GUIDE_PUBLIC_URL.rstrip("/") + "/mcp"}
 

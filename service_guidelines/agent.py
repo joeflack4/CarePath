@@ -175,12 +175,12 @@ class Agent:
         try:
             reply = await self.model.reply(messages, offered, max_tokens, max(state["deadline"] - time.monotonic(), 0.1))
         except ModelError as error:
-            if error.maybe_charged:
-                spent.append(estimate)
+            spent.append(estimate * error.maybe_charged)
             raise
         except asyncio.CancelledError:
             spent.append(estimate)
             raise
+        reply = reply._replace(cost_usd=reply.cost_usd + reply.lost * estimate)
         spent.append(reply.cost_usd)
         return reply
 

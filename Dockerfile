@@ -1,6 +1,7 @@
 # Every CarePath image, one target each:
 #   db-api, chat-api   separate services for AWS EKS
 #   agents             the agent service with Temporal (service_agents/): its API, and its worker with another command
+#   hub, hub-airflow   the data hub (docs/design-data-hub.md): its API, and Airflow with the steps and dbt
 #   combined           everything in one service for GCP Cloud Run
 # "combined" stays last because Cloud Run builds the final target.
 # Avoid BuildKit-only syntax (RUN --mount): Cloud Build may use the older builder.
@@ -82,6 +83,68 @@ USER carepath
 EXPOSE 8003 8004
 # The worker is this image with the command `python -m service_agents.worker`
 CMD ["uvicorn", "service_agents.api:app", "--host", "0.0.0.0", "--port", "8003", "--no-server-header"]
+
+FROM base AS hub
+# service_db_api too: the hub reads HL7 with features/, which imports it
+COPY service_db_api/requirements.txt ./service_db_api/requirements.txt
+COPY service_hub/requirements.txt ./service_hub/requirements.txt
+RUN pip install --no-cache-dir -r service_hub/requirements.txt
+COPY data/synthetic ./data/synthetic
+COPY features ./features
+COPY config.yaml agent-metrics.yaml ./
+COPY service_db_api ./service_db_api
+COPY service_hub ./service_hub
+ENV HUB_MLLP_PORT=2576
+USER carepath
+EXPOSE 8010 2576
+CMD ["uvicorn", "service_hub.main:app", "--host", "0.0.0.0", "--port", "8010", "--no-server-header"]
+
+# Airflow keeps its own packages. The hub's steps and dbt run in an environment of their own, /opt/hub
+FROM apache/airflow:slim-3.4.1-python3.12@sha256:905da62be50f8121ff4ee61efd567bf196ac575dd86f5fce487fdb53ef06f4f8 AS hub-airflow
+COPY service_hub/airflow/requirements.txt /tmp/airflow-requirements.txt
+RUN pip install --no-cache-dir apache-airflow==3.4.1 -r /tmp/airflow-requirements.txt \
+    --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.12.txt
+USER root
+WORKDIR /opt/app
+COPY service_db_api/requirements.txt ./service_db_api/requirements.txt
+COPY service_hub/requirements.txt ./service_hub/requirements.txt
+COPY service_hub/dbt/requirements.txt ./service_hub/dbt/requirements.txt
+RUN python -m venv /opt/hub && \
+    PIP_USER=false /opt/hub/bin/pip install --no-cache-dir -r service_hub/requirements.txt -r service_hub/dbt/requirements.txt
+COPY carepath_common ./carepath_common
+COPY data/synthetic ./data/synthetic
+COPY features ./features
+COPY config.yaml agent-metrics.yaml ./
+COPY service_db_api ./service_db_api
+COPY service_hub ./service_hub
+# What every part of Airflow reads at its start, and what the triggerer imports to watch the topics
+COPY service_hub/airflow/config/*.py /opt/airflow/config/
+# Everything that isn't a secret is here, so a part started with a command of its own has it too. No fernet key: Airflow's
+# database holds no secrets of the hub's, and keys that Airflow made up would differ between containers. The two timeouts:
+# a task cut off by a restart is given up after a minute, not five, and tried again. Until then its DAG starts no other run
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    AIRFLOW__CORE__FERNET_KEY= \
+    HUB_DBT_TARGET=/tmp/hub-dbt/target \
+    DBT_TARGET_PATH=/tmp/hub-dbt/target \
+    DBT_LOG_PATH=/tmp/hub-dbt/logs \
+    AIRFLOW__CORE__EXECUTOR=LocalExecutor \
+    AIRFLOW__CORE__LOAD_EXAMPLES=false \
+    AIRFLOW__CORE__DAGS_FOLDER=/opt/app/service_hub/airflow/dags \
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=false \
+    AIRFLOW__CORE__PARALLELISM=4 \
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS=admin:admin \
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE=/tmp/hub-airflow/passwords.json \
+    AIRFLOW__API__WORKERS=1 \
+    AIRFLOW__DAG_PROCESSOR__PARSING_PROCESSES=1 \
+    AIRFLOW__DAG_PROCESSOR__MIN_FILE_PROCESS_INTERVAL=60 \
+    AIRFLOW__SCHEDULER__TASK_INSTANCE_HEARTBEAT_TIMEOUT=60 \
+    AIRFLOW__SCHEDULER__ORPHANED_TASKS_CHECK_INTERVAL=60 \
+    AIRFLOW__USAGE_DATA_COLLECTION__ENABLED=false
+USER airflow
+EXPOSE 8080
+ENTRYPOINT ["/usr/bin/dumb-init", "--", "python", "/opt/app/service_hub/airflow/start.py"]
+# Or one part: api-server, scheduler, dag-processor, triggerer (and `init` once, before them)
+CMD ["all"]
 
 FROM base AS combined
 COPY service_db_api/requirements.txt ./service_db_api/requirements.txt

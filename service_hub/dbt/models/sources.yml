@@ -1,0 +1,7 @@
+version: 2
+sources:
+  - name: hub
+    schema: hub
+    tables:
+      - name: fhir_resources
+      - name: records

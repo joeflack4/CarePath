@@ -109,6 +109,21 @@ A secret may come from a file in `SECRETS_DIR`, as for the other services.
 Only the API needs `HUB_APP_KEY`. A database with its own certificate authority (RDS) names it with `sslrootcert` in the URL. The API runs as
 `uvicorn service_hub.main:app`. MLLP listens on 127.0.0.1 only, as the lab feed's does. **Settings of the app:** `HUB_URL`, `HUB_APP_KEY`, and the limits in `config.yaml`.
 
+## Airflow and dbt
+
+- **What starts a topic's DAG:** an asset watched by the Kafka provider's `KafkaSharedStreamTrigger` (a consumer group `airflow-watch-<kind>`), which commits an
+  offset only after Airflow has stored the event. `common.messaging`'s `MessageQueueTrigger` was tried first: it ends after each message and is started again,
+  here about once in ten seconds, so a large file kept its DAG starting empty runs for a long time. Airflow 3.4 makes one run for each event unless a DAG
+  asks for batching, which these do. Every 10 minutes each DAG also runs anyway, and takes up what a failed run left.
+- **A run with nothing to take** skips the rest after `consume`. `finish` closes the run in `hub.runs`; a task `failed` does it, with `--failed`, when a step didn't work.
+- **`data_checks`:** `dbt build`, where failed tests are findings and skip the tables after them; `quarantine`; then `dbt run` and `dbt test`, which must pass
+  (only `dbt test`'s results are kept as round 2). If something bad was loaded between the two, it quarantines once more.
+- **dbt** runs through `service_hub/dbt/run.py`, which makes its connection from `HUB_DATABASE_URL`. Both images of Airflow's parts and the steps use one `HUB_DBT_TARGET`.
+- **Airflow's settings:** its own `AIRFLOW__...` variables, or `HUB_AIRFLOW_DATABASE_URL`, `HUB_AIRFLOW_JWT_SECRET`, `HUB_AIRFLOW_FERNET_KEY` and `HUB_AIRFLOW_PASSWORD`
+  (the page's user is `admin`; no password is needed only with `SIMPLE_AUTH_MANAGER_ALL_ADMINS`). The one-container `all` makes up a JWT secret if none is given.
+- **On one computer:** `docker-compose.hub.yml`, or `docker-compose.hub-single.yml` for the one-instance shape; `scripts/hub_check.py` checks either from end to end.
+  MLLP is passed on to the computer's own port 2576 by a small container, since the hub listens for it on its loopback only.
+
 ## Where it runs
 
 A third key in `deploy/targets.json`, `runs_on.ingestion`: `cloudrun` or `eks`. And `ingestion.enabled`, which is false everywhere at first.

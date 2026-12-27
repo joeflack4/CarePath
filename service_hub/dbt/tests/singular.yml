@@ -1,0 +1,8 @@
+version: 2
+data_tests:
+  - name: claim_total_is_sum_of_lines
+    description: "Every claim's total is the sum of its lines"
+  - name: claim_has_active_coverage
+    description: "Every claim's patient has active coverage from that payer on the day of service"
+    config:
+      severity: warn

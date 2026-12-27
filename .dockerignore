@@ -15,6 +15,7 @@ docs/media/user-guide/*.gif
 !service_chat
 !service_combined
 !service_db_api
+!service_hub
 **/node_modules
 **/dist
 **/__pycache__
@@ -24,3 +25,5 @@ service_chat/models
 frontend_chat/tests
 frontend_chat/test-results
 frontend_chat/playwright-report
+service_hub/dbt/target
+service_hub/dbt/logs

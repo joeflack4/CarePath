@@ -1,0 +1,128 @@
+# The words of each test are shown on the page, and to the person whose record it rejects
+version: 2
+models:
+  - name: stg_patients
+    columns:
+      - name: patient_key
+        data_tests:
+          - filled:
+              name: patient_has_a_key
+              description: "Every patient has a key"
+          - one_of_a_kind:
+              name: patient_key_is_unique
+              description: "No patient is stored twice"
+  - name: stg_coverages
+    columns:
+      - name: coverage_key
+        data_tests:
+          - one_of_a_kind:
+              name: coverage_key_is_unique
+              description: "No coverage is stored twice"
+      - name: mrn
+        data_tests:
+          - filled:
+              name: coverage_names_a_patient
+              description: "Every coverage names a patient"
+          - known_patient:
+              name: coverage_has_a_known_patient
+              description: "Every coverage has a known patient"
+      - name: payer_id
+        data_tests:
+          - filled:
+              name: coverage_names_a_payer
+              description: "Every coverage names a payer"
+      - name: member_id
+        data_tests:
+          - filled:
+              name: coverage_has_a_member_id
+              description: "Every coverage has a member id"
+      - name: start_date
+        data_tests:
+          - filled:
+              name: coverage_has_a_start_date
+              description: "Every coverage has a day that it starts"
+          - not_in_future:
+              name: coverage_not_in_future
+              description: "No coverage starts in the future"
+  - name: stg_claims
+    columns:
+      - name: claim_key
+        data_tests:
+          - one_of_a_kind:
+              name: claim_key_is_unique
+              description: "No claim is stored twice"
+      - name: claim_number
+        data_tests:
+          - filled:
+              name: claim_has_a_number
+              description: "Every claim has a claim number"
+      - name: status
+        data_tests:
+          - one_of:
+              name: claim_status_is_known
+              description: "Every claim is either active or cancelled"
+              arguments:
+                values: ["active", "cancelled"]
+      - name: mrn
+        data_tests:
+          - filled:
+              name: claim_names_a_patient
+              description: "Every claim names a patient"
+          - known_patient:
+              name: claim_has_a_known_patient
+              description: "Every claim has a known patient"
+      - name: payer_id
+        data_tests:
+          - filled:
+              name: claim_names_a_payer
+              description: "Every claim names a payer"
+      - name: service_start
+        data_tests:
+          - filled:
+              name: claim_has_a_service_date
+              description: "Every claim has a day of service"
+          - not_in_future:
+              name: claim_not_in_future
+              description: "No claim is for a day in the future"
+  - name: stg_claim_lines
+    columns:
+      - name: line_key
+        data_tests:
+          - one_of_a_kind:
+              name: claim_line_is_unique
+              description: "No claim has two lines with the same number"
+      - name: claim_key
+        data_tests:
+          - filled:
+              name: claim_line_has_a_claim
+              description: "Every claim line belongs to a claim"
+      - name: amount
+        data_tests:
+          - filled:
+              name: claim_line_has_an_amount
+              description: "Every claim line has an amount"
+  - name: stg_lab_results
+    columns:
+      - name: result_key
+        data_tests:
+          - one_of_a_kind:
+              name: result_key_is_unique
+              description: "No lab result is stored twice"
+      - name: mrn
+        data_tests:
+          - filled:
+              name: result_names_a_patient
+              description: "Every lab result names a patient"
+          - known_patient:
+              name: result_has_a_known_patient
+              description: "Every lab result has a known patient"
+      - name: loinc_code
+        data_tests:
+          - filled:
+              name: result_has_a_code
+              description: "Every lab result says which test it is"
+      - name: result_date
+        data_tests:
+          - not_in_future:
+              name: result_not_in_future
+              description: "No lab result is dated in the future"

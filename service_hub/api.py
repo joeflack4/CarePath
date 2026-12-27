@@ -317,7 +317,8 @@ def create_app(settings: Optional[Settings] = None, broker: Any = None, backgrou
 
         topics = (await cached("topics", sizes) if parts["kafka"]
                   else [{"name": n, "kind": k, "messages": 0, "waiting": 0} for k, n in kafka.TOPICS.items()])
-        runs = await pool.fetch("SELECT id, dag, kind, status, started_at, finished_at, counts, step FROM hub.runs ORDER BY started_at DESC LIMIT 15")
+        runs = await pool.fetch("SELECT id, dag, kind, status, started_at, finished_at, counts, step FROM hub.runs WHERE status <> 'success' OR counts <> '{}' "
+                                "ORDER BY started_at DESC LIMIT 15")
         tests = await pool.fetch(
             "WITH latest AS (SELECT run_id, round FROM hub.checks ORDER BY at DESC, round DESC LIMIT 1) "
             "SELECT c.name, c.words, c.status, c.failures, c.at, coalesce(first.failures, 0) AS found "

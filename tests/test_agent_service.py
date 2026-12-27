@@ -805,6 +805,10 @@ def test_the_check_notices_a_scripted_case_that_ends_wrong(app_with_service, che
         assert check_agents(client) == 1 and "didn't end right" in capsys.readouterr().out
 
 
-def test_the_check_notices_an_app_without_its_service(combined_client, check_agents, capsys):
+def test_the_check_notices_an_app_without_its_service(combined_client, check_agents, capsys, monkeypatch, tmp_path):
     assert check_agents(combined_client) == 1 and "uses its own loop" in capsys.readouterr().out
-    assert check_agents(combined_client, "aws") == 0 and "no agent service to check" in capsys.readouterr().out
+    # A deployment that never had one
+    (tmp_path / "deploy").mkdir()
+    (tmp_path / "deploy" / "targets.json").write_text('{"plain": {"enabled": true}}')
+    monkeypatch.setattr("scripts.check_agents.ROOT", tmp_path)
+    assert check_agents(combined_client, "plain") == 0 and "no agent service to check" in capsys.readouterr().out

@@ -2,9 +2,11 @@
 // Each gets `patient` ({mrn, name, age}: the signed-in patient, or the one the admin chose) and the address's options.
 // `adminOnly` hides a page from patients. `noPatient` is for a page that isn't about one patient.
 // `needsHelp` is for a page of the help assistant, which is there only where the assistant is.
+// `needsHub` is for the data hub's page, which is there only where there is a hub.
 import AgentsPage from './agents/AgentsPage';
 import LabFeed from './components/LabFeed';
 import { HelpDeskPage, HelpPage } from './help/HelpPages';
+import HubPage from './hub/HubPage';
 import InboxPage from './inbox/InboxPage';
 import LimitsPage from './limits/LimitsPage';
 import ChartsPage from './components/ChartsPage';
@@ -33,6 +35,7 @@ export const PAGES = [
     <InboxPage key={patient.mrn} admin={admin} mrn={patient.mrn} name={patient.name} unread={unread} onRead={onRead} />
   ) },
   { id: 'agents', label: 'Agents', adminOnly: true, noPatient: true, render: ({ sub }) => <AgentsPage path={sub} /> },
+  { id: 'hub', label: 'Data hub', adminOnly: true, noPatient: true, needsHub: true, render: ({ sub }) => <HubPage path={sub} /> },
   { id: 'limits', label: 'Limits', adminOnly: true, noPatient: true, render: () => <LimitsPage /> },
   { id: 'help', label: 'Help', needsHelp: true, noPatient: true, render: ({ sub }) => <HelpPage path={sub} /> },
   { id: 'helpdesk', label: 'Help desk', needsHelp: true, adminOnly: true, noPatient: true, render: () => <HelpDeskPage /> },

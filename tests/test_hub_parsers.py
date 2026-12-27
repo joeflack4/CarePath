@@ -215,3 +215,52 @@ def test_memory_kafka_keeps_offsets():
     batch.commit()
     assert not broker.take("intake.hl7", "g").messages and broker.size("intake.hl7", "g") == (2, 0)
     assert [m.value for m in broker.newest("intake.hl7", 5, "ws:a")] == [b"1"]
+
+
+def refused(kind, text, *limits):
+    started = time.monotonic()
+    with pytest.raises(intake.IntakeError) as error:
+        intake.split(kind, text, *(limits or (200,)))
+    assert time.monotonic() - started < 2
+    return error.value.status, str(error.value)
+
+
+def test_cutting_stops_at_the_first_record_too_many():
+    header = "member_id,payer_id," + "x" * 1900
+    assert refused("eligibility", header + "\n" + "1\n" * 60_000) == (413, "A file can have at most 200 records")
+    assert refused("hl7", "MSH|\n" * 40_000)[0] == 413
+    one = records_of("claim")[0].split("\n")
+    transaction = "\n".join(one[2:-2])
+    assert refused("claim", "\n".join([*one[:2], *[transaction] * 201, *one[-2:]]))[0] == 413
+    assert refused("claim", (records_of("claim")[0] + "\n") * 201)[0] == 413
+
+
+def test_a_long_header_or_envelope_is_refused_before_it_is_copied():
+    assert refused("eligibility", "member_id,payer_id," + "x" * 2000 + "\n1,2")[0] == 422
+    text = records_of("claim")[0]
+    for segment in ("GS*HC*", "GE*1*", "IEA*1*"):
+        status, words = refused("claim", text.replace(segment, segment + "x" * 2000 + "*", 1))
+        assert status == 422 and "envelope" in words
+
+
+def test_all_records_together_have_a_limit():
+    header = "member_id,payer_id," + "x" * 1900
+    text = header + "\n" + "1\n" * 200
+    assert len(intake.split("eligibility", text, 200)) == 200  # 385,000 bytes
+    assert refused("eligibility", text, 200, 100_000) == (413, "The file's records are too large together")
+    assert refused("hl7", "MSH|" + "é" * 40, 5, 60)[0] == 413  # Bytes, not characters
+    name, sample = samples.sample("eligibility", "good")
+    assert len(intake.split("eligibility", sample, 200, 3 * len(sample.encode()))) == 7
+
+
+def test_a_look_at_a_topic_keeps_only_its_own_newest_messages(monkeypatch):
+    from datetime import datetime, timezone
+
+    monkeypatch.setattr(kafka, "HELD_BYTES", 100)
+    look = kafka.Newest("ws:")
+    for offset in range(20):
+        at = datetime(2026, 1, 1, 0, offset, tzinfo=timezone.utc)
+        look.add(kafka.Message(0, offset, at, "ws:a", b"x" * 30))
+        look.add(kafka.Message(1, offset, at, "other:a", b"x" * 1000))
+    assert look.held == 90 and [m.offset for m in look.newest(10)] == [19, 18, 17]
+    assert kafka.SCAN <= 200

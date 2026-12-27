@@ -1,5 +1,6 @@
 """The data hub's API and MLLP listener. Runs only when TEST_POSTGRES_URL is set."""
 import asyncio
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -171,3 +172,54 @@ def test_mllp_says_aa_only_when_kafka_has_it(hub):  # noqa: F811
     hub.broker.up = True
     hub.process("hl7")
     assert hub.query("SELECT count(*) FROM hub.records WHERE status = 'loaded'")[0][0] == 1
+
+
+def test_a_busy_workspace_answers_429_and_holds_no_connection(hub, client, monkeypatch):  # noqa: F811
+    old = rejected_claim(hub, client)
+
+    async def while_held(pool):
+        async with pool.acquire() as connection, connection.transaction():
+            await records.lock_workspace(connection, WORKSPACE)
+            with ThreadPoolExecutor(12) as many:  # More than the API's pool has connections
+                jobs = [many.submit(client.post, "/v1/samples", json={"kind": "claim", "what": "good"}) for _ in range(10)]
+                jobs.append(many.submit(client.post, f"/v1/records/{old}/replay", json={"raw": claim()}))
+                seen = many.submit(client.get, "/v1/records")
+                return await asyncio.to_thread(lambda: ([job.result() for job in jobs], seen.result()))
+
+    started = time.monotonic()
+    answers, listing = hub.run(while_held)
+    assert [a.status_code for a in answers] == [429] * 11 and listing.status_code == 200 and time.monotonic() - started < 10
+    assert answers[0].json() == {"detail": "Another file of yours is still being stored. Try again in a moment"}
+    send(client, "claim")
+
+
+def test_a_short_wait_for_the_lock_is_not_an_error(hub, client):  # noqa: F811
+    async def held_briefly(pool):
+        async with pool.acquire() as connection, connection.transaction():
+            await records.lock_workspace(connection, WORKSPACE)
+            job = one.submit(send, client, "claim")
+            await asyncio.sleep(0.3)
+        return job
+
+    with ThreadPoolExecutor(1) as one:
+        assert hub.run(held_briefly).result()["records"]
+
+
+def test_reads_of_kafka_are_few_at_once_and_the_overviews_are_kept(hub, client, monkeypatch):  # noqa: F811
+    running, most, calls = [], [], []
+    size, newest = hub.broker.size, hub.broker.newest
+
+    def slow(call, *values):
+        running.append(1)
+        most.append(len(running))
+        calls.append(call.__name__)
+        time.sleep(0.05)
+        running.pop()
+        return call(*values)
+
+    monkeypatch.setattr(hub.broker, "size", lambda *values: slow(size, *values))
+    monkeypatch.setattr(hub.broker, "newest", lambda *values: slow(newest, *values))
+    paths = ["/v1/overview"] * 8 + ["/v1/topics/intake.claims/messages"] * 8
+    with ThreadPoolExecutor(16) as many:
+        assert {a.status_code for a in many.map(client.get, paths)} == {200}
+    assert max(most) <= 2 and calls.count("size") == 3 and calls.count("newest") == 8

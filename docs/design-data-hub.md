@@ -120,6 +120,12 @@ A third key in `deploy/targets.json`, `runs_on.ingestion`: `cloudrun` or `eks`. 
 | After a pause | Kafka and Airflow start empty, in about a minute. What was accepted is in Neon, and is queued again | Always on |
 | Who may call it | Only CarePath's own Google identity, and the key | Only the app's pod, and the key |
 
+## Against misuse
+
+- **Size:** a file is at most 200 kB and 200 records, its header or envelope 2,000 characters, and all of its records together three times the file's limit. All checked while it's being cut.
+- **Money:** on Cloud Run the app counts how long the hub's instance is up, its idle time included. After 60 minutes in a day, or 30 for one visitor, it stops calling it until the next day.
+- **Fair use:** limits for files and reads for each address, and one stored file at a time for each workspace (429 when it's busy). Kafka drops its oldest messages before its disk is full.
+
 ## Limits
 
 - X12-style: one claim with its lines for each transaction, professional claims only. No 835, 270 or 999 files, and no real payer rules.

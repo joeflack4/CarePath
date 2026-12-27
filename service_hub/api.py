@@ -29,6 +29,8 @@ from service_hub.settings import MIN_KEY, Settings
 logger = logging.getLogger(__name__)
 Kind = Literal["hl7", "eligibility", "claim"]
 PUBLISH_EVERY, CLEAN_EVERY = 5.0, 600.0  # Seconds
+LOOKS_AT_ONCE = 2  # Calls that read from Kafka
+CACHE_SECONDS = 2.0  # For what the overview asks of Kafka and Airflow
 WORKSPACE = re.compile(rb"[A-Za-z0-9]{32,64}")
 
 COLUMNS = (
@@ -142,6 +144,23 @@ def create_app(settings: Optional[Settings] = None, broker: Any = None, backgrou
     if len(settings.HUB_APP_KEY) < MIN_KEY:
         raise ValueError(f"HUB_APP_KEY needs at least {MIN_KEY} characters")
     broker = broker or kafka.Kafka(settings.HUB_KAFKA)
+    looking = asyncio.Semaphore(LOOKS_AT_ONCE)
+    cache: Dict[str, tuple] = {}
+    caching: Dict[str, asyncio.Lock] = {}
+
+    async def look(call, *values) -> Any:
+        """A read of Kafka, in a thread. Only a few at a time, so that many visitors can't tie up the hub."""
+        async with looking:
+            return await asyncio.to_thread(call, *values)
+
+    async def cached(name: str, make) -> Any:
+        """What `make` gave in the last CACHE_SECONDS. Many who ask at once get one call."""
+        loop = asyncio.get_running_loop()
+        async with caching.setdefault(name, asyncio.Lock()):
+            if name not in cache or loop.time() - cache[name][0] >= CACHE_SECONDS:
+                value = await make()
+                cache[name] = (loop.time(), value)
+            return cache[name][1]
 
     async def keep_going(pool: asyncpg.Pool) -> None:
         """Make the topics, publish what's waiting, and delete what nobody uses."""
@@ -224,8 +243,11 @@ def create_app(settings: Optional[Settings] = None, broker: Any = None, backgrou
                 pass
             return False
 
-        found = await asyncio.gather(database(), asyncio.to_thread(broker.ready), airflow())
+        found = await asyncio.gather(database(), look(broker.ready), airflow())
         return dict(zip(("database", "kafka", "airflow"), map(bool, found)))
+
+    async def ready_now(pool: asyncpg.Pool) -> Dict[str, bool]:
+        return await cached("ready", lambda: ready_parts(pool))
 
     @app.get("/api/health")
     async def health():
@@ -233,17 +255,16 @@ def create_app(settings: Optional[Settings] = None, broker: Any = None, backgrou
 
     @app.get("/api/ready")
     async def ready(request: Request):
-        return await ready_parts(request.app.state.pool)
+        return await ready_now(request.app.state.pool)
 
     async def accept(request: Request, kind: str, name: str, origin: str, text: str) -> JSONResponse:
         pool, who = request.app.state.pool, Who(request)
         if len(text.encode("utf-8", "replace")) > settings.HUB_MAX_FILE_BYTES:
             raise HTTPException(413, f"A file can be at most {settings.HUB_MAX_FILE_BYTES:,} bytes")
-        pieces = intake.split(kind, text, settings.HUB_MAX_RECORDS_PER_FILE)
+        pieces = intake.split(kind, text, settings.HUB_MAX_RECORDS_PER_FILE, 3 * settings.HUB_MAX_FILE_BYTES)
         name = "".join(c for c in name if c.isprintable() and c != "\ufffd")[:200] or "file"
-        async with pool.acquire() as connection, connection.transaction():
-            stored = await records.add_file(connection, who.workspace, kind, name, origin, text, pieces, "hub",
-                                            settings.HUB_MAX_RECORDS_PER_WORKSPACE)
+        stored = await records.locked(pool, who.workspace, lambda connection: records.add_file(
+            connection, who.workspace, kind, name, origin, text, pieces, "hub", settings.HUB_MAX_RECORDS_PER_WORKSPACE))
         try:
             await records.publish(pool, broker, stored["records"])
         except Exception as error:  # What's stored is published later
@@ -284,13 +305,18 @@ def create_app(settings: Optional[Settings] = None, broker: Any = None, backgrou
 
         async def topic(kind: str, name: str) -> Dict[str, Any]:
             try:
-                messages, waiting = await asyncio.to_thread(broker.size, name, f"hub-{kind}")
+                messages, waiting = await look(broker.size, name, f"hub-{kind}")
             except Exception:
                 messages = waiting = 0
             return {"name": name, "kind": kind, "messages": messages, "waiting": waiting}
 
-        parts = await ready_parts(pool)
-        topics = [await topic(k, n) if parts["kafka"] else {"name": n, "kind": k, "messages": 0, "waiting": 0} for k, n in kafka.TOPICS.items()]
+        parts = await ready_now(pool)
+
+        async def sizes() -> list:
+            return [await topic(k, n) for k, n in kafka.TOPICS.items()]
+
+        topics = (await cached("topics", sizes) if parts["kafka"]
+                  else [{"name": n, "kind": k, "messages": 0, "waiting": 0} for k, n in kafka.TOPICS.items()])
         runs = await pool.fetch("SELECT id, dag, kind, status, started_at, finished_at, counts, step FROM hub.runs ORDER BY started_at DESC LIMIT 15")
         tests = await pool.fetch(
             "WITH latest AS (SELECT run_id, round FROM hub.checks ORDER BY at DESC, round DESC LIMIT 1) "
@@ -351,8 +377,8 @@ def create_app(settings: Optional[Settings] = None, broker: Any = None, backgrou
         if len(raw.encode()) > settings.HUB_MAX_FILE_BYTES or len(raw) > intake.MAX_RECORD_CHARS:
             raise HTTPException(413, "That's too large")
         new = uuid.uuid4()
-        async with pool.acquire() as connection, connection.transaction():
-            await records.lock_workspace(connection, who.workspace)
+
+        async def again(connection: asyncpg.Connection) -> bool:
             old = await connection.fetchrow(
                 "UPDATE hub.records SET status = 'replayed', updated_at = now() WHERE id = $1 AND workspace = $2 AND status = 'rejected' "
                 "RETURNING kind, file_id, line, attempt", record_id, who.workspace)
@@ -371,6 +397,9 @@ def create_app(settings: Optional[Settings] = None, broker: Any = None, backgrou
                 await event(connection, new, "edited", who.name, {"replay_of": str(record_id)})
                 await event(connection, new, "received", who.name)
                 await records.trim(connection, who.workspace, settings.HUB_MAX_RECORDS_PER_WORKSPACE)
+            return bool(old)
+
+        old = await records.locked(pool, who.workspace, again)
         if not old:
             raise await not_rejected(pool, record_id, who.workspace)
         try:
@@ -399,7 +428,7 @@ def create_app(settings: Optional[Settings] = None, broker: Any = None, backgrou
             raise HTTPException(404, "There is no such topic")
         workspace = Who(request).workspace
         try:
-            found = await asyncio.to_thread(broker.newest, name, limit, f"{workspace}:")
+            found = await look(broker.newest, name, limit, f"{workspace}:")
         except Exception:
             raise HTTPException(503, "Kafka can't be reached") from None
         shown = []

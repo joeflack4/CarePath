@@ -324,3 +324,17 @@ def test_what_kafka_did_not_take_is_published_later_and_again_after_a_restart(hu
     hub.run(lambda pool: records.publish_waiting(pool, hub.broker))
     hub.process("claim")
     assert hub.statuses(ids) == ["loaded"]
+
+
+def test_making_room_undoes_many_records_at_once(hub):
+    """The oldest go: what a newer record also gave stays, a patient whose data stays is kept, and the rest is deleted."""
+    first = hub.load("eligibility", eligibility_row(), eligibility_row(member="M9", mrn="MRN5001"))
+    two = hub.load("eligibility", eligibility_row(plan="Plan B"))[0]
+    hub.load("eligibility", eligibility_row(member="M3", mrn="MRN1001", first="Changed", born="2019-03-14"))
+    hub.load("claim", claim(mrn="MRN5001"))
+    hub.load("claim", claim(), most=2)  # Only the claim before it and this one stay
+    assert not hub.query("SELECT 1 FROM hub.records WHERE id = ANY($1::uuid[])", [*first, two])
+    patients = hub.resources("Patient")
+    assert not hub.resources("Coverage") and "MRN5000" not in patients and patients["MRN5001"]["record_id"] is None
+    assert patients["MRN1001"]["record_id"] is None and patients["MRN1001"]["resource"]["name"][0]["given"] == ["Mateo"]
+    assert len(hub.resources("Claim")) == 2

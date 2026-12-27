@@ -36,6 +36,8 @@ os.environ.update(
     ENABLE_VECTOR_CONTEXT="false",
     VECTOR_DATABASE_URL="",
     ENABLE_CHAT_TOOLS="false",
+    GUIDE_SERVICE_URL="",
+    GUIDE_APP_KEY="",
 )
 
 import pytest  # noqa: E402

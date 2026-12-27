@@ -1,9 +1,10 @@
 // The page's address: /#<page>, then for the admin the patient, such as /#labs/MRN1001?show=everyone.
-// The admin's Agents page has pages of its own instead, such as /#agents/try, so has the Data hub: /#hub/record/<id>, and Help: /#help/<article>/<heading>.
+// The admin's Agents page has pages of its own instead, such as /#agents/try, so has the Data hub: /#hub/record/<id>, Guidelines:
+// /#guidelines/documents, and Help: /#help/<article>/<heading>.
 export const OUTSIDE = 'outside'; // A record from the public SMART sandbox, on the Charts page only
 
-const PAGE_IDS = ['home', 'chat', 'labs', 'charts', 'inbox', 'agents', 'hub', 'limits', 'help', 'helpdesk'];
-const OWN_PAGES = ['agents', 'hub', 'help']; // What follows their name is theirs
+const PAGE_IDS = ['home', 'chat', 'labs', 'charts', 'inbox', 'agents', 'hub', 'guidelines', 'limits', 'help', 'helpdesk'];
+const OWN_PAGES = ['agents', 'hub', 'guidelines', 'help']; // What follows their name is theirs
 const OLD_PAGES = { patient: 'home', history: 'chat', feed: 'labs' };
 
 /** Open a page of the app, such as "chat" or "home/MRN1001". */

@@ -27,7 +27,7 @@ for (const [screen, viewport] of [['a computer', { width: 1280, height: 720 }], 
       await expect(tab(page, 'Agents')).toHaveCount(0)
 
       await tab(page, 'Chat').click()
-      await page.getByLabel('Your Question').fill('What were my latest lab results?')
+      await page.getByRole('textbox', { name: 'Your Question' }).fill('What were my latest lab results?')
       await page.getByRole('button', { name: 'Submit' }).click()
       await expect(page.getByTestId('answer')).toBeVisible()
       await expect(page.getByTestId('answer')).not.toBeEmpty()

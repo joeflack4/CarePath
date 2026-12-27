@@ -3,6 +3,7 @@ name: CI
 
 on:
   pull_request:
+    paths-ignore: ["**.md"]  # A PR with only Markdown starts nothing. Before a deploy, all of this runs anyway
   workflow_call:
 
 permissions:

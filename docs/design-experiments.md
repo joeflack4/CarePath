@@ -320,6 +320,7 @@ Nothing is written to the database.
   numbers can't be compared. What they say is in [design-agents.md](design-agents.md#the-lab-review-agent).
 - `agent-runs-bedrock.json` and `agent-runs-huggingface-2026-12-26.json` compare the agent's model with one on Amazon Bedrock, which the live app doesn't use. Their numbers are in
   [design-agent-on-aws.md](design-agent-on-aws.md#the-same-cases-on-both).
+- `guideline-search-2026-12-27.json` is about the guideline search, not the chat or the agents. Its numbers are in [design-guidelines.md](design-guidelines.md#evaluation).
 - `chat-answers-2026-12-24-second-model.json`, `chat-scope-2026-12-24-second-model.json` and `agent-runs-2026-12-24-second-model.json` compare models that aren't in
   use. Their numbers are in [models.md](models.md#the-second-model).
 - `chat-scope-2026-12-22.json` was taken while the check of each question was being written, on the examples that it was

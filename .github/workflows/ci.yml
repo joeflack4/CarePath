@@ -53,6 +53,7 @@ jobs:
       # What the images install. If a hole has no fix yet: --ignore-vuln ID, with the reason and a date here
       - run: pipx run pip-audit==2.10.1 -r service_chat/requirements.txt -r service_chat/requirements-vector.txt -r service_chat/requirements-mcp.txt -r service_db_api/requirements.txt
       - run: pipx run pip-audit==2.10.1 -r service_agents/requirements.txt
+      - run: pipx run pip-audit==2.10.1 -r service_guidelines/requirements.txt
       # The data hub: its API and steps, dbt (an environment of its own in Airflow's image), and what it adds to Airflow's image
       - run: pipx run pip-audit==2.10.1 -r service_hub/requirements.txt
       - run: pipx run pip-audit==2.10.1 -r service_hub/requirements.txt -r service_hub/dbt/requirements.txt
@@ -158,6 +159,46 @@ jobs:
         run: python3 scripts/hub_check.py  # The standard library is all it needs
       - if: failure()
         run: docker compose -f docker-compose.hub.yml logs --tail=200
+
+  # The guideline search as it's deployed: its image with Cloud Run's memory, a database, and a few made-up documents. On a pull
+  # request only when something that it's made of changed
+  guidelines:
+    name: Guideline search (image, pgvector)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          FILES='^(service_guidelines/|service_chat/(__init__|vector/)|carepath_common/|tests/data/guidelines/|scripts/load_guidelines\.py|Dockerfile|\.dockerignore|config\.yaml|\.github/workflows/ci\.yml)'
+          if [ -z "$BASE" ] || git diff --name-only "$BASE...HEAD" | grep -E "$FILES"; then echo "run=true" >> "$GITHUB_OUTPUT"
+          else echo "Nothing of the guideline search changed" | tee -a "$GITHUB_STEP_SUMMARY"; fi
+      - name: Load the documents and ask a question
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          docker build --target guidelines -t guidelines .
+          docker network create guide
+          docker run -d --name db --network guide -e POSTGRES_HOST_AUTH_METHOD=trust pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+          until docker exec db pg_isready -U postgres -h 127.0.0.1; do sleep 1; done
+          export KEY=only-for-this-job-0123456789abcdef0123
+          SETTINGS=(--network guide --memory 512m -e GUIDE_APP_KEY=$KEY -e "GUIDE_DATABASE_URL=postgresql://postgres@db/postgres?sslmode=disable")
+          docker run --rm "${SETTINGS[@]}" -v "$PWD/scripts:/app/scripts:ro" -v "$PWD/tests/data/guidelines:/app/data/guidelines:ro" guidelines python scripts/load_guidelines.py
+          docker run -d --name guidelines "${SETTINGS[@]}" -p 8020:8020 guidelines
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8020/api/health | jq -e '.documents > 0'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8020/v1/ask)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8020/mcp)" = 401
+          curl -fsS http://localhost:8020/v1/ask -H "Authorization: Bearer $KEY" -H 'X-Visitor: ci-visitor' -H 'Content-Type: application/json' \
+            -d '{"question": "What does Medicare cover?"}' | jq -e '(.trace | length > 2) and .model == "scripted"'
+          test "$(docker exec guidelines id -u)" != "0"
+      - if: failure()
+        run: docker logs guidelines
 
   aws-terraform:
     name: AWS Terraform

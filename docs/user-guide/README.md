@@ -24,7 +24,8 @@ the feature being used.
 6. [Inbox](inbox.md): messages about new results
 7. [What the admin can do](admin.md): choosing a patient, and everything else that only the admin has
 8. [Agents](agents.md): an AI agent that looks for missing lab results, and proof of what it really fixed (admin only)
-9. [Help](help.md): the robot that answers questions about the app, this guide in the app, and switching the robot off
+9. [Guidelines](guidelines.md): questions about preventive care guidelines and what Medicare covers, answered with the passages (admin only)
+10. [Help](help.md): the robot that answers questions about the app, this guide in the app, and switching the robot off
 
 ## Two ways to use it
 

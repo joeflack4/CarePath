@@ -1,0 +1,246 @@
+{
+ "id": "2d774f8f7cc0401c9860a1225d7ad528",
+ "question": "How does the age range for Medicare's lung cancer screening CT differ from the Task Force's recommendation?",
+ "answered": true,
+ "sentences": [
+  {
+   "text": "Medicare covers lung cancer screening with low-dose CT for beneficiaries aged 50 to 77 years.",
+   "passages": [
+    1
+   ]
+  },
+  {
+   "text": "The USPSTF recommends screening for adults aged 50 to 80 years.",
+   "passages": [
+    2
+   ]
+  },
+  {
+   "text": "So Medicare's upper age limit of 77 years is lower than the Task Force's 80 years.",
+   "passages": [
+    1,
+    2
+   ]
+  },
+  {
+   "text": "Both start at age 50.",
+   "passages": [
+    1,
+    2
+   ]
+  }
+ ],
+ "passages": [
+  {
+   "n": 1,
+   "id": "ncd-210.14:s2",
+   "document_id": "ncd-210.14",
+   "collection": "coverage",
+   "source": "CMS",
+   "number": "210.14",
+   "title": "Lung Cancer Screening with Low Dose Computed Tomography (LDCT)",
+   "section": "Indications and Limitations of Coverage: B. Nationally Covered Indications",
+   "text": "Effective for claims with dates of service on or after February 10, 2022, CMS has determined that the evidence is sufficient to cover, under Medicare Part B, a lung cancer screening counseling and shared decision-making visit, and for appropriate beneficiaries, annual screening for lung cancer with LDCT, as an additional preventive service benefit under the Medicare program, only if all of the following eligibility criteria are met.\n\nBeneficiary Eligibility Criteria\n\nBeneficiaries must meet all of the following eligibility criteria:\n\n- Age 50 - 77 years;\n- Asymptomatic (no signs or symptoms of lung cancer);\n- Tobacco smoking history of at least 20 pack-years (one pack-year = smoking one pack per day for one year; 1 pack =20 cigarettes);\n- Current smoker or one who has quit smoking within the last 15 years; and,\n- Receive an order for lung cancer screening with LDCT.\n\nCounseling and Shared Decision-Making Visit\n\nBefore the beneficiary's first lung cancer LDCT screening, the beneficiary must receive a counseling and shared decision-making visit that meets all of the following criteria, and is appropriately documented in the beneficiary's medical records:\n\n- Determination of beneficiary eligibility;\n- Shared decision-making, including the use of one or more decision aids;\n- Counseling on the importance of adherence to annual lung cancer LDCT screening, impact of comorbidities and ability or willingness to undergo diagnosis and treatment; and,\n- Counseling on the importance of maintaining cigarette smoking abstinence if former smoker; or the importance of smoking cessation if current smoker and, if appropriate, furnishing of information about tobacco cessation interventions.\n\nReading Radiologist Eligibility Criteria\n\nThe reading radiologist must have board certification or board eligibility with the American Board of Radiology or equivalent organization.\n\nRadiology Imaging Facility Eligibility Criteria\n\nLung cancer screening with LDCT must be furnished in a radiology imaging facility that utilizes a standardized lung nodule identification, classification, and reporting system.",
+   "url": "https://www.cms.gov/medicare-coverage-database/view/ncd.aspx?ncdid=364&ncdver=2#:~:text=Effective%20for%20claims%20with%20dates,following%20eligibility%20criteria%20are%20met.",
+   "published": "2022-02-10",
+   "version": "Version 2",
+   "retrieved": "2026-12-27",
+   "score": 0.0
+  },
+  {
+   "n": 2,
+   "id": "uspstf-lung-cancer-screening:1",
+   "document_id": "uspstf-lung-cancer-screening",
+   "collection": "guideline",
+   "source": "USPSTF",
+   "number": null,
+   "title": "Lung Cancer: Screening",
+   "section": "Clinician Summary",
+   "text": "What does the USPSTF recommend? | Adults aged 50 to 80 years who have a 20 pack-year smoking history and currently smoke or have quit within the past 15 years: - Screen for lung cancer with low-dose computed tomography (CT) every year. - Stop screening once a person has not smoked for 15 years or has a health problem that limits life expectancy or the ability to have lung surgery. Grade: B\nTo whom does this recommendation apply? | Adults aged 50 to 80 years who have a 20 pack-year smoking history and currently smoke or have quit within the past 15 years. (See below for definition of pack-year.)\nWhat’s new? | The USPSTF has revised the recommended ages and pack-years for lung cancer screening. It expanded the age range to 50 to 80 years (previously 55 to 80 years), and reduced the pack-year history to 20 pack-years of smoking (previously 30 pack-years).",
+   "url": "https://uspstf.ahrq.gov/uspstf/recommendation/lung-cancer-screening",
+   "published": "2021-03-09",
+   "version": "2021",
+   "retrieved": "2026-12-27",
+   "score": 0.026898
+  }
+ ],
+ "reason": null,
+ "trace": [
+  {
+   "node": "decide",
+   "seconds": 1.394,
+   "summary": "Look up with search_coverage, search_guidelines.",
+   "detail": {
+    "tools": [
+     "search_coverage",
+     "search_guidelines"
+    ]
+   }
+  },
+  {
+   "node": "look_up",
+   "seconds": 0.039,
+   "summary": "search_coverage found 5.",
+   "detail": {
+    "tool": "search_coverage",
+    "arguments": {
+     "query": "lung cancer screening CT age range Medicare coverage"
+    },
+    "found": [
+     {
+      "id": "ncd-210.14:3",
+      "title": "Lung Cancer Screening with Low Dose Computed Tomography (LDCT)",
+      "section": "Indications and Limitations of Coverage: B. Nationally Covered Indications",
+      "score": 0.027869
+     },
+     {
+      "id": "ncd-210.14:1",
+      "title": "Lung Cancer Screening with Low Dose Computed Tomography (LDCT)",
+      "section": "Item/Service Description: A. General",
+      "score": 0.026089
+     },
+     {
+      "id": "ncd-210.1:2",
+      "title": "Prostate Cancer Screening Tests",
+      "section": "Indications and Limitations of Coverage: A. General",
+      "score": 0.025783
+     },
+     {
+      "id": "ncd-210.14:4",
+      "title": "Lung Cancer Screening with Low Dose Computed Tomography (LDCT)",
+      "section": "Indications and Limitations of Coverage: B. Nationally Covered Indications",
+      "score": 0.025475
+     },
+     {
+      "id": "ncd-210.3:4",
+      "title": "Colorectal Cancer Screening Tests",
+      "section": "Indications and Limitations of Coverage: 1. Fecal Occult Blood Tests (FOBT) (effective January 1, 2004)",
+      "score": 0.024098
+     }
+    ]
+   }
+  },
+  {
+   "node": "look_up",
+   "seconds": 0.035,
+   "summary": "search_guidelines found 5.",
+   "detail": {
+    "tool": "search_guidelines",
+    "arguments": {
+     "query": "lung cancer screening low-dose CT age range recommendation"
+    },
+    "found": [
+     {
+      "id": "uspstf-lung-cancer-screening:3",
+      "title": "Lung Cancer: Screening",
+      "section": "Clinician Summary",
+      "score": 0.026984
+     },
+     {
+      "id": "uspstf-lung-cancer-screening:1",
+      "title": "Lung Cancer: Screening",
+      "section": "Clinician Summary",
+      "score": 0.026898
+     },
+     {
+      "id": "uspstf-lung-cancer-screening:14",
+      "title": "Lung Cancer: Screening",
+      "section": "Practice Considerations: Implementation of Lung Cancer Screening: Screening Eligibility, Screening Intervals, and Starting and Stopping Ages",
+      "score": 0.024718
+     },
+     {
+      "id": "uspstf-colorectal-cancer-screening:0",
+      "title": "Colorectal Cancer: Screening",
+      "section": "Recommendation Summary",
+      "score": 0.024448
+     },
+     {
+      "id": "uspstf-breast-cancer-screening:27",
+      "title": "Breast Cancer: Screening",
+      "section": "Practice Considerations: Suggestions for Practice Regarding the I Statement: Potential Preventable Burden",
+      "score": 0.02275
+     }
+    ]
+   }
+  },
+  {
+   "node": "decide",
+   "seconds": 1.223,
+   "summary": "Look up with read_section.",
+   "detail": {
+    "tools": [
+     "read_section"
+    ]
+   }
+  },
+  {
+   "node": "look_up",
+   "seconds": 0.006,
+   "summary": "read_section found 1.",
+   "detail": {
+    "tool": "read_section",
+    "arguments": {
+     "document": "ncd-210.14",
+     "position": 2
+    },
+    "found": [
+     {
+      "id": "ncd-210.14:s2",
+      "title": "Lung Cancer Screening with Low Dose Computed Tomography (LDCT)",
+      "section": "Indications and Limitations of Coverage: B. Nationally Covered Indications",
+      "score": 0.0
+     }
+    ]
+   }
+  },
+  {
+   "node": "decide",
+   "seconds": 0.862,
+   "summary": "Enough to answer.",
+   "detail": {
+    "tools": []
+   }
+  },
+  {
+   "node": "write",
+   "seconds": 0.587,
+   "summary": "Wrote from 9 passages.",
+   "detail": {
+    "passages": 9
+   }
+  },
+  {
+   "node": "check",
+   "seconds": 0.001,
+   "summary": "1 problems.",
+   "detail": {
+    "passed": false,
+    "problems": [
+     "Sentence 3: the number 3 is not in the passages that it names."
+    ]
+   }
+  },
+  {
+   "node": "write",
+   "seconds": 0.543,
+   "summary": "Wrote from 9 passages.",
+   "detail": {
+    "passages": 9
+   }
+  },
+  {
+   "node": "check",
+   "seconds": 0.001,
+   "summary": "Every sentence matches its passages.",
+   "detail": {
+    "passed": true,
+    "problems": []
+   }
+  }
+ ],
+ "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai",
+ "calls": 5,
+ "cost_usd": 0.000332,
+ "seconds": 4.713,
+ "notice": "This is a demo, not medical advice, and no agency endorses it. Check the source before you rely on an answer."
+}

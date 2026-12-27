@@ -1,6 +1,6 @@
 # Help
 
-[User guide](README.md) · Previous: [Agents](agents.md)
+[User guide](README.md) · Previous: [Guidelines](guidelines.md)
 
 Ask how to use the app, and get an answer from this guide, with links to the pages it came from. The robot and the Help page are
 there for patients and the admin. Where the help assistant isn't switched on for a copy of the app, neither is shown.

@@ -308,6 +308,19 @@ def test_its_image_is_built_first_and_off_closes_it(run):
     assert f"services update {GUIDELINES['service']}" in (run.folder / "calls").read_text()
 
 
+def test_switched_off_it_is_closed_and_not_only_forgotten(run, with_hub):
+    root = with_hub()
+    changed = json.loads((root / "deploy" / "targets.json").read_text())
+    changed["cloudrun"]["guidelines"]["enabled"] = False
+    (root / "deploy" / "targets.json").write_text(json.dumps(changed))
+    for action in ("guidelines", "off"):
+        (run.folder / "calls").unlink(missing_ok=True)
+        assert run.call(action, "cloudrun", cwd=root).returncode == 0
+        closed = [line for line in (run.folder / "calls").read_text().splitlines() if f"services update {GUIDELINES['service']}" in line]
+        assert len(closed) == 1 and "--ingress internal" in closed[0]
+    assert "GUIDE_SERVICE_URL" not in run("deploy", "cloudrun", cwd=root)[2]
+
+
 def test_a_target_without_it_deploys_none(run):
     done = run.call("guidelines", "staging")
     assert done.returncode == 0 and "no guideline search" in done.stdout and not list(run.folder.glob("*.args"))

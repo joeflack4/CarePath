@@ -130,6 +130,7 @@ service_db_api/        Data API: patients, encounters, claims, documents, chat l
   db/                  Data stores: MongoDB, Postgres and memory, behind one interface
 service_combined/      Everything as one service, for Cloud Run
 service_hub/           The data hub: files through Kafka, Airflow and dbt into FHIR and Postgres (see docs/design-data-hub.md)
+service_guidelines/    The guideline search: LangGraph, pgvector and MCP over public documents (see docs/design-guidelines.md)
 service_agents/        The agent service for AWS: a Temporal workflow runs each case (see docs/design-agent-on-aws.md)
 features/              Self-contained features (see docs/adding-a-feature.md)
   patient_record/      The shared FHIR record, and the patient page's API
@@ -137,6 +138,7 @@ features/              Self-contained features (see docs/adding-a-feature.md)
   fhir_server/         The record as read-only FHIR R4, behind a small SMART authorization server
   growth_chart/        A SMART app that reads the record and draws CDC growth curves
   data_hub/            The Data hub page's API, which passes calls on to service_hub/
+  guidelines/          The Guidelines page's API, which passes calls on to service_guidelines/
   agents/              The clinic service agent, lab review, their rules, and the recorded runs
   inbox/               A patient's messages, and passing a request on to the clinic
 carepath_common/       Web setup shared by the services
@@ -207,11 +209,12 @@ These depend on where a copy runs, or decide who gets in. Each is an environment
 |---|---|
 | Model and search | `BEDROCK_ROLE_ARN` (only for Bedrock from Cloud Run: the AWS role that the service's Google identity is exchanged for), `DEFAULT_LLM_MODE`, `ALLOWED_LLM_MODES`, `LLM_BACKEND`, `MODEL_CACHE_DIR`, `GGUF_N_THREADS`, `ENABLE_VECTOR_CONTEXT` (off everywhere; `VECTOR_TOP_K` and `VECTOR_TIMEOUT_SECONDS` are in `config.yaml`), `ENABLE_CHAT_TOOLS` (off everywhere; `CHAT_TOOL_MAX_STEPS`, `CHAT_TOOL_MAX_CALLS`, `CHAT_TOOL_SECONDS`, `CHAT_TOOL_ATTEMPT_SECONDS`, `CHAT_TOOL_RESULT_CHARACTERS` and `CHAT_TOOL_MAX_COST_USD` are in `config.yaml`) |
 | Data | `DATA_STORE`, `SYNTHETIC_DATA_DIR`, `MONGODB_DB_NAME`, `MONGODB_SEED_IF_EMPTY`, `MONGODB_REFRESH_DAYS`, `MONGODB_CHAT_LOG_DAYS`, `FALL_BACK_TO_MEMORY` |
-| Addresses and ports | `APP_URL`, `AGENT_SERVICE_URL`, `HUB_URL`, `DB_API_BASE_URL`, `CORS_ORIGINS`, `CHAT_API_PORT`, `API_PORT_DB_API`, `MLLP_PORT`, `FRONTEND_DIST` |
+| Addresses and ports | `APP_URL`, `AGENT_SERVICE_URL`, `HUB_URL`, `GUIDE_SERVICE_URL`, `DB_API_BASE_URL`, `CORS_ORIGINS`, `CHAT_API_PORT`, `API_PORT_DB_API`, `MLLP_PORT`, `FRONTEND_DIST` |
 | Access | `ENVIRONMENT`, `TRUST_X_FORWARDED_FOR`, `PAGE_IS_ELSEWHERE`, `EXPERIMENT_WORKFLOWS`, `EXPERIMENT_OPEN`, `MATCH_CHECK_WORKFLOWS` |
-| Secrets | `HF_API_TOKEN`, `TYPESAFE_API_KEY`, `AGENTS_DATABASE_URL`, `AGENT_SERVICE_APP_KEY`, `AGENT_SERVICE_PASS_KEY`, `HUB_APP_KEY`, `MONGODB_URI`, `VECTOR_DATABASE_URL`, `SERVICE_TOKEN`, `GATE_PASSWORD` |
+| Secrets | `HF_API_TOKEN`, `TYPESAFE_API_KEY`, `AGENTS_DATABASE_URL`, `AGENT_SERVICE_APP_KEY`, `AGENT_SERVICE_PASS_KEY`, `HUB_APP_KEY`, `GUIDE_APP_KEY`, `MONGODB_URI`, `VECTOR_DATABASE_URL`, `SERVICE_TOKEN`, `GATE_PASSWORD` |
 | The agent service with Temporal ([`service_agents/`](service_agents/config.py)) | `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TASK_QUEUE`, `AGENTS_TOOLS_URL`, `AGENTS_CLIENT`, `AGENTS_FILE`, `AGENTS_APPROVAL_HOURS`, `AGENTS_RETRY_SECONDS`, and its secrets `AGENTS_APP_KEY` and `AGENTS_PASS_KEY`. Its limits cost money, so ask Joe first: `AGENTS_USD_PER_RUN`, `AGENTS_MODEL_CALLS_PER_RUN`, `AGENTS_RUNS_PER_DAY`, `AGENTS_RUNS_PER_MINUTE` |
 | The data hub ([`service_hub/`](service_hub/settings.py), [design](docs/design-data-hub.md)) | `HUB_KAFKA`, `HUB_MLLP_PORT`, `HUB_KAFKA_KEEPS`, `HUB_AIRFLOW_URL`, `HUB_DBT_TARGET`, `HUB_MAX_RECORDS_PER_FILE`, `HUB_MAX_RECORDS_PER_WORKSPACE`, `HUB_KEEP_DAYS`, and its secrets `HUB_DATABASE_URL` and `HUB_APP_KEY`. The app's limits for it are in `config.yaml` |
+| The guideline search ([`service_guidelines/`](service_guidelines/settings.py), [design](docs/design-guidelines.md)) | `GUIDE_PUBLIC_URL`, `GUIDE_LLM_MODE`, `GUIDE_SCHEMA`, and its secrets `GUIDE_DATABASE_URL`, `GUIDE_APP_KEY` and `HF_API_TOKEN`. Its limits are in `config.yaml` |
 | Other | `LOG_LEVEL`, `TRACES`. `K_REVISION` is set by Cloud Run |
 
 And outside the app's settings:
@@ -245,6 +248,7 @@ Full API documentation with request/response examples:
 - **[The help assistant](docs/help-assistant.md)** - The robot that answers from the user guide: how the guide gets there, limits, cost, privacy
 - **[Design: experiments](docs/design-experiments.md)** - Tests of the chat on the live site: what a run is, how it's judged, its limits, and the API
 - **[Design: the data hub](docs/design-data-hub.md)** - HL7, CSV and X12-style files through Kafka, Airflow and dbt, and fixing what was rejected
+- **[Design: guideline and policy search](docs/design-guidelines.md)** - Questions over USPSTF, CDC and Medicare documents: the agent, the MCP server, limits, and the evaluation
 - **[Search by meaning](docs/design-search.md)** - What it searches, how to turn it on, and what was measured
 - **[Tools over MCP](docs/design-tools.md)** - What the model may look up, how one patient stays apart, limits, and what was measured
 - **[Databases](docs/databases.md)** - What MongoDB and Postgres are each used for, and why
@@ -269,5 +273,6 @@ Run `make help` for every command.
 - **Frontend:** React, Vite, Tailwind
 - **LLM:** DeepSeek V4.1 Flash (hosted by Hugging Face); optional local Qwen models
 - **Search by meaning (off):** Postgres with pgvector, bge-small-en-v1.5 with ONNX Runtime
+- **Guideline search:** LangGraph, Postgres with pgvector, FastAPI, MCP Python SDK, bge-small-en-v1.5 with ONNX Runtime
 - **Data hub:** Apache Kafka, Apache Airflow, dbt, FHIR R4, Postgres
 - **Infrastructure:** Docker, GitHub Actions, GCP Cloud Run, AWS EKS, Terraform

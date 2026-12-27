@@ -220,6 +220,29 @@ python scripts/setup_hub.py cloudrun
 
 Then set `"enabled": true` under `ingestion`, merge, and ask Joe before the deploy.
 
+## The guideline search
+
+The [guideline search](design-guidelines.md) is on for the live site only (`guidelines.enabled` in [`deploy/targets.json`](../deploy/targets.json)). The Deploy workflow runs
+`scripts/cloudrun.sh guidelines TARGET` before the app: it builds the `guidelines` image in Cloud Build ([`cloudbuild-guidelines.yaml`](../deploy/cloudbuild-guidelines.yaml)) and
+deploys one small service, with an identity of its own.
+
+- **Open to the internet,** because MCP clients can't sign in to Google. Every route but its health needs a key: the app's, or a personal one.
+- **What it can read:** its database user, which can use only the schema `guidelines`, its key and the Hugging Face token. Nothing about patients.
+- **Cost:** it's paid for only while it answers, inside Cloud Run's free allowance at its limits. The model calls are capped at `GUIDE_USD_PER_DAY`. **Money: ask Joe before raising any of them.**
+
+**Turning it on, once.** The account's owner makes the database user, the key and the identity (`--dry-run` shows what it would do), and then fills the database:
+
+```bash
+python scripts/setup_guidelines.py cloudrun
+```
+
+```bash
+GUIDE_DATABASE_URL="$(gcloud secrets versions access latest --secret carepath-guidelines-database-url)" python scripts/load_guidelines.py
+```
+
+The second one is also how new or changed documents reach the site: a deploy doesn't load them. **To switch it off,** set `enabled` to `false`, merge and deploy: the page is gone, and
+the service is closed to the internet, so personal keys stop working too.
+
 ## MongoDB and Postgres
 
 What is kept where, and how to switch each on or off: [databases.md](databases.md).

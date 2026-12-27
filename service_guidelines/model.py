@@ -12,9 +12,10 @@ ATTEMPT_SECONDS = 15.0  # For one try, so that a slow provider leaves time for a
 
 
 class ModelError(Exception):
-    """The model can't be reached or its answer can't be read. The message is fit to show. `maybe_charged`: the provider may bill it anyway."""
+    """The model can't be reached or its answer can't be read. The message is fit to show. `maybe_charged`: how many
+    tries a provider may bill all the same."""
 
-    def __init__(self, message: str, maybe_charged: bool = False):
+    def __init__(self, message: str, maybe_charged: int = 0):
         super().__init__(message)
         self.maybe_charged = maybe_charged
 
@@ -29,6 +30,7 @@ class Reply(NamedTuple):
     text: str
     calls: List[Call]
     cost_usd: float = 0.0
+    lost: int = 0  # Tries that got no answer in time, which a provider may bill all the same
 
 
 class Model(Protocol):
@@ -53,23 +55,24 @@ class HostedModel:
         body = {**self._extra, "messages": messages, "temperature": 0.1, "max_tokens": max_tokens}
         if tools:  # Without tools, it writes
             body.update(tools=tools, tool_choice="required")
-        response = await providers.ask(self._client, body, self._models, waits=(), attempt_seconds=ATTEMPT_SECONDS, total_seconds=seconds)
+        lost: List[str] = []
+        response = await providers.ask(self._client, body, self._models, waits=(), attempt_seconds=ATTEMPT_SECONDS, total_seconds=seconds, lost=lost)
         if response is None:
-            raise ModelError("The language model did not answer in time", maybe_charged=True)
+            raise ModelError("The language model did not answer in time", max(len(lost), 1))
         if response.status_code == 402:
-            raise ModelError("The language model's prepaid credit has run out")
+            raise ModelError("The language model's prepaid credit has run out", len(lost))
         if response.status_code != 200:
-            raise ModelError(f"The language model answered with an error ({response.status_code})")
+            raise ModelError(f"The language model answered with an error ({response.status_code})", len(lost))
         try:
             answer = json.loads(response.text.replace("\\u0000", ""))
             message, usage = answer["choices"][0]["message"], answer.get("usage") or {}
             calls = [Call(c["id"], c["function"]["name"], c["function"]["arguments"] or "{}") for c in message.get("tool_calls") or []]
         except (ValueError, KeyError, IndexError, TypeError) as error:
-            raise ModelError("The language model's answer could not be read", maybe_charged=True) from error
+            raise ModelError("The language model's answer could not be read", len(lost) + 1) from error
         cost = usage.get("cost")  # What the provider says it charged for this call
         if cost is None:
             cost = usage.get("prompt_tokens", 0) * self.prices[0] + usage.get("completion_tokens", 0) * self.prices[1]
-        return Reply(message.get("content") or "", calls, cost)
+        return Reply(message.get("content") or "", calls, cost, len(lost))
 
 
 _REFUSALS = (  # What the script refuses. The real model judges this itself

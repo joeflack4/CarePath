@@ -1,6 +1,6 @@
 # Agents
 
-[User guide](README.md) · Only for [the admin](admin.md)
+[User guide](README.md) · Only for [the admin](admin.md) · Next: [Guidelines](guidelines.md)
 
 A clinic writes that a lab result never arrived. An **agent**, an AI model that can use a few tools, finds out why and tries to fix
 it. The Agents tab shows how well that goes, and lets you try it. Everything is synthetic, and nothing is sent to anyone.

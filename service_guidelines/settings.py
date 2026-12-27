@@ -26,6 +26,7 @@ class Settings(AppSettings):
     GUIDE_USD_PER_DAY: float
     GUIDE_KEY_DAYS: int
     GUIDE_KEYS_PER_DAY: int
+    GUIDE_KEYS_PER_DAY_PER_VISITOR: int
 
     GUIDE_DATABASE_URL: str = ""
     GUIDE_SCHEMA: str = "guidelines"  # Another one for tests

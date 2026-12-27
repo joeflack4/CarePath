@@ -29,7 +29,7 @@ from pydantic import ValidationError
 from service_chat.vector.embedder import FakeEmbedder
 from service_guidelines import documents, keys, tools
 from service_guidelines.agent import NOT_IN_DOCUMENTS, REFUSALS, TOO_DEAR, UNCHECKED, Agent, says_nothing, tagged, write_messages
-from service_guidelines.app import create_app
+from service_guidelines.app import Guard, create_app
 from service_guidelines.check import check, numbers
 from service_guidelines.model import Call, HostedModel, Reply, ScriptedModel, make_model
 from service_guidelines.settings import Settings
@@ -539,3 +539,39 @@ def test_a_cited_link_opens_at_the_sentence_that_the_answer_used():
     url = at_sentence(with_fragment("https://www.cms.gov/x?a=1", text), text, ["Medicare stops paying if there is no healing in a 30-day period."])
     assert url.startswith("https://www.cms.gov/x?a=1#:~:text=Payment%20stops%20when") and url.count(":~:text=") == 1
     assert at_sentence("https://www.cms.gov/x", "a | b", ["anything"]) == "https://www.cms.gov/x"
+
+
+def test_a_try_that_got_no_answer_is_counted_as_paid():
+    class Slow(Fake):
+        async def reply(self, *args):
+            return (await super().reply(*args))._replace(lost=1)
+
+    def counted(kind):
+        return run(kind([SEARCH, ENOUGH], [GOOD], cost=0.0))[2]
+    assert counted(Fake) == [0.0] * 3 and all(cost > 0 for cost in counted(Slow))
+
+
+def test_a_request_that_never_arrives_does_not_hold_the_service(monkeypatch):
+    monkeypatch.setattr("service_guidelines.app.BODY_SECONDS", 0.2)
+    app = create_app(settings(), FakeEmbedder())
+    key, sent = keys.make("visitor-0001", 7, APP_KEY)[0], []
+
+    async def never():
+        await asyncio.sleep(30)
+
+    async def send(message):
+        sent.append(message)
+    scope = {"type": "http", "method": "POST", "path": "/mcp", "raw_path": b"/mcp", "query_string": b"", "client": ("1.2.3.4", 1),
+             "headers": [(b"authorization", f"Bearer {key}".encode()), (b"content-length", b"1000")]}
+    asyncio.run(asyncio.wait_for(Guard(app.router, app.state.service)(scope, never, send), 5))
+    assert sent[0]["status"] == 408
+
+
+@needs_postgres
+def test_keys_and_documents_count_for_each_visitor(schema):
+    with TestClient(app_for(schema, GUIDE_KEYS_PER_DAY_PER_VISITOR=2, GUIDE_SEARCHES_PER_MINUTE=3)) as client:
+        other = {**HEADERS, "X-Visitor": "visitor-0002"}
+        assert [client.post("/v1/keys", headers=HEADERS).status_code for _ in range(3)] == [200, 200, 429]
+        assert client.post("/v1/keys", headers=other).status_code == 200
+        assert [client.get("/v1/documents", headers=HEADERS).status_code for _ in range(4)] == [200, 200, 200, 429]
+        assert client.get("/v1/documents/nothing-like-it", headers=other).status_code == 404

@@ -1,7 +1,9 @@
 """
-The Guidelines page: the app passes the admin's calls on to the guideline search (service_guidelines/), with the key and the
-visitor's hash. Without GUIDE_SERVICE_URL and GUIDE_APP_KEY there is no search, and no tab. See docs/design-guidelines.md.
+The Guidelines page: the app passes the admin's calls on to the guideline search (service_guidelines/), with the key and a code for
+the visitor's address, which the service counts for its limits. A cookie wouldn't do: a new one is had for the asking. Without GUIDE_SERVICE_URL and GUIDE_APP_KEY there is no search, and no tab. See docs/design-guidelines.md.
 """
+import hashlib
+import hmac
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, Dict, Literal, Optional
 
@@ -9,16 +11,17 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field, StringConstraints
 
 from carepath_common.access import require_admin
+from carepath_common.limits import client_address
 from carepath_common.settings import AppSettings
 from features.base import Feature
 from features.guidelines.client import GuideClient, access
-from features.visitors import visitor
 
 
 class Settings(AppSettings):
     GUIDE_SERVICE_URL: str = ""
     GUIDE_APP_KEY: str = ""
     GUIDE_TIMEOUT_SECONDS: float = Field(60, gt=0)
+    TRUST_X_FORWARDED_FOR: bool = False  # Only behind a proxy that appends the real client address
 
 
 settings = Settings()
@@ -37,11 +40,12 @@ class Question(BaseModel):
 class Guide:
     """One request's way to the service: there is one only if it's set up."""
 
-    def __init__(self, request: Request, who: str = Depends(visitor)):
+    def __init__(self, request: Request):
         self.client: Optional[GuideClient] = request.app.state.guidelines
         if not self.client:
             raise HTTPException(404, "Not found")
-        self.visitor = who
+        address = client_address(request, settings.TRUST_X_FORWARDED_FOR)
+        self.visitor = hmac.new(settings.GUIDE_APP_KEY.encode(), f"address|{address}".encode(), hashlib.sha256).hexdigest()
 
     async def ask(self, method: str, path: str, params: Optional[Dict[str, Any]] = None, body: Optional[Dict[str, Any]] = None):
         return await self.client.ask(method, f"/v1{path}", self.visitor, params, body)

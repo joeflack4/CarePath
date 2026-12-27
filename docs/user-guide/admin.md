@@ -71,4 +71,5 @@ Because anyone can sign in as the admin in this demo, anyone can see the questio
 | [Limits](#blocked-and-paused-accounts) | The whole page: who the chat's limit has stopped, and a button to unblock them |
 | [Help desk](#help-desk) | The whole page: drafting replies, whether the drafts help, and questions the guide doesn't answer |
 | [Agents](agents.md) | The whole page: an AI agent that looks for missing lab results, and how well it does |
+| [Guidelines](guidelines.md) | The whole page: questions about public guidelines and Medicare coverage, answered with the passages |
 | [Charts](charts.md#open-an-outside-record-admin-only) | Open a patient's growth chart from an outside test site |

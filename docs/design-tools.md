@@ -145,7 +145,7 @@ On a local copy with the live model, once with the switch off and once on:
 | | |
 |---|---|
 | MongoDB and Pinecone MCP servers, which the issue first named | Pinecone is gone and MongoDB is [set aside](databases.md). A general database server would also let the model write queries, over any patient |
-| An MCP endpoint that other programs can connect to | Not needed, and it would be one more way to patient data |
+| An MCP endpoint that other programs can connect to | Not needed, and it would be one more way to patient data. The [guideline search](design-guidelines.md) has one, over public documents only |
 | The clinic agent's tools over MCP | The agent has its own loop and limits ([design](design-agents.md)) |
 | Tools that write, such as booking | The chat only reads |
 | Tools for the local models | No room for them |

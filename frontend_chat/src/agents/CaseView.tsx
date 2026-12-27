@@ -103,6 +103,7 @@ export default function CaseView({ detail, children }: { detail: CaseDetail; chi
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
           <Badge tone={tone}>{text}</Badge>
+          {detail.engine === 'temporal' && <Badge tone="plain">Runs as a Temporal workflow</Badge>}
           {detail.planted_fault && <Badge tone="warn">Planted fault: {words(detail.planted_fault)}</Badge>}
           {ended && detail.right !== null && (
             <Badge tone={detail.right ? 'good' : 'bad'}>{detail.right ? 'The right ending' : `Wrong ending: it should be “${ENDINGS[detail.expected].toLowerCase()}”`}</Badge>

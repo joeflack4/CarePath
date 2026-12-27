@@ -225,7 +225,7 @@ class ServiceRunner(Runner):
             if old["kind"] == new["kind"] == "approval" and old.get("second_opinion"):
                 new["second_opinion"] = old["second_opinion"]
         case.update(
-            run_id=run["id"], model="scripted" if run["model"] == "mock" else run["model"], steps=steps, said=first_claim(steps),
+            run_id=run["id"], engine=run.get("engine"), model="scripted" if run["model"] == "mock" else run["model"], steps=steps, said=first_claim(steps),
             model_calls=run["model_calls"], cost_usd=run["cost_usd"], refused_claims=run["refused_claims"],
             blocked=case["blocked"] or taken_away(steps),
         )

@@ -72,6 +72,7 @@ export interface CaseSummary {
   title: string;
   version: number;
   model: string; // "scripted" when no real model was used
+  engine?: string | null; // "temporal" when a Temporal workflow runs the case
   state: CaseState;
   planted_fault: string | null;
   said: Outcome | null; // The agent's first claim, even if the server refused it

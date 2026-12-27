@@ -97,6 +97,20 @@ chat_tools:  # Only with ENABLE_CHAT_TOOLS=true, which is off everywhere. See do
 memory_store:
   MEMORY_MAX_CHAT_LOGS: 200  # The oldest are dropped first
 
+guidelines:  # Guideline and policy search (docs/design-guidelines.md). Money: ask Joe before raising them
+  GUIDE_MODEL: deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai  # As HF_CHAT_MODEL. Run the guideline evaluation before changing it
+  GUIDE_FALLBACK_PROVIDERS: cloudflare,fireworks-ai  # As HF_FALLBACK_PROVIDERS
+  GUIDE_REASONING_EFFORT: "none"  # As HF_REASONING_EFFORT
+  GUIDE_ASKS_PER_MINUTE: 6  # Questions, for each visitor. 0 means no limit, here and below
+  GUIDE_ASKS_PER_DAY_PER_VISITOR: 30
+  GUIDE_ASKS_PER_DAY: 150  # All visitors, on the page and over MCP
+  GUIDE_SEARCHES_PER_MINUTE: 30  # Searches without a language model, for each visitor
+  GUIDE_SEARCHES_PER_DAY: 3000  # All visitors
+  GUIDE_MAX_USD_PER_ASK: 0.004  # A question stops before a call that could pass this
+  GUIDE_USD_PER_DAY: 0.05  # All questions, counted in the database
+  GUIDE_KEY_DAYS: 7  # How long a personal key for /mcp works
+  GUIDE_KEYS_PER_DAY: 100  # All visitors
+
 local_model:  # Only for DEFAULT_LLM_MODE=gguf. See docs/api-chat.md
   GGUF_MODEL_REPO: Qwen/Qwen2.5-1.5B-Instruct-GGUF
   GGUF_MODEL_FILE: qwen2.5-1.5b-instruct-q4_k_m.gguf

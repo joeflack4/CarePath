@@ -1,0 +1,21 @@
+{
+ "id": "cms-ncd-240-4",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "240.4",
+ "title": "Continuous Positive Airway Pressure (CPAP) Therapy For Obstructive Sleep Apnea (OSA) (test fixture)",
+ "url": "https://example.org/ncd?ncdid=226",
+ "published": "2024-04-30",
+ "version": "test fixture",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Indications and limitations of coverage",
+   "text": "Medicare covers CPAP for adults with obstructive sleep apnea for a 12-week period at first.\n\nCoverage continues after the 12 weeks only for patients whose sleep apnea improved during that time."
+  },
+  {
+   "heading": "Diagnosis",
+   "text": "The diagnosis must be based on a clinical evaluation and a sleep test.\n\nTest | Where\nType I | In a sleep laboratory"
+  }
+ ]
+}

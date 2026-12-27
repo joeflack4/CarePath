@@ -1,0 +1,21 @@
+{
+ "id": "uspstf-colorectal-cancer-screening",
+ "collection": "guideline",
+ "source": "USPSTF",
+ "number": null,
+ "title": "Colorectal Cancer: Screening (test fixture)",
+ "url": "https://example.org/colorectal",
+ "published": "2024-04-30",
+ "version": "test fixture",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Recommendation",
+   "text": "The USPSTF recommends screening for colorectal cancer in all adults aged 45 to 75 years. Adults aged 76 to 85 years decide with their clinician whether to be screened."
+  },
+  {
+   "heading": "Tests and intervals",
+   "text": "A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. A stool test is done every year. A colonoscopy is done every 10 years. "
+  }
+ ]
+}

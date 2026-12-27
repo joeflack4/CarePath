@@ -2,6 +2,7 @@
 #   db-api, chat-api   separate services for AWS EKS
 #   agents             the agent service with Temporal (service_agents/): its API, and its worker with another command
 #   hub, hub-airflow   the data hub (docs/design-data-hub.md): its API, and Airflow with the steps and dbt
+#   guidelines         guideline and policy search (docs/design-guidelines.md)
 #   combined           everything in one service for GCP Cloud Run
 # "combined" stays last because Cloud Run builds the final target.
 # Avoid BuildKit-only syntax (RUN --mount): Cloud Build may use the older builder.
@@ -148,6 +149,23 @@ EXPOSE 8080
 ENTRYPOINT ["/usr/bin/dumb-init", "--", "python", "/opt/app/service_hub/airflow/start.py"]
 # Or one part: api-server, scheduler, dag-processor, triggerer (and `init` once, before them)
 CMD ["all"]
+
+# Its embedding model is downloaded at build. No corpus: scripts/load_guidelines.py fills the database from outside
+FROM base AS guidelines
+COPY service_guidelines/requirements.txt ./service_guidelines/requirements.txt
+RUN pip install --no-cache-dir -r service_guidelines/requirements.txt
+# onnxruntime would report to Microsoft. Set before its first import, the one at the build too
+ENV ORT_DISABLE_TELEMETRY=1
+# Of service_chat only the part that turns text into vectors and splits it
+COPY service_chat/__init__.py ./service_chat/
+COPY service_chat/vector ./service_chat/vector
+RUN python -c "from service_chat.vector.embedder import LocalEmbedder; LocalEmbedder('/app/models').download()"
+COPY config.yaml ./
+COPY service_guidelines ./service_guidelines
+ENV MODEL_CACHE_DIR=/app/models PORT=8020
+USER carepath
+EXPOSE 8020
+CMD ["sh", "-c", "exec uvicorn service_guidelines.main:app --host 0.0.0.0 --port ${PORT} --no-server-header --no-access-log"]
 
 FROM base AS combined
 COPY service_db_api/requirements.txt ./service_db_api/requirements.txt

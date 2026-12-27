@@ -16,3 +16,5 @@ notes
 **/dist
 **/__pycache__
 **/.env
+# The guideline search's documents, which no image holds (scripts/load_guidelines.py)
+data/guidelines

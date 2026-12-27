@@ -12,7 +12,8 @@ from carepath_common import settings as shared
 from carepath_common.settings import AppSettings, file_values
 
 ROOT = Path(__file__).parent.parent
-CODE = [path for folder in ("carepath_common", "evals", "features", "scripts", "service_agents", "service_chat", "service_combined", "service_db_api")
+CODE = [path for folder in ("carepath_common", "evals", "features", "scripts", "service_agents", "service_chat", "service_combined", "service_db_api",
+                               "service_guidelines")
         for path in (ROOT / folder).rglob("*.py") if "questions" not in path.parts]
 for path in CODE:
     if re.search(r"^class \w+\(AppSettings\)", path.read_text(), re.MULTILINE):

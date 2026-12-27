@@ -346,7 +346,7 @@ def test_the_first_call_has_longer():
         client = HubClient(access(URL, KEY), 30, 90, httpx.MockTransport(handler))
         await client.ask("GET", "/v1/overview", "a" * 64, "admin")
         await client.ask("GET", "/v1/overview", "a" * 64, "admin")
-        assert seen == [90, 30]
+        assert seen == pytest.approx([90, 30], abs=1)
         await client.close()
 
     asyncio.run(scenario())
@@ -376,6 +376,43 @@ def test_a_google_token_on_cloud_run():
         await client.close()
 
     asyncio.run(scenario())
+
+
+def on_cloud_run(answers, start_timeout=90):
+    """A client of a hub on Cloud Run, and what it sent there. The hub gives these answers in turn, the last one again and again."""
+    sent = []
+
+    def handler(request):
+        sent.append(request.content)
+        return answers[min(len(sent), len(answers)) - 1]
+
+    client = HubClient(access("https://hub.a.run.app", KEY), 30, start_timeout, httpx.MockTransport(handler))
+    client._token = ("token", time.time() + 3600)
+    return client, sent
+
+
+def test_what_cloud_run_refuses_while_the_hub_starts_is_sent_again(monkeypatch):
+    monkeypatch.setattr("features.data_hub.client.RETRY_SECONDS", 0)
+    refused = httpx.Response(500, html="<title>500 Server Error</title>The request was aborted")
+    client, sent = on_cloud_run([refused, httpx.Response(429, html="Rate exceeded."), httpx.Response(202, json={"records": 3})])
+    assert asyncio.run(client.ask("POST", "/v1/samples", "a" * 64, "admin", body={"kind": "hl7"})) == {"records": 3}
+    assert len(sent) == 3 and len(set(sent)) == 1
+
+
+@pytest.mark.parametrize("answer", [httpx.Response(500, text="Internal Server Error"), httpx.Response(500, json={"detail": "no"}),
+                                    httpx.Response(503, html="It may have reached the hub")])
+def test_what_the_hub_may_have_seen_is_not_sent_again(answer):
+    client, sent = on_cloud_run([answer])
+    with pytest.raises(HTTPException):
+        asyncio.run(client.ask("POST", "/v1/samples", "a" * 64, "admin"))
+    assert len(sent) == 1
+
+
+def test_a_hub_that_never_starts_is_given_up_on():
+    client, sent = on_cloud_run([httpx.Response(500, html="aborted")], start_timeout=0.5)
+    with pytest.raises(HTTPException) as gave_up:
+        asyncio.run(client.ask("GET", "/v1/overview", "a" * 64, "admin"))
+    assert gave_up.value.status_code == 503 and "starting" in gave_up.value.detail and len(sent) == 1
 
 
 def test_no_token_no_call():

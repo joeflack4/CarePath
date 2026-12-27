@@ -1,4 +1,5 @@
 """Calls the data hub (service_hub/). The contract is in docs/design-data-hub.md."""
+import asyncio
 import base64
 import json
 import logging
@@ -15,6 +16,7 @@ IN_CLUSTER = ".svc.cluster.local"  # A service of the same Kubernetes cluster. I
 MIN_KEY = 32  # Characters. The hub asks for as many
 AWAKE_SECONDS = 15 * 60  # After this long without an answer, the hub may have stopped and have to start again
 METADATA = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity"
+RETRY_SECONDS = 1.0
 EARLY = 5 * 60  # A new Google token this long before the old one expires
 
 STARTING = "The data hub did not answer in time. It may still be starting: try again in a minute."
@@ -77,22 +79,36 @@ class HubClient:
         self._token = (token, until)
         return token
 
+    def _refused_by_google(self, answer: httpx.Response) -> bool:
+        """While its instance starts, Cloud Run lets a request wait for some 10 to 20 seconds, and then refuses it with a page of its
+        own. The hub never saw that request, so it's safe to send again. The hub's own errors aren't HTML."""
+        return bool(self._audience) and answer.status_code in (429, 500) and "text/html" in answer.headers.get("content-type", "")
+
     async def ask(self, method: str, path: str, workspace: str, user: str,
                   params: Optional[Dict[str, Any]] = None, body: Optional[Dict[str, Any]] = None) -> Any:
         """One call, with our own headers only. A refusal of the hub (4xx) keeps its words. Anything else is 502 or 503."""
         headers = {"Authorization": f"Bearer {self._to.app_key}", "X-Workspace": workspace, "X-User": user}
         if self._audience:
             headers["X-Serverless-Authorization"] = f"Bearer {await self._identity()}"
-        cold = time.monotonic() - self._answered > AWAKE_SECONDS
-        try:
-            answer = await self._http.request(method, f"{self._to.url}{path}", headers=headers, params=params, json=body,
-                                              timeout=self._start_timeout if cold else self._timeout)
-        except httpx.TimeoutException:
-            logger.warning("The data hub did not answer in time")
-            raise HTTPException(503, STARTING) from None
-        except httpx.HTTPError as error:
-            logger.warning("The data hub can't be reached (%s)", type(error).__name__)
-            raise HTTPException(502, FAILED) from None
+        began = time.monotonic()
+        limit = self._start_timeout if began - self._answered > AWAKE_SECONDS else self._timeout
+        while True:
+            try:
+                answer = await self._http.request(method, f"{self._to.url}{path}", headers=headers, params=params, json=body,
+                                                  timeout=max(began + limit - time.monotonic(), 1))
+            except httpx.TimeoutException:
+                logger.warning("The data hub did not answer in time")
+                raise HTTPException(503, STARTING) from None
+            except httpx.HTTPError as error:
+                logger.warning("The data hub can't be reached (%s)", type(error).__name__)
+                raise HTTPException(502, FAILED) from None
+            if not self._refused_by_google(answer):
+                break
+            limit = self._start_timeout
+            if time.monotonic() + RETRY_SECONDS > began + limit:
+                logger.warning("The data hub did not start in time")
+                raise HTTPException(503, STARTING)
+            await asyncio.sleep(RETRY_SECONDS)
         status = answer.status_code
         if status < 500:
             self._answered = time.monotonic()

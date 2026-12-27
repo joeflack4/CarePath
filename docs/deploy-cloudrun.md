@@ -179,7 +179,7 @@ When it's on and `runs_on.ingestion` is `cloudrun`, the Deploy workflow runs `sc
   account. Staging builds them, and UAT and the live site run the same ones.
 - **One service, one instance,** made from [`hub-service.jq`](../deploy/hub-service.jq): the hub's API, Kafka, Airflow (all parts in one container) and a
   Postgres for Airflow's own tables. 2 vCPU and 4 GiB in all. No instance runs while nobody uses it, and there's never more than one. The CPU stays allocated
-  while the instance is up, since Airflow works between requests. A cold start takes about 35 seconds, and Kafka and Airflow start empty.
+  while the instance is up, since Airflow works between requests. A cold start takes 35 to 60 seconds, and Kafka and Airflow start empty.
 - **Closed:** Google refuses a request without the identity of the app's runtime account before an instance starts. That account alone has `roles/run.invoker`
   on the service; the script replaces the whole policy at each deploy. The hub also asks for its key.
 - **The app** gets `HUB_URL` and the secret `HUB_APP_KEY`. `scripts/cloudrun.sh off TARGET` closes the hub too. Switching only `ingestion.enabled` off leaves

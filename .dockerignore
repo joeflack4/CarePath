@@ -1,6 +1,7 @@
 # Send only what the images need
 *
 !agent-metrics.yaml
+!agents/agents.json
 !carepath_common
 !config.yaml
 !data/synthetic
@@ -10,6 +11,7 @@ docs/media/user-guide/*.gif
 !evals/results
 !features
 !frontend_chat
+!service_agents
 !service_chat
 !service_combined
 !service_db_api

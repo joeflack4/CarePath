@@ -1,5 +1,6 @@
 # Every CarePath image, one target each:
 #   db-api, chat-api   separate services for AWS EKS
+#   agents             the agent service with Temporal (service_agents/): its API, and its worker with another command
 #   combined           everything in one service for GCP Cloud Run
 # "combined" stays last because Cloud Run builds the final target.
 # Avoid BuildKit-only syntax (RUN --mount): Cloud Build may use the older builder.
@@ -66,6 +67,21 @@ RUN mkdir -p /app/models && \
 USER carepath
 EXPOSE 8002
 CMD ["uvicorn", "service_chat.main:app", "--host", "0.0.0.0", "--port", "8002"]
+
+FROM base AS agents
+# service_db_api too: features/, which has the words of the rules and the model, imports it
+COPY service_db_api/requirements.txt ./service_db_api/requirements.txt
+COPY service_agents/requirements.txt ./service_agents/requirements.txt
+RUN pip install --no-cache-dir -r service_agents/requirements.txt
+COPY features ./features
+COPY config.yaml agent-metrics.yaml ./
+COPY agents/agents.json ./agents/agents.json
+COPY service_db_api ./service_db_api
+COPY service_agents ./service_agents
+USER carepath
+EXPOSE 8003 8004
+# The worker is this image with the command `python -m service_agents.worker`
+CMD ["uvicorn", "service_agents.api:app", "--host", "0.0.0.0", "--port", "8003", "--no-server-header"]
 
 FROM base AS combined
 COPY service_db_api/requirements.txt ./service_db_api/requirements.txt

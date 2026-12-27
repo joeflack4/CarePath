@@ -141,7 +141,7 @@ resource "aws_db_subnet_group" "temporal" {
 
 resource "aws_security_group" "database" {
   name        = "${var.name_prefix}-database"
-  description = "Temporal's database: only the nodes, where its pods run"
+  description = "The database of Temporal: only the nodes, where its pods run"
   vpc_id      = var.vpc_id
 }
 

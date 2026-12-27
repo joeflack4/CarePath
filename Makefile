@@ -370,7 +370,7 @@ deploy-all deploy-db-api deploy-chat docker-push-db-api docker-push-chat: aws-up
 
 # Kubernetes (AWS)
 K8S_NAMESPACE := carepath-demo
-K8S_CLUSTER_NAME := carepath-demo-cluster
+K8S_CLUSTER_NAME := carepath-demo-eks
 
 k8s-config:
 	@aws eks update-kubeconfig --region $(DEPLOY_AWS_REGION) --name $(K8S_CLUSTER_NAME) $(PROFILE) 2>&1 | $(REDACT)

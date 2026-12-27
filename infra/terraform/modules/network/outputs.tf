@@ -18,6 +18,8 @@ output "public_subnet_ids" {
 output "private_subnet_ids" {
   description = "IDs of private subnets"
   value       = aws_subnet.private[*].id
+  # CloudFront's private connection needs the network to have an internet gateway
+  depends_on = [aws_internet_gateway.main]
 }
 
 output "nat_gateway_ids" {

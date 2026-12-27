@@ -95,7 +95,7 @@ variable "single_nat_gateway" {
 
 variable "cluster_name" {
   type    = string
-  default = "carepath-demo-cluster"
+  default = "carepath-demo-eks"
 }
 
 variable "cluster_version" {

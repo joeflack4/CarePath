@@ -174,7 +174,7 @@ Raising a limit or a money cap can cost money: **ask Joe first.**
 | `AGENT_REVIEWS_PER_DAY` | `200` | New lab results a day that a model explains. UAT has 20 |
 | `HF_CHAT_MODEL` | `deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai` | The model that answers the chat |
 | `AGENT_MODEL_PROVIDER` | `huggingface` | Who runs the agents' model: `huggingface`, or `bedrock` (Amazon), which needs an AWS identity and no token |
-| `BEDROCK_MODEL` | `global.anthropic.claude-haiku-5-5` | The agents' model with `bedrock` |
+| `BEDROCK_MODEL` | `global.amazon.nova-2-lite-v1:0` | The agents' model with `bedrock` |
 | `BEDROCK_REGION` | `us-east-1` | Where Bedrock is asked |
 
 #### Changing a setting

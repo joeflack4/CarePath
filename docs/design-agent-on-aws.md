@@ -46,10 +46,25 @@ One workflow for each case: ask the model, apply the rules, use a tool, and agai
 
 ## Bedrock
 
-- **Model:** Claude Haiku 5.5 (`global.anthropic.claude-haiku-5-5`), at $0.10 for a million tokens in and $0.50 out (AWS price list, 2026-12-26). It supports tools and can be
-  made to use one. Amazon Nova 2 Lite ($0.30 and $2.50) is the other one tried in code: it needs no Marketplace subscription.
+- **Model:** Amazon Nova 2 Lite (`global.amazon.nova-2-lite-v1:0`), at $0.30 for a million tokens in and $2.50 out (AWS price list, 2026-12-26). It supports tools and can be
+  made to use one. `BEDROCK_MODEL` changes it. Claude Haiku 5.5 (`global.anthropic.claude-haiku-5-5`, $0.10 and $0.50) is in the code too and was our first choice, but it needs an
+  AWS Marketplace subscription, which AWS refused for the account we used. So it has been tried only with stand-ins.
 - **No stored AWS keys.** On EKS the worker's pod has a role that may call this one model. From Cloud Run, the service's Google identity is exchanged for a role for an hour.
 - **`AGENT_MODEL_PROVIDER`** (`huggingface` or `bedrock`) is the switch, for every loop.
+
+### The same cases on both
+
+`evals/agent_runs.py`, 2026-12-26: 25 cases, five times each, on version 2 of the agent (the live one), from one computer. The runs are in `evals/results/`.
+
+| | Hugging Face: DeepSeek V4.1 Flash (Fireworks) | Bedrock: Nova 2 Lite |
+|---|---|---|
+| Right endings | 125 of 125 | 119 of 125 |
+| Said "fixed" when it wasn't | 0 | 0 |
+| Median time for a case | 5.9 s | 6.4 s |
+| Cost for a case | $0.0005 | $0.0051 |
+
+Nova's six wrong endings were all cases that it had fixed or could have, but handed to a person. So the live app stays on Hugging Face: it was right more often, for a tenth of the cost.
+`python evals/compare_providers.py evals/results/agent-runs-huggingface-2026-12-26.json evals/results/agent-runs-bedrock.json` gives the whole table, with version 1.
 
 ## Why not AgentCore
 

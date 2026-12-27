@@ -73,7 +73,8 @@ deploy_hub() {
     IMAGE="$repository/carepath-hub:$tag"
     AIRFLOW_IMAGE="$repository/carepath-hub-airflow:$tag"
     gcloud builds submit . --config deploy/cloudbuild-hub.yaml --substitutions "_IMAGE=$IMAGE,_AIRFLOW_IMAGE=$AIRFLOW_IMAGE" \
-      --service-account "projects/$PROJECT_ID/serviceAccounts/$BUILDER_SA" --project "$PROJECT_ID" --suppress-logs --quiet
+      --service-account "projects/$PROJECT_ID/serviceAccounts/$BUILDER_SA" --project "$PROJECT_ID" \
+      --gcs-source-staging-dir "gs://run-sources-$PROJECT_ID-$REGION/carepath-hub" --suppress-logs --quiet
   fi
   # Money: the CPU and memory limits (2 vCPU and 4 GiB in all) and the one instance are what the hub costs. Ask Joe before raising them
   jq --arg t "$TARGET" --arg name "$HUB" --arg identity "$(jq -er --arg t "$TARGET" '.[$t].ingestion.identity' deploy/targets.json)@$PROJECT_ID.iam.gserviceaccount.com" \

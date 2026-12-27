@@ -85,7 +85,7 @@
       }
     },
     "ingestion": {
-      "enabled": false,
+      "enabled": true,
       "service": "carepath-staging-hub",
       "identity": "carepath-staging-hub-runtime",
       "env": {},
@@ -193,7 +193,7 @@
       }
     },
     "ingestion": {
-      "enabled": false,
+      "enabled": true,
       "service": "carepath-hub",
       "identity": "carepath-hub-runtime",
       "env": {},

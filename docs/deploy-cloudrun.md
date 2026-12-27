@@ -171,8 +171,7 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
 
 ## The data hub
 
-The [data hub](design-data-hub.md) is off for every target (`ingestion.enabled` in [`deploy/targets.json`](../deploy/targets.json)), and nothing of it has been
-deployed yet.
+The [data hub](design-data-hub.md) is on for staging and the live site, and off for UAT (`ingestion.enabled` in [`deploy/targets.json`](../deploy/targets.json)).
 
 When it's on and `runs_on.ingestion` is `cloudrun`, the Deploy workflow runs `scripts/cloudrun.sh hub TARGET` before the app:
 
@@ -205,22 +204,17 @@ cap are money: ask Joe before raising any of them.**
 
 ### Turning it on, once
 
-For the live site (`cloudrun`); UAT and staging have names of their own in `targets.json`. The account's owner does this.
+The account's owner does this, for each copy. It makes a database in the copy's Neon project, a key, and a Google identity that may read only those two:
 
 ```bash
-P=portfolio-demos-517703
-gcloud iam service-accounts create carepath-hub-runtime --project $P
-# A Postgres database of its own in Neon. Its pooled address, pasted when asked
-read -rsp "Address: " U && printf %s "$U" | gcloud secrets create carepath-hub-database-url --project $P --data-file=- ; unset U
-openssl rand -hex 32 | tr -d '\n' | gcloud secrets create carepath-hub-app-key --project $P --data-file=-
-for S in carepath-hub-database-url carepath-hub-app-key; do
-  gcloud secrets add-iam-policy-binding $S --project $P --member serviceAccount:carepath-hub-runtime@$P.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor
-done
-gcloud secrets add-iam-policy-binding carepath-hub-app-key --project $P --member serviceAccount:carepath-runtime@$P.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor
+python scripts/setup_hub.py cloudrun --dry-run
 ```
 
-The workflow's account must also be able to start a Cloud Build as the builder account, run a service as `carepath-hub-runtime`, and set that service's IAM
-policy. Whether it already can is only known at the first deploy. Then set `"enabled": true` under `ingestion`, merge, and ask Joe before the deploy.
+```bash
+python scripts/setup_hub.py cloudrun
+```
+
+Then set `"enabled": true` under `ingestion`, merge, and ask Joe before the deploy.
 
 ## MongoDB and Postgres
 

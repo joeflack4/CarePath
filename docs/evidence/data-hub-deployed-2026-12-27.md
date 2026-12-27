@@ -25,7 +25,8 @@ Two log groups from an earlier CarePath cluster, of 2025, were left alone, as we
 
 Deployed by the Deploy workflow to staging and to the live site, and it stays.
 
-- **It starts** in about 35 seconds.
+- **It starts** in 35 to 60 seconds: 35 at a deploy, 57 for a visitor's first call after a pause. Cloud Run refuses requests that wait longer than some 10 to 20 seconds for it,
+  so the app sends those again.
 - **On staging and on the live site,** in a browser: files of all three kinds loaded, a claim that a dbt test rejected was fixed and replayed. On both, the same file again was
   marked duplicate. On the live site, an uploaded CSV file too, with one bad row rejected.
 - **Closed:** asked from outside, the hub's own address answers 403.

@@ -19,8 +19,8 @@ CarePath runs in two shapes from the same code:
 
 | Change | What happens |
 |---|---|
-| `cloudrun.enabled: true`, merged to `main` | GitHub Actions tests, deploys and opens the service to the internet |
-| `cloudrun.enabled: false`, merged to `main` | GitHub Actions closes the service to internet traffic. Nothing is deleted, so switching back on is one merge |
+| `cloudrun.enabled: true`, merged to `main`, then `gh workflow run deploy.yml` | GitHub Actions tests, deploys and opens the service to the internet |
+| `cloudrun.enabled: false`, merged to `main`, then `gh workflow run deploy.yml` | GitHub Actions closes the service to internet traffic. Nothing is deleted, so switching back on is one merge and one deploy |
 | `aws.enabled: true` | `make aws-up` is allowed. It creates the infrastructure, pushes images and deploys |
 | `aws.enabled: false` | `make aws-up`, `terraform plan` and `terraform apply` refuse to run. `make aws-down` still works |
 

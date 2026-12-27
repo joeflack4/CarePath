@@ -1,4 +1,6 @@
-# Applies the "staging", "uat" and "cloudrun" (the live site) switches in deploy/targets.json when a change reaches main:
+# Applies the "staging", "uat" and "cloudrun" (the live site) switches in deploy/targets.json.
+# Started by hand, after Joe says yes (CLAUDE.md): gh workflow run deploy.yml. A merge to main starts nothing. That includes
+# a change of a switch, and of docs/user-guide, which the help assistant is given.
 #   on:  run CI, deploy, open the service to the internet
 #   off: close the service to the internet (nothing is deleted)
 # Staging goes first, then UAT, then the live site, all with the same image. If one fails, the next isn't deployed.
@@ -6,28 +8,6 @@
 name: Deploy
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - .dockerignore
-      - .gcloudignore
-      - agent-metrics.yaml
-      - agents/**
-      - config.yaml
-      - .github/workflows/**
-      - Dockerfile
-      - carepath_common/**
-      - data/synthetic/**
-      - deploy/**
-      # The help assistant is given the user guide, so a change of it has to reach the site
-      - docs/media/user-guide/**
-      - docs/user-guide/**
-      - features/**
-      - frontend_chat/**
-      - scripts/**
-      - service_chat/**
-      - service_combined/**
-      - service_db_api/**
   workflow_dispatch:
     inputs:
       skip_staging:

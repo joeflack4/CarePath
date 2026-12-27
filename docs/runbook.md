@@ -38,7 +38,7 @@ build stopped at staging or UAT and took the second place, and not much further 
 
 ## Switch a part off
 
-Each is one line in [`deploy/targets.json`](../deploy/targets.json), then a merge to `main`:
+Each is one line in [`deploy/targets.json`](../deploy/targets.json), then a merge to `main` and a deploy (`gh workflow run deploy.yml`; merging alone changes nothing on the site):
 
 | To | Set, under `cloudrun` |
 |---|---|
@@ -59,7 +59,7 @@ A second model from another maker is tested and ready: Qwen4 35B ([how it did](m
 
 **Change to the second model:**
 
-1. In [`config.yaml`](../config.yaml), set `USE_SECOND_MODEL: true`, and merge. The chat, the agents and the agent service all change with that deploy. To try it on UAT only, set
+1. In [`config.yaml`](../config.yaml), set `USE_SECOND_MODEL: true`, merge, and deploy. The chat, the agents and the agent service all change with that deploy. To try it on UAT only, set
    `"USE_SECOND_MODEL": "true"` in `env` of `uat` in [`deploy/targets.json`](../deploy/targets.json).
 2. Check who answers: as the admin, ask the chat something and open **Details**. "Answered by" names the model and the provider. A new agent case names its model too.
 3. Watch the cost for a day: a chat question costs about three times as much. The limits on questions and cases still hold.

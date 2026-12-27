@@ -118,6 +118,7 @@ service_chat/          Chat API: /triage, LLM clients, prompt building, limits
 service_db_api/        Data API: patients, encounters, claims, documents, chat logs
   db/                  Data stores: MongoDB, Postgres and memory, behind one interface
 service_combined/      Everything as one service, for Cloud Run
+service_agents/        The agent service for AWS: a Temporal workflow runs each case (see docs/design-agent-on-aws.md)
 features/              Self-contained features (see docs/adding-a-feature.md)
   patient_record/      The shared FHIR record, and the patient page's API
   lab_feed/            HL7 v2 messages over MLLP, into the record
@@ -130,7 +131,7 @@ evals/                 Tests of real models (tool calling, the agent's recorded 
 frontend_chat/         React frontend and browser tests
 data/synthetic/        Synthetic data
 infra/terraform/       AWS infrastructure
-Dockerfile             All images: db-api, chat-api, combined
+Dockerfile             All images: db-api, chat-api, agents, combined
 tests/                 Python tests
 ```
 
@@ -196,6 +197,7 @@ These depend on where a copy runs, or decide who gets in. Each is an environment
 | Addresses and ports | `APP_URL`, `AGENT_SERVICE_URL`, `DB_API_BASE_URL`, `CORS_ORIGINS`, `CHAT_API_PORT`, `API_PORT_DB_API`, `MLLP_PORT`, `FRONTEND_DIST` |
 | Access | `ENVIRONMENT`, `TRUST_X_FORWARDED_FOR`, `PAGE_IS_ELSEWHERE`, `EXPERIMENT_WORKFLOWS`, `EXPERIMENT_OPEN`, `MATCH_CHECK_WORKFLOWS` |
 | Secrets | `HF_API_TOKEN`, `TYPESAFE_API_KEY`, `AGENTS_DATABASE_URL`, `AGENT_SERVICE_APP_KEY`, `AGENT_SERVICE_PASS_KEY`, `MONGODB_URI`, `VECTOR_DATABASE_URL`, `SERVICE_TOKEN`, `GATE_PASSWORD` |
+| The agent service with Temporal ([`service_agents/`](service_agents/config.py)) | `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TASK_QUEUE`, `AGENTS_TOOLS_URL`, `AGENTS_CLIENT`, `AGENTS_FILE`, `AGENTS_APPROVAL_HOURS`, `AGENTS_RETRY_SECONDS`, and its secrets `AGENTS_APP_KEY` and `AGENTS_PASS_KEY`. Its limits cost money, so ask Joe first: `AGENTS_USD_PER_RUN`, `AGENTS_MODEL_CALLS_PER_RUN`, `AGENTS_RUNS_PER_DAY`, `AGENTS_RUNS_PER_MINUTE` |
 | Other | `LOG_LEVEL`, `TRACES`. `K_REVISION` is set by Cloud Run |
 
 And outside the app's settings:

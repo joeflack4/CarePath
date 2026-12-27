@@ -24,7 +24,7 @@ from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError, RPCStatusCode
 
 from features.agents import model as models
-from service_agents import temporal
+from service_agents import temporal_client as temporal
 from service_agents.config import Settings
 from service_agents.workflow import CaseWorkflow
 

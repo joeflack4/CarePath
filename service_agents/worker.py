@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from temporalio.worker import Worker
 
-from service_agents import temporal
+from service_agents import temporal_client as temporal
 from service_agents.activities import Activities, make_model
 from service_agents.config import Settings
 from service_agents.workflow import CaseWorkflow

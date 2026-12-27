@@ -118,7 +118,7 @@ class _Claim:
             ("IEA01", _at(iea, 1), 1, "group"),
         ):
             if not re.fullmatch(r"[0-9]{1,10}", got) or int(got) != expected:
-                self.wrong(where, f"says {_short(got)} {what}, but there {'are' if expected != 1 else 'is'} {expected}")
+                self.wrong(where, f"The count says {_short(got)} {what}, but there {'are' if expected != 1 else 'is'} {expected}")
         for where, got, expected, other in (
             ("SE02", _at(se, 2), _at(st, 2), "ST02"), ("GE02", _at(ge, 2), _at(gs, 6), "GS06"), ("IEA02", _at(iea, 2), _at(isa, 13), "ISA13"),
         ):
@@ -250,7 +250,7 @@ class _Claim:
         if total is not None and charges and None not in charges:
             added = sum((Decimal(str(charge)) for charge in charges), Decimal(0))
             if added != total:
-                self.wrong("CLM02", f"says {total:.2f}, but the lines add up to {added:.2f}")
+                self.wrong("CLM02", f"The claim's total is {total:.2f}, but its lines add up to {added:.2f}")
 
         header = self.first("BHT")
         created = _day(_at(header, 4))

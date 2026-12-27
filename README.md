@@ -84,6 +84,17 @@ make frontend-install
 make run-combined   # http://localhost:8080. Uses mock mode unless you have a .env or set DEFAULT_LLM_MODE
 ```
 
+#### The data hub
+
+Kafka, Airflow, dbt and Postgres in Docker, about 2 GB of memory. The key is the local one in `docker-compose.hub.yml`:
+
+```bash
+make hub-up       # The hub on port 8010, Airflow's page on 8011
+make hub-check    # Sends files, breaks one, fixes and replays it, and checks each step
+HUB_URL=http://localhost:8010 HUB_APP_KEY=local-only-not-a-secret-0123456789 make run-combined   # Then: admin, "Data hub"
+make hub-down
+```
+
 #### Running the services separately
 
 This is the AWS shape, with MongoDB. With Docker, `docker compose up --build` starts it. Without:
@@ -118,12 +129,14 @@ service_chat/          Chat API: /triage, LLM clients, prompt building, limits
 service_db_api/        Data API: patients, encounters, claims, documents, chat logs
   db/                  Data stores: MongoDB, Postgres and memory, behind one interface
 service_combined/      Everything as one service, for Cloud Run
+service_hub/           The data hub: files through Kafka, Airflow and dbt into FHIR and Postgres (see docs/design-data-hub.md)
 service_agents/        The agent service for AWS: a Temporal workflow runs each case (see docs/design-agent-on-aws.md)
 features/              Self-contained features (see docs/adding-a-feature.md)
   patient_record/      The shared FHIR record, and the patient page's API
   lab_feed/            HL7 v2 messages over MLLP, into the record
   fhir_server/         The record as read-only FHIR R4, behind a small SMART authorization server
   growth_chart/        A SMART app that reads the record and draws CDC growth curves
+  data_hub/            The Data hub page's API, which passes calls on to service_hub/
   agents/              The clinic service agent, lab review, their rules, and the recorded runs
   inbox/               A patient's messages, and passing a request on to the clinic
 carepath_common/       Web setup shared by the services
@@ -231,6 +244,7 @@ Full API documentation with request/response examples:
 - **[Design: agents](docs/design-agents.md)** - What agents may do, how their work is checked, and what isn't built yet
 - **[The help assistant](docs/help-assistant.md)** - The robot that answers from the user guide: how the guide gets there, limits, cost, privacy
 - **[Design: experiments](docs/design-experiments.md)** - Tests of the chat on the live site: what a run is, how it's judged, its limits, and the API
+- **[Design: the data hub](docs/design-data-hub.md)** - HL7, CSV and X12-style files through Kafka, Airflow and dbt, and fixing what was rejected
 - **[Search by meaning](docs/design-search.md)** - What it searches, how to turn it on, and what was measured
 - **[Tools over MCP](docs/design-tools.md)** - What the model may look up, how one patient stays apart, limits, and what was measured
 - **[Databases](docs/databases.md)** - What MongoDB and Postgres are each used for, and why
@@ -255,4 +269,5 @@ Run `make help` for every command.
 - **Frontend:** React, Vite, Tailwind
 - **LLM:** DeepSeek V4.1 Flash (hosted by Hugging Face); optional local Qwen models
 - **Search by meaning (off):** Postgres with pgvector, bge-small-en-v1.5 with ONNX Runtime
+- **Data hub (off):** Apache Kafka, Apache Airflow, dbt, FHIR R4, Postgres
 - **Infrastructure:** Docker, GitHub Actions, GCP Cloud Run, AWS EKS, Terraform

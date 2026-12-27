@@ -143,7 +143,7 @@ def test_claim_counts_in_words_and_every_problem_at_once():
     text = claim()
     said = int(text.split("SE*")[1].split("*")[0])
     found = steps.check("claim", text.replace(f"SE*{said}*", "SE*23*"))
-    assert found["reasons"] == [{"where": "SE01", "text": f"says 23 segments, but there are {said}"}]
+    assert found["reasons"] == [{"where": "SE01", "text": f"The count says 23 segments, but there are {said}"}]
     found = steps.check("claim", text.replace("*147.50*", "*1.00*").replace("*XX*", "*XY*").replace("REF*EA", "REF*XX"))
     assert set(wheres(found)) == {"CLM02", "NM1*85 NM108", "REF*EA"}
 

@@ -1,6 +1,6 @@
 # Design: the data hub
 
-**Tracks:** the "health data pipeline" demo. **Status:** built, and tested locally ([evidence](evidence/data-hub-local-2026-12-27.txt)). `ingestion.enabled` in `deploy/targets.json` is its switch.
+**Tracks:** the "health data pipeline" demo. **Status:** built, live on Cloud Run, and tested on EKS, which is off again ([evidence](evidence/data-hub-deployed-2026-12-27.md), [video](https://www.youtube.com/watch?v=e--fvrvwLzg)). `ingestion.enabled` in `deploy/targets.json` is its switch.
 
 The data hub takes in health data from outside: HL7 v2 lab messages, CSV eligibility files, and X12-style claims (a part of the 837P format, not all of it).
 Every record goes through Kafka. Airflow runs the steps that check it, map it to FHIR and load it into PostgreSQL, and dbt tests what was loaded. A person fixes
@@ -151,7 +151,7 @@ A third key in `deploy/targets.json`, `runs_on.ingestion`: `cloudrun` or `eks`. 
 |---|---|---|
 | Kafka, Airflow | The real ones, in containers beside the hub's in **one** instance, which starts with a visit and stops when idle | A pod for Kafka with a disk, and one for each part of Airflow |
 | PostgreSQL | Neon for the hub's data. Airflow's own tables are in a small Postgres in the instance | RDS |
-| After a pause | Kafka and Airflow start empty, in about a minute. What was accepted is in Neon, and is queued again | Always on |
+| After a pause | Kafka and Airflow start empty, in about 35 seconds. What was accepted is in Neon, and is queued again | Always on |
 | Who may call it | Only CarePath's own Google identity, and the key | Only the app's pod, and the key |
 
 ## Against misuse

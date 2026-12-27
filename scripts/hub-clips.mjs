@@ -17,6 +17,9 @@ if (!OUT) throw new Error('Usage: node scripts/hub-clips.mjs OUT_FOLDER [names]'
 const SIZE = { width: 1920, height: 1080 };
 const ZOOM = 1.5; // So that the text can be read in a video
 const SLOW = Number(process.env.WAIT_SECONDS || 40) * 1000; // More for a hub on Cloud Run, which may have to start first
+// Not httpCredentials: with them, Chromium on a Mac never got the page (2026-12-27)
+const GATE = process.env.GATE_PASSWORD
+  && { authorization: `Basic ${Buffer.from(`carepath:${process.env.GATE_PASSWORD.trim()}`).toString('base64')}` };
 const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
 // A pointer that shows in the video, and a ring where it clicks
@@ -54,11 +57,6 @@ const kindBox = (page, name) => page.locator('div', { has: page.getByRole('butto
 const row = (page, words) => page.getByRole('row').filter({ hasText: words }).first();
 
 async function hub(page, where = 'hub') {
-  if (process.env.GATE_PASSWORD) {
-    await page.goto(APP);
-    const box = page.locator('input[type=password]');
-    if (await box.count()) { await box.fill(process.env.GATE_PASSWORD); await box.press('Enter'); await page.waitForLoadState('networkidle'); }
-  }
   await page.goto(APP);
   const signed = await page.evaluate((base) => fetch(`${base}/api/auth/login`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'admin' }) }).then((r) => r.status), APP);
@@ -163,7 +161,8 @@ mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 for (const name of chosen.length ? chosen : ['send', 'fix', 'upload', 'pipeline']) {
   const folder = mkdtempSync(path.join(tmpdir(), 'hub-clip-'));
-  const context = await browser.newContext({ viewport: SIZE, recordVideo: { dir: folder, size: SIZE }, colorScheme: 'light' });
+  const context = await browser.newContext({ viewport: SIZE, recordVideo: { dir: folder, size: SIZE }, colorScheme: 'light',
+    extraHTTPHeaders: GATE });
   const page = await context.newPage();
   await page.addInitScript(pointer, name === 'airflow' ? 1.25 : ZOOM);
   let problem;

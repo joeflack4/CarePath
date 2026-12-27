@@ -69,13 +69,15 @@ export default function Pipeline({ overview }: { overview: Overview }) {
       <Panel id="hub-checks" title="dbt tests">
         {!overview.checks?.tests.length ? <p className="text-sm text-gray-700">Not run yet. They run after something is loaded.</p> : (
           <>
-            {overview.checks.at && <p className="mb-2 text-sm text-gray-600">Last run {formatTime(overview.checks.at)}.</p>}
+            {overview.checks.at && <p className="mb-2 text-sm text-gray-600">Last run {formatTime(overview.checks.at)}, on everyone’s records. A record that fails is taken out and rejected, and then the tests run again.</p>}
             <ul className="divide-y divide-gray-100 text-sm">
               {overview.checks.tests.map((test) => (
                 <li key={test.name} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                   <Badge tone={CHECK[test.status].tone}>{CHECK[test.status].label}</Badge>
                   <span className="min-w-0 flex-1 basis-48 text-gray-900">{test.words}</span>
-                  <span className="text-gray-600 tabular-nums">{count(test.failures, 'row')} failed it</span>
+                  <span className={test.found && test.status === 'pass' ? 'font-medium text-gray-900 tabular-nums' : 'text-gray-600 tabular-nums'}>
+                    {test.found && test.status === 'pass' ? `${count(test.found, 'row')} failed it and ${test.found === 1 ? 'was' : 'were'} taken out` : `${count(test.failures, 'row')} failed it`}
+                  </span>
                 </li>
               ))}
             </ul>

@@ -294,12 +294,14 @@ def create_app(settings: Optional[Settings] = None, broker: Any = None, backgrou
         runs = await pool.fetch("SELECT id, dag, kind, status, started_at, finished_at, counts, step FROM hub.runs ORDER BY started_at DESC LIMIT 15")
         tests = await pool.fetch(
             "WITH latest AS (SELECT run_id, round FROM hub.checks ORDER BY at DESC, round DESC LIMIT 1) "
-            "SELECT c.name, c.words, c.status, c.failures, c.at FROM hub.checks c JOIN latest USING (run_id, round) ORDER BY c.name")
+            "SELECT c.name, c.words, c.status, c.failures, c.at, coalesce(first.failures, 0) AS found "
+            "FROM hub.checks c JOIN latest USING (run_id, round) "
+            "LEFT JOIN hub.checks first ON first.run_id = c.run_id AND first.name = c.name AND first.round = 1 ORDER BY c.name")
         checks = {
             "at": max((t["at"] for t in tests), default=None),
             "passed": sum(t["status"] == "pass" for t in tests), "failed": sum(t["status"] == "fail" for t in tests),
             "warned": sum(t["status"] == "warn" for t in tests),
-            "tests": [{key: t[key] for key in ("name", "words", "status", "failures")} for t in tests],
+            "tests": [{key: t[key] for key in ("name", "words", "status", "failures", "found")} for t in tests],
         }
         checks["at"] = checks["at"].isoformat() if checks["at"] else None
         return {"ready": parts, "counts": counts, "topics": topics, "runs": [_plain(run) for run in runs], "checks": checks}

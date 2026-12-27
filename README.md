@@ -194,10 +194,11 @@ These depend on where a copy runs, or decide who gets in. Each is an environment
 |---|---|
 | Model and search | `BEDROCK_ROLE_ARN` (only for Bedrock from Cloud Run: the AWS role that the service's Google identity is exchanged for), `DEFAULT_LLM_MODE`, `ALLOWED_LLM_MODES`, `LLM_BACKEND`, `MODEL_CACHE_DIR`, `GGUF_N_THREADS`, `ENABLE_VECTOR_CONTEXT` (off everywhere; `VECTOR_TOP_K` and `VECTOR_TIMEOUT_SECONDS` are in `config.yaml`), `ENABLE_CHAT_TOOLS` (off everywhere; `CHAT_TOOL_MAX_STEPS`, `CHAT_TOOL_MAX_CALLS`, `CHAT_TOOL_SECONDS`, `CHAT_TOOL_ATTEMPT_SECONDS`, `CHAT_TOOL_RESULT_CHARACTERS` and `CHAT_TOOL_MAX_COST_USD` are in `config.yaml`) |
 | Data | `DATA_STORE`, `SYNTHETIC_DATA_DIR`, `MONGODB_DB_NAME`, `MONGODB_SEED_IF_EMPTY`, `MONGODB_REFRESH_DAYS`, `MONGODB_CHAT_LOG_DAYS`, `FALL_BACK_TO_MEMORY` |
-| Addresses and ports | `APP_URL`, `AGENT_SERVICE_URL`, `DB_API_BASE_URL`, `CORS_ORIGINS`, `CHAT_API_PORT`, `API_PORT_DB_API`, `MLLP_PORT`, `FRONTEND_DIST` |
+| Addresses and ports | `APP_URL`, `AGENT_SERVICE_URL`, `HUB_URL`, `DB_API_BASE_URL`, `CORS_ORIGINS`, `CHAT_API_PORT`, `API_PORT_DB_API`, `MLLP_PORT`, `FRONTEND_DIST` |
 | Access | `ENVIRONMENT`, `TRUST_X_FORWARDED_FOR`, `PAGE_IS_ELSEWHERE`, `EXPERIMENT_WORKFLOWS`, `EXPERIMENT_OPEN`, `MATCH_CHECK_WORKFLOWS` |
-| Secrets | `HF_API_TOKEN`, `TYPESAFE_API_KEY`, `AGENTS_DATABASE_URL`, `AGENT_SERVICE_APP_KEY`, `AGENT_SERVICE_PASS_KEY`, `MONGODB_URI`, `VECTOR_DATABASE_URL`, `SERVICE_TOKEN`, `GATE_PASSWORD` |
+| Secrets | `HF_API_TOKEN`, `TYPESAFE_API_KEY`, `AGENTS_DATABASE_URL`, `AGENT_SERVICE_APP_KEY`, `AGENT_SERVICE_PASS_KEY`, `HUB_APP_KEY`, `MONGODB_URI`, `VECTOR_DATABASE_URL`, `SERVICE_TOKEN`, `GATE_PASSWORD` |
 | The agent service with Temporal ([`service_agents/`](service_agents/config.py)) | `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TASK_QUEUE`, `AGENTS_TOOLS_URL`, `AGENTS_CLIENT`, `AGENTS_FILE`, `AGENTS_APPROVAL_HOURS`, `AGENTS_RETRY_SECONDS`, and its secrets `AGENTS_APP_KEY` and `AGENTS_PASS_KEY`. Its limits cost money, so ask Joe first: `AGENTS_USD_PER_RUN`, `AGENTS_MODEL_CALLS_PER_RUN`, `AGENTS_RUNS_PER_DAY`, `AGENTS_RUNS_PER_MINUTE` |
+| The data hub ([`service_hub/`](service_hub/settings.py), [design](docs/design-data-hub.md)) | `HUB_KAFKA`, `HUB_MLLP_PORT`, `HUB_KAFKA_KEEPS`, `HUB_AIRFLOW_URL`, `HUB_DBT_TARGET`, `HUB_MAX_RECORDS_PER_FILE`, `HUB_MAX_RECORDS_PER_WORKSPACE`, `HUB_KEEP_DAYS`, and its secrets `HUB_DATABASE_URL` and `HUB_APP_KEY`. The app's limits for it are in `config.yaml` |
 | Other | `LOG_LEVEL`, `TRACES`. `K_REVISION` is set by Cloud Run |
 
 And outside the app's settings:

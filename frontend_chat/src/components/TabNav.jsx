@@ -15,7 +15,7 @@ export default function TabNav({ tabs, activeTab, onTabChange, children }) {
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-gray-200">
-      <nav ref={bar} aria-label="Pages" className="-mb-px flex max-w-full gap-x-1.5 overflow-x-auto min-[440px]:gap-x-3 sm:gap-x-8">
+      <nav ref={bar} aria-label="Pages" className="-mb-px flex max-w-full gap-x-1 overflow-x-auto min-[440px]:gap-x-3 sm:gap-x-8">
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -24,7 +24,7 @@ export default function TabNav({ tabs, activeTab, onTabChange, children }) {
             aria-label={tab.count ? `${tab.label}, ${tab.countWords}` : undefined}
             onClick={() => onTabChange(tab.id)}
             className={`
-              rounded-t px-0 py-4 min-[440px]:px-1 border-b-2 whitespace-nowrap font-medium text-sm transition-colors
+              rounded-t px-0 py-4 min-[440px]:px-1 border-b-2 whitespace-nowrap font-medium ${tabs.length > 7 ? 'text-xs min-[440px]:text-sm' : 'text-sm'} transition-colors
               focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-blue-300
               ${
                 activeTab === tab.id

@@ -57,7 +57,7 @@ export async function mockHub(page, { available = true, ready = {}, conflict = f
         ],
         runs: [{ id: 'run-1', dag: 'hl7_results', kind: 'hl7', status: 'success', started_at: at, finished_at: at, counts: { loaded: 1, rejected: 1 }, step: 'load' }],
         checks: { at, passed: 8, failed: 0, warned: 1, tests: [
-          { name: 'claim_has_patient', words: 'Every claim has a known patient.', status: 'pass', failures: 0 },
+          { name: 'claim_has_patient', words: 'Every claim has a known patient.', status: 'pass', failures: 0, found: 1 },
           { name: 'covered', words: 'The patient has active coverage on the day of service.', status: 'warn', failures: 1 },
         ] },
       })

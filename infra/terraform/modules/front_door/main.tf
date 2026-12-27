@@ -192,7 +192,7 @@ resource "aws_cloudfront_origin_access_control" "page" {
 }
 
 resource "aws_s3_bucket_policy" "page" {
-  count = var.frontend ? 1 : 0
+  count = var.frontend && var.public ? 1 : 0
 
   bucket = aws_s3_bucket.page[0].id
   policy = jsonencode({
@@ -202,7 +202,7 @@ resource "aws_s3_bucket_policy" "page" {
       Principal = { Service = "cloudfront.amazonaws.com" }
       Action    = "s3:GetObject"
       Resource  = "${aws_s3_bucket.page[0].arn}/*"
-      Condition = { StringEquals = { "AWS:SourceArn" = aws_cloudfront_distribution.main.arn } }
+      Condition = { StringEquals = { "AWS:SourceArn" = aws_cloudfront_distribution.main[0].arn } }
     }]
   })
 
@@ -288,6 +288,8 @@ resource "aws_cloudfront_response_headers_policy" "security" {
 }
 
 resource "aws_cloudfront_distribution" "main" {
+  count = var.public ? 1 : 0
+
   enabled             = true
   is_ipv6_enabled     = true
   comment             = var.name_prefix

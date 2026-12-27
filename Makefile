@@ -2,7 +2,7 @@
 install-db-api install-chat install-chat-llm run-db-api run-chat generate-synthetic load-synthetic download-llm-model test-triage test-triage-cloud \
 test-triage-local mongo-local-install-macos mongo-local-start-macos docker-build-db-api docker-build-chat docker-build-agents docker-build-combined \
 docker-run-combined docker-build-all aws-login aws-secret aws-secrets aws-secrets-check aws-google-setup aws-secrets-remove aws-init aws-plan \
-aws-up aws-apply aws-down aws-budget require-aws-account aws-images aws-page aws-status aws-leftovers ecr-login tf-init tf-plan tf-apply tf-destroy deploy-db-api deploy-chat \
+aws-up aws-apply aws-down aws-budget require-aws-account aws-images aws-page aws-tunnel aws-status aws-leftovers ecr-login tf-init tf-plan tf-apply tf-destroy deploy-db-api deploy-chat \
 deploy-all docker-push-all docker-push-db-api docker-push-chat k8s-config k8s-status k8s-get-urls k8s-pods-list k8s-logs k8s-restart-db-api \
 k8s-restart-chat k8s-restart-agents k8s-history k8s-rollback-db-api k8s-rollback-chat frontend-install frontend-build frontend-deploy \
 frontend-dev frontend-dev-local frontend-dev-cloud
@@ -26,6 +26,7 @@ help:
 	@echo "  make aws-secrets-remove  - Delete the parameters (asks first)"
 	@echo "  make aws-plan            - Show what would change"
 	@echo "  make aws-up              - Create and deploy everything that runs on AWS (needs aws on)"
+	@echo "                             public=0: no public address (CloudFront). Then: make aws-tunnel"
 	@echo "  make aws-status          - Addresses and pods"
 	@echo "  make aws-down            - Destroy it all (also works with aws off)"
 	@echo "  make aws-leftovers       - List what is left that costs money"
@@ -277,6 +278,7 @@ IMAGE_TAG ?= $(shell git rev-parse --short HEAD 2>/dev/null)$(shell git status -
 ACCOUNT_VAR = -var aws_account_id=$(DEPLOY_AWS_ACCOUNT_ID)
 TF_VARS = -var aws_region=$(DEPLOY_AWS_REGION) $(ACCOUNT_VAR) -var image_tag=$(IMAGE_TAG) \
 	$(if $(DEPLOY_ADMIN_CIDR),-var 'admin_cidrs=["$(DEPLOY_ADMIN_CIDR)"]') \
+	$(if $(filter 0,$(public)),-var public_address=false) \
 	$(if $(APP_ON_CLOUDRUN_URL),-var app_tools_url=$(APP_ON_CLOUDRUN_URL)/agent-tools) \
 	$(if $(AGENTS_ON_CLOUDRUN_URL),-var agent_service_url=$(AGENTS_ON_CLOUDRUN_URL))
 REDACT = sed -E 's/(^|[^0-9])[0-9]{12}([^0-9]|$$)/\1<account>\2/g'
@@ -356,7 +358,11 @@ aws-page frontend-deploy: require-aws-on
 aws-page-upload:
 	@set -e; bucket=$$($(TF) output -raw page_bucket); id=$$($(TF) output -raw distribution_id); cd $(CURDIR); \
 	$(AWS_ENV) aws s3 sync $(FRONTEND_DIR)/dist/ s3://$$bucket/ --delete; \
-	$(AWS_ENV) aws cloudfront create-invalidation --distribution-id $$id --paths "/*" > /dev/null
+	[ -z "$$id" ] || $(AWS_ENV) aws cloudfront create-invalidation --distribution-id $$id --paths "/*" > /dev/null
+
+# Without a public address (public=0): the page built here, and the APIs through kubectl, at http://localhost:8090
+aws-tunnel: k8s-config
+	@python3 scripts/aws_tunnel.py
 
 aws-status:
 	@{ ($(TF) output); $(MAKE) --no-print-directory k8s-config k8s-status; } 2>&1 | $(REDACT)

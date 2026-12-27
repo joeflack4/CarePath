@@ -1,0 +1,37 @@
+The restart test on Amazon EKS, 2026-12-27 (UTC-5): scripts/restart_test_cluster.py, against the app through a private tunnel.
+Model: Amazon Nova 2 Lite on Bedrock. All patients are made up. The first run (worker only) printed the same checks.
+
+=== --while-stopped: approved while no worker ran ===
+2026-12-27T00:20:28.321-05:00    ok: the app answers
+2026-12-27T00:20:32.649-05:00  case e1d7c5b79c6d4261acf7865367df108c (The lab used its own code for platelets), model global.amazon.nova-2-lite-v1:0, engine temporal
+2026-12-27T00:20:32.649-05:00    ok: a Temporal workflow runs it
+2026-12-27T00:20:32.784-05:00    ok: it waits for a person to approve {'local_code': 'PLTS', 'message_id': 'LAB601BEE', 'reason': 'The lab called the test Platelets, and the unit is 10*3/uL, which matches the standard test 777-3.', 'standard_code': '777-3'}
+2026-12-27T00:20:34.628-05:00  kubectl scale deployment agents-worker --replicas=0
+2026-12-27T00:20:37.749-05:00  gone: pod/agents-worker-5677cdc6-2dhbm
+2026-12-27T00:20:42.876-05:00    ok: no worker runs, and the case still waits, with its 9 steps
+2026-12-27T00:20:42.876-05:00  approving while no worker runs
+2026-12-27T00:20:47.878-05:00  kubectl scale deployment agents-worker --replicas=1
+2026-12-27T00:21:08.160-05:00    ok: a new worker: pod/agents-worker-5677cdc6-j6ckq
+2026-12-27T00:21:08.275-05:00  the case ended: done, fixed. “The lab's message for order F7ABCF2 used the code PLTS, which CarePath didn't recognize. I matched PLTS to the standard code 777-3 for Platelets, and replayed the message. The result is now in the record: Platelets 260 10*3/uL.”
+2026-12-27T00:21:08.276-05:00    ok: the approved change was made exactly once
+2026-12-27T00:21:08.276-05:00    ok: the lab's message was replayed exactly once
+2026-12-27T00:21:08.276-05:00    ok: the record confirms it: Every result in the lab's message is in the patient's record, once, with the same value.
+2026-12-27T00:21:08.276-05:00  PASSED
+
+=== the worker taken away, approved after ===
+2026-12-27T00:17:58.200-05:00    ok: the app answers at its public address
+2026-12-27T00:18:02.941-05:00  case 5821b3154dd84a46b5911ffa82adddd3 (The lab used its own code for platelets), model global.amazon.nova-2-lite-v1:0, engine temporal
+2026-12-27T00:18:02.941-05:00    ok: a Temporal workflow runs it
+2026-12-27T00:18:03.084-05:00    ok: it waits for a person to approve {'local_code': 'PLTS', 'message_id': 'LABCEA2F7', 'reason': 'Lab used PLTS for Platelets, which is standard code 777-3', 'standard_code': '777-3'}
+2026-12-27T00:18:04.931-05:00  kubectl scale deployment agents-worker --replicas=0
+2026-12-27T00:18:07.964-05:00  gone: pod/agents-worker-5677cdc6-pc2ff
+2026-12-27T00:18:13.119-05:00    ok: no worker runs, and the case still waits, with its 7 steps
+2026-12-27T00:18:13.119-05:00  kubectl scale deployment agents-worker --replicas=1
+2026-12-27T00:18:34.480-05:00    ok: a new worker: pod/agents-worker-5677cdc6-8lzm6
+2026-12-27T00:18:34.480-05:00  approving
+2026-12-27T00:18:38.692-05:00  the case ended: done, fixed. “The platelet count of 260 x10^3/uL from order F18AA31 is now in the record. The lab's message was rejected because the test code PLTS was not recognised, but we matched it to the standard code 777-3 and processed the result.”
+2026-12-27T00:18:38.692-05:00    ok: the approved change was made exactly once
+2026-12-27T00:18:38.692-05:00    ok: the lab's message was replayed exactly once
+2026-12-27T00:18:38.692-05:00    ok: the record confirms it: Every result in the lab's message is in the patient's record, once, with the same value.
+2026-12-27T00:18:38.692-05:00  PASSED
+

@@ -66,7 +66,7 @@ run "the_front_door" {
   # One private connection, and each service's origin says which it is
   assert {
     condition = (aws_cloudfront_vpc_origin.alb.vpc_origin_endpoint_config[0].http_port == 80 &&
-      toset([for origin in aws_cloudfront_distribution.main.origin : "${origin.origin_id}=${one(origin.custom_header).value}" if origin.origin_id != "page"]) ==
+      toset([for origin in aws_cloudfront_distribution.main[0].origin : "${origin.origin_id}=${one(origin.custom_header).value}" if origin.origin_id != "page"]) ==
     toset(["db-api=db-api", "chat-api=chat-api", "agents-api=agents-api"]))
     error_message = "A service's origin doesn't name it"
   }
@@ -99,7 +99,7 @@ run "the_front_door" {
 
   # A missing page gets the app by a function on that one behaviour, so that an API's 404 stays a 404
   assert {
-    condition     = length(aws_cloudfront_distribution.main.custom_error_response) == 0
+    condition     = length(aws_cloudfront_distribution.main[0].custom_error_response) == 0
     error_message = "Errors of the API would turn into the page"
   }
 }
@@ -123,7 +123,7 @@ run "no_page_without_the_app" {
   }
 
   assert {
-    condition     = length(aws_s3_bucket.page) == 0 && aws_cloudfront_distribution.main.default_cache_behavior[0].target_origin_id == "agents-api"
+    condition     = length(aws_s3_bucket.page) == 0 && aws_cloudfront_distribution.main[0].default_cache_behavior[0].target_origin_id == "agents-api"
     error_message = "A page without the app"
   }
 

@@ -164,3 +164,9 @@ variable "targets_file" {
   type        = string
   default     = null
 }
+
+variable "public_address" {
+  description = "Whether CloudFront gives the deployment a public address. AWS doesn't allow it for an account that isn't verified. If false, `make aws-tunnel` opens the app on this computer"
+  type        = bool
+  default     = true
+}

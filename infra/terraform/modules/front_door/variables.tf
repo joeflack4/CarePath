@@ -33,3 +33,9 @@ variable "agent_callbacks" {
   description = "Publish /agent-tools and /agent-model, for an agent service that isn't in the cluster"
   type        = bool
 }
+
+variable "public" {
+  description = "Whether CloudFront gives it a public address. If not, everything else is still made, and nothing is reachable from the internet"
+  type        = bool
+  default     = true
+}

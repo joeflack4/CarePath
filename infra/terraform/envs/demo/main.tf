@@ -79,6 +79,10 @@ resource "terraform_data" "aws_switch" {
       error_message = "With the app on Cloud Run and the agents on AWS, set app_tools_url to the app's https address ending in /agent-tools."
     }
     precondition {
+      condition     = var.public_address || local.app_on_aws == local.agents_on_aws
+      error_message = "With one part on Cloud Run, the parts reach each other over the internet, so public_address must be true."
+    }
+    precondition {
       condition     = !local.app_on_aws || local.agents_on_aws || startswith(var.agent_service_url, "https://")
       error_message = "With the app on EKS and the agents on Cloud Run, set agent_service_url to the agent service's https address."
     }
@@ -184,6 +188,7 @@ module "front_door" {
   services               = local.services
   frontend               = local.app_on_aws
   agent_callbacks        = local.app_on_aws && !local.agents_on_aws # The agent service on Cloud Run calls back
+  public                 = var.public_address
   vpc_id                 = module.network[0].vpc_id
   private_subnet_ids     = module.network[0].private_subnet_ids
   node_security_group_id = module.eks[0].node_security_group_id

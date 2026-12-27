@@ -213,7 +213,7 @@ export interface Scenarios {
   items: ScenarioChoice[];
   versions: { version: number; label: string }[];
   default_version: number; // What a new case gets unless the visitor chooses
-  model: string; // "scripted" when this deployment has no real model
+  model: string; // "scripted" when this deployment has no real model. Not always a model's name: the agent service may have its own
   survives_restart: boolean; // Are visitors' cases kept in a database?
 }
 

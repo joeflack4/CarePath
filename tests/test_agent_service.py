@@ -689,6 +689,16 @@ def test_opening_the_page_wakes_the_service(app_with_service):
         assert fake.woken == 1 and not fake.asked
 
 
+@pytest.mark.parametrize("mode, model", [("mock", "scripted"), ("hosted", "the agent service's own")])
+def test_the_page_does_not_call_the_services_model_a_script(app_with_service, monkeypatch, mode, model):
+    """On AWS the app itself has no token for a model, and the agent service has one of its own."""
+    make, _ = app_with_service
+    with make() as client:
+        sign_in(client, prefix="/api")
+        monkeypatch.setattr("features.agents.settings.DEFAULT_LLM_MODE", mode)
+        assert client.get("/api/agents/scenarios").json()["model"] == model
+
+
 def test_without_the_setting_there_are_no_tools(combined_client, db_client):
     body = b'{"arguments": {}}'
     for client in (combined_client, db_client):

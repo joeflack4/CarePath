@@ -1,0 +1,13 @@
+# The guideline search service (docs/design-guidelines.md). The embedding model runs in it, so the first five are those of search by meaning
+asyncpg==0.32.0
+httpx==0.28.1
+numpy==2.4.6
+onnxruntime==1.32.0
+tokenizers==0.22.2
+langgraph==1.3.6
+mcp==2.4.1
+fastapi==0.168.4
+starlette==1.11.2
+uvicorn==0.58.0
+pydantic-settings==2.16.4
+PyYAML==6.0.3  # For config.yaml

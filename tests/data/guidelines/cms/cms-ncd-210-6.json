@@ -1,0 +1,17 @@
+{
+ "id": "cms-ncd-210-6",
+ "collection": "coverage",
+ "source": "CMS",
+ "number": "210.6",
+ "title": "Screening for Hepatitis B Virus (HBV) Infection (test fixture)",
+ "url": "https://example.org/hbv",
+ "published": "2024-04-30",
+ "version": "test fixture",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Coverage",
+   "text": "Medicare covers screening for hepatitis B for adults at high risk, when a primary care provider orders it."
+  }
+ ]
+}

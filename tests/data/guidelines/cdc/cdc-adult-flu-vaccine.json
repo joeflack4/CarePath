@@ -1,0 +1,21 @@
+{
+ "id": "cdc-adult-flu-vaccine",
+ "collection": "guideline",
+ "source": "CDC",
+ "number": null,
+ "title": "Influenza Vaccine for Adults (test fixture)",
+ "url": "https://example.org/flu",
+ "published": "2024-04-30",
+ "version": "test fixture",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Who",
+   "text": "The CDC recommends a yearly influenza vaccine for everyone 6 months of age and older. Adults 65 years and older should get a high-dose vaccine when one is available."
+  },
+  {
+   "heading": "Timing",
+   "text": "September and October are good times to get the vaccine for most people."
+  }
+ ]
+}

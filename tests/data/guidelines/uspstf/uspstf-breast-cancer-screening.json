@@ -1,0 +1,21 @@
+{
+ "id": "uspstf-breast-cancer-screening",
+ "collection": "guideline",
+ "source": "USPSTF",
+ "number": null,
+ "title": "Breast Cancer: Screening (test fixture)",
+ "url": "https://example.org/breast",
+ "published": "2024-04-30",
+ "version": "test fixture",
+ "retrieved": "2026-12-27",
+ "sections": [
+  {
+   "heading": "Recommendation",
+   "text": "The USPSTF recommends a screening mammogram every two years for women aged 40 to 74 years. This is a grade B recommendation for that age group."
+  },
+  {
+   "heading": "Older women",
+   "text": "The evidence is not enough to judge the balance of benefits and harms of screening mammography in women 75 years or older."
+  }
+ ]
+}

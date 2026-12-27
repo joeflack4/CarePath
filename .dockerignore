@@ -15,6 +15,7 @@ docs/media/user-guide/*.gif
 !service_chat
 !service_combined
 !service_db_api
+!service_guidelines
 !service_hub
 **/node_modules
 **/dist

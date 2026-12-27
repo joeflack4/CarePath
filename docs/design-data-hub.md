@@ -111,3 +111,25 @@ A third key in `deploy/targets.json`, `runs_on.ingestion`: `cloudrun` or `eks`. 
 
 - X12-style: one claim with its lines for each transaction, professional claims only. No 835, 270 or 999 files, and no real payer rules.
 - One Kafka broker, one copy of each part. It shows the way, not the scale.
+
+## The FHIR resources
+
+R4. Patients are referred to as `Patient/<mrn>`. dbt's staging models read exactly these places.
+
+| From | Resource, id | What dbt reads |
+|---|---|---|
+| HL7 `ORU^R01` | `Patient`, the MRN, if it isn't known yet | `birthDate`, `gender`, `name[0]` |
+| | `Observation`, as the lab feed makes it (`lab-<hash of order and code>`) | `code.coding[0].code`, `valueQuantity`, `status`, `effectiveDateTime`, `subject.reference` |
+| CSV row | `Patient`, new or brought up to date | |
+| | `Coverage`, `cov-<hash of the key>` | `status`, `subscriberId`, `beneficiary.reference`, `payor[0].identifier.value` (payer id), `payor[0].display`, `period.start`, `period.end` |
+| Claim | `Claim`, `clm-<hash of the key>` | `status` (`active`, or `cancelled` for a void), `identifier[0].value` (CLM01), `patient.reference`, `insurer.identifier.value`, `provider.identifier.value` (NPI), `billablePeriod.start` and `.end`, `diagnosis[].diagnosisCodeableConcept.coding[0].code`, `item[]` (`sequence`, `productOrService.coding[0].code`, `servicedDate`, `quantity.value`, `net.value`), `total.value` |
+
+A new workspace gets CarePath's five synthetic children as `Patient` resources, with no record behind them.
+
+**CSV columns:** `member_id, mrn, first_name, last_name, birth_date, sex, payer_id, payer_name, plan_name, group_number, coverage_start, coverage_end, status`. `coverage_end` and `group_number` may be empty.
+
+**Claim segments:** `ISA GS ST*837 BHT`, `NM1*85` (billing provider, NPI), `NM1*IL` (subscriber, member id) with `DMG`, `NM1*PR` (payer, id), `CLM`, `REF*EA` (the MRN), `HI` (ICD-10 codes, `ABK` and `ABF`),
+then `LX SV1 DTP*472` for each line, `SE GE IEA`. The payer's id is the same as in the eligibility file.
+
+**dbt's tests.** Those that reject: every claim has a known patient; a claim's total is the sum of its lines; no result, claim or coverage starts in the future; keys are there and unique. Those that only
+warn: the patient has active coverage from that payer on the day of service.

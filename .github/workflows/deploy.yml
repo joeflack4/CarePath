@@ -1,5 +1,5 @@
 # Applies the "staging", "uat" and "cloudrun" (the live site) switches in deploy/targets.json.
-# Started by hand, once for each batch of work (CLAUDE.md): gh workflow run deploy.yml. A merge to main starts nothing. That includes
+# Started by hand, once for each batch of work (AGENTS.md): gh workflow run deploy.yml. A merge to main starts nothing. That includes
 # a change of a switch, and of docs/user-guide, which the help assistant is given.
 #   on:  run CI, deploy, open the service to the internet
 #   off: close the service to the internet (nothing is deleted)

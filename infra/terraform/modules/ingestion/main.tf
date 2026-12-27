@@ -98,6 +98,8 @@ locals {
         KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS         = "0"
         KAFKA_NUM_PARTITIONS                           = "3"
         KAFKA_LOG_RETENTION_HOURS                      = "168"
+        KAFKA_LOG_RETENTION_BYTES                      = "268435456" # For each of the 9 partitions, so that the 5 GiB disk can't fill up
+        KAFKA_LOG_SEGMENT_BYTES                        = "33554432"
         KAFKA_LOG_DIRS                                 = "/var/lib/kafka/data/log" # Not the disk's root, which has lost+found
         KAFKA_HEAP_OPTS                                = "-Xms256m -Xmx512m"
       }
@@ -125,7 +127,7 @@ locals {
     hub                = { to = ["hub"], from = ["db-api"], ports = ["8010"] }
     kafka              = { to = ["kafka"], from = concat(["hub"], local.airflow_apps), ports = ["9092"] }
     airflow            = { to = local.airflow_apps, from = local.airflow_apps, ports = [] }
-    airflow-api-server = { to = ["airflow-api-server"], from = ["hub"], ports = ["8080"] } # The hub asks Airflow how it is, and starts runs
+    airflow-api-server = { to = ["airflow-api-server"], from = ["hub"], ports = ["8080"] } # The hub asks Airflow how it is
   }
 
   script = file("${path.module}/create-databases.sh")

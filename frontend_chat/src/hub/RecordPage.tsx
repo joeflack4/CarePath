@@ -3,26 +3,25 @@ import { useEffect, useState } from 'react';
 import { Back, Notice, Panel } from '../agents/ui';
 import { linkButton, plainButton, primaryButton } from '../components/patient/Panel';
 import { formatTime } from '../services/format';
-import useLive from '../services/useLive';
 import { dismiss, fetchRecord, hubUrl, replay } from './api';
 import { StatusBadge } from './bits';
 import Editor from './Editor';
 import { asLines, compare } from './text';
 import type { Full, Reason } from './types';
+import usePoll from './usePoll';
 import { goTo } from '../services/navigate';
 import { hubHref, KIND, moving, recordHref, REJECTED_BY, STATUS } from './words';
 
-export default function RecordPage({ id }: { id: string }) {
-  const { data, error, paused, resume } = useLive(hubUrl(`/records/${encodeURIComponent(id)}`)) as {
-    data: Full | null; error: string | null; paused: boolean; resume: () => void;
-  };
+const busy = (record: Full) => moving(record.status);
+
+export default function RecordPage({ id, wake, onChanged }: { id: string; wake: number; onChanged: () => void }) {
+  const { data, error } = usePoll<Full>(hubUrl(`/records/${encodeURIComponent(id)}`), busy, wake);
 
   return (
     <div className="space-y-5">
       <Back href={hubHref}>All records</Back>
-      {paused && <p className="text-sm text-gray-700">Live updates paused. <button type="button" className={linkButton} onClick={resume}>Resume</button></p>}
       {error && <Notice tone="bad" role="alert">The record could not be loaded: {error}</Notice>}
-      {data ? <Record record={data} /> : !error && <p role="status" className="py-12 text-center text-gray-600">Loading the record…</p>}
+      {data ? <Record record={data} onChanged={onChanged} /> : !error && <p role="status" className="py-12 text-center text-gray-600">Loading the record…</p>}
     </div>
   );
 }
@@ -54,7 +53,7 @@ function progress(record: Full): string {
   return 'A person decided not to fix this one.';
 }
 
-function Record({ record }: { record: Full }) {
+function Record({ record, onChanged }: { record: Full; onChanged: () => void }) {
   const shown = asLines(record.raw, record.kind);
   const [typed, setTyped] = useState<string | null>(null); // Until something is typed, the record's own text
   const [busy, setBusy] = useState(false);
@@ -71,6 +70,7 @@ function Record({ record }: { record: Full }) {
       await work();
     } catch (error) {
       setProblem((error as Error).message);
+      onChanged(); // Somebody else may have changed it
     } finally {
       setBusy(false);
     }
@@ -83,6 +83,7 @@ function Record({ record }: { record: Full }) {
   const leave = () => act(async () => {
     await dismiss(record.id);
     setDismissed(true);
+    onChanged();
   });
 
   return (

@@ -40,6 +40,8 @@
              KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1", KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1",
              KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0", KAFKA_NUM_PARTITIONS: "3",
              KAFKA_LOG_DIRS: "/tmp/kafka-logs",  # In memory, as all of an instance's disk
+             KAFKA_LOG_RETENTION_BYTES: "8388608", KAFKA_LOG_SEGMENT_BYTES: "4194304",  # For each of 9 partitions: it's memory
+             KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: "15000", KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: "3",
              KAFKA_HEAP_OPTS: "-Xms256m -Xmx384m"
            } | plain),
            resources: limits("500m"; "768Mi"),

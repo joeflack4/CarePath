@@ -74,8 +74,11 @@ lab_feed:
 data_hub:  # The data hub's page (docs/design-data-hub.md). It's off without HUB_URL and HUB_APP_KEY. Money: ask Joe before raising them
   HUB_FILES_PER_MINUTE: 10  # Files, samples and replays, for each client address
   HUB_FILES_PER_DAY: 300  # All visitors together
+  HUB_FILES_PER_DAY_PER_VISITOR: 60  # For each client address
+  HUB_READS_PER_MINUTE: 90  # For each client address. An open page asks about 30 times a minute at most
   HUB_MAX_FILE_BYTES: 200000  # As the hub's own limit
-  HUB_MINUTES_PER_DAY: 60  # Minutes (UTC) the hub may be in use, with 15 more for each start. On Cloud Run it's paid for while it runs. 0: no limit
+  HUB_MINUTES_PER_DAY: 60  # Minutes (UTC) the hub may be up, the 15 after each last call included. On Cloud Run it's paid for while it's up. 0: no limit
+  HUB_MINUTES_PER_VISITOR: 30  # Of those, what the calls of one client address may account for
   HUB_TIMEOUT_SECONDS: 30  # For one call to the hub
   HUB_START_TIMEOUT_SECONDS: 90  # For the first call after a pause, while the hub starts
 

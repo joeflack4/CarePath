@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { DataTable, Notice, Panel } from '../agents/ui';
 import { linkButton, plainButton } from '../components/patient/Panel';
 import { formatTime } from '../services/format';
-import useLive from '../services/useLive';
 import { hubUrl } from './api';
 import { StatusBadge } from './bits';
 import type { Kind, Status, Summary } from './types';
-import { KIND, KINDS, recordHref, STATUS } from './words';
+import usePoll from './usePoll';
+import { KIND, KINDS, moving, recordHref, STATUS } from './words';
 
 export interface Filter { kind: Kind | ''; status: Status | '' }
 
@@ -15,11 +15,12 @@ const PAGE = 25;
 const MOST = 200; // The most one call gives
 const select = 'rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus-visible:outline-3 focus-visible:outline-blue-300';
 
-export default function Records({ filter, onFilter }: { filter: Filter; onFilter: (filter: Filter) => void }) {
+interface List { records: Summary[]; more: boolean }
+const busy = (list: List) => list.records.some((r) => moving(r.status));
+
+export default function Records({ filter, onFilter, wake }: { filter: Filter; onFilter: (filter: Filter) => void; wake: number }) {
   const [limit, setLimit] = useState(PAGE);
-  const { data, error, paused, resume } = useLive(hubUrl('/records', { kind: filter.kind || undefined, status: filter.status || undefined, limit })) as {
-    data: { records: Summary[]; more: boolean } | null; error: string | null; paused: boolean; resume: () => void;
-  };
+  const { data, error } = usePoll<List>(hubUrl('/records', { kind: filter.kind || undefined, status: filter.status || undefined, limit }), busy, wake);
   // While more are loading, keep showing what was there
   const key = `${filter.kind}/${filter.status}`;
   const [last, setLast] = useState<{ key: string; data: typeof data }>({ key, data: null });
@@ -51,7 +52,6 @@ export default function Records({ filter, onFilter }: { filter: Filter; onFilter
           </select>
         </label>
       </div>
-      {paused && <p className="mb-3 text-sm text-gray-700">Live updates paused. <button type="button" className={linkButton} onClick={resume}>Resume</button></p>}
       {error && <div className="mb-3"><Notice tone="bad" role="alert">The records could not be loaded: {error}</Notice></div>}
       {!shown ? !error && <p role="status" className="text-sm text-gray-600">Loading the records…</p> : shown.records.length === 0 ? (
         <p className="text-sm text-gray-700">

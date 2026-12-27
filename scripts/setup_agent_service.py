@@ -6,7 +6,7 @@
   python scripts/setup_agent_service.py cloudrun
 
 Needs the app's Python and gcloud. It makes, if missing: a database and a user of its own beside the app's in the same Neon
-project, two keys that the app and the service share, and a Google identity that may read only what it needs. The service uses
+project, for the help assistant a user in the app's own database that can use only the schema "help", two keys that the app and the service share, and a Google identity that may read only what it needs. The service uses
 the app's own Hugging Face token. Nothing secret is printed or shown in the process list. Running it again changes only what
 is missing. See docs/deploy-cloudrun.md.
 """
@@ -23,6 +23,7 @@ from urllib.parse import urlsplit, urlunsplit
 PROJECT = "portfolio-demos-517703"
 APP, WORKFLOW = "carepath-runtime", "demo-deployer"
 NAME = "multipaas"  # The database and its user
+HELP_USER, HELP_SCHEMA = "carepath_help", "help"  # In the app's database, for the help assistant's copy of the user guide
 TARGETS = json.loads((Path(__file__).resolve().parent.parent / "deploy" / "targets.json").read_text())
 
 
@@ -58,19 +59,55 @@ async def make_database(owner_url: str) -> str:
     finally:
         await owner.close()
     made = urlunsplit(parts._replace(netloc=f"{NAME}:{password}@{parts.netloc.rpartition('@')[2]}", path=f"/{NAME}", query="sslmode=require"))
+    await check_login(made, "setup_check")
+    return made
+
+
+async def check_login(url: str, table: str) -> None:
+    """The new user can sign in, and make a table."""
+    import asyncpg
+
+    from service_db_api.db.postgres import _connect_options
+
     for attempt in range(6):  # Neon's pool may need a moment to know a new user
         try:
-            check = await asyncpg.connect(**_connect_options(made), statement_cache_size=0, timeout=30)
+            check = await asyncpg.connect(**_connect_options(url), statement_cache_size=0, timeout=30)
             break
         except asyncpg.PostgresError:
             if attempt == 5:
                 raise
             await asyncio.sleep(5)
     try:
-        await check.execute("CREATE TABLE setup_check (id int)")
-        await check.execute("DROP TABLE setup_check")
+        await check.execute(f"CREATE TABLE {table} (id int)")
+        await check.execute(f"DROP TABLE {table}")
     finally:
         await check.close()
+
+
+async def make_help_user(owner_url: str) -> str:
+    """A user in the app's own database that can use only the schema "help". Returns the address for the service."""
+    import asyncpg
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from service_db_api.db.postgres import _connect_options
+
+    password, parts = secrets.token_hex(24), urlsplit(owner_url)
+    database = parts.path.lstrip("/")
+    direct = urlunsplit(parts._replace(netloc=parts.netloc.replace("-pooler.", ".")))
+    owner = await asyncpg.connect(**_connect_options(direct), statement_cache_size=0, timeout=30)
+    try:
+        async with owner.transaction():
+            known = await owner.fetchval("SELECT 1 FROM pg_roles WHERE rolname = $1", HELP_USER)
+            await owner.execute(f"{'ALTER' if known else 'CREATE'} ROLE {HELP_USER} LOGIN PASSWORD '{password}'")
+            await owner.execute(f"GRANT {HELP_USER} TO CURRENT_USER")
+            await owner.execute("CREATE EXTENSION IF NOT EXISTS vector")  # Only the owner may
+            await owner.execute(f"CREATE SCHEMA IF NOT EXISTS {HELP_SCHEMA} AUTHORIZATION {HELP_USER}")
+            await owner.execute(f'GRANT CONNECT ON DATABASE "{database}" TO {HELP_USER}')
+            await owner.execute(f"ALTER ROLE {HELP_USER} SET search_path = {HELP_SCHEMA}, public")  # public: for the vector type
+    finally:
+        await owner.close()
+    made = urlunsplit(parts._replace(netloc=f"{HELP_USER}:{password}@{parts.netloc.rpartition('@')[2]}", query="sslmode=require"))
+    await check_login(made, f"{HELP_SCHEMA}.setup_check")
     return made
 
 
@@ -93,15 +130,18 @@ def main() -> None:
     def save(secret: str, value: str) -> None:
         gcloud("secrets", "create", secret, "--replication-policy=automatic", "--data-file=-", value=value)
 
-    if missing(names["AGENTS_DATABASE_URL"]):
-        print(f"{'Would make' if args.dry_run else 'Making'} the database {NAME}, saved as {names['AGENTS_DATABASE_URL']}")
+    for key, make, what in (("AGENTS_DATABASE_URL", make_database, f"the database {NAME}"),
+                            ("AGENTS_HELP_DATABASE_URL", make_help_user, f"the user {HELP_USER} and the schema {HELP_SCHEMA}")):
+        if not missing(names[key]):
+            continue
+        print(f"{'Would make' if args.dry_run else 'Making'} {what}, saved as {names[key]}")
         if not args.dry_run:
             owner_url = gcloud("secrets", "versions", "access", "latest", "--secret", app["secrets"]["AGENTS_DATABASE_URL"].split(":")[0]).strip()
             try:
-                url = asyncio.run(make_database(owner_url))
+                url = asyncio.run(make(owner_url))
             except Exception as error:  # Its message may quote the address
-                sys.exit(f"The database could not be made ({type(error).__name__}). Nothing was saved.")
-            save(names["AGENTS_DATABASE_URL"], url)
+                sys.exit(f"{what[0].upper()}{what[1:]} could not be made ({type(error).__name__}). Nothing was saved.")
+            save(names[key], url)
     for key in ("AGENTS_APP_KEY", "AGENTS_PASS_KEY"):
         if missing(names[key]):
             print(f"{'Would make' if args.dry_run else 'Making'} {names[key]}")

@@ -54,6 +54,11 @@ experiments:  # docs/design-experiments.md. Money: ask Joe before raising them
   EXPERIMENT_AT_ONCE: 4  # Questions in one step
   EXPERIMENT_KEEP_RUNS: 300  # After that no run starts. Nothing is deleted by itself
 
+help:  # The robot that answers questions about using the app (docs/help-assistant.md). Money: ask Joe before raising them. Each question costs a few hundredths of a cent, out of the agent service's daily limit
+  HELP_MAX_PER_MINUTE: 10  # Questions and drafts, for each client address
+  HELP_SEARCHES_PER_MINUTE: 30  # Searches of the guide, for each client address. They ask no language model
+  HELP_MAX_PER_DAY: 300  # Questions and drafts, all visitors together
+
 sign_in:
   LOGIN_MAX_PER_MINUTE: 120  # For each client address
 

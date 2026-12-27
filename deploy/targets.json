@@ -69,6 +69,7 @@
         "AGENTS_APP_KEY": "carepath-uat-multipaas-app-key:latest",
         "AGENTS_PASS_KEY": "carepath-uat-multipaas-pass-key:latest",
         "AGENTS_DATABASE_URL": "carepath-uat-multipaas-database-url:latest",
+        "AGENTS_HELP_DATABASE_URL": "carepath-uat-help-database-url:latest",
         "AGENTS_MODEL_API_KEY": "carepath-uat-hf-api-token:latest"
       }
     }
@@ -105,6 +106,7 @@
         "AGENTS_APP_KEY": "carepath-multipaas-app-key:latest",
         "AGENTS_PASS_KEY": "carepath-multipaas-pass-key:latest",
         "AGENTS_DATABASE_URL": "carepath-multipaas-database-url:latest",
+        "AGENTS_HELP_DATABASE_URL": "carepath-help-database-url:latest",
         "AGENTS_MODEL_API_KEY": "carepath-hf-api-token:latest"
       }
     }

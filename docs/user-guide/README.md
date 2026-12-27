@@ -24,6 +24,7 @@ the feature being used.
 6. [Inbox](inbox.md): messages about new results
 7. [What the admin can do](admin.md): choosing a patient, and everything else that only the admin has
 8. [Agents](agents.md): an AI agent that looks for missing lab results, and proof of what it really fixed (admin only)
+9. [Help](help.md): the robot that answers questions about the app, this guide in the app, and switching the robot off
 
 ## Two ways to use it
 
@@ -38,5 +39,7 @@ the feature being used.
 | Open a record from outside the app | No | Yes |
 | Inbox | Your own messages | One patient's, to read |
 | Agents | No | Yes |
+| Help and the robot | Yes | Yes |
+| Help desk | No | Yes |
 
 New here? Sign in as Mateo Rivera and look round Home, then sign out and come back as the admin to compare.

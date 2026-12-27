@@ -4,6 +4,9 @@
 !carepath_common
 !config.yaml
 !data/synthetic
+!docs/user-guide
+!docs/media/user-guide
+docs/media/user-guide/*.gif
 !evals/results
 !features
 !frontend_chat

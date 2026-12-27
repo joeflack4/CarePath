@@ -1,8 +1,10 @@
 // Every page of the app, in tab order. To add one, add an entry here and its id in services/navigate.js.
 // Each gets `patient` ({mrn, name, age}: the signed-in patient, or the one the admin chose) and the address's options.
 // `adminOnly` hides a page from patients. `noPatient` is for a page that isn't about one patient.
+// `needsHelp` is for a page of the help assistant, which is there only where the assistant is.
 import AgentsPage from './agents/AgentsPage';
 import LabFeed from './components/LabFeed';
+import { HelpDeskPage, HelpPage } from './help/HelpPages';
 import InboxPage from './inbox/InboxPage';
 import LimitsPage from './limits/LimitsPage';
 import ChartsPage from './components/ChartsPage';
@@ -32,6 +34,8 @@ export const PAGES = [
   ) },
   { id: 'agents', label: 'Agents', adminOnly: true, noPatient: true, render: ({ sub }) => <AgentsPage path={sub} /> },
   { id: 'limits', label: 'Limits', adminOnly: true, noPatient: true, render: () => <LimitsPage /> },
+  { id: 'help', label: 'Help', needsHelp: true, noPatient: true, render: ({ sub }) => <HelpPage path={sub} /> },
+  { id: 'helpdesk', label: 'Help desk', needsHelp: true, adminOnly: true, noPatient: true, render: () => <HelpDeskPage /> },
 ];
 
 const firstName = (patient) => patient.name?.split(' ')[0] || 'this patient';

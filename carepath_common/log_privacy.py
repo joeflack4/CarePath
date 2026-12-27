@@ -11,6 +11,7 @@ PRIVATE_FIELDS = {
     "birth_date", "email", "phone", "address", "query", "question", "response", "answer", "text", "content", "messages", "notes",
 }
 _PATTERNS = [
+    (re.compile(r"(/help/search\?[^\s\"']*?(?<=[?&])q=)[^&\s\"']+"), rf"\1{HIDDEN}"),  # What somebody typed
     (re.compile(r"(/(?:patients?|Patient)/)[^/?\s\"']+"), rf"\1{HIDDEN}"),  # Also a record number of a kind we don't know
     (re.compile(r"\b((?:patient|patient_mrn|mrn|subject)=)[^&\s\"']+", re.IGNORECASE), rf"\1{HIDDEN}"),
     (re.compile(r"\b(?:MRN-?|P)\d{3,}\b"), HIDDEN),

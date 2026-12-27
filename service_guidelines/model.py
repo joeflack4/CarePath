@@ -1,13 +1,13 @@
 """The language model that decides what to look up and writes the answer: one on Hugging Face, or a script that costs nothing."""
 import json
 import re
-from typing import Any, Dict, List, NamedTuple, Protocol, Sequence
+from typing import Any, Dict, List, NamedTuple, Protocol, Sequence, Tuple
 
 import httpx
 
 from carepath_common import providers
 
-HIGH_PRICE = 1e-6  # Dollars for a token, if the provider names no cost. Too high on purpose: the limit for a question must hold
+HIGH_PRICE = 1e-6  # Dollars for a token, if nobody says what the model costs. Too high on purpose: the limit for a question must hold
 ATTEMPT_SECONDS = 15.0  # For one try, so that a slow provider leaves time for another
 
 
@@ -33,16 +33,15 @@ class Reply(NamedTuple):
 
 class Model(Protocol):
     name: str
-    price: float  # Dollars for a token at most, to estimate a call before it is made
+    prices: Tuple[float, float]  # Dollars for a token in and out at most, to estimate a call before it is made. 0 and 0: free
 
     async def reply(self, messages: List[Dict[str, Any]], tools: List[Dict[str, Any]], max_tokens: int, seconds: float) -> Reply: ...
 
 
 class HostedModel:
-    price = HIGH_PRICE
-
-    def __init__(self, name: str, token: str, reasoning_effort: str = "", fallbacks: Sequence[str] = ()):
-        self.name = name
+    def __init__(self, name: str, token: str, reasoning_effort: str = "", fallbacks: Sequence[str] = (),
+                 prices: Tuple[float, float] = (HIGH_PRICE, HIGH_PRICE)):
+        self.name, self.prices = name, prices
         self._models = providers.at_providers(name, fallbacks)
         self._extra = {"reasoning_effort": reasoning_effort} if reasoning_effort else {}
         self._client = httpx.AsyncClient(timeout=30, headers={"Authorization": f"Bearer {token}"})
@@ -69,7 +68,7 @@ class HostedModel:
             raise ModelError("The language model's answer could not be read", maybe_charged=True) from error
         cost = usage.get("cost")  # What the provider says it charged for this call
         if cost is None:
-            cost = (usage.get("prompt_tokens", 0) + usage.get("completion_tokens", 0)) * HIGH_PRICE
+            cost = usage.get("prompt_tokens", 0) * self.prices[0] + usage.get("completion_tokens", 0) * self.prices[1]
         return Reply(message.get("content") or "", calls, cost)
 
 
@@ -89,7 +88,7 @@ class ScriptedModel:
     """
 
     name = "scripted"
-    price = 0.0
+    prices = (0.0, 0.0)
 
     async def close(self) -> None:
         pass
@@ -125,4 +124,5 @@ def make_model(settings) -> Model:
     if settings.GUIDE_LLM_MODE == "mock" or not settings.HF_API_TOKEN:
         return ScriptedModel()
     return HostedModel(settings.GUIDE_MODEL, settings.HF_API_TOKEN, settings.GUIDE_REASONING_EFFORT,
-                       providers.listed(settings.GUIDE_FALLBACK_PROVIDERS))
+                       providers.listed(settings.GUIDE_FALLBACK_PROVIDERS),
+                       (settings.GUIDE_USD_PER_MILLION_IN / 1e6, settings.GUIDE_USD_PER_MILLION_OUT / 1e6))

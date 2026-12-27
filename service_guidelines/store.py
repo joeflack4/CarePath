@@ -22,6 +22,7 @@ from service_guidelines.urls import with_fragment
 CANDIDATES = 30  # From each of the two searches
 FUSION_K = 60  # Reciprocal rank fusion: a passage scores 1 / (K + its rank) in each search that finds it
 PER_DOCUMENT = 3  # So that one long document doesn't fill a result
+WORDS_WEIGHT = 0.7  # Of the search by words, beside 1 for meaning. Chosen on the "tune" questions (evals/guideline_search.py)
 MODES = ("both", "meaning", "words")
 COLUMNS = ("p.id, p.document_id, p.section, p.heading, p.body, d.collection, d.source, d.number, d.title, d.url, d.published, d.version, "
            "d.retrieved")
@@ -154,7 +155,8 @@ class Store:
             f"(SELECT revision FROM {s}.loads ORDER BY at DESC LIMIT 1) AS revision"))[0]
         return dict(row)
 
-    async def search(self, query: str, collection: Optional[str] = None, limit: int = 5, mode: str = "both") -> List[Dict[str, Any]]:
+    async def search(self, query: str, collection: Optional[str] = None, limit: int = 5, mode: str = "both",
+                     words_weight: float = WORDS_WEIGHT) -> List[Dict[str, Any]]:
         """The passages that fit the question best. `mode` is for the evaluation, which compares the two searches with both."""
         if mode not in MODES:
             raise ValueError(f"mode is one of {', '.join(MODES)}")
@@ -173,9 +175,10 @@ class Store:
                     SELECT id FROM {s}.passages, q WHERE words @@ q.q AND ($2::text IS NULL OR collection = $2)
                     ORDER BY ts_rank_cd(words, q.q) DESC, id LIMIT {CANDIDATES}""", query, collection)])
         scores: Dict[str, float] = {}
-        for found in ranks:
+        weights = (1.0, words_weight) if mode == "both" else (1.0,)
+        for weight, found in zip(weights, ranks):
             for rank, key in enumerate(found, 1):
-                scores[key] = scores.get(key, 0) + 1 / (FUSION_K + rank)
+                scores[key] = scores.get(key, 0) + weight / (FUSION_K + rank)
         ordered = sorted(scores, key=lambda key: (-scores[key], key))
         rows = {r["id"]: r for r in await self._fetch(
             f"SELECT {COLUMNS} FROM {s}.passages p JOIN {s}.documents d ON d.id = p.document_id WHERE p.id = ANY($1::text[])", ordered)}

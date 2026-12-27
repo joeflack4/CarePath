@@ -32,8 +32,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from carepath_common.settings import file_values  # noqa: E402
 from service_chat.vector.embedder import LocalEmbedder  # noqa: E402
-from service_guidelines.agent import Agent  # noqa: E402
-from service_guidelines.model import HostedModel, ModelError  # noqa: E402
+from service_guidelines.agent import Agent, tagged  # noqa: E402
+from service_guidelines.model import HostedModel, ModelError, make_model  # noqa: E402
 from service_guidelines.settings import Settings  # noqa: E402
 from service_guidelines.store import MODES, Store  # noqa: E402
 
@@ -96,8 +96,7 @@ async def judged(judge, pairs):
 
 
 async def answer_part(store, questions, settings, max_usd):
-    model = HostedModel(settings.GUIDE_MODEL, settings.HF_API_TOKEN, settings.GUIDE_REASONING_EFFORT,
-                        [p for p in settings.GUIDE_FALLBACK_PROVIDERS.split(",") if p])
+    model = make_model(settings)
     values = file_values()
     judge = HostedModel(values["SECOND_MODEL"], settings.HF_API_TOKEN, "none", [values["SECOND_FALLBACK_PROVIDERS"]])
     agent, gate, spent = Agent(store, model, settings.GUIDE_MAX_USD_PER_ASK), asyncio.Semaphore(AT_ONCE), []
@@ -123,7 +122,7 @@ async def answer_part(store, questions, settings, max_usd):
             row.update(answered=bool(sentences), answer=text, reason=None if sentences else state.get("reason"), cited=cited, tools=tools,
                        found_by_agent=right(question, looked) if question["answerable"] else None, calls=state.get("calls", 0),
                        retried=state.get("attempts", 0) > 1, cost_usd=round(sum(mine), 6), seconds=round(time.perf_counter() - began, 1))
-            row["pairs"] = [(s.text, [f"{given[n]['title']} > {given[n]['section']}\n{given[n]['text']}" for n in s.passages]) for s in sentences]
+            row["pairs"] = [(s.text, [tagged(given[n]) for n in s.passages]) for s in sentences]
             if question["answerable"] and sentences:
                 row["missing_facts"] = [f for f in question["must_have"] if not has(f, text)]
                 row["cites_right"] = right(question, cited)

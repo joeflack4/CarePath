@@ -199,6 +199,7 @@ test('the page asks less often when nothing moves, not while hidden, and pauses 
   await hide(page, false)
   await expect.poll(() => seen.calls).toBe(first + 2)
 
+  await page.waitForLoadState('networkidle') // The page has that answer before its time jumps, or it takes the jump for a slow one
   await page.clock.fastForward('11:00')
   const resume = page.getByRole('button', { name: 'Resume' })
   await expect(resume).toBeVisible()

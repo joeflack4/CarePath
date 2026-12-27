@@ -15,6 +15,13 @@ async function open(page, { who = 'MRN1001', address = 'home', ...options } = {}
   await expect(tab(page, 'Home')).toBeVisible()
 }
 
+// The page is left first. Otherwise a request of the last account can still be under way, and its 401 fails the test
+async function comeBackAs(page, who) {
+  await page.goto('about:blank')
+  await signIn(page, who)
+  await page.goto('/#home')
+}
+
 test('the robot is there at first, stays off once switched off, and comes back', async ({ page }) => {
   await open(page)
   await expect(robot(page)).toBeVisible()
@@ -46,11 +53,9 @@ test('hiding it from the robot says where to switch it on again, for that accoun
   await page.getByRole('button', { name: 'OK', exact: true }).click()
   await expect(page.getByText('The help assistant is off.')).toHaveCount(0)
 
-  await signIn(page, 'admin')
-  await page.reload()
+  await comeBackAs(page, 'admin')
   await expect(robot(page)).toBeVisible()
-  await signIn(page, 'MRN1001')
-  await page.reload()
+  await comeBackAs(page, 'MRN1001')
   await expect(settings(page)).toBeVisible()
   await expect(robot(page)).toHaveCount(0)
 })
@@ -70,13 +75,11 @@ test('the robot’s chat is thrown away at sign-out and when another account sig
   expect(await kept()).toBe(null)
 
   // Another account, without signing out here first, and with its robot switched off
-  await signIn(page, 'MRN1001')
-  await page.reload()
+  await comeBackAs(page, 'MRN1001')
   await expect(robot(page)).toBeVisible()
   await keep()
   await page.evaluate(() => localStorage.setItem('carepath_help_robot:admin:', 'off'))
-  await signIn(page, 'admin')
-  await page.reload()
+  await comeBackAs(page, 'admin')
   await expect(settings(page)).toBeVisible()
   expect(await kept()).toBe(null)
 })
@@ -100,8 +103,7 @@ test('only the admin has the Help desk', async ({ page }) => {
   await expect(tab(page, 'Help desk')).toHaveCount(0)
   await expect(page).toHaveURL(/#home$/)
 
-  await signIn(page, 'admin')
-  await page.reload()
+  await comeBackAs(page, 'admin')
   await expect(tab(page, 'Help desk')).toBeVisible()
   await page.goto('/#helpdesk')
   await expect(tab(page, 'Help desk')).toHaveAttribute('aria-current', 'page')

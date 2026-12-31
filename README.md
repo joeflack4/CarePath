@@ -276,3 +276,7 @@ Run `make help` for every command.
 - **Guideline search:** LangGraph, Postgres with pgvector, FastAPI, MCP Python SDK, bge-small-en-v1.5 with ONNX Runtime
 - **Data hub:** Apache Kafka, Apache Airflow, dbt, FHIR R4, Postgres
 - **Infrastructure:** Docker, GitHub Actions, GCP Cloud Run, AWS EKS, Terraform
+
+## Issues
+
+[Issues](https://github.com/joeflack4/CarePath/issues). For Joe: the [board](https://jf4.dev/carepath-board), and the [private board](https://jf4.dev/carepath-private-board) with its [private repo](https://github.com/joeflack4/CarePath-private) for security, accounts and hosting.
